@@ -2,12 +2,12 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import type { Clock } from '../shared/clock.js';
-import { DedupLabelFile, TaggerLabelFile } from './labels.js';
+import { DedupLabelFile, TaggerLabelFile, type TaggerLabel } from './labels.js';
 import type { EvalRegistry } from './registry.js';
 import { renderTable } from './report.js';
 import { scoreDedup, type DedupCase } from './score-dedup.js';
 import { failed, type Metric } from './score-metric.js';
-import { scoreTagger, type TaggerCase } from './score-tagger.js';
+import { missingSkills, scoreTagger, type TaggerCase } from './score-tagger.js';
 
 /**
  * `pnpm eval tagger|dedup [--hidden] [--json <file>]`. Reads the labels, runs the registered code on
@@ -16,6 +16,7 @@ import { scoreTagger, type TaggerCase } from './score-tagger.js';
  *
  * --hidden reads $JOBFILY_HIDDEN_EVALS_DIR/<name>/hidden.json (outside the repo), prints totals only,
  * and appends one line to evals/hidden-runs.log, so every look at the hidden split is on record.
+ * A tune run also prints notes drawn from the labels themselves; a hidden run never does.
  */
 export interface RunDeps {
   registry: EvalRegistry;
@@ -99,6 +100,24 @@ interface Scored {
   noun: string;
   threw: number;
   metrics: Metric[];
+  /** Lines quoting the labels (skill names, say): printed on the tune split only. */
+  labelNotes: string[];
+}
+
+/** How many of the most frequent missing skill names a tune run lists. */
+export const MISSING_SKILLS_SHOWN = 20;
+
+/** The labelled skills the registry lacks: how many, and the most frequent names to add next. */
+function missingSkillNotes(labels: TaggerLabel[]): string[] {
+  const missing = missingSkills(labels);
+  if (missing.length === 0) return [];
+  const total = missing.reduce((sum, m) => sum + m.count, 0);
+  const shown = missing.slice(0, MISSING_SKILLS_SHOWN);
+  const width = Math.max(...shown.map((m) => m.name.length));
+  return [
+    `labelled skills the registry does not know: ${total} (${missing.length} names); most frequent:`,
+    ...shown.map((m) => `  ${m.name.padEnd(width)}  ${m.count}`),
+  ];
 }
 
 function scoreTaggerFile(file: string, deps: RunDeps): Scored {
@@ -114,7 +133,13 @@ function scoreTaggerFile(file: string, deps: RunDeps): Scored {
       () => (threw += 1),
     ),
   }));
-  return { items: labels.length, noun: 'items', threw, metrics: scoreTagger(cases) };
+  return {
+    items: labels.length,
+    noun: 'items',
+    threw,
+    metrics: scoreTagger(cases),
+    labelNotes: missingSkillNotes(labels),
+  };
 }
 
 function scoreDedupFile(file: string, deps: RunDeps): Scored {
@@ -133,7 +158,7 @@ function scoreDedupFile(file: string, deps: RunDeps): Scored {
     keyA: key(label.a),
     keyB: key(label.b),
   }));
-  return { items: labels.length, noun: 'pairs', threw, metrics: scoreDedup(cases) };
+  return { items: labels.length, noun: 'pairs', threw, metrics: scoreDedup(cases), labelNotes: [] };
 }
 
 function labelFile(args: Args, deps: RunDeps): string {
@@ -168,6 +193,10 @@ export async function runEval(argv: string[], deps: RunDeps): Promise<number> {
   const passed = !failed(scored.metrics);
   say(renderTable(scored.metrics));
   say('');
+  if (!args.hidden && scored.labelNotes.length > 0) {
+    for (const line of scored.labelNotes) say(line);
+    say('');
+  }
   if (scored.threw > 0)
     say(`${scored.threw} ${scored.threw === 1 ? 'item' : 'items'} threw; scored as no answer`);
   say(`${args.name} (${split}, ${scored.items} ${scored.noun}): ${passed ? 'PASS' : 'FAIL'}`);

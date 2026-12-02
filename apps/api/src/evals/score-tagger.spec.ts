@@ -634,8 +634,10 @@ const TYPO = 'the posting misspells it';
  * Tune labels whose evidence the scorer refuses, each with why. None of them is a general rule the
  * scorer could loosen without letting wrong tags through: "Compose" or "CAN" as kubernetes-style
  * aliases would back any sentence with that word. A tagger that answers exactly like the labeller
- * loses these 21 of 1,860 skills. Fix by adding aliases to the registry or by relabelling (the lead's
- * call), then delete the line here.
+ * gets these 13 tags marked wrong in precision. The 6 whose names the registry knows (jetpack compose,
+ * rtos, microservices, kubernetes, python, llm) also cost recall; the other 7 are outside recall,
+ * which counts registry skills only, and show up in registry coverage instead. Fix by adding aliases
+ * to the registry or by relabelling, then delete the line here.
  */
 const REFUSED_TUNE_TAGS: Record<string, string> = {
   'greenhouse:atwellgroup:5277269007 skill microsoft office': `${PART}: "MS office"`,

@@ -3,7 +3,7 @@ import type { PostingInput } from './contracts.js';
 import { findSkill } from '../modules/catalog/domain/skills/index.js';
 import { backsLevel, backsSkill, backsYears, hasWords, longEnough, normalize } from './evidence.js';
 import type { TaggerLabel } from './labels.js';
-import { atLeast, atMost, judge, type Metric } from './score-metric.js';
+import { atLeast, atMost, judge, reported, type Metric } from './score-metric.js';
 
 /**
  * Scorers for evals 1-3 (docs/evals.md). The answer is whatever the tagger returned (`unknown`: never trusted), or
@@ -215,25 +215,70 @@ function answerSkills(answer: unknown, input: PostingInput): { names: Set<string
 }
 
 /**
+ * Does a canonical name resolve to an active registry skill? Only those can ever be tagged: the
+ * tagger answers with registry names, and a retired skill is never tagged again (data rule 4).
+ */
+function inRegistry(canonical: string): boolean {
+  const entry = findSkill(canonical);
+  return entry !== undefined && !entry.retired;
+}
+
+/** A label's skills as canonical names, a repeat counted once. */
+function labelledSkills(label: TaggerLabel): Set<string> {
+  return new Set(label.skills.map((s) => canonicalSkill(s.name)));
+}
+
+/** A labelled skill name the registry lacks, and on how many postings it is labelled. */
+export interface MissingSkill {
+  name: string;
+  count: number;
+}
+
+/**
+ * Labelled skills the registry lacks, counted per posting like recall, most frequent first (ties by
+ * name). They are what to add to the registry next: until then no tagger can find them.
+ */
+export function missingSkills(labels: TaggerLabel[]): MissingSkill[] {
+  const counts = new Map<string, number>();
+  for (const l of labels) {
+    for (const name of labelledSkills(l)) {
+      if (!inRegistry(name)) counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+  }
+  return [...counts]
+    .map(([name, n]) => ({ name, count: n }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/**
  * Eval 3, on every labelled posting, micro-averaged over canonical names (case and outer spaces
  * ignored, a repeat counted once). Precision (>= 95%): found / everything tagged, where a skill with no
- * quoted words is a wrong tag; recall (>= 85%): found / every labelled skill. Tagging nothing gives
- * precision 0 of 0, which fails: it is not 100%.
+ * quoted words is a wrong tag; recall (>= 85%): registry skills found / every labelled skill that
+ * resolves to a registry skill, aliases included, since a tagger can only answer with those. Tagging
+ * nothing gives precision 0 of 0, which fails: it is not 100%.
+ * Registry coverage (reported, no target): labelled skills that resolve to a registry skill / every
+ * labelled skill. It shows how much of what postings ask for the registry can name at all.
  */
 export function scoreSkills(cases: TaggerCase[]): Metric[] {
   let found = 0;
   let tagged = 0;
+  let foundKnown = 0;
+  let known = 0;
   let labelled = 0;
   for (const c of cases) {
-    const want = new Set(c.label.skills.map((s) => canonicalSkill(s.name)));
+    const want = labelledSkills(c.label);
     const { names, bad } = answerSkills(c.answer, c.label.input);
-    found += count([...names], (name) => want.has(name));
+    const hits = [...names].filter((name) => want.has(name));
+    found += hits.length;
     tagged += names.size + bad;
+    foundKnown += count(hits, inRegistry);
+    known += count([...want], inRegistry);
     labelled += want.size;
   }
   return [
     judge('skills: precision', found, tagged, atLeast(95)),
-    judge('skills: recall', found, labelled, atLeast(85)),
+    judge('skills: recall', foundKnown, known, atLeast(85)),
+    reported('skills: registry coverage', known, labelled),
   ];
 }
 
