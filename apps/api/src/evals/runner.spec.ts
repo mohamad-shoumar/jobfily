@@ -5,7 +5,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fixedClock } from '../shared/clock.js';
-import type { DedupKeyFn, Tagger } from './contracts.js';
+import { DEEPSEEK_FLASH_PEAK } from '../modules/catalog/infrastructure/ai/price.js';
+import {
+  EvalSetupError,
+  type AiTargetOptions,
+  type DedupKeyFn,
+  type Tagger,
+  type TaggerTarget,
+  type TaggerTargetFinish,
+} from './contracts.js';
 import type { DedupPairLabel, TaggerLabel } from './labels.js';
 import type { EvalRegistry } from './registry.js';
 import { runEval, type RunDeps } from './runner.js';
@@ -356,5 +364,166 @@ describe('the real CLI process', { timeout: 60_000 }, () => {
     const run = cli(['tagger', '--hidden']);
     expect(run.status).toBe(2);
     expect(run.stdout).toContain('JOBFILY_HIDDEN_EVALS_DIR is not set');
+  });
+});
+
+describe('pnpm eval tagger with the AI tagger', () => {
+  /** A stand-in AI target: the label's answer plus how a routed AI tagger would have got it. */
+  function aiTarget(labels: TaggerLabel[], finish: TaggerTargetFinish = { cannotRun: null }) {
+    const byId = new Map(labels.map((l) => [l.input.externalId, l]));
+    const seen: AiTargetOptions[] = [];
+    const factory = (options: AiTargetOptions): TaggerTarget => {
+      seen.push(options);
+      return {
+        title: 'ai tagger (stand-in)',
+        price: DEEPSEEK_FLASH_PEAK,
+        tag: async (input) => {
+          const l = byId.get(input.externalId)!;
+          const developer = l.role.value !== 'not_developer';
+          return {
+            ...rightAnswer(l),
+            path: developer ? 'full_read' : 'title_check_only',
+            fallback: null,
+            calls: [
+              {
+                kind: 'read',
+                usage: { inputTokens: 2000, cachedInputTokens: 0, outputTokens: 100 },
+              },
+            ],
+          };
+        },
+        finish: () => finish,
+      };
+    };
+    return { factory, seen };
+  }
+
+  it('scores the code tagger and the AI tagger, each against the targets, with routing and cost', async () => {
+    const labels = tuneSet();
+    writeJson(tune('tagger'), labels);
+    const ai = aiTarget(labels);
+    expect(
+      await runEval(['tagger'], deps({ tagger: taggerFor(labels), aiTagger: ai.factory })),
+    ).toBe(0);
+    const text = output();
+    expect(text).toContain('tagger (tune, 15 items): PASS');
+    expect(text).toContain('tagger ai (tune, 15 items): PASS');
+    expect(text).toContain('ai tagger (stand-in)');
+    expect(text).toMatch(
+      /routing: developer jobs kept out of the full read\s+0\.0%\s+-\s+REPORTED\s+0\/10/,
+    );
+    expect(text).toMatch(/eval 12: stored tags failing the quote check\s+0\.0%\s+<= 0%\s+PASS/);
+    expect(text).toMatch(/full_read\s+10 postings/);
+    expect(ai.seen[0]).toMatchObject({
+      mode: 'ai',
+      record: false,
+      repliesDir: join(root, 'evals', 'tagger', 'replies'),
+    });
+  });
+
+  it('--tagger picks one tagger', async () => {
+    const labels = tuneSet();
+    writeJson(tune('tagger'), labels);
+    const ai = aiTarget(labels);
+    const registry = { tagger: taggerFor(labels), aiTagger: ai.factory };
+    expect(await runEval(['tagger', '--tagger', 'code'], deps(registry))).toBe(0);
+    expect(output()).not.toContain('tagger ai');
+    expect(ai.seen).toHaveLength(0);
+    out = [];
+    expect(await runEval(['tagger', '--tagger', 'ai-only'], deps(registry))).toBe(0);
+    expect(output()).toContain('tagger ai-only (tune, 15 items): PASS');
+    expect(output()).not.toContain('tagger (tune');
+    expect(ai.seen[0]!.mode).toBe('ai-only');
+  });
+
+  it('a missing recorded reply stops the run (exit 2) instead of calling a model', async () => {
+    const labels = tuneSet();
+    writeJson(tune('tagger'), labels);
+    const ai = aiTarget(labels, { cannotRun: '3 recorded replies are missing' });
+    expect(
+      await runEval(['tagger'], deps({ tagger: taggerFor(labels), aiTagger: ai.factory })),
+    ).toBe(2);
+    expect(output()).toContain('3 recorded replies are missing');
+    expect(output()).not.toContain('tagger ai (tune, 15 items): PASS');
+  });
+
+  it('--record and --max-usd reach the AI tagger; a hidden run keeps its replies in the hidden folder', async () => {
+    const labels = tuneSet();
+    writeJson(tune('tagger'), labels);
+    writeJson(join(hiddenDir, 'tagger', 'hidden.json'), labels);
+    const ai = aiTarget(labels);
+    const registry = { tagger: taggerFor(labels), aiTagger: ai.factory };
+    await runEval(['tagger', '--tagger', 'ai', '--record', '--max-usd', '0.5'], deps(registry));
+    expect(ai.seen[0]).toMatchObject({ record: true, maxUsd: 0.5 });
+    await runEval(['tagger', '--tagger', 'ai', '--hidden'], deps(registry));
+    expect(ai.seen[1]).toMatchObject({ repliesDir: join(hiddenDir, 'tagger', 'replies') });
+  });
+
+  it('the spend cap defaults to $1 and must be a positive number', async () => {
+    const labels = tuneSet();
+    writeJson(tune('tagger'), labels);
+    const ai = aiTarget(labels);
+    const registry = { tagger: taggerFor(labels), aiTagger: ai.factory };
+    await runEval(['tagger', '--tagger', 'ai'], deps(registry));
+    expect(ai.seen[0]!.maxUsd).toBe(1);
+    for (const bad of ['0', '-1', 'lots']) {
+      out = [];
+      expect(await runEval(['tagger', '--max-usd', bad], deps(registry))).toBe(2);
+      expect(output()).toContain('usage:');
+    }
+  });
+
+  it('an AI tagger that cannot start (say, --record with no key) exits 2 with its reason', async () => {
+    const labels = tuneSet();
+    writeJson(tune('tagger'), labels);
+    const aiTagger = () => {
+      throw new EvalSetupError('DEEPSEEK_API_KEY is not set: --record calls the model');
+    };
+    expect(
+      await runEval(['tagger', '--record'], deps({ tagger: taggerFor(labels), aiTagger })),
+    ).toBe(2);
+    expect(output()).toContain('DEEPSEEK_API_KEY is not set');
+  });
+
+  it('asks for the AI tagger by name when it is not registered', async () => {
+    writeJson(tune('tagger'), tuneSet());
+    expect(await runEval(['tagger', '--tagger', 'ai'], deps({}))).toBe(2);
+    expect(output()).toContain('no AI tagger registered');
+  });
+
+  it('--sample N scores N items spread over the whole set', async () => {
+    const labels = tuneSet();
+    writeJson(tune('tagger'), labels);
+    expect(await runEval(['tagger', '--sample', '5'], deps({ tagger: taggerFor(labels) }))).toBe(0);
+    expect(output()).toContain('tagger (tune, 5 items)');
+    // every third item: 2 developer postings with years, 2 without, 1 veterinarian
+    expect(output()).toMatch(/role: non-developer kept\s+0\.0%\s+<= 2%\s+PASS\s+0\/1/);
+  });
+
+  it('--json lists every tagger that ran', async () => {
+    const labels = tuneSet();
+    writeJson(tune('tagger'), labels);
+    const ai = aiTarget(labels);
+    await runEval(
+      ['tagger', '--json', 'out/r.json'],
+      deps({ tagger: taggerFor(labels), aiTagger: ai.factory }),
+    );
+    const results = JSON.parse(readFileSync(join(root, 'out', 'r.json'), 'utf8'));
+    expect(results.taggers.map((t: { name: string }) => t.name)).toEqual(['code', 'ai']);
+    expect(results.taggers[1]).toMatchObject({ items: 15, passed: true });
+  });
+
+  it('a hidden run logs one line per tagger, naming it', async () => {
+    const labels = tuneSet();
+    writeJson(join(hiddenDir, 'tagger', 'hidden.json'), labels);
+    const ai = aiTarget(labels);
+    await runEval(
+      ['tagger', '--hidden'],
+      deps({ tagger: taggerFor(labels), aiTagger: ai.factory }),
+    );
+    const lines = readFileSync(join(root, 'evals', 'hidden-runs.log'), 'utf8')
+      .trim()
+      .split('\n');
+    expect(lines.map((l) => JSON.parse(l).tagger)).toEqual(['code', 'ai']);
   });
 });
