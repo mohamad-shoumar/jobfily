@@ -1275,7 +1275,7 @@
     "bit": 212,
     "name": "jira",
     "aliases": [],
-    "retired": false
+    "retired": true
   },
   {
     "bit": 213,
@@ -1347,7 +1347,7 @@
     "bit": 224,
     "name": "confluence",
     "aliases": [],
-    "retired": false
+    "retired": true
   },
   {
     "bit": 225,
