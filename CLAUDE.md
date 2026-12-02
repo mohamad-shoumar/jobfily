@@ -1,6 +1,6 @@
 # Jobfily: notes for agents
 
-Jobfily is an AI-native job-search app for developers. A shared job catalog is tagged once per job (code rules, then a low-cost model whose every tag quotes the posting and is checked by code), and a shortlist is one query over those tags. Users work through their own Claude or ChatGPT via Jobfily's MCP server; their assistant writes the tailored CV and answers, and the server's fact check keeps only lines backed by the user's profile. The user presses Submit. No API keys, no browser extension (ADRs 006, 007, 010, 012). How a thing is proven (tests, evals) matters as much as the thing.
+Jobfily is an AI-native job-search app for developers. A shared job catalog is tagged once per job (code rules today; a low-cost model whose every tag quotes the posting and is checked by code is being added), and a shortlist is one query over those tags. Users work through their own Claude or ChatGPT via Jobfily's MCP server; their assistant writes the tailored CV and answers, and the server's fact check keeps only lines backed by the user's profile. The user presses Submit. No API keys, no browser extension (ADRs 006, 007, 010, 012). How a thing is proven (tests, evals) matters as much as the thing.
 
 Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/evals.md` (evals 1-14), `docs/testing.md`, and decision records in `docs/adr/`.
 

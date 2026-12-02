@@ -6,7 +6,7 @@
 
 **Decision:** AI does three jobs, and each job sits where its cost belongs.
 
-1. **The catalog: our AI, once per job, shared by everyone.** Each new or changed posting is read once by a low-cost model, which tags role, level, years, place, arrangement, visa and skills. Every tag must quote the posting, and code checks each quote before it is stored; a tag whose quote isn't found is stored as "not stated". The code rules stay as a cheap first pass and as the fallback. About 500 new postings a day keeps this to a small monthly cost.
+1. **The catalog: our AI, once per job, shared by everyone.** Each new or changed posting is read once by a low-cost model, which tags role, level, years, place, arrangement, visa and skills. Every tag must quote the posting, and code checks each quote before it is stored; a tag whose quote isn't found is stored as "not stated". The code rules stay as a cheap first pass and as the fallback. Only postings that may be developer jobs get a full read; the rest get a short title-only check, which keeps the monthly cost small (measured by eval 12).
 2. **Personal work: the user's own assistant, through MCP.** Jobfily is an MCP server (ADR 009) that the user adds to Claude or ChatGPT. Their assistant searches the catalog, reads postings, ranks them against the user's profile, and writes the tailored CV and answers. It runs on the user's existing plan, at no cost to us. Whatever it writes comes back through our tools, and the server's fact check decides what is stored (ADR 010).
 3. **Later: a small built-in quota** for users with no Claude or ChatGPT plan, on a low-cost model we pay for.
 
@@ -17,5 +17,5 @@
 - Catalog quality no longer depends on hand-tuned word lists alone; the evals (1-3) judge the combined tagger.
 - Personal AI works only while the user is talking to their assistant; nothing runs in the background on their plan. Background work is limited to the shared catalog.
 - The assistant's usage counts against the user's plan limits.
-- In ChatGPT, users on Free, Plus and Pro plans can use apps from ChatGPT's app directory, so Jobfily must pass OpenAI's app review. Claude accepts a custom connector by URL on Free (one connector), Pro and higher plans.
+- Plan availability, as checked on 2026-12-03 (it changes often; re-check before launch): Claude accepts a custom connector by URL on Free (one connector), Pro and higher plans. In ChatGPT, Free, Plus and Pro users can use apps from ChatGPT's app directory, so Jobfily must pass OpenAI's app review; adding an unlisted connector by hand appeared limited to business plans, and apps launched without the EEA, Switzerland and the UK.
 - Our server never uses a user's subscription itself; only their assistant calls us.

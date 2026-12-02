@@ -28,12 +28,12 @@ Test names state the rule they guard, e.g. "London and Berlin Backend Engineer g
 
 ## Performance limits
 
-| What            | Load                           | Limit                                                                        |
-| --------------- | ------------------------------ | ---------------------------------------------------------------------------- |
-| Shortlist API   | 20 users at once for 5 minutes | p95 < 500 ms, p99 < 1 s, 0 errors                                            |
-| Other read APIs | same                           | p95 < 200 ms                                                                 |
-| Daily fetch     | all active boards              | < 3 h; tagging ≥ 500 jobs a minute; no board skipped without a logged reason |
-| Prepare         | the 90 eval runs               | median < 90 s, p95 < 3 min per job                                           |
+| What            | Load                           | Limit                                                                                                                       |
+| --------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Shortlist API   | 20 users at once for 5 minutes | p95 < 500 ms, p99 < 1 s, 0 errors                                                                                           |
+| Other read APIs | same                           | p95 < 200 ms                                                                                                                |
+| Daily fetch     | all active boards              | < 3 h; code tagging ≥ 500 jobs a minute, model tagging within its daily spend cap; no board skipped without a logged reason |
+| Prepare         | the 90 eval runs               | median < 90 s, p95 < 3 min per job                                                                                          |
 
 ## Commands
 

@@ -1,13 +1,13 @@
 # Jobfily
 
-Jobfily is an AI-native job-search app for software developers. It reads the public job boards of thousands of companies every day, and AI tags each opening once (role, level, years, place, skills), with every tag quoting the posting and checked by code. You work with it from your own Claude or ChatGPT: ask for jobs that fit your profile, then ask it to prepare one. Your assistant writes the tailored CV and form answers, and Jobfily's server fact-checks every line against your profile before keeping it, so nothing is invented. **You** press Submit.
+Jobfily is an AI-native job-search app for software developers. It reads the public job boards of thousands of companies every day and tags each opening once (role, level, years, place, skills), every tag quoting the posting; today the tags come from code rules, and an AI tagger whose quotes are checked by code is being built. You work with it from your own Claude or ChatGPT: ask for jobs that fit your profile, then ask it to prepare one. Your assistant writes the tailored CV and form answers, and Jobfily's server fact-checks every line against your profile before keeping it, so nothing is invented. **You** press Submit.
 
 > **Status: early development.** The job catalog works end to end. The tagger is being improved against its evals, and the shortlist, the MCP server and Prepare are planned. See the [roadmap](#roadmap).
 
 ## Features
 
 - **One catalog for every user.** It fetches Greenhouse, Ashby, Lever and Workable boards daily, and writes only what changed. The same opening posted twice becomes one job.
-- **Tags you can check.** AI reads each posting once for everyone; every tag (role, level, years, remote/hybrid/on-site, countries, skills) must quote the posting, and code checks the quote, or the tag says "not stated". Missing information never hides a job ([ADR 012](docs/adr/012-ai-in-three-places.md)).
+- **Tags you can check.** Each posting is tagged once for everyone (code rules today, plus AI in progress); every tag (role, level, years, remote/hybrid/on-site, countries, skills) must quote the posting, and code checks the quote, or the tag says "not stated". Missing information never hides a job ([ADR 012](docs/adr/012-ai-in-three-places.md)).
 - **A fast shortlist with reasons.** One query over the tags, every job showing why it is there ([ADR 005](docs/adr/005-shortlist-query-over-tags.md)).
 - **Works inside your own assistant** _(planned)_. Add Jobfily to Claude or ChatGPT as an MCP connector. It runs on the plan you already pay for: no API keys ([ADR 006](docs/adr/006-no-user-api-keys.md)).
 - **Nothing invented** _(planned)_. Whatever model writes your CV and answers, the server checks every number, skill, employer and quote against your profile, sends failing lines back, and asks you for what is missing ([ADR 010](docs/adr/010-prepare-agent.md)).

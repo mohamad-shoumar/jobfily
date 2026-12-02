@@ -9,7 +9,8 @@ Every eval has a labelled set, a target, and a time it runs. Targets are set bef
 - **Labels quote their evidence.** Each label carries the exact words from the posting that support it, and the scorer checks that those words are really in the posting and really back the value. See [`evals/LABELLING.md`](../evals/LABELLING.md).
 - **An LLM drafts labels; a person checks a sample.** If the person disagrees on more than 1 in 10, the instructions are fixed and the set is relabelled.
 - **Made-up profiles only.** Prepare is evaluated with invented profiles, never a real person's CV.
-- **Cheap to run.** Code-only evals run in CI. AI evals run on demand before a release, with a cost cap per run.
+- **Cheap to run.** Evals run in CI from recorded model replies (a missing reply fails the run instead of calling a model). Fresh model runs happen on demand, with a cost cap per run.
+- **Known limit:** eval 5 keeps the strict company + title + place key on purpose; it misses its wrong-merge target (one company posting two different roles with the same title and city, or two companies sharing a name), and its CI job stays report-only.
 
 ## The evals
 
