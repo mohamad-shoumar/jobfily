@@ -1,0 +1,6 @@
+{
+  "source": "Ashby board proto-town, posting 07f1c6dd-90e5-43da-a111-4032835db16c, as fetched on 2026-11-28 (also in evals/tagger/tune.json)",
+  "title": "iOS Developer",
+  "locationText": "Lockhart",
+  "descriptionText": "iOS Developer (Part-Time / Contract)\nWe're building a minimal photo sharing app that is free of the usual social media clutter and are looking for an iOS developer to help take it from concept to App Store.\nWhat you'll do\n- Build core features: camera/photo picker, upload, feed, profiles\n- Work in Swift and SwiftUI against a Firebase/Supabase backend\n- Handle image compression, caching, and offline states\n- Ship to TestFlight and the App Store\nWhat we're looking for\n- 3+ years of native iOS development, at least one app you've shipped publicly\n- Strong Swift and SwiftUI; comfortable with async/await and URLSession\n- Experience with PhotoKit/AVFoundation and image handling\n- Have shipped an app backed by Firebase or Supabase: auth, storage, and realtime queries\n- Good instincts for simple, restrained UI; this app is defined by what we leave out\n- Self-directed; you'll be the only iOS person early on\nNice to have\n- Push notifications, deep linking, App Store Connect experience\n- Comfort setting up storage rules and a CDN in front of image delivery"
+}
