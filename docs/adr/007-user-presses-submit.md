@@ -1,20 +1,19 @@
-# ADR 007: The extension fills the form; the user presses Submit
+# ADR 007: The user submits every application; no extension in the first version
 
-**Status:** accepted, 2026-11-28
+**Status:** accepted, 2026-11-28; updated 2026-12-03 (no Chrome extension)
 
-**Context:** how do applications get sent? Some tools submit from their own servers through rotating addresses, retrying until the site's CAPTCHA passes.
+**Context:** how do applications get sent? Some tools submit from their own servers through rotating addresses, retrying until the site's CAPTCHA passes. A Chrome extension that fills forms adds a second install after sign-up, which is a lot to ask before the product has proved itself.
 
 **Decision:**
 
-- Answers are prepared on the server.
-- The Chrome extension fills the form in the user's own tab.
-- The user presses Submit.
-- There is no server-side submission and no getting past bot checks.
-- Applications use the user's real email.
+- Jobfily never submits an application and never gets past bot checks.
+- There is no Jobfily browser extension in the first version.
+- For each prepared job the web app shows every form question with its answer and a copy button, plus the tailored CV as a PDF. The user fills the form and presses Submit.
+- Users who already have a browser agent (Claude in Chrome, ChatGPT Atlas) can let it fill the form from the prepared answers through our MCP server; they still press Submit.
+- "Applied" is recorded by the user's "I applied" click or the MCP `mark_applied` tool.
 
 **Consequences:**
 
 - Getting past a bot check defeats a protection the employer chose, so we don't build it.
-- No job board offers outsiders an official submit API.
 - Every application is one the user saw.
-- "Applied" is recorded when the extension sees the submit succeed, when the user clicks "I applied", or through the MCP tool.
+- Filling is slower without an extension; we revisit our own extension if users ask for it.

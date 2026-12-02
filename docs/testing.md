@@ -4,16 +4,16 @@ Every feature is a vertical slice (database → worker/API → screen) and ships
 
 ## Layers
 
-| Layer           | What it proves                                                                                          | Real parts                                                                     | Allowed stand-ins                                 | Runs                    |
-| --------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------- | ----------------------- |
-| **Unit**        | one pure function's rules: tagger, dedup key, skill bits, fact check                                    | trimmed real postings as inputs                                                | none needed                                       | every push              |
-| **Integration** | our code with the real database and queue: constraints, migrations, pg-boss, HTTP routes through NestJS | Postgres 16 (Testcontainers, a fresh database per file), pg-boss, the Nest app | outside services only, as recorded real responses | every push              |
-| **Contract**    | each job board still answers in the shape our adapter expects                                           | recorded real responses in `__fixtures__/`                                     | —                                                 | every push              |
-| **Agent graph** | Prepare's routing: max 2 revisions, drop-and-ask, call cap, crash resume                                | real graph, real checkpoints in Postgres                                       | the model replays recorded real replies           | every push              |
-| **End to end**  | a user's flow through the real web app, API, worker and database                                        | Playwright in Chrome                                                           | AI provider replays recorded replies              | every push to main      |
-| **Evals**       | quality against labelled sets ([`evals.md`](evals.md))                                                  | real code; real models for AI evals                                            | —                                                 | CI / before release     |
-| **Performance** | speed under a stated load, as pass/fail limits                                                          | the real catalog on Neon                                                       | —                                                 | nightly, before release |
-| **Mutation**    | the tests catch bugs: Stryker changes the code and the tests must fail                                  | Stryker on `domain/` and the scorers                                           | —                                                 | PRs touching domain     |
+| Layer                  | What it proves                                                                                              | Real parts                                                                     | Allowed stand-ins                                                                      | Runs                    |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ----------------------- |
+| **Unit**               | one pure function's rules: tagger, dedup key, skill bits, fact check                                        | trimmed real postings as inputs                                                | none needed                                                                            | every push              |
+| **Integration**        | our code with the real database and queue: constraints, migrations, pg-boss, HTTP routes through NestJS     | Postgres 16 (Testcontainers, a fresh database per file), pg-boss, the Nest app | outside services only, as recorded real responses                                      | every push              |
+| **Contract**           | each job board still answers in the shape our adapter expects                                               | recorded real responses in `__fixtures__/`                                     | —                                                                                      | every push              |
+| **MCP and agent flow** | the MCP tools and Prepare's rules: fact check, max 2 revisions, drop-and-ask, per-user isolation over OAuth | the real MCP server, real Postgres                                             | the assistant replays recorded real tool calls (the model's quality is the evals' job) | every push              |
+| **End to end**         | a user's flow through the real web app, API, worker and database                                            | Playwright in Chrome                                                           | AI provider replays recorded replies                                                   | every push to main      |
+| **Evals**              | quality against labelled sets ([`evals.md`](evals.md))                                                      | real code; real models for AI evals                                            | —                                                                                      | CI / before release     |
+| **Performance**        | speed under a stated load, as pass/fail limits                                                              | the real catalog on Neon                                                       | —                                                                                      | nightly, before release |
+| **Mutation**           | the tests catch bugs: Stryker changes the code and the tests must fail                                      | Stryker on `domain/` and the scorers                                           | —                                                                                      | PRs touching domain     |
 
 ## A test doesn't count when it
 
@@ -34,7 +34,6 @@ Test names state the rule they guard, e.g. "London and Berlin Backend Engineer g
 | Other read APIs | same                           | p95 < 200 ms                                                                 |
 | Daily fetch     | all active boards              | < 3 h; tagging ≥ 500 jobs a minute; no board skipped without a logged reason |
 | Prepare         | the 90 eval runs               | median < 90 s, p95 < 3 min per job                                           |
-| Extension fill  | 40 saved forms                 | < 3 s per form                                                               |
 
 ## Commands
 

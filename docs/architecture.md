@@ -4,21 +4,24 @@
 
 ```
 Job boards: Greenhouse, Ashby, Lever, Workable
-      │ daily fetch, polite pace                                    [worker]
+      │ daily fetch, polite pace                                            [worker]
       ▼
-Fetcher ──► Tagger: role, level, years, place, skills (+ the words behind each) ──► Postgres: jobs
-                                                                                     ▲
-Web app (React) ──► API (NestJS) ── shortlist = one query over the tags ──────────────┘
-   │ AI key kept here    │
-   │ sent per run        ├─ "Prepare" ──► queue (pg-boss) ──► Prepare agent (LangGraph)   [worker]
-   │                     │                                    form questions, answer bank,
-   │                     │                                    company passages (full-text search)
-   │                     │                                    ──► prepared application (each answer + its source)
-Chrome extension ───────►├─ prepared answers fill the form; the user presses Submit → Applied
-Claude / ChatGPT ───────►└─ MCP server (OAuth): shortlist, prepared application, mark applied
+Fetcher ──► Tagger: code rules, then a low-cost model; every tag quotes the posting,
+            and code checks each quote ─────────────────────────────────────► Postgres: jobs
+                                                                                 ▲
+Web app (React) ──► API (NestJS) ── shortlist = one query over the tags ─────────┤
+                     │              tracker, prepared answers with copy buttons  │
+                     │                                                           │
+User's Claude / ──► MCP server (OAuth) ── search jobs, read postings, profile ───┘
+ChatGPT              │                     get_prepare_context
+(their own plan)     └─ submit_prepared ──► fact check (code) ──► prepared application
+                                            (each line + its source)
+The user fills the form (copy buttons, or their own browser agent) and presses Submit.
 ```
 
-One NestJS codebase runs as two processes: `api` serves HTTP, `worker` runs the queue (ADR 001). Both use one Postgres, which also holds the queue (ADR 003). Parts marked as planned in the README are not built yet.
+AI runs in three places (ADR 012): our low-cost model tags each job once for everyone; the user's own Claude or ChatGPT does the personal work through the MCP server; and the server's fact check decides what is kept, whichever model wrote it (ADR 010).
+
+One NestJS codebase runs as two processes: `api` serves HTTP and MCP, `worker` runs the queue (ADR 001). Both use one Postgres, which also holds the queue (ADR 003). Parts marked as planned in the README are not built yet.
 
 ## Code layout
 
@@ -54,7 +57,7 @@ A changed posting stays the same job: its facts are read again, and a user who a
 
 ## Product rules
 
-- **No key needed to browse.** Filters, shortlist, tracking and filling saved answers work without an AI key. Features that need one show as locked until a key is added.
-- **Not doing:** server-side submission, getting past bot checks, or storing users' AI keys (ADRs 006, 007).
+- **No API keys.** Users never paste a key (ADR 006). The catalog's AI is ours; personal AI runs on the user's own Claude or ChatGPT plan.
+- **The user submits.** No server-side submission, no getting past bot checks, no browser extension in the first version (ADR 007).
 
 Decision records: [`adr/`](adr/).

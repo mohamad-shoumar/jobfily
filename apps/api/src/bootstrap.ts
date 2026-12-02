@@ -21,7 +21,7 @@ export async function createApi(
 
 /**
  * Basic security headers on every answer, 404s included, without a new dependency. The api serves
- * JSON only. No CSP or CORP here: the web app and the extension call the api from other origins.
+ * JSON only. No CSP or CORP here: the web app and MCP clients call the api from other origins.
  */
 function secureHeaders(app: INestApplication): void {
   // Express says "X-Powered-By: Express" by default, which tells a scanner what to try.

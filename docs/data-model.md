@@ -27,7 +27,7 @@
 | form_questions                           | per posting: the application form's questions (json), fetched_at             |
 | prepared_applications, prepared_answers  | one per job prepared; per answer: field, kind, answer, source, what it cites |
 
-**Machinery:** pg-boss's own tables (schema `pgboss`) and LangGraph's checkpoint tables.
+**Machinery:** pg-boss's own tables (schema `pgboss`) and, later, LangGraph's checkpoint tables for the built-in quota (ADR 010).
 
 ## Design rules
 

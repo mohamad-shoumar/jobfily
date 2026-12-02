@@ -1,17 +1,17 @@
 # Jobfily
 
-Jobfily is a job-search app for software developers. It reads the public job boards of thousands of companies every day, tags each opening by code (role, level, years, place, skills, each with the words it came from) and turns that into a shortlist you can trust. For a job you pick, an AI agent prepares a tailored CV and answers to the application form. Every line is traced to your own profile, and nothing is invented. A Chrome extension fills in the form, and **you** press Submit.
+Jobfily is an AI-native job-search app for software developers. It reads the public job boards of thousands of companies every day, and AI tags each opening once (role, level, years, place, skills), with every tag quoting the posting and checked by code. You work with it from your own Claude or ChatGPT: ask for jobs that fit your profile, then ask it to prepare one. Your assistant writes the tailored CV and form answers, and Jobfily's server fact-checks every line against your profile before keeping it, so nothing is invented. **You** press Submit.
 
-> **Status: early development.** The job catalog works end to end. The tagger is being tuned against its evals, and the shortlist, the Prepare agent, the extension and the MCP server are planned. See the [roadmap](#roadmap).
+> **Status: early development.** The job catalog works end to end. The tagger is being improved against its evals, and the shortlist, the MCP server and Prepare are planned. See the [roadmap](#roadmap).
 
 ## Features
 
 - **One catalog for every user.** It fetches Greenhouse, Ashby, Lever and Workable boards daily, and writes only what changed. The same opening posted twice becomes one job.
-- **Tags you can check.** Each tag (role, level, years, remote/hybrid/on-site, countries, skills) keeps the exact words behind it, or says "not stated". Missing information never hides a job.
-- **A shortlist decided by code, not a model.** It is a single query over the tags. Every job shows why it is there, and it works without an AI key ([ADR 005](docs/adr/005-shortlist-by-code.md)).
-- **Prepare, an agent with a fact check** _(planned)_. A LangGraph agent writes the tailored CV and form answers. A code-level fact check drops any number, skill, employer or quote that isn't in your profile, and the agent asks you for what it lacks ([ADR 010](docs/adr/010-prepare-agent.md)).
-- **Your AI key stays yours** _(planned)_. It is kept in your browser, sent per run and never stored ([ADR 006](docs/adr/006-keys-in-browser.md)).
-- **You press Submit** _(planned)_. The extension fills the form in your own tab. Jobfily never submits for you and never gets past bot checks ([ADR 007](docs/adr/007-user-presses-submit.md)).
+- **Tags you can check.** AI reads each posting once for everyone; every tag (role, level, years, remote/hybrid/on-site, countries, skills) must quote the posting, and code checks the quote, or the tag says "not stated". Missing information never hides a job ([ADR 012](docs/adr/012-ai-in-three-places.md)).
+- **A fast shortlist with reasons.** One query over the tags, every job showing why it is there ([ADR 005](docs/adr/005-shortlist-query-over-tags.md)).
+- **Works inside your own assistant** _(planned)_. Add Jobfily to Claude or ChatGPT as an MCP connector. It runs on the plan you already pay for: no API keys ([ADR 006](docs/adr/006-no-user-api-keys.md)).
+- **Nothing invented** _(planned)_. Whatever model writes your CV and answers, the server checks every number, skill, employer and quote against your profile, sends failing lines back, and asks you for what is missing ([ADR 010](docs/adr/010-prepare-agent.md)).
+- **You press Submit.** Prepared answers come with copy buttons, or your own browser agent can fill the form. Jobfily never submits for you and never gets past bot checks ([ADR 007](docs/adr/007-user-presses-submit.md)).
 
 ## Quick start
 
@@ -39,14 +39,14 @@ pnpm --filter @jobfily/web dev              # web app on :5173
 
 ## How it's built
 
-| Part     | Stack                                                            |
-| -------- | ---------------------------------------------------------------- |
-| API      | NestJS 11, TypeScript (strict), zod                              |
-| Worker   | the same codebase as a second process, pg-boss queue in Postgres |
-| Database | Postgres 16, Kysely with plain SQL migrations                    |
-| Web      | React 19, Vite                                                   |
-| Agent    | LangGraph, with checkpoints in Postgres _(planned)_              |
-| Tests    | Vitest, Testcontainers, Playwright, Stryker                      |
+| Part     | Stack                                                                               |
+| -------- | ----------------------------------------------------------------------------------- |
+| API      | NestJS 11, TypeScript (strict), zod                                                 |
+| Worker   | the same codebase as a second process, pg-boss queue in Postgres                    |
+| Database | Postgres 16, Kysely with plain SQL migrations                                       |
+| Web      | React 19, Vite                                                                      |
+| AI       | MCP server for Claude and ChatGPT; a low-cost model for catalog tagging _(planned)_ |
+| Tests    | Vitest, Testcontainers, Playwright, Stryker                                         |
 
 - **Clean architecture.** Each module has `domain → application (ports) → infrastructure (adapters) → interface` layers. The layer rules are lint errors, and a test proves they catch violations. See [docs/architecture.md](docs/architecture.md).
 - **Test-driven.** A failing test lands before the code, and every bug fix comes with a test that failed first.
@@ -64,8 +64,7 @@ pnpm --filter @jobfily/web dev              # web app on :5173
 ```
 apps/api         NestJS api + worker (src/modules/<context>/{domain,application,infrastructure,interface})
 apps/web         React app
-apps/extension   Chrome extension (planned)
-packages/shared  zod schemas shared by api, web and extension
+packages/shared  zod schemas shared by api and web
 e2e              Playwright tests
 evals            labelled tune sets and labelling rules
 docs             architecture, data model, evals, testing, decision records (docs/adr)
@@ -88,14 +87,14 @@ pnpm eval tagger                          # or: pnpm eval dedup
 - [x] Job board readers for Greenhouse, Ashby, Lever and Workable, with a guarded HTTP client
 - [x] Catalog tables, fixed skill positions, daily fetch that writes only changes
 - [x] Eval runner with tune and hidden splits; labelled tagger and dedup sets
-- [ ] Tagger meeting its targets on the hidden set (in progress)
+- [ ] AI catalog tagger with checked quotes, meeting its targets on the hidden set (in progress)
 - [ ] One job per opening across boards
 - [ ] Sign-in and a ranked shortlist (p95 < 500 ms)
+- [ ] MCP server with OAuth: search, postings, profile, shortlist
 - [ ] Tracker: saved, applied, stages
-- [ ] Profile, answer bank, keys in the browser
-- [ ] Prepare agent
-- [ ] Chrome extension
-- [ ] MCP server
+- [ ] Profile and answer bank
+- [ ] Prepare through MCP, with the server-side fact check
+- [ ] Built-in AI quota for users without a Claude or ChatGPT plan
 - [ ] Load tests, deletion tests, deploy
 
 ## Contributing

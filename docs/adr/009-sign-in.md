@@ -1,7 +1,7 @@
 # ADR 009: Sign-in
 
-**Status:** accepted, 2026-11-29
+**Status:** accepted, 2026-11-29; updated 2026-12-03 (no extension)
 
-**Decision:** users sign in with Google or with email. The extension uses the web app's session: logged in on the site means logged in in the extension. The MCP server uses OAuth, so it works in claude.ai and ChatGPT, not only in local clients.
+**Decision:** users sign in to the web app with Google or with email. The MCP server uses OAuth with the same accounts, so adding Jobfily to Claude or ChatGPT is one sign-in, and it works in claude.ai and ChatGPT, not only in local clients.
 
-**Consequences:** no second login for the extension. OAuth is what the MCP spec and the major assistants expect.
+**Consequences:** the MCP server is a first-class way in (ADR 012), so its OAuth flow, token storage and per-user isolation are tested like the web app's (data rule 7).

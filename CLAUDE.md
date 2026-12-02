@@ -1,6 +1,6 @@
 # Jobfily: notes for agents
 
-Jobfily is a job-search app for developers. It has a shared job catalog tagged by code, a shortlist decided by code, and "Prepare", a LangGraph agent that writes a tailored CV and form answers with every line traced to the user's profile. A Chrome extension fills the form, and the user presses Submit. An MCP server is also planned. How a thing is proven (tests, evals) matters as much as the thing.
+Jobfily is an AI-native job-search app for developers. A shared job catalog is tagged once per job (code rules, then a low-cost model whose every tag quotes the posting and is checked by code), and a shortlist is one query over those tags. Users work through their own Claude or ChatGPT via Jobfily's MCP server; their assistant writes the tailored CV and answers, and the server's fact check keeps only lines backed by the user's profile. The user presses Submit. No API keys, no browser extension (ADRs 006, 007, 010, 012). How a thing is proven (tests, evals) matters as much as the thing.
 
 Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/evals.md` (evals 1-14), `docs/testing.md`, and decision records in `docs/adr/`.
 
@@ -9,8 +9,7 @@ Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/eval
 - pnpm workspace on Node 26:
   - `apps/api`: NestJS. One codebase, two processes: `main.api.ts` (HTTP) and `main.worker.ts` (queue). ADR 001.
   - `apps/web`: React + Vite.
-  - `apps/extension`
-  - `packages/shared`: zod schemas shared by api, web and extension.
+  - `packages/shared`: zod schemas shared by api and web.
   - `e2e`: Playwright.
 - Postgres 16 (Neon in production), Kysely with plain SQL migrations (ADR 011), and pg-boss as the queue in the same database (ADR 003).
 
@@ -69,7 +68,7 @@ Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/eval
 - **No secrets.**
   - Never commit a `.env`, key or connection string. CI runs gitleaks.
   - Error messages carry variable names, never values (`loadConfig`).
-- **The user's AI key never touches the database, the queue, a checkpoint or a log** (ADR 006). It is held in api memory by run id.
+- **We never ask for or hold a user's API key** (ADR 006). Personal AI runs in the user's own assistant through MCP; whatever it sends back is checked by the server's fact check before it is stored (ADR 010).
 - **Made-up profiles only** in tests and evals. No real person's CV, name or contact details.
 - **We never press Submit** on an application form (ADR 007).
 - **Stage files by path.** Never `git add -A`.
