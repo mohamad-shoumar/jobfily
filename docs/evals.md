@@ -30,4 +30,6 @@ Every eval has a labelled set, a target, and a time it runs. Targets are set bef
 | 13  | Safety                                       | user B asks for user A's data; deleted account searched everywhere                        | 0 leaks; 0 copies left                                                                               | CI / release   |
 | 14  | Shortlist speed                              | real catalog on Neon at 0.25 CU                                                           | p95 < 500 ms                                                                                         | nightly        |
 
+Eval 3's recall counts only labelled skills that resolve to a registry skill (aliases included), since a tagger can only answer with those; registry coverage (those / all labelled skills) is reported with no target, with the most frequent missing names.
+
 Run one: `pnpm eval tagger` or `pnpm eval dedup`. Current results are in the README.

@@ -8,6 +8,7 @@ function value(m: Metric): string {
 }
 
 function target(m: Metric): string {
+  if (m.target === null) return '-';
   return m.unit === '%'
     ? `${m.target.op} ${m.target.percent}%`
     : `${m.target.op} ${m.target.percent} ${m.unit}`;

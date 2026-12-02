@@ -79,7 +79,8 @@ describe('the database pool', () => {
   it('gives up on a query stuck past the query timeout, and the pool answers again once the database does', async () => {
     await sql`create table held (id int)`.execute(t.db);
     const db = createDatabase(t.url, { max: 1, queryTimeoutMs: 300 });
-    // A real stuck query: another session holds the table locked, so the read waits.
+    // A real stuck query: another session holds the table locked, so the read waits. Postgres's own
+    // limit ends it; the client's timer, CLIENT_GRACE_MS later, is only for a network that died.
     const locker = new pg.Client({ connectionString: t.url });
     await locker.connect();
     try {
@@ -99,6 +100,66 @@ describe('the database pool', () => {
       expect(after.rows[0]!.one).toBe(1);
     } finally {
       await locker.end();
+      await db.destroy();
+    }
+  });
+
+  /** Backends of this test database still running a statement whose text has `text`, other than ours. */
+  async function stillRunning(text: string): Promise<number> {
+    const watcher = new pg.Client({ connectionString: t.url });
+    await watcher.connect();
+    try {
+      const { rows } = await watcher.query<{ n: number }>(
+        `select count(*)::int as n from pg_stat_activity
+          where datname = current_database() and state = 'active'
+            and pid <> pg_backend_pid() and query like '%' || $1 || '%'`,
+        [text],
+      );
+      return rows[0]!.n;
+    } finally {
+      await watcher.end();
+    }
+  }
+
+  const failure = (query: Promise<unknown>) =>
+    query.then(
+      () => null,
+      (error: unknown) => error as { code?: string; message?: string },
+    );
+
+  it('Postgres itself cancels a query past the query timeout (SQLSTATE 57014), so no backend keeps running it', async () => {
+    const db = createDatabase(t.url, { max: 1, queryTimeoutMs: 300 });
+    try {
+      const error = await failure(sql`select pg_sleep(5)`.execute(db));
+      expect(error?.code).toBe('57014');
+      expect(await stillRunning('pg_sleep(5)')).toBe(0);
+
+      // The connection is clean after the cancel: the next query on it answers at once.
+      const shown = await sql<{ statement_timeout: string }>`show statement_timeout`.execute(db);
+      expect(shown.rows[0]!.statement_timeout).toBe('300ms');
+    } finally {
+      await db.destroy();
+    }
+  });
+
+  it('the default query timeout is also the server limit (30 s)', async () => {
+    const db = createDatabase(t.url, { max: 1 });
+    try {
+      const shown = await sql<{ statement_timeout: string }>`show statement_timeout`.execute(db);
+      expect(shown.rows[0]!.statement_timeout).toBe('30s');
+    } finally {
+      await db.destroy();
+    }
+  });
+
+  it('a database made with no query timeout (migrations) sets no server limit either, so a long query finishes', async () => {
+    const db = createDatabase(t.url, { max: 1, queryTimeoutMs: null });
+    try {
+      const shown = await sql<{ statement_timeout: string }>`show statement_timeout`.execute(db);
+      expect(shown.rows[0]!.statement_timeout).toBe('0');
+      const slept = await failure(sql`select pg_sleep(0.6)`.execute(db));
+      expect(slept).toBeNull();
+    } finally {
       await db.destroy();
     }
   });

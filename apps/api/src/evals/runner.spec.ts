@@ -9,7 +9,7 @@ import type { DedupKeyFn, Tagger } from './contracts.js';
 import type { DedupPairLabel, TaggerLabel } from './labels.js';
 import type { EvalRegistry } from './registry.js';
 import { runEval, type RunDeps } from './runner.js';
-import { label, NOT_STATED_TAG, pair, posting, rightAnswer } from './test-labels.js';
+import { DESCRIPTION, label, NOT_STATED_TAG, pair, posting, rightAnswer } from './test-labels.js';
 
 /**
  * The runner on real files in a temp folder, with the code under test passed in (nothing is registered
@@ -132,6 +132,48 @@ describe('pnpm eval tagger', () => {
     expect(output()).toContain('is not valid JSON');
   });
 
+  it('reports registry coverage with no target, and lists the labelled skills the registry lacks, most frequent first', async () => {
+    const unknown = (id: string, names: string[]) =>
+      label({
+        input: {
+          ...posting(id),
+          descriptionText: `${DESCRIPTION} You will also run ${names.join(' and ')}.`,
+        },
+        skills: [
+          { name: 'go', evidence: 'Go' },
+          ...names.map((name) => ({ name: name.toLowerCase(), evidence: name })),
+        ],
+      });
+    const labels = [
+      ...tuneSet(),
+      unknown('ad1', ['Active Directory', 'Burp Suite']),
+      unknown('ad2', ['Active Directory']),
+    ];
+    writeJson(tune('tagger'), labels);
+    expect(await runEval(['tagger'], deps({ tagger: taggerFor(labels) }))).toBe(0);
+    const text = output();
+    expect(text).toMatch(/skills: recall\s+100\.0%\s+>= 85%\s+PASS\s+32\/32/);
+    expect(text).toMatch(/skills: registry coverage\s+91\.4%\s+-\s+REPORTED\s+32\/35/);
+    expect(text).toContain('labelled skills the registry does not know: 3 (2 names)');
+    expect(text).toMatch(/active directory\s+2\n\s+burp suite\s+1\n/);
+  });
+
+  it('lists at most the 20 most frequent missing skill names', async () => {
+    const names = Array.from({ length: 25 }, (_, i) => `Tool${String(i).padStart(2, '0')}`);
+    const labels = [
+      ...tuneSet(),
+      label({
+        input: { ...posting('many'), descriptionText: `${DESCRIPTION} ${names.join(', ')}.` },
+        skills: names.map((name) => ({ name: name.toLowerCase(), evidence: name })),
+      }),
+    ];
+    writeJson(tune('tagger'), labels);
+    await runEval(['tagger'], deps({ tagger: taggerFor(labels) }));
+    expect(output()).toContain('labelled skills the registry does not know: 25 (25 names)');
+    expect(output()).toContain('tool19');
+    expect(output()).not.toContain('tool20');
+  });
+
   it('an empty tune set fails: nothing scored is never a pass', async () => {
     writeJson(tune('tagger'), []);
     expect(await runEval(['tagger'], deps({ tagger: taggerFor([]) }))).toBe(1);
@@ -224,6 +266,23 @@ describe('--hidden', () => {
     await runEval(['tagger', '--hidden'], deps({ tagger: (() => ({})) as unknown as Tagger }));
     expect(output()).not.toContain('secret-42');
     expect(output()).not.toContain('Secret');
+  });
+
+  it('never prints or logs the names of hidden skills the registry lacks, only the coverage counts', async () => {
+    const hidden = [
+      ...tuneSet(),
+      label({
+        input: { ...posting('h1'), descriptionText: `${DESCRIPTION} We run Secretskill.` },
+        skills: [{ name: 'secretskill', evidence: 'Secretskill' }],
+      }),
+    ];
+    writeJson(join(hiddenDir, 'tagger', 'hidden.json'), hidden);
+    const d = deps({ tagger: taggerFor(hidden) });
+    await runEval(['tagger', '--hidden', '--json', 'out/hidden.json'], d);
+    expect(output()).toMatch(/skills: registry coverage\s+96\.8%\s+-\s+REPORTED\s+30\/31/);
+    expect(output()).not.toContain('secretskill');
+    expect(readFileSync(log(), 'utf8')).not.toContain('secretskill');
+    expect(readFileSync(join(root, 'out', 'hidden.json'), 'utf8')).not.toContain('secretskill');
   });
 
   it('says where the hidden file should be when it is missing, and logs nothing', async () => {

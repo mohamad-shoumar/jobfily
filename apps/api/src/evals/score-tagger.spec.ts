@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ROLES } from '../modules/catalog/domain/taxonomy.js';
 import { TaggerLabelFile, type TaggerLabel } from './labels.js';
-import type { Metric } from './score-metric.js';
+import { failed, type Metric } from './score-metric.js';
 import {
   scoreLevelYearsPlace,
   scoreRole,
@@ -10,7 +10,7 @@ import {
   scoreTagger,
   type TaggerCase,
 } from './score-tagger.js';
-import { label, NOT_STATED_TAG, posting, rightAnswer } from './test-labels.js';
+import { DESCRIPTION, label, NOT_STATED_TAG, posting, rightAnswer } from './test-labels.js';
 
 function metric(metrics: Metric[], name: string): Metric {
   const found = metrics.find((m) => m.name === name);
@@ -502,6 +502,70 @@ describe('eval 3, skills (micro-averaged over canonical names)', () => {
     const metrics = scoreSkills(cases([one(), nonDeveloper()], 1, () => ({})));
     expect(counts(metric(metrics, 'skills: recall'))).toEqual([1, 3, 'FAIL']);
   });
+
+  /** A posting that also names a skill the registry has no entry or alias for. */
+  const withUnknown = (...unknown: string[]) =>
+    label({
+      input: {
+        ...posting(String(Math.random())),
+        descriptionText: `${DESCRIPTION} You will also run ${unknown.join(' and ')}.`,
+      },
+      skills: [go, ...unknown.map((name) => ({ name: name.toLowerCase(), evidence: name }))],
+    });
+
+  it('recall counts only labelled skills the registry knows: a tagger cannot find the others', () => {
+    const l = withUnknown('Active Directory');
+    const metrics = scoreSkills([{ label: l, answer: rightAnswer(l) }]);
+    expect(counts(metric(metrics, 'skills: precision'))).toEqual([2, 2, 'PASS']);
+    expect(counts(metric(metrics, 'skills: recall'))).toEqual([1, 1, 'PASS']);
+  });
+
+  it('finding a skill the registry lacks adds nothing to recall; a missed registry skill still counts against it', () => {
+    const l = withUnknown('Active Directory');
+    const answer = {
+      ...rightAnswer(l),
+      skills: [{ name: 'active directory', evidence: 'Active Directory' }],
+    };
+    expect(counts(metric(scoreSkills([{ label: l, answer }]), 'skills: recall'))).toEqual([
+      0,
+      1,
+      'FAIL',
+    ]);
+  });
+
+  it('registry coverage is labelled skills the registry knows over all labelled skills, with no target', () => {
+    const all = [withUnknown('Active Directory', 'Burp Suite'), one()];
+    const coverage = metric(scoreSkills(cases(all, 2, () => null)), 'skills: registry coverage');
+    expect(coverage).toMatchObject({ hits: 2, total: 4, target: null, status: 'REPORTED' });
+  });
+
+  it('registry coverage never fails the eval, even when the registry knows none of the labels', () => {
+    const l = label({
+      input: { ...posting('ad'), descriptionText: 'We run Active Directory.' },
+      skills: [{ name: 'active directory', evidence: 'Active Directory' }],
+    });
+    for (const labels of [[l], []]) {
+      const coverage = metric(
+        scoreSkills(cases(labels, 1, () => null)),
+        'skills: registry coverage',
+      );
+      expect(coverage.status).toBe('REPORTED');
+      expect(failed([coverage])).toBe(false);
+    }
+  });
+
+  it('registry coverage reads a label through its alias ("spring boot" is the registry\'s spring)', () => {
+    const l = tuneLabel('greenhouse:capco:8268408');
+    const only = {
+      ...l,
+      skills: l.skills.filter((s) => ['spring boot', 'rest api'].includes(s.name)),
+    };
+    const coverage = metric(
+      scoreSkills([{ label: only, answer: null }]),
+      'skills: registry coverage',
+    );
+    expect([coverage.hits, coverage.total]).toEqual([2, 2]);
+  });
 });
 
 describe('scoreTagger', () => {
@@ -509,7 +573,11 @@ describe('scoreTagger', () => {
     const names = scoreTagger([]).map((m) => m.name);
     expect(names[0]).toBe('role: overall');
     expect(names.indexOf('level')).toBeGreaterThan(names.indexOf('role: non-developer kept'));
-    expect(names.slice(-2)).toEqual(['skills: precision', 'skills: recall']);
+    expect(names.slice(-3)).toEqual([
+      'skills: precision',
+      'skills: recall',
+      'skills: registry coverage',
+    ]);
   });
 
   it('an empty answer for every posting fails every judged target', () => {
@@ -566,8 +634,10 @@ const TYPO = 'the posting misspells it';
  * Tune labels whose evidence the scorer refuses, each with why. None of them is a general rule the
  * scorer could loosen without letting wrong tags through: "Compose" or "CAN" as kubernetes-style
  * aliases would back any sentence with that word. A tagger that answers exactly like the labeller
- * loses these 21 of 1,860 skills. Fix by adding aliases to the registry or by relabelling (the lead's
- * call), then delete the line here.
+ * gets these 13 tags marked wrong in precision. The 6 whose names the registry knows (jetpack compose,
+ * rtos, microservices, kubernetes, python, llm) also cost recall; the other 7 are outside recall,
+ * which counts registry skills only, and show up in registry coverage instead. Fix by adding aliases
+ * to the registry or by relabelling, then delete the line here.
  */
 const REFUSED_TUNE_TAGS: Record<string, string> = {
   'greenhouse:atwellgroup:5277269007 skill microsoft office': `${PART}: "MS office"`,

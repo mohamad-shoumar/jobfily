@@ -2,7 +2,7 @@
  * One eval number and its verdict. Pure: no files, no printing (report.ts renders it).
  * Every number is a count over a count (`hits` of `total`), so the verdict is decided in whole numbers.
  */
-export type Status = 'PASS' | 'FAIL' | 'NOT JUDGED';
+export type Status = 'PASS' | 'FAIL' | 'NOT JUDGED' | 'REPORTED';
 export type Unit = '%' | 'per 100 pairs';
 
 export interface Target {
@@ -14,7 +14,8 @@ export interface Metric {
   name: string;
   hits: number;
   total: number;
-  target: Target;
+  /** null for a number that is only reported: it has no target and never fails a run. */
+  target: Target | null;
   unit: Unit;
   status: Status;
   note: string | null;
@@ -53,6 +54,11 @@ export function judge(
     status = met ? 'PASS' : 'FAIL';
   }
   return { name, hits, total, target, unit: options.unit ?? '%', status, note };
+}
+
+/** A number shown for information only: no target, status REPORTED, so it can never fail a run. */
+export function reported(name: string, hits: number, total: number): Metric {
+  return { name, hits, total, target: null, unit: '%', status: 'REPORTED', note: null };
 }
 
 /** A run fails on any FAIL, and a run that scored nothing fails too. */
