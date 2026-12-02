@@ -1,0 +1,171 @@
+import { mergeTags, type ModelTags, type TagSource } from '../../domain/tagger/merge-tags.js';
+import type { TagField } from '../../domain/tagger/quote-check.js';
+import {
+  firstRead,
+  fullReadAfterTitle,
+  type TagPath,
+  type TitleVerdict,
+} from '../../domain/tagger/routing.js';
+import { tagPosting } from '../../domain/tagger/tag-posting.js';
+import type { PostingTags, TaggerInput } from '../../domain/tagger/types.js';
+import type { ModelPrompt, ModelUsage, TagModel } from '../ports/tag-model.js';
+import { PROMPT_VERSION, readPrompt, titlePrompt } from './prompts.js';
+import { parseReadReply, parseTitleReply } from './replies.js';
+
+/** Why a posting kept the code tags for every field. */
+export type Fallback = 'model_error' | 'invalid_reply';
+
+/** One posting's tags and how they were made, stored with the tags so a posting can be re-tagged. */
+export interface AiTagResult {
+  tags: PostingTags;
+  path: TagPath;
+  /** Per field: the model's checked tag, the code tag, or not_stated (no model tag, and the code tag failed the check). */
+  sources: Record<TagField | 'skills', TagSource>;
+  /** Set when the model gave nothing usable and the code tags were kept for the whole posting. */
+  fallback: Fallback | null;
+  /** A short reason for the fallback: an error's name and message, never the prompt or a key. */
+  fallbackDetail: string | null;
+  /** The title check's answer, when the posting had one. */
+  titleVerdict: TitleVerdict | null;
+  /** "code+<model>/prompt-<version>": which rules and prompts made these tags. */
+  taggerVersion: string;
+  /** Tokens per model call, title check first. */
+  calls: { kind: 'title' | 'read'; usage: ModelUsage }[];
+}
+
+export interface AiTaggerOptions {
+  /**
+   * "routed" (production): the full read only for postings that may be developer jobs (routing.ts).
+   * "full_read": every posting gets a full read, to measure the model on its own.
+   */
+  routing: 'routed' | 'full_read';
+  /** false keeps no code tag as a fallback: a failed quote is not_stated ("ai-only" eval). */
+  fallBackToCode: boolean;
+}
+
+/** A reading with nothing in it: merged with the code tags, it keeps each code tag that passes the quote check. */
+const NO_MODEL_TAGS: ModelTags = {
+  role: null,
+  level: null,
+  yearsMin: null,
+  arrangement: null,
+  countries: null,
+  skills: null,
+};
+
+const MAX_DETAIL_CHARS = 200;
+
+/** Never the error's cause or stack: only what our adapters put in the message. */
+function detail(error: unknown): string {
+  const text = error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error';
+  return text.slice(0, MAX_DETAIL_CHARS);
+}
+
+interface Failed {
+  fallback: Fallback;
+  detail: string;
+}
+type Asked<T> = { ok: true; value: T } | ({ ok: false } & Failed);
+
+/**
+ * The catalog's AI tagger (ADR 012): the code tagger first, then the model where routing says so,
+ * each model tag kept only when its quote passes the quote check (mergeTags). It never throws for a
+ * model's sake: an error, a timeout or a reply that is not valid JSON keeps the code tags for that
+ * posting, with the reason recorded.
+ */
+export class AiTagger {
+  private readonly options: AiTaggerOptions;
+
+  constructor(
+    private readonly model: TagModel,
+    options: Partial<AiTaggerOptions> = {},
+  ) {
+    this.options = { routing: 'routed', fallBackToCode: true, ...options };
+  }
+
+  get version(): string {
+    return `code+${this.model.name}/prompt-${PROMPT_VERSION}`;
+  }
+
+  async tag(input: TaggerInput): Promise<AiTagResult> {
+    const code = tagPosting(input);
+    const keepCode = (failed: Failed | null) =>
+      this.codeOnly(input, code, path, calls, titleVerdict, failed);
+    const calls: AiTagResult['calls'] = [];
+    let path: TagPath = 'full_read';
+    let titleVerdict: TitleVerdict | null = null;
+
+    if (this.options.routing === 'routed' && firstRead(code) === 'title_check') {
+      const title = await this.ask(titlePrompt(input.title), 'title', calls, parseTitleReply);
+      path = 'title_check_only';
+      if (!title.ok) return keepCode(title);
+      titleVerdict = title.value;
+      if (!fullReadAfterTitle(titleVerdict)) return keepCode(null);
+      path = 'title_check_then_full_read';
+    }
+
+    const read = await this.ask(readPrompt(input), 'read', calls, parseReadReply);
+    if (!read.ok) return keepCode(read);
+    const merged = mergeTags(input, read.value, this.options.fallBackToCode ? code : null);
+    return {
+      tags: merged.tags,
+      path,
+      sources: merged.sources,
+      fallback: null,
+      fallbackDetail: null,
+      titleVerdict,
+      taggerVersion: this.version,
+      calls,
+    };
+  }
+
+  /** The title check on its own (also used by the eval to measure it on every posting). */
+  async checkTitle(title: string): Promise<{ verdict: TitleVerdict | null; usage: ModelUsage[] }> {
+    const calls: AiTagResult['calls'] = [];
+    const answer = await this.ask(titlePrompt(title), 'title', calls, parseTitleReply);
+    return { verdict: answer.ok ? answer.value : null, usage: calls.map((c) => c.usage) };
+  }
+
+  private async ask<T>(
+    prompt: ModelPrompt,
+    kind: 'title' | 'read',
+    calls: AiTagResult['calls'],
+    parse: (content: string) => T | null,
+  ): Promise<Asked<T>> {
+    let content: string;
+    try {
+      const reply = await this.model.complete(prompt);
+      calls.push({ kind, usage: reply.usage });
+      content = reply.content;
+    } catch (error) {
+      return { ok: false, fallback: 'model_error', detail: detail(error) };
+    }
+    const value = parse(content);
+    if (value === null) {
+      return { ok: false, fallback: 'invalid_reply', detail: `the ${kind} reply is not valid` };
+    }
+    return { ok: true, value };
+  }
+
+  /** The code tags, each still put through the quote check, when the model gave no reading. */
+  private codeOnly(
+    input: TaggerInput,
+    code: PostingTags,
+    path: TagPath,
+    calls: AiTagResult['calls'],
+    titleVerdict: TitleVerdict | null,
+    failed: Failed | null,
+  ): AiTagResult {
+    const merged = mergeTags(input, NO_MODEL_TAGS, code);
+    return {
+      tags: merged.tags,
+      path,
+      sources: merged.sources,
+      fallback: failed?.fallback ?? null,
+      fallbackDetail: failed?.detail ?? null,
+      titleVerdict,
+      taggerVersion: this.version,
+      calls,
+    };
+  }
+}
