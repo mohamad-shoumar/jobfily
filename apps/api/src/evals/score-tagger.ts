@@ -1,7 +1,12 @@
 import { NOT_DEVELOPER, NOT_STATED, ROLES } from '../modules/catalog/domain/taxonomy.js';
 import type { PostingInput } from './contracts.js';
 import { findSkill } from '../modules/catalog/domain/skills/index.js';
-import { backsLevel, backsSkill, backsYears, hasWords, longEnough, normalize } from './evidence.js';
+import {
+  checkSkill,
+  checkTag,
+  normalize,
+  type TagField,
+} from '../modules/catalog/domain/tagger/quote-check.js';
 import type { TaggerLabel } from './labels.js';
 import { atLeast, atMost, judge, reported, type Metric } from './score-metric.js';
 
@@ -22,46 +27,18 @@ export const MIN_CATEGORY_ITEMS = 5;
 
 const SENIOR_LEVELS: readonly unknown[] = ['senior', 'staff_plus'];
 
-/**
- * Evidence counts only when it is whole words of the posting itself: it may not start or end inside
- * a word, so "enior" is not quoted from "Senior"; and it is at least 2 characters with a letter or
- * digit, so "a" or ".)," never counts.
- */
-function quoted(evidence: unknown, input: PostingInput): boolean {
-  if (typeof evidence !== 'string') return false;
-  const words = normalize(evidence);
-  if (!longEnough(words)) return false;
-  return [input.title, input.locationText ?? '', input.descriptionText].some((field) =>
-    hasWords(normalize(field), words),
-  );
-}
-
 /** The tag's value when the answer is well formed, else NO_ANSWER. */
 const NO_ANSWER = Symbol('no answer');
 
-type TagKey = 'role' | 'level' | 'yearsMin' | 'arrangement' | 'countries';
-
 /**
- * Does the quote speak to the value? Years must name the number; level must hold a level word or a
- * years figure. Role, arrangement and countries are only checked as quotes: their words vary too
- * much for a fixed list ("Software Engineering Internship/Co-op" is a role, "#LI-Hybrid" an
- * arrangement, "İstanbul" a country).
+ * The tag's value when the production quote check (domain/tagger/quote-check.ts) accepts it, else
+ * NO_ANSWER: the eval counts exactly what the tagger would be allowed to store.
  */
-function backs(key: TagKey, value: unknown, evidence: string): boolean {
-  if (key === 'yearsMin') return backsYears(value, normalize(evidence));
-  if (key === 'level') return backsLevel(normalize(evidence));
-  return true;
-}
-
-function read(answer: unknown, key: TagKey, input: PostingInput): unknown {
+function read(answer: unknown, key: TagField, input: PostingInput): unknown {
   if (typeof answer !== 'object' || answer === null) return NO_ANSWER;
   const tag: unknown = (answer as Record<string, unknown>)[key];
-  if (typeof tag !== 'object' || tag === null) return NO_ANSWER;
-  const { value, evidence } = tag as { value?: unknown; evidence?: unknown };
-  if (value === NOT_STATED) return evidence === null ? NOT_STATED : NO_ANSWER;
-  if (value === undefined || value === null) return NO_ANSWER;
-  if (!quoted(evidence, input)) return NO_ANSWER;
-  return backs(key, value, evidence as string) ? value : NO_ANSWER;
+  if (!checkTag(key, tag, input)) return NO_ANSWER;
+  return (tag as { value: unknown }).value;
 }
 
 function sameCountries(labelled: string[], given: unknown): boolean {
@@ -80,7 +57,7 @@ function right(labelled: unknown, given: unknown): boolean {
   return given === labelled;
 }
 
-function rightTag(c: TaggerCase, key: TagKey) {
+function rightTag(c: TaggerCase, key: TagField) {
   return right(c.label[key].value, read(c.answer, key, c.label.input));
 }
 
@@ -207,8 +184,7 @@ function answerSkills(answer: unknown, input: PostingInput): { names: Set<string
       evidence?: unknown;
     };
     const canonical = typeof name === 'string' ? canonicalSkill(name) : '';
-    const named = canonical !== '' && quoted(evidence, input);
-    if (named && backsSkill(canonical, normalize(evidence as string))) names.add(canonical);
+    if (canonical !== '' && checkSkill(canonical, evidence, input)) names.add(canonical);
     else bad += 1;
   }
   return { names, bad };

@@ -1,8 +1,13 @@
-import { findSkill } from '../modules/catalog/domain/skills/index.js';
+import { findSkill } from '../skills/index.js';
+import { NOT_STATED } from '../taxonomy.js';
+import type { TaggerInput } from './types.js';
 
 /**
- * When a tag's `evidence` counts as the posting's own words, for the tagger scorers (score-tagger.ts).
- * Kept apart from the tagger on purpose: the scorer must not judge the tagger with the tagger's rules.
+ * When a tag's `evidence` counts as the posting's own words (ADR 012). One check for everything that
+ * accepts a tag: the AI tagger keeps a model's tag only when it passes, and the eval scorer
+ * (src/evals/score-tagger.ts) counts an answer only when it passes, so the eval measures exactly what
+ * production stores. It reads only the posting and fixed word lists, never the code tagger's rules,
+ * so the scorer still does not judge the code tagger with its own rules.
  */
 
 /** Case and runs of whitespace never matter; NFC so "é" is one character in both texts. */
@@ -167,4 +172,56 @@ export function backsSkill(name: string, evidence: string): boolean {
   const entry = findSkill(name);
   const names = entry ? [entry.name, ...entry.aliases] : [name];
   return names.some((each) => namesWord(evidence, each));
+}
+
+/**
+ * Evidence counts only when it is whole words of the posting itself (title, location or
+ * description): it may not start or end inside a word, so "enior" is not quoted from "Senior"; and it
+ * is at least 2 characters with a letter or digit, so "a" or ".)," never counts.
+ */
+export function quotedIn(evidence: unknown, input: TaggerInput): boolean {
+  if (typeof evidence !== 'string') return false;
+  const words = normalize(evidence);
+  if (!longEnough(words)) return false;
+  return [input.title, input.locationText ?? '', input.descriptionText].some((field) =>
+    hasWords(normalize(field), words),
+  );
+}
+
+/** The tags with one value each; skills are checked one by one with checkSkill. */
+export type TagField = 'role' | 'level' | 'yearsMin' | 'arrangement' | 'countries';
+
+/**
+ * Does the quote speak to the value? Years must name the number; level must hold a level word or a
+ * years figure. Role, arrangement and countries are only checked as quotes: their words vary too
+ * much for a fixed list ("Software Engineering Internship/Co-op" is a role, "#LI-Hybrid" an
+ * arrangement, "İstanbul" a country).
+ */
+function backs(field: TagField, value: unknown, evidence: string): boolean {
+  if (field === 'yearsMin') return backsYears(value, normalize(evidence));
+  if (field === 'level') return backsLevel(normalize(evidence));
+  return true;
+}
+
+/**
+ * A tag is accepted when it is `not_stated` with `evidence: null`, or has a value and a quote found
+ * in the posting that backs it. Anything else (no object, no value, a value with no quote, a quote
+ * not in the posting) is refused. The value's own type is checked where the tag is read (the model's
+ * reply schema, the label schema); here `tag` is untrusted.
+ */
+export function checkTag(field: TagField, tag: unknown, input: TaggerInput): boolean {
+  if (typeof tag !== 'object' || tag === null) return false;
+  const { value, evidence } = tag as { value?: unknown; evidence?: unknown };
+  if (value === NOT_STATED) return evidence === null;
+  if (value === undefined || value === null) return false;
+  if (!quotedIn(evidence, input)) return false;
+  return backs(field, value, evidence as string);
+}
+
+/**
+ * A skill is accepted when its quote is found in the posting and names it: `name` (canonical, from
+ * the registry) or one of its aliases, so "the" or "Docker" never backs kubernetes.
+ */
+export function checkSkill(name: string, evidence: unknown, input: TaggerInput): boolean {
+  return quotedIn(evidence, input) && backsSkill(name, normalize(evidence as string));
 }
