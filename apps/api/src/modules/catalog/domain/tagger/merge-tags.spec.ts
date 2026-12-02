@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import posting from './__fixtures__/ios-developer-proto-town.json' with { type: 'json' };
+import { mergeTags, type ModelTags } from './merge-tags.js';
+import { tagPosting } from './tag-posting.js';
+import type { TaggerInput } from './types.js';
+
+// A real Ashby posting (proto-town, iOS Developer); the code tags are the real code tagger's.
+const input: TaggerInput = {
+  title: posting.title,
+  locationText: posting.locationText,
+  descriptionText: posting.descriptionText,
+};
+const code = tagPosting(input);
+
+/** What a careful model answers for this posting; each test changes what it needs. */
+function model(overrides: Partial<ModelTags> = {}): ModelTags {
+  return {
+    role: { value: 'mobile', quote: 'iOS Developer' },
+    level: { value: 'mid', quote: '3+ years of native iOS development' },
+    yearsMin: { value: 3, quote: '3+ years of native iOS development' },
+    arrangement: { value: 'not_stated', quote: null },
+    countries: { value: 'not_stated', quote: null },
+    skills: [
+      { name: 'swift', quote: 'Strong Swift' },
+      { name: 'SwiftUI', quote: 'SwiftUI' },
+    ],
+    ...overrides,
+  };
+}
+
+describe('mergeTags: a model tag is kept only when its quote passes the check', () => {
+  it('quoted model tags are kept as they are, with the quote as evidence', () => {
+    const { tags, sources } = mergeTags(input, model(), code);
+    expect(tags.role).toEqual({ value: 'mobile', evidence: 'iOS Developer' });
+    expect(tags.yearsMin).toEqual({ value: 3, evidence: '3+ years of native iOS development' });
+    expect(sources.role).toBe('model');
+    expect(sources.yearsMin).toBe('model');
+  });
+
+  it("the model's not_stated is kept, with null evidence, even when it sent a quote", () => {
+    const { tags, sources } = mergeTags(
+      input,
+      model({ arrangement: { value: 'not_stated', quote: 'Lockhart' } }),
+      code,
+    );
+    expect(tags.arrangement).toEqual({ value: 'not_stated', evidence: null });
+    expect(sources.arrangement).toBe('model');
+  });
+
+  it("a quote not found in the posting falls back to the code tagger's tag for that field only", () => {
+    const { tags, sources } = mergeTags(
+      input,
+      model({ role: { value: 'backend', quote: 'Senior Backend Engineer' } }),
+      code,
+    );
+    expect(tags.role).toEqual(code.role);
+    expect(sources.role).toBe('code');
+    expect(sources.level).toBe('model');
+  });
+
+  it('years whose quote names another number fall back to the code tags', () => {
+    const { tags, sources } = mergeTags(
+      input,
+      model({ yearsMin: { value: 5, quote: '3+ years of native iOS development' } }),
+      code,
+    );
+    expect(tags.yearsMin).toEqual(code.yearsMin);
+    expect(sources.yearsMin).toBe('code');
+  });
+
+  it('a value with no quote falls back to the code tags', () => {
+    const { sources } = mergeTags(input, model({ level: { value: 'senior', quote: null } }), code);
+    expect(sources.level).toBe('code');
+  });
+
+  it('a field the reply lacked (null) falls back to the code tags', () => {
+    const { tags, sources } = mergeTags(input, model({ countries: null }), code);
+    expect(tags.countries).toEqual(code.countries);
+    expect(sources.countries).toBe('code');
+  });
+
+  it('with no code tags to fall back on, a failed tag is not_stated', () => {
+    const { tags, sources } = mergeTags(
+      input,
+      model({ level: { value: 'senior', quote: 'Senior iOS Engineer' } }),
+      null,
+    );
+    expect(tags.level).toEqual({ value: 'not_stated', evidence: null });
+    expect(sources.level).toBe('not_stated');
+  });
+
+  it('a code tag that fails the same check is never used: the field is not_stated', () => {
+    const badCode = { ...code, level: { value: 'senior' as const, evidence: 'Staff Engineer' } };
+    const { tags, sources } = mergeTags(input, model({ level: null }), badCode);
+    expect(tags.level).toEqual({ value: 'not_stated', evidence: null });
+    expect(sources.level).toBe('not_stated');
+  });
+});
+
+describe('mergeTags: skills', () => {
+  it('skills come out under their registry name, each with its quote', () => {
+    const { tags, sources } = mergeTags(input, model(), code);
+    expect(tags.skills).toEqual([
+      { name: 'swift', evidence: 'Strong Swift' },
+      { name: 'swiftui', evidence: 'SwiftUI' },
+    ]);
+    expect(sources.skills).toBe('model');
+  });
+
+  it('a skill whose quote is not in the posting, or does not name it, is dropped', () => {
+    const { tags } = mergeTags(
+      input,
+      model({
+        skills: [
+          { name: 'swift', quote: 'Strong Swift' },
+          { name: 'kotlin', quote: 'Swift and Kotlin' },
+          { name: 'kubernetes', quote: 'Strong Swift' },
+        ],
+      }),
+      code,
+    );
+    expect(tags.skills.map((s) => s.name)).toEqual(['swift']);
+  });
+
+  it('a name the skill registry does not know is dropped (skills are stored as registry bits)', () => {
+    const { tags } = mergeTags(
+      input,
+      model({ skills: [{ name: 'photokit', quote: 'PhotoKit' }] }),
+      code,
+    );
+    expect(tags.skills).toEqual([]);
+  });
+
+  it('a skill named twice is kept once, with its first quote', () => {
+    const { tags } = mergeTags(
+      input,
+      model({
+        skills: [
+          { name: 'swift', quote: 'Strong Swift' },
+          { name: 'Swift', quote: 'Work in Swift' },
+        ],
+      }),
+      code,
+    );
+    expect(tags.skills).toEqual([{ name: 'swift', evidence: 'Strong Swift' }]);
+  });
+
+  it('a reply with no usable skills list falls back to the code skills', () => {
+    const { tags, sources } = mergeTags(input, model({ skills: null }), code);
+    expect(tags.skills).toEqual(code.skills);
+    expect(sources.skills).toBe('code');
+  });
+
+  it('with no skills list and no code tags, there are no skills', () => {
+    const { tags, sources } = mergeTags(input, model({ skills: null }), null);
+    expect(tags.skills).toEqual([]);
+    expect(sources.skills).toBe('not_stated');
+  });
+});
