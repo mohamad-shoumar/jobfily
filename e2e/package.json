@@ -1,0 +1,14 @@
+{
+  "name": "@jobfily/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@testcontainers/postgresql": "^12.2.2",
+    "@types/node": "^26.6.11"
+  }
+}

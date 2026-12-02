@@ -1,0 +1,120 @@
+import type { ColumnType, Generated } from 'kysely';
+import type {
+  Arrangement,
+  Ats,
+  BoardRegion,
+  Level,
+  Role,
+} from '../modules/catalog/domain/taxonomy.js';
+import type { PostingVerdict } from '../modules/catalog/domain/verdict.js';
+
+/**
+ * The tables Kysely may query, written by hand next to the SQL migrations.
+ * Every migration that adds or changes a table updates this file in the same commit.
+ */
+export interface DB {
+  app_meta: {
+    key: string;
+    value: string;
+    updated_at: Generated<Date>;
+  };
+  companies: CompaniesTable;
+  boards: BoardsTable;
+  postings: PostingsTable;
+  jobs: JobsTable;
+  skills: SkillsTable;
+  title_word_weights: TitleWordWeightsTable;
+}
+
+/** `bigint` ids: pg returns them as strings; a number or string may be sent. */
+type Id = ColumnType<string, string | number, string | number>;
+type GeneratedId = ColumnType<string, never, never>;
+/** A timestamptz the database fills (`default now()`), which may still be set. */
+type CreatedAt = ColumnType<Date, Date | string | undefined, Date | string>;
+type Timestamp = ColumnType<Date, Date | string, Date | string>;
+/** A text[] with `default '{}'`. */
+type TextArray = ColumnType<string[], string[] | undefined, string[]>;
+
+export type BoardState = 'candidate' | 'active' | 'dead';
+export type { PostingVerdict };
+export type JobStatus = 'open' | 'closed';
+
+/** The posting's words behind each tag, keyed by tag name ("level", "arrangement", ...). */
+export type JobEvidence = Record<string, unknown>;
+
+export interface CompaniesTable {
+  id: GeneratedId;
+  name: string;
+  domain: string | null;
+  created_at: CreatedAt;
+}
+
+export interface BoardsTable {
+  id: GeneratedId;
+  company_id: Id;
+  ats: Ats;
+  slug: string;
+  /** Where the board is hosted; 'global' unless set. */
+  region: ColumnType<BoardRegion, BoardRegion | undefined, BoardRegion>;
+  state: ColumnType<BoardState, BoardState | undefined, BoardState>;
+  last_fetched_at: Timestamp | null;
+  created_at: CreatedAt;
+}
+
+export interface PostingsTable {
+  id: GeneratedId;
+  board_id: Id;
+  external_id: string;
+  url: string;
+  content_hash: string;
+  verdict: PostingVerdict;
+  verdict_reason: string;
+  /** Null for a non-developer posting (the database refuses a job on one). */
+  job_id: Id | null;
+  first_seen: CreatedAt;
+  closed_at: Timestamp | null;
+}
+
+export interface JobsTable {
+  id: GeneratedId;
+  company_id: Id;
+  title: string;
+  role: Role;
+  /** Null means "not stated" for this and the other nullable tags. */
+  level: Level | null;
+  years_min: number | null;
+  arrangement: Arrangement | null;
+  countries: TextArray;
+  /** 320 characters of '0'/'1'; position = skills.bit. Any other length is refused. */
+  skill_bits: ColumnType<string, string | undefined, string>;
+  skills: TextArray;
+  title_words: TextArray;
+  /** At most 280 characters; null once the job is closed. */
+  excerpt: string | null;
+  /** Null once the job is closed. */
+  description: string | null;
+  posted_at: Timestamp | null;
+  status: ColumnType<JobStatus, JobStatus | undefined, JobStatus>;
+  /** Send `JSON.stringify(evidence)`: pg would send a plain object fine, but not an array. */
+  evidence: ColumnType<JobEvidence, string | undefined, string>;
+  tagger_version: string;
+  dedup_key: string;
+  created_at: CreatedAt;
+  updated_at: CreatedAt;
+}
+
+export interface SkillsTable {
+  id: GeneratedId;
+  name: string;
+  aliases: TextArray;
+  /** Fixed forever: the database refuses a change, and refuses deleting the skill (retire it). */
+  bit: ColumnType<number, number, never>;
+  retired_at: Timestamp | null;
+  created_at: CreatedAt;
+}
+
+export interface TitleWordWeightsTable {
+  word: string;
+  weight: number;
+  updated_at: CreatedAt;
+}

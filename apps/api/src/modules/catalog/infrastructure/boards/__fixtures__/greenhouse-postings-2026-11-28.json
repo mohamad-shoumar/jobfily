@@ -1,0 +1,379 @@
+[
+  {
+    "absolute_url": "https://job-boards.greenhouse.io/wolt/jobs/8419487",
+    "data_compliance": [
+      {
+        "type": "gdpr",
+        "requires_consent": false,
+        "requires_processing_consent": false,
+        "requires_retention_consent": false,
+        "retention_period": null,
+        "demographic_data_consent_applies": true
+      }
+    ],
+    "internal_job_id": 3564389,
+    "location": {
+      "name": "London, United Kingdom"
+    },
+    "metadata": [
+      {
+        "id": 875125,
+        "name": "Availability Date",
+        "value": "2027-01-01",
+        "value_type": "date"
+      },
+      {
+        "id": 875200,
+        "name": "Earliest Hire Date",
+        "value": "2027-01-01",
+        "value_type": "date"
+      },
+      {
+        "id": 170345,
+        "name": "Business Line",
+        "value": "Marketplace",
+        "value_type": "single_select"
+      },
+      {
+        "id": 170346,
+        "name": "Market",
+        "value": "Wolt HQ",
+        "value_type": "single_select"
+      },
+      {
+        "id": 172948,
+        "name": "Entity",
+        "value": "Wolt Development UK Ltd",
+        "value_type": "single_select"
+      },
+      {
+        "id": 174556,
+        "name": "Job Family",
+        "value": "Tax",
+        "value_type": "single_select"
+      },
+      {
+        "id": 1495483,
+        "name": "Engineering Discipline",
+        "value": null,
+        "value_type": "multi_select"
+      },
+      {
+        "id": 172717,
+        "name": "Job Location",
+        "value": "London",
+        "value_type": "single_select"
+      },
+      {
+        "id": 875215,
+        "name": "Time Type",
+        "value": "Full time",
+        "value_type": "single_select"
+      },
+      {
+        "id": 923113,
+        "name": "Hiring Manager with Job Title",
+        "value": "Yuwei Wu - Senior Manager, Tax Technology",
+        "value_type": "single_select"
+      },
+      {
+        "id": 172248,
+        "name": "Careers Page Sorting: Department",
+        "value": null,
+        "value_type": "single_select"
+      },
+      {
+        "id": 32781020,
+        "name": "US1 - Base Salary Band Midpoint",
+        "value": {
+          "unit": "USD",
+          "amount": "190000.0"
+        },
+        "value_type": "currency"
+      },
+      {
+        "id": 32794284,
+        "name": "US4 - Base Salary Band Minimum",
+        "value": {
+          "unit": "USD",
+          "amount": "129200.0"
+        },
+        "value_type": "currency"
+      },
+      {
+        "id": 32794304,
+        "name": "US1 - Equity Band Midpoint",
+        "value": null,
+        "value_type": "currency"
+      },
+      {
+        "id": 32796921,
+        "name": "USA: Pay Transparency Range",
+        "value": {
+          "unit": "USD",
+          "max_value": "190000.0",
+          "min_value": "129200.0"
+        },
+        "value_type": "currency_range"
+      },
+      {
+        "id": 33181307,
+        "name": "Canada: Pay Transparency Range",
+        "value": {
+          "unit": "CAD",
+          "max_value": "149000.0",
+          "min_value": "119000.0"
+        },
+        "value_type": "currency_range"
+      },
+      {
+        "id": 40636812,
+        "name": "Umbrella Corp:",
+        "value": "Wolt",
+        "value_type": "single_select"
+      },
+      {
+        "id": 40689956,
+        "name": "Wolt: Careers Site Department",
+        "value": "Finance",
+        "value_type": "single_select"
+      },
+      {
+        "id": 50331873,
+        "name": "Business Title",
+        "value": null,
+        "value_type": "short_text"
+      },
+      {
+        "id": 54550527,
+        "name": "Fountain HVH",
+        "value": null,
+        "value_type": "yes_no"
+      },
+      {
+        "id": 54550663,
+        "name": "Fountain Opening ID",
+        "value": null,
+        "value_type": "short_text"
+      }
+    ],
+    "id": 8419487,
+    "updated_at": "2026-11-26T13:14:45-05:00",
+    "requisition_id": "2026.09236",
+    "title": "Manager, Tax Technology — VAT (Wolt &amp; Deliveroo Tax Platform &amp; Business Projects)",
+    "company_name": "Wolt - English",
+    "first_published": "2026-09-29T01:37:00-04:00",
+    "language": "en",
+    "application_deadline": null,
+    "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;h2&gt;&lt;span data-sheets-root=&quot;1&quot;&gt;About Wolt&lt;/span&gt;&lt;/h2&gt;\n&lt;p&gt;&lt;span data-sheets-root=&quot;1&quot;&gt;At Wolt, we create technology that brings joy, simplicity and earnings to the neighborhoods of the world. In 2014 we started with delivery of restaurant food. Now we’re building the delivery of (almost) everything and you’ll find us in over 500 cities in 30 countries around the world. In 2022 we joined forces with DoorDash and together we keep on dreaming big and expanding across the globe.&lt;br&gt;&lt;br&gt;Working at Wolt isn’t always easy, but it’s definitely exciting. Here you’ll learn more, build more, and ship more than in most other companies. You’ll be challenged a lot, but also have a lot of fun on the way. So, if you’re a self-starter with drive and entrepreneurial spirit, this could be the ride of your life.&lt;/span&gt;&lt;/p&gt;&lt;/div&gt;&lt;h2&gt;About the Team&lt;/h2&gt;\n&lt;p&gt;We are looking for an experienced Manager, Tax Technology to lead tax platform projects for Wolt and Deliveroo within our growing Tax Team. As Wolt and Deliveroo onboard onto the global unified tax platform and a single tax calculation engine (Vertex), this role owns the functional tax leadership that turns business and VAT requirements into configured, tested, live capabilities, and leads the offshore Wolt &amp;amp; Deliveroo implementation team delivering that work day to day. As DoorDash continues to grow its international footprint, we are looking for a candidate with deep, hands-on experience in VAT regimes who can lead a team, collaborate cross-functionally, and own the delivery of tax features and new-platform feature / new-market / new-partnership launches across Wolt and Deliveroo.&lt;/p&gt;\n&lt;h2&gt;About the Role&lt;/h2&gt;\n&lt;p&gt;You will report to the Senior Manager of the Tax Calculation Platform &amp;amp; Mx Operations and lead tax platform and business projects for Wolt and Deliveroo. You will manage a team to deliver day-to-day VAT configuration and testing, and partner closely with Tax Engineering, the Wolt and Deliveroo Tax teams, Tax Product, and other stakeholders — gathering business and VAT requirements, translating them into tax-system functional requirements for configuration and testing, and reviewing Technical Design Documents (TDDs) to provide functional tax expertise back to Tax Engineering.&lt;/p&gt;\n&lt;p&gt;The primary focus of this position is end-to-end delivery of VAT tax solutions across the Wolt and Deliveroo platforms — new product, market, partnership launches and legislative changes, roadmap alignment with Wolt and Deliveroo&#39;s international expansion, and day-to-day leadership of the team executing that delivery — with an understanding of how data flows from upstream systems through the tax engine to downstream reporting. &amp;nbsp;Rather than handing off requirements to the Vertex Center of Excellence team, you will apply your own Vertex knowledge to help influence the functional design and determine the specific Vertex configuration a solution requires. Familiarity with US sales and use tax, food and beverage, and retail tax context is valuable for alignment with the broader platform.&lt;/p&gt;\n&lt;h2&gt;You’re excited about this opportunity because you will…&lt;/h2&gt;\n&lt;ul&gt;\n&lt;li&gt;Lead tax platform and business projects across the Wolt and Deliveroo platforms, including new product, market, partnership launches, and legislative changes.&amp;nbsp;&lt;/li&gt;\n&lt;li&gt;Gather business and VAT requirements and translate them into tax-system functional requirements for configuration, testing and delivery.&lt;/li&gt;\n&lt;li&gt;Review BRDs, PRDs, and TDDs for VAT tax-system implications and provide functional tax expertise back to Tax Engineering.&lt;/li&gt;\n&lt;li&gt;Define testing requirements and oversee validations across unit, integration, E2E, shadow, and post-launch phases.&lt;/li&gt;\n&lt;li&gt;Align tax engine priorities and the integrated delivery plan with the Wolt and Deliveroo international market roadmaps, and represent tax platform status updates to Tax and Engineering leadership.&lt;/li&gt;\n&lt;li&gt;Trace VAT-relevant data from upstream systems through Vertex to downstream reporting and compliance.&lt;/li&gt;\n&lt;li&gt;Serve as the senior functional tax leader for Wolt and Deliveroo, escalating risk and driving cross-functional alignment across Tax, Product, Engineering, and Data.&lt;/li&gt;\n&lt;li&gt;Manage and develop a team supporting this area, allocating workload, establishing QA checkpoints, and providing structured knowledge transfer on complex processes.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;h2&gt;We’re excited about you because…&lt;/h2&gt;\n&lt;ul&gt;\n&lt;li&gt;You have 8+ years of indirect tax or indirect tax technology experience, with several years working directly in VAT regimes.&lt;/li&gt;\n&lt;li&gt;You are familiar with VAT tax requirements and can translate them into system requirements.&lt;/li&gt;\n&lt;li&gt;Hands-on experience implementing or configuring Vertex O Series, and ability to review Vertex configurations and testing documentation and provide feedback.&lt;/li&gt;\n&lt;li&gt;Hand-on experience implementing or configuring ERP tax integration (e.g. Netsuite) with Vertex tax engine.&amp;nbsp;&lt;/li&gt;\n&lt;li&gt;Experience with multi-country VAT implementations and EU VAT compliance; familiarity with non-US indirect tax regimes more broadly is a plus.&lt;/li&gt;\n&lt;li&gt;Demonstrated people-leadership experience, including managing, coaching, workload delegation, and quality oversight.&lt;/li&gt;\n&lt;li&gt;You can review technical design documents and provide functional tax expertise to engineering and product.&amp;nbsp;&lt;/li&gt;\n&lt;li&gt;You have familiarity with US sales and use tax, food and beverage, and retail tax context.&lt;/li&gt;\n&lt;li&gt;You understand how tax data flows from upstream transaction systems through a tax engine to downstream reporting, including both in-house systems or ERP system integration flows.&amp;nbsp;&lt;/li&gt;\n&lt;li&gt;Program or project management experience across dependent teams, including building plans, milestones, and dependency maps, and driving them to completion.&lt;/li&gt;\n&lt;li&gt;Comfort operating cross-functionally and building trust with partner teams without always holding formal authority over their roadmaps.&lt;/li&gt;\n&lt;li&gt;Experience in use of SQL or Snowflake for data self-serve, issue investigation or testing validation.&amp;nbsp;&lt;/li&gt;\n&lt;li&gt;Experience in use of&amp;nbsp; API testing tools like Postman, SOAP UI and ability to read XML and JSON logs.&lt;/li&gt;\n&lt;li&gt;Accounting, Finance, Information Technology, or Computer Science degree.&lt;/li&gt;\n&lt;li&gt;You are fluent in leveraging multiple AI tools on the market (e.g., Claude Cowork, ChatGPT, Gemini, Cursor) on a daily basis across all of your assigned tasks, and you actively look for creative ways to apply them to enhance processes and create efficiency gains.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;h2&gt;Nice to Haves&lt;/h2&gt;\n&lt;ul&gt;\n&lt;li&gt;Familiarity with Marketplace Facilitator laws.&lt;/li&gt;\n&lt;li&gt;Experience managing offshore teams across time zones.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;p&gt;&lt;iframe src=&quot;https://www.youtube.com/embed/GoL541_xj9w&quot; width=&quot;560&quot; height=&quot;314&quot;&gt;&lt;/iframe&gt;&lt;/p&gt;&lt;div class=&quot;content-conclusion&quot;&gt;&lt;h2&gt;&lt;span data-sheets-root=&quot;1&quot;&gt;Our Commitment to Diversity and Inclusion&lt;/span&gt;&lt;/h2&gt;\n&lt;p&gt;&lt;span data-sheets-root=&quot;1&quot;&gt;We’re committed to growing and empowering a more inclusive community within our company, industry, and cities. That’s why we hire and cultivate diverse teams of people from all backgrounds, experiences, and perspectives. We believe that true innovation happens when everyone has room at the table and the tools, resources, and opportunity to excel.&lt;/span&gt;&lt;/p&gt;\n&lt;p&gt;&lt;em&gt;Beware of recruitment scams: DoorDash, Deliveroo, and Wolt will never ask you to pay money or share sensitive financial information during hiring — learn more about our legitimate recruiting process at &lt;span class=&quot;_80om1qgj _1e0c1nu9&quot; data-testid=&quot;smart-link-draggable-inline&quot;&gt;&lt;span class=&quot;loader-wrapper&quot;&gt;&lt;span class=&quot;hover-card-trigger-wrapper&quot; data-testid=&quot;hover-card-trigger-wrapper&quot;&gt;&lt;a class=&quot;_1yt4x7n9 _2rko1ssi _v56415x0 _1e0c1nu9 _16d9qvcn _syaz13af _1rkwglyw _4cvx1w55 _19itia51 _bfhkhp5a _1a3b18uv _4fprglyw _5goinqa1 _9oik18uv _1bnxglyw _jf4cnqa1 _1nrm18uv _c2waglyw _1iohnqa1 _uizt1kdv _nt751r31 _49pcglyw _1hvw1o36 _1372tlke _7ehiw5lj _1j5pglyw _1di615s3&quot; href=&quot;https://careersatdoordash.com/recruitment-scam-awareness&quot; data-testid=&quot;inline-card-resolved-view&quot;&gt;&lt;span class=&quot;_19itglyw _vchhusvi _r06hglyw _o5721jtm _1nmz9jpi _16d9qvcn _ca0qv77o _u5f31b66 _n3tdv77o _19bv1b66&quot; data-testid=&quot;inline-card-icon-and-title&quot;&gt;&lt;span class=&quot;_19itglyw _vchhusvi _r06hglyw&quot;&gt;Recruitment Scam Awareness - DoorDash&lt;/span&gt;&lt;/span&gt;&lt;/a&gt;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt; .&lt;/em&gt;&lt;/p&gt;&lt;/div&gt;",
+    "departments": [
+      {
+        "id": 262298,
+        "name": "Wolt Tax",
+        "child_ids": [],
+        "parent_id": 365611
+      }
+    ],
+    "offices": [
+      {
+        "id": 237013,
+        "name": "London, United Kingdom",
+        "location": null,
+        "child_ids": [],
+        "parent_id": 233731
+      }
+    ],
+    "ai_disclaimer": null,
+    "include_ai_disclaimer": null,
+    "ai_opt_out_request_url": null
+  },
+  {
+    "absolute_url": "https://job-boards.greenhouse.io/getbuilt/jobs/4706517005",
+    "data_compliance": [
+      {
+        "type": "gdpr",
+        "requires_consent": false,
+        "requires_processing_consent": false,
+        "requires_retention_consent": false,
+        "retention_period": null,
+        "demographic_data_consent_applies": false
+      }
+    ],
+    "internal_job_id": 4440973005,
+    "location": {
+      "name": null
+    },
+    "metadata": null,
+    "id": 4706517005,
+    "updated_at": "2026-09-30T11:06:20-04:00",
+    "requisition_id": "1344",
+    "title": "Client Support Representative",
+    "company_name": "Built Technologies",
+    "first_published": "2026-06-16T12:01:55-04:00",
+    "language": "en",
+    "application_deadline": null,
+    "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;&lt;span style=&quot;font-size: 14pt;&quot;&gt;&lt;strong&gt;Built&#39;s Mission:&amp;nbsp;&lt;/strong&gt;Connect and simplify doing business in real estate.&lt;/span&gt;&lt;br&gt;&lt;br&gt;Built is the AI-powered platform transforming the way real estate is financed, developed, and managed. Purpose-built for real estate and construction, Built began by fixing construction draw management for lenders and has grown into a comprehensive operating system addressing some of the industry’s most complex challenges.&amp;nbsp;Today, Built is a partner to more than 350 lenders, over 80,000 borrowers and owners, and thousands of contractors, powering 86,000 active projects valued at more than $300 billion. Learn more at&amp;nbsp;&lt;a href=&quot;http://getbuilt.com&quot;&gt;&lt;strong&gt;getbuilt.com&lt;/strong&gt;.&lt;/a&gt;&lt;br&gt;__________________________&lt;/p&gt;&lt;/div&gt;&lt;p&gt;&lt;strong&gt;Client Support Representative&lt;/strong&gt;&lt;/p&gt;\n&lt;p&gt;At Built, our Customer Support team is the first point of contact for customers seeking guidance or solutions on our platform. As a &lt;strong&gt;Customer Support Representative&lt;/strong&gt;, you&#39;ll deliver exceptional experiences while mastering our industry-leading construction and real estate finance technology products. Beyond troubleshooting and guidance, you&#39;ll be a customer advocate, driving improvements to enhance the Built user experience. This role offers a dynamic, supportive environment to grow your technical expertise and professional skillset.&lt;/p&gt;\n&lt;p&gt;&lt;strong&gt;What You&#39;ll Do&lt;/strong&gt;&lt;/p&gt;\n&lt;ul&gt;\n&lt;li&gt;Provide timely, effective support via phone, email, and chat, troubleshooting technical issues and clearly communicating solutions.&lt;/li&gt;\n&lt;li&gt;Escalate complex issues to senior team members as needed.&lt;/li&gt;\n&lt;li&gt;Collect data using monitoring and support tools to identify root causes and drive resolutions.&lt;/li&gt;\n&lt;li&gt;Log and categorize incidents in a ticketing system to extract valuable customer and product insights.&lt;/li&gt;\n&lt;li&gt;Document resolutions and contribute to improving internal and customer-facing knowledge bases.&lt;/li&gt;\n&lt;li&gt;Continuously expand your understanding of Built&#39;s products, services, and tools.&lt;/li&gt;\n&lt;li&gt;Advocate for customers and provide insights to enhance their experience.&lt;/li&gt;\n&lt;li&gt;Maintain professionalism and confidentiality in all customer interactions.&lt;/li&gt;\n&lt;li&gt;Meet performance metrics, including response time and customer satisfaction.&lt;/li&gt;\n&lt;li&gt;Collaborate with the team to streamline support processes and raise standards.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;p&gt;&lt;strong&gt;Ideal Profile &amp;amp; What You&#39;ll Bring&lt;/strong&gt;&lt;/p&gt;\n&lt;ul&gt;\n&lt;li&gt;2+ years of experience in technical support, help desk, or customer service, preferably in software or financial services.&lt;/li&gt;\n&lt;li&gt;A great listener and problem solver with a strong customer service mindset.&lt;/li&gt;\n&lt;li&gt;Strong problem-solving skills and a customer-first approach.&lt;/li&gt;\n&lt;li&gt;Exceptional communication skills, able to explain technical concepts to non-technical users.&lt;/li&gt;\n&lt;li&gt;A team player with a positive attitude and respect for colleagues.&lt;/li&gt;\n&lt;li&gt;A quick learner eager to master technical systems and new tools.&lt;/li&gt;\n&lt;li&gt;A dependable, process-driven individual who can improve and follow procedures.&lt;/li&gt;\n&lt;li&gt;Familiarity with customer support tools (e.g., Salesforce, Zendesk), Jira, and Google Suite is a plus.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;p&gt;Built’s salary range for this position is $55,000 - $65,000 USD per year. The pay range is designed to accommodate upward mobility in the role, therefore it encompasses the full span of proficiency levels for this role and we believe that the midpoint of the range is competitive in the market. Salary is just one component of Built&#39;s total compensation package for employees. Your total rewards package at Built will include equity, top-notch medical, dental and vision coverage, an unlimited PTO policy, and other benefits.&lt;/p&gt;&lt;div class=&quot;content-conclusion&quot;&gt;&lt;p&gt;&lt;strong&gt;__________________________&lt;br&gt;&lt;br&gt;&lt;/strong&gt;&lt;strong&gt;Travel Requirement:&lt;/strong&gt; Employees who are not based in the Nashville area are required to travel to our Nashville office at least twice per year for company gatherings, such as Connect Week. Additional travel to Nashville may be required based on your role and business needs.&lt;br&gt;&lt;br&gt;&lt;strong&gt;Perks:&lt;/strong&gt;&lt;/p&gt;\n&lt;ul&gt;\n&lt;li style=&quot;font-weight: 400;&quot;&gt;&lt;span style=&quot;font-weight: 400;&quot;&gt;The rare opportunity to radically disrupt a $1.5T industry&lt;/span&gt;&lt;/li&gt;\n&lt;li style=&quot;font-weight: 400;&quot;&gt;&lt;span style=&quot;font-weight: 400;&quot;&gt;Competitive benefits including: uncapped vacation [US ONLY], medical, dental &amp;amp; vision insurance&lt;/span&gt;&lt;/li&gt;\n&lt;li style=&quot;font-weight: 400;&quot;&gt;&lt;span style=&quot;font-weight: 400;&quot;&gt;Robust compensation package, including equity in the form of stock options&amp;nbsp;&amp;nbsp;&lt;/span&gt;&lt;/li&gt;\n&lt;li style=&quot;font-weight: 400;&quot;&gt;&lt;span style=&quot;font-weight: 400;&quot;&gt;Learning Grant program to support ongoing professional development&lt;/span&gt;&lt;/li&gt;\n&lt;li&gt;&lt;span style=&quot;font-weight: 400;&quot;&gt;401k with match and expedited vesting [US ONLY]&lt;/span&gt;&lt;/li&gt;\n&lt;/ul&gt;\n&lt;p&gt;Built brings together passionate people who are driven in a variety of disciplines, each bringing their unique perspective to everything they do. We’re committed to building a safe, inclusive workplace where every employee can succeed, and we recruit, hire, and promote fairly - without bias based on race, color, religion, sex, sexual orientation, gender identity, national origin, age, marital status, veteran status, disability, genetic information, or any other characteristic protected by law.&lt;/p&gt;\n&lt;p&gt;Built is committed to providing reasonable accommodations for qualified individuals with disabilities. If you need assistance or an accommodation during the application process, please share with your Talent Partner or email &lt;a href=&quot;mailto:careers@getbuilt.com&quot;&gt;careers@getbuilt.com&lt;/a&gt;.&lt;/p&gt;\n&lt;p&gt;&lt;strong&gt;&lt;em&gt;Greenhouse Data Disclosure: &lt;/em&gt;&lt;/strong&gt;&lt;em&gt;When you apply to a job on this site, the personal data contained in your application will be collected by Built. Your personal data will be processed for the purposes of managing Built’s recruitment related activities, which include setting up and conducting interviews and tests for applicants, evaluating and assessing the results thereto, communicating with you regarding your application (including via text message),and as is otherwise needed in the recruitment and hiring processes. Your personal data will be shared with Greenhouse Software, Inc., a cloud services provider located in the United States of America and engaged by Built to help manage its recruitment and hiring process on Built’s behalf. Your personal data will also be shared with Grayscale Labs, Inc., a cloud services provider located in the United States of America and engaged by Built Technologies to facilitate candidate communications, including text messaging.Your personal data will be retained by Built as long as Built determines it is necessary to evaluate your application for current or future employment. You have the right to request access to your personal data, to request that your personal data be rectified or erased, and to request that processing of your personal data be restricted. You also have the right to data portability.&lt;/em&gt;&lt;/p&gt;\n&lt;p&gt;&lt;a href=&quot;https://getbuilt.com/privacy-policy/&quot;&gt;&lt;em&gt;Built Privacy Policy&lt;/em&gt;&lt;/a&gt;&lt;/p&gt;\n&lt;p&gt;&lt;em&gt;By providing your phone number, you consent to receive text messages from Built related to your application. Message and data rates may apply. You may opt out at any time by replying STOP.&lt;/em&gt;&lt;/p&gt;\n&lt;p&gt;&lt;em&gt;If you would like to contact Built to ask questions surrounding processing of your personal data or to make a request, you can send an email to &lt;/em&gt;&lt;em&gt;&lt;a href=&quot;mailto:privacy@getbuilt.com&quot;&gt;privacy@getbuilt.com&lt;/a&gt;.&lt;/em&gt;&lt;em&gt;&amp;nbsp;California residents: Please note that Built does not sell your personal data.&amp;nbsp; For details on how your data is shared with our service providers, please see our &lt;a href=&quot;https://getbuilt.com/privacy-policy/&quot;&gt;Privacy Policy&lt;/a&gt;.&lt;/em&gt;&lt;/p&gt;&lt;/div&gt;",
+    "departments": [
+      {
+        "id": 4029096005,
+        "name": "Customer Support",
+        "child_ids": [],
+        "parent_id": 4029095005
+      }
+    ],
+    "offices": [],
+    "ai_disclaimer": "<p>We use Greenhouse’s AI-powered Talent Matching tool to compare your application against our job requirements.</p>",
+    "include_ai_disclaimer": false,
+    "ai_opt_out_request_url": "http://app5.greenhouse.io/ai_opt_out_request/job_post/4706517005/ai_opt_out"
+  },
+  {
+    "absolute_url": "https://job-boards.greenhouse.io/clara/jobs/5219531007",
+    "data_compliance": [
+      {
+        "type": "gdpr",
+        "requires_consent": false,
+        "requires_processing_consent": false,
+        "requires_retention_consent": false,
+        "retention_period": null,
+        "demographic_data_consent_applies": false
+      }
+    ],
+    "internal_job_id": 4672237007,
+    "location": {
+      "name": "Guadalajara / JAL / Mexico"
+    },
+    "metadata": null,
+    "id": 5219531007,
+    "updated_at": "2026-10-28T18:54:49-04:00",
+    "requisition_id": "687",
+    "title": "Customer Success Manager - Guadalajara (Hybrid/Remote)",
+    "company_name": "Clara ",
+    "first_published": null,
+    "language": "en",
+    "application_deadline": null,
+    "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;&lt;strong&gt;Clara is the leading platform in Latin America for companies to execute and manage every payment operation.&lt;/strong&gt; More than 50,000 leading and fast-growing businesses run on our corporate cards, bill pay, financing and B2B payments, and in 2025 the Financial Times named Clara the region’s fastest-growing company. We’re passionate about helping every company we work with become more effective—and, through that, raising the region’s competitiveness. We’re ~400 people, backed by Notable Capital, Coatue, Kaszek, monashees, DST Global, ICONIQ, General Catalyst and Goldman Sachs, among others.&lt;/p&gt;&lt;/div&gt;&lt;h3 data-start=&quot;250&quot; data-end=&quot;275&quot;&gt;&lt;strong data-start=&quot;255&quot; data-end=&quot;273&quot;&gt;What you&#39;ll do&lt;/strong&gt;&lt;/h3&gt;\n&lt;p data-start=&quot;276&quot; data-end=&quot;631&quot;&gt;We&#39;re looking for a &lt;strong data-start=&quot;296&quot; data-end=&quot;319&quot;&gt;Key Account Manager&lt;/strong&gt; to own and grow strategic client relationships that drive long-term value for Clara and our customers. You’ll serve as the main point of contact for our most important clients in Mexico, combining commercial acumen with consultative insight to help them optimize their spend management through Clara’s platform.&lt;/p&gt;\n&lt;p data-start=&quot;633&quot; data-end=&quot;936&quot;&gt;In this role, you’ll proactively identify opportunities for growth and expansion, manage complex sales and onboarding cycles, and act as a trusted partner to C-level executives across our customer base. Your work will directly position Clara as the go-to financial partner for high-impact organizations.&lt;/p&gt;\n&lt;h3 data-start=&quot;943&quot; data-end=&quot;962&quot;&gt;&lt;strong data-start=&quot;947&quot; data-end=&quot;962&quot;&gt;Who you are&lt;br&gt;&lt;/strong&gt;&lt;/h3&gt;\n&lt;p&gt;&lt;em&gt;We’re looking for someone who meets the minimum requirements to be considered for the role. The preferred qualifications are a bonus, not a requirement.&lt;/em&gt;&lt;/p&gt;\n&lt;h3 data-start=&quot;1123&quot; data-end=&quot;1142&quot;&gt;&lt;strong data-start=&quot;1128&quot; data-end=&quot;1142&quot;&gt;Must haves&lt;/strong&gt;&lt;/h3&gt;\n&lt;ul data-start=&quot;1143&quot; data-end=&quot;1783&quot;&gt;\n&lt;li data-start=&quot;1143&quot; data-end=&quot;1237&quot;&gt;\n&lt;p data-start=&quot;1145&quot; data-end=&quot;1237&quot;&gt;5+ years of experience as a Key Account Manager or Customer Success Manager in a B2B model&lt;/p&gt;\n&lt;/li&gt;\n&lt;li data-start=&quot;1238&quot; data-end=&quot;1339&quot;&gt;\n&lt;p data-start=&quot;1240&quot; data-end=&quot;1339&quot;&gt;&lt;strong data-start=&quot;1240&quot; data-end=&quot;1337&quot;&gt;Previous experience in the financial sector, particularly in traditional banking institutions&lt;/strong&gt;&lt;/p&gt;\n&lt;/li&gt;\n&lt;li data-start=&quot;1340&quot; data-end=&quot;1407&quot;&gt;\n&lt;p data-start=&quot;1342&quot; data-end=&quot;1407&quot;&gt;Proven ability to onboard, manage, and grow B2B client accounts&lt;/p&gt;\n&lt;/li&gt;\n&lt;li data-start=&quot;1408&quot; data-end=&quot;1509&quot;&gt;\n&lt;p data-start=&quot;1410&quot; data-end=&quot;1509&quot;&gt;Comfort navigating financial systems, ERP integrations, and budget conversations at the CFO level&lt;/p&gt;\n&lt;/li&gt;\n&lt;li data-start=&quot;1510&quot; data-end=&quot;1590&quot;&gt;\n&lt;p data-start=&quot;1512&quot; data-end=&quot;1590&quot;&gt;Sales forecasting skills and experience managing sell-in/sell-out strategies&lt;/p&gt;\n&lt;/li&gt;\n&lt;li data-start=&quot;1591&quot; data-end=&quot;1673&quot;&gt;\n&lt;p data-start=&quot;1593&quot; data-end=&quot;1673&quot;&gt;Excellent relationship-building skills with a FANTER (Farmer + Hunter) mindset&lt;/p&gt;\n&lt;/li&gt;\n&lt;li data-start=&quot;1674&quot; data-end=&quot;1743&quot;&gt;\n&lt;p data-start=&quot;1676&quot; data-end=&quot;1743&quot;&gt;Structured, results-oriented approach with strong business acumen&lt;/p&gt;\n&lt;/li&gt;\n&lt;li data-start=&quot;1744&quot; data-end=&quot;1783&quot;&gt;\n&lt;p data-start=&quot;1746&quot; data-end=&quot;1783&quot;&gt;Professional proficiency in English&lt;/p&gt;\n&lt;/li&gt;\n&lt;/ul&gt;\n&lt;h3 data-start=&quot;1790&quot; data-end=&quot;1812&quot;&gt;&lt;strong data-start=&quot;1795&quot; data-end=&quot;1812&quot;&gt;Nice to haves&lt;/strong&gt;&lt;/h3&gt;\n&lt;ul data-start=&quot;1813&quot; data-end=&quot;2100&quot;&gt;\n&lt;li data-start=&quot;1813&quot; data-end=&quot;1876&quot;&gt;\n&lt;p data-start=&quot;1815&quot; data-end=&quot;1876&quot;&gt;Existing relationships within Mexico’s enterprise ecosystem&lt;/p&gt;\n&lt;/li&gt;\n&lt;li data-start=&quot;1877&quot; data-end=&quot;1954&quot;&gt;\n&lt;p data-start=&quot;1879&quot; data-end=&quot;1954&quot;&gt;Experience creating and executing go-to-market or partner marketing plans&lt;/p&gt;\n&lt;/li&gt;\n&lt;li data-start=&quot;1955&quot; data-end=&quot;2035&quot;&gt;\n&lt;p data-start=&quot;1957&quot; data-end=&quot;2035&quot;&gt;Confidence leading multi-stakeholder sales cycles and negotiating at C-level&lt;/p&gt;\n&lt;/li&gt;\n&lt;li data-start=&quot;2036&quot; data-end=&quot;2100&quot;&gt;\n&lt;p data-start=&quot;2038&quot; data-end=&quot;2100&quot;&gt;High adaptability to change with an innovation-driven attitude&lt;/p&gt;\n&lt;/li&gt;\n&lt;/ul&gt;\n&lt;p&gt;&lt;strong&gt;How we work in this territory&lt;/strong&gt;&lt;/p&gt;\n&lt;p&gt;Guadalajara is an emerging territory for Clara — there&#39;s no office to go into, so this role works remotely from Guadalajara day to day. You&#39;ll ramp up in person with the team, and come together in person for team moments, events and customer visits through the year.&lt;/p&gt;&lt;div class=&quot;content-conclusion&quot;&gt;&lt;h2&gt;Why Clara&lt;/h2&gt;\n&lt;ul&gt;\n&lt;li&gt;&lt;strong&gt;A high talent-density team&lt;/strong&gt; driven to make an impact in Latin America — low ego, high ownership.&lt;/li&gt;\n&lt;li&gt;Competitive salary and stock options (ESOP) from day one.&lt;/li&gt;\n&lt;li&gt;An annual learning budget and accelerated development paths.&lt;/li&gt;\n&lt;li&gt;English is our working language, with Spanish and Portuguese every day.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;h2&gt;How we work&lt;/h2&gt;\n&lt;ul&gt;\n&lt;li&gt;&lt;strong&gt;Clarity&lt;/strong&gt; — Open and direct communication: we say what we mean and give context where it matters.&lt;/li&gt;\n&lt;li&gt;&lt;strong&gt;Simplicity&lt;/strong&gt; — If it can be simpler, it should be.&lt;/li&gt;\n&lt;li&gt;&lt;strong&gt;Ownership&lt;/strong&gt; — We own everything we do, end to end. When something needs to happen, we don&#39;t wait.&lt;/li&gt;\n&lt;li&gt;&lt;strong&gt;Pride&lt;/strong&gt; — We hold ourselves to a high standard, and it shows in what we deliver.&lt;/li&gt;\n&lt;li&gt;&lt;strong&gt;ABC (Always Be Changing)&lt;/strong&gt; — We adapt fast, embrace change, and keep learning.&lt;/li&gt;\n&lt;li&gt;&lt;strong&gt;Inclusivity&lt;/strong&gt; — Diverse ideas, stories and perspectives build a better Clara.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;p&gt;If you meet the must-haves, apply — the nice-to-haves are a bonus, not a requirement.&lt;/p&gt;&lt;/div&gt;",
+    "departments": [
+      {
+        "id": 4009693007,
+        "name": "Customer Development/ GTM",
+        "child_ids": [],
+        "parent_id": 4012239007
+      }
+    ],
+    "offices": [
+      {
+        "id": 4008693007,
+        "name": "Mexico",
+        "location": null,
+        "child_ids": [4046196007, 4059996007, 4059997007],
+        "parent_id": null
+      }
+    ],
+    "ai_disclaimer": null,
+    "include_ai_disclaimer": null,
+    "ai_opt_out_request_url": null
+  },
+  {
+    "absolute_url": "https://job-boards.greenhouse.io/2k/jobs/8010001003",
+    "data_compliance": [
+      {
+        "type": "gdpr",
+        "requires_consent": false,
+        "requires_processing_consent": false,
+        "requires_retention_consent": false,
+        "retention_period": null,
+        "demographic_data_consent_applies": false
+      }
+    ],
+    "education": "education_optional",
+    "internal_job_id": 5892235003,
+    "location": {
+      "name": "Los Angeles, California, United States; Novato, California, United States; Seattle, Washington, United States"
+    },
+    "metadata": [
+      {
+        "id": 48028786003,
+        "name": "Early Careers Job?",
+        "value": null,
+        "value_type": "yes_no"
+      }
+    ],
+    "id": 8010001003,
+    "updated_at": "2026-10-27T18:36:36-04:00",
+    "requisition_id": "R_118810",
+    "title": "Director, Product Marketing",
+    "company_name": "2K",
+    "first_published": "2026-10-27T18:36:36-04:00",
+    "language": "en",
+    "application_deadline": null,
+    "content": "&lt;h4&gt;&lt;strong&gt;Who We Are&lt;/strong&gt;&lt;/h4&gt;\n&lt;p&gt;At 2K, we create some of the most iconic and culture-shaping video games in entertainment, including &lt;em&gt;&lt;strong&gt;NBA® 2K&lt;/strong&gt;&lt;/em&gt;, one of the top-selling franchises in the world, and legendary titles like &lt;em&gt;&lt;strong&gt;BioShock®, Borderlands®, Mafia, Sid Meier’s Civilization®, and XCOM®&lt;/strong&gt;&lt;/em&gt;, as well as fan favorites &lt;em&gt;&lt;strong&gt;WWE® 2K, TopSpin®, and PGA TOUR® 2K&lt;/strong&gt;&lt;/em&gt;. We build unforgettable experiences by pushing the boundaries of creativity, authenticity and innovation across every genre.&lt;br&gt;&lt;br&gt;Our portfolio is brought to life by some of the most influential game development studios in the world. &lt;strong&gt;Visual Concepts, Firaxis Games, Hangar 13, Cat Daddy Games, 31st Union, Cloud Chamber, Gearbox, HB Studios,&lt;/strong&gt; and &lt;strong&gt;2K SportsLab&lt;/strong&gt; create world-class experiences across platforms.&lt;/p&gt;\n&lt;p&gt;But what truly powers 2K is our people.&lt;/p&gt;\n&lt;p&gt;We believe the best ideas come from teams that feel empowered, supported, and inspired. As an equal opportunity employer, we are committed to fostering a diverse, inclusive workplace where people are encouraged to &lt;strong&gt;come as they are&lt;/strong&gt; and do their best work.&lt;/p&gt;\n&lt;h3&gt;&lt;strong&gt;What We Need&lt;/strong&gt;&lt;/h3&gt;\n&lt;p&gt;We are seeking a Director, Product Marketing to help shape and drive the global product marketing strategy for a new IP from 31st Union that will build from development through launch and live service title.&lt;/p&gt;\n&lt;p&gt;This is a senior leadership role within a growing Marketing team at 2K. You will connect consumer insight, product strategy, market dynamics, and business priorities to help ensure new IP delivers an experience players understand, value, and choose to invest their time in. You will work closely with 31st Union&#39;s Development team, Product, Creative, and other publishing partners to ensure our player promise is not simply something we communicate, it is something players experience in the game and see consistently represented through our campaigns, creative assets, and go-to-market execution.&lt;/p&gt;\n&lt;p&gt;You will report to the Head of Marketing and serve as a trusted strategic partner and delegate, independently representing Global Marketing across key cross-functional initiatives. You should be equally comfortable defining strategy, influencing senior leaders, developing a team, and rolling up your sleeves to ensure the work gets done.&lt;/p&gt;\n&lt;p&gt;You bring deep fluency in games, player behavior, and live service. You understand how game systems, progression, competition, social dynamics, and content shape player motivation, and how those experiences connect to acquisition, engagement, retention, community, and lifecycle. You know that launch is just the beginning, and what it takes to build a healthy, enduring player base over time.&lt;/p&gt;\n&lt;p&gt;Success in this role means creating clarity where there is ambiguity, anticipating challenges before they become problems, developing the people around you, and consistently raising the quality of both our thinking and execution.&lt;/p&gt;\n&lt;p&gt;This role is required to work in a hybrid work environment (work onsite 3 days a week) out of our Los Angeles CA, Novato CA or Seattle, WA office locations.&lt;/p&gt;\n&lt;h3&gt;&lt;strong&gt;What You Will Do&lt;/strong&gt;&lt;/h3&gt;\n&lt;ul&gt;\n&lt;li&gt;Partner with the Head of Marketing to develop and drive new IP&#39;s global product marketing strategy from development through launch and live service.&lt;/li&gt;\n&lt;li&gt;Serve as a trusted strategic delegate for the Head of Marketing, independently representing Global Marketing across key cross-functional initiatives.&lt;/li&gt;\n&lt;li&gt;Develop and drive global campaign strategy, translating new IP&#39;s positioning and player promise into compelling marketing programs across reveal, launch, and live service&lt;/li&gt;\n&lt;li&gt;Translate consumer research, player behavior, competitive intelligence, and market dynamics into actionable product and marketing recommendations.&lt;/li&gt;\n&lt;li&gt;Partner closely with Development and Product to ensure new IP&#39;s positioning and player promise are manifested in the game experience.&lt;/li&gt;\n&lt;li&gt;Help shape new IP&#39;s live-service strategy, connecting acquisition, engagement, retention, community, content, and lifecycle marketing.&lt;/li&gt;\n&lt;li&gt;Develop and confidently present clear strategies and recommendations that simplify complex challenges and drive decisions.&lt;/li&gt;\n&lt;li&gt;Lead, mentor, and develop the Product Marketing team, raising the bar for strategic thinking, presentation skills, communication, and execution.&lt;/li&gt;\n&lt;li&gt;Build alignment across Development Team, Creative, Insights, Product Team, Community, PR, Commercial, and other publishing disciplines.&lt;/li&gt;\n&lt;li&gt;Proactively identify strategic gaps and independently drive complex initiatives from ambiguity through execution.&lt;/li&gt;\n&lt;li&gt;Partner with Creative and Development to guide the development of key marketing assets, including trailers, gameplay capture, key art, product messaging, store presence, and other player-facing materials, ensuring they authentically represent the game and its value proposition.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;h3&gt;&lt;strong&gt;What Will Make You A Great Fit&lt;/strong&gt;&lt;/h3&gt;\n&lt;ul&gt;\n&lt;li&gt;10+ years of experience in Product Marketing, Franchise Marketing, Product Management, Brand Marketing, or related consumer-facing disciplines, including meaningful leadership experience.&lt;/li&gt;\n&lt;li&gt;Significant experience marketing free-to-play and/or live-service games, ideally within the shooter or competitive multiplayer category, with a strong understanding of player acquisition, engagement, retention, content cadence, community, and lifecycle marketing.&lt;/li&gt;\n&lt;li&gt;Demonstrated experience developing positioning, audience strategy, value propositions, and go-to-market strategies for large-scale consumer products.&lt;/li&gt;\n&lt;li&gt;Experience partnering directly with game development or product teams and influencing decisions through consumer and market insight.&lt;/li&gt;\n&lt;li&gt;Strong strategic leadership with the ability to connect consumer, product, market, and business realities into clear direction.&lt;/li&gt;\n&lt;li&gt;Deep understanding of games, player behavior, and the competitive landscape, with the ability to evaluate how game systems, progression, social dynamics, and design decisions influence player motivation and market potential.&lt;/li&gt;\n&lt;li&gt;Exceptional written, verbal, and executive presentation skills, with the ability to simplify complexity and confidently influence senior leaders.&lt;/li&gt;\n&lt;li&gt;Strong judgment and ownership, with demonstrated ability to make sound decisions with incomplete information and operate with significant autonomy.&lt;/li&gt;\n&lt;li&gt;Experience managing, mentoring, and developing high-performing marketers, with a passion for making the people around you better.&lt;/li&gt;\n&lt;li&gt;Proven ability to lead across highly matrixed, cross-functional organizations through influence rather than authority.&lt;/li&gt;\n&lt;li&gt;High standards for quality and execution, with the ability to move seamlessly from strategy to getting the work done.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;h3&gt;&lt;strong&gt;Additional Skills of Benefit&lt;/strong&gt;&lt;/h3&gt;\n&lt;ul&gt;\n&lt;li&gt;Experience marketing AAA, premium, free-to-play shooters or competitive multiplayer games at global scale, particularly across PC and console.&lt;/li&gt;\n&lt;li&gt;Experience taking a new IP or live-service game from development through launch and ongoing operations.&lt;/li&gt;\n&lt;li&gt;Experience developing global marketing strategies across PC and console.&lt;/li&gt;\n&lt;li&gt;Deep familiarity with competitive multiplayer games, player behavior, and the evolving live-service market.&lt;/li&gt;\n&lt;li&gt;Experience with consumer research, audience segmentation, competitive analysis, and translating insights into product strategy.&lt;/li&gt;\n&lt;li&gt;Experience working with first-party platforms and strategic gaming partners.&lt;/li&gt;\n&lt;li&gt;Genuine curiosity about why players choose the games they play, why they keep playing them, and what makes a new experience worthy of their time.&lt;/li&gt;\n&lt;li&gt;Deep personal engagement with games and gaming culture, with broad knowledge of genres, competitive ecosystems, player communities, and the evolving market.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;p&gt;The pay range for this position in Los Angeles, California at the start of employment is expected to be between $182,800 and $270,520 per year.&amp;nbsp;&lt;br&gt;The pay range for this position in Novato, CA at the start of employment is expected to be between $182,800 and $270,520 per year.&amp;nbsp;&lt;br&gt;The pay range for this position in Seattle, Washington at the start of employment is expected to be between $182,800 and $270,520 per year.&lt;/p&gt;\n&lt;p&gt;&lt;span class=&quot;citation-1549 citation-1550&quot;&gt;However, base pay offered is based on market location, and may vary further depending on individualized factors for job candidates, such as job related knowledge skills, experience and other objective business considerations. &lt;/span&gt;&lt;span class=&quot;citation-1549 citation-1550&quot;&gt;Subject to those same consid&lt;/span&gt;&lt;span class=&quot;citation-1546 citation-1547 citation-1548 citation-1549 citation-1550 citation-end-1550&quot;&gt;erations, the total compensation packag&lt;/span&gt;&lt;span class=&quot;citation-1546 citation-1547 citation-1548 citation-1549 citation-end-1549&quot;&gt;e for this position may also &lt;/span&gt;&lt;span class=&quot;citation-1546 citation-1547 citation-1548 citation-end-1548&quot;&gt;include other elements, including a bonus and/or equity awards and eligibility to participate in our 401(K) plan and Employee Stock Purchase Program.&lt;/span&gt;&lt;/p&gt;\n&lt;p id=&quot;p-rc_b338e4e8d5e44403-49&quot; data-path-to-node=&quot;9&quot;&gt;&lt;span class=&quot;citation-1543 citation-1544 citation-1545 citation-end-1545&quot;&gt;Regular, full-time employees are also&lt;/span&gt;&lt;span class=&quot;citation-1543 citation-1544 citation-end-1544&quot;&gt; eligible for a range of benefits at the Company, including: medical, dental, vision, and basic life insurance co&lt;/span&gt;&lt;span class=&quot;citation-1543 citation-end-1543&quot;&gt;verage; 14 paid holidays per calendar year; paid vacation time per calendar year (ranging from 15 to 25&lt;/span&gt; days) or eligibility to participate in the Company’s discretionary time off program; up to 10 paid sick days per calendar year; paid parental and compassionate leave; wellbeing programs for mental health and other wellness support; family planning support through Maven; commuter benefits; and reimbursements for fitness-related expenses.&lt;/p&gt;\n&lt;p id=&quot;p-rc_b338e4e8d5e44403-50&quot; data-path-to-node=&quot;10&quot;&gt;If hired, employee will be in an &quot;at-will position&quot; and the company reserves the right to modify base salary (as well as any other discretionary paym&lt;span class=&quot;citation-1542 citation-end-1542&quot;&gt;ent or compensation or benefit program) at any time, including for reasons related to individual performance, company or individual department/team performance, and market factors.&lt;/span&gt;&lt;/p&gt;\n&lt;p id=&quot;p-rc_b338e4e8d5e44403-23&quot; data-path-to-node=&quot;11&quot;&gt;&lt;span class=&quot;&quot; data-path-to-node=&quot;11,0&quot;&gt;&lt;span class=&quot;citation-1541&quot;&gt;As an equal opportunity employer, we are comm&lt;/span&gt;&lt;span class=&quot;citation-1539 citation-1540 citation-1541 citation-end-1541&quot;&gt;itted&lt;/span&gt;&lt;span class=&quot;citation-1539 citation-1540 citation-end-1540&quot;&gt; to ensuring that qualified individuals with disabilities are provided reasonable accommodation to participate in the job application or interview process, to perform their essential job functions, and to receive other benefits and privileges of &lt;/span&gt;&lt;span class=&quot;citation-1539 citation-end-1539&quot;&gt;employment&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;&quot; data-path-to-node=&quot;11,2&quot;&gt;&lt;span class=&quot;citation-1538 citation-end-1538&quot;&gt;. Please contact us if you need reasonable accommodation&lt;/span&gt;&lt;/span&gt;&lt;span class=&quot;&quot; data-path-to-node=&quot;11,4&quot;&gt;&lt;span class=&quot;citation-1537 citation-end-1537&quot;&gt;.&lt;/span&gt;&lt;/span&gt;&lt;/p&gt;\n&lt;p id=&quot;p-rc_b338e4e8d5e44403-24&quot; data-path-to-node=&quot;12&quot;&gt;&lt;span class=&quot;&quot; data-path-to-node=&quot;12,0&quot;&gt;&lt;span class=&quot;citation-1536 citation-end-1536&quot;&gt;Please note that 2K Games and its studios never uses instant messaging ap&lt;/span&gt;ps or personal email accounts to contact prospective employees or conduct interviews and when emailing, only use 2K.com accounts&lt;/span&gt;&lt;span data-path-to-node=&quot;12,2&quot;&gt;.&lt;/span&gt;&lt;/p&gt;\n&lt;p data-path-to-node=&quot;13&quot;&gt;Please note that 2K Publishing is unable to provide visa sponsorship or assistance for this position. All candidates must be legally authorized to work in United States without requiring current or future employer sponsorship.&lt;/p&gt;\n&lt;p id=&quot;p-rc_b338e4e8d5e44403-25&quot; data-path-to-node=&quot;14&quot;&gt;&lt;span data-path-to-node=&quot;14,0&quot;&gt;#LI-Hybrid&lt;/span&gt;&lt;/p&gt;",
+    "departments": [
+      {
+        "id": 4135163003,
+        "name": "Global Marketing Go To Market",
+        "child_ids": [],
+        "parent_id": 4013194003
+      }
+    ],
+    "offices": [
+      {
+        "id": 4117759003,
+        "name": "Los Angeles, California  ",
+        "location": "Los Angeles, California, United States",
+        "child_ids": [],
+        "parent_id": 4029256003
+      }
+    ],
+    "ai_disclaimer": null,
+    "include_ai_disclaimer": null,
+    "ai_opt_out_request_url": null
+  },
+  {
+    "absolute_url": "https://job-boards.greenhouse.io/10alabs/jobs/4387699009",
+    "data_compliance": [
+      {
+        "type": "gdpr",
+        "requires_consent": false,
+        "requires_processing_consent": false,
+        "requires_retention_consent": false,
+        "retention_period": null,
+        "demographic_data_consent_applies": false
+      }
+    ],
+    "education": "education_required",
+    "internal_job_id": 4224260009,
+    "location": {
+      "name": "Remote"
+    },
+    "metadata": null,
+    "id": 4387699009,
+    "updated_at": "2026-11-12T17:37:03-05:00",
+    "requisition_id": "53",
+    "title": "Biosecurity & AI Safety Investigator ",
+    "company_name": "10a Labs",
+    "first_published": "2026-08-28T19:56:18-04:00",
+    "language": "en",
+    "application_deadline": null,
+    "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;&lt;strong&gt;About 10a Labs: &lt;/strong&gt;10a Labs is the safety and threat-intelligence layer trusted by frontier AI labs, AI unicorns, Fortune 10 companies, and leading global technology platforms. Our adversarial red teaming, model evaluations, and intelligence collection enable engineering, safety, and security teams to stay ahead of evolving threats and deploy AI systems safely.&lt;/p&gt;\n&lt;p&gt;&lt;strong&gt;Location &amp;amp; Travel Expectations&lt;/strong&gt;&lt;/p&gt;\n&lt;p&gt;We are primarily seeking candidates based in the Washington, DC, New York City, San Francisco Bay Area, and Denver metropolitan areas. Candidates hired in these locations will be expected to work from a 10a Labs office at least two days per week.&lt;/p&gt;\n&lt;p&gt;All new hires will participate in in-person onboarding in Washington, DC, New York City, or San Francisco during their first week. Occasional travel may also be required for interviews, in-person meetings, and other business needs.&lt;/p&gt;&lt;/div&gt;&lt;h2&gt;&lt;strong&gt;About the Role&lt;/strong&gt;&lt;/h2&gt;\n&lt;p&gt;10a Labs is seeking Biology Subject Matter Experts (SMEs) to support a project at the intersection of biology, biosecurity, and AI safety.&lt;/p&gt;\n&lt;p&gt;In this role, you will review and label exchanges involving biological topics against established policies and guidelines. The work supports both automated monitoring systems and human review processes designed to identify potentially harmful biological content while preserving legitimate scientific and research use cases.&lt;/p&gt;\n&lt;p&gt;We&#39;re looking for people with enough technical depth in biology to recognize nuance—particularly when distinguishing legitimate scientific research from information that could present dual-use or misuse concerns.&lt;/p&gt;\n&lt;h2&gt;&lt;strong&gt;What You&#39;ll Do&lt;/strong&gt;&lt;/h2&gt;\n&lt;ul&gt;\n&lt;li&gt;Review and label biological and biotechnology-related content according to defined policies and guidelines.&lt;/li&gt;\n&lt;li&gt;Evaluate technically complex or ambiguous biological exchanges and make consistent risk determinations.&lt;/li&gt;\n&lt;li&gt;Distinguish legitimate scientific and research use cases from potentially harmful or dual-use applications.&lt;/li&gt;\n&lt;li&gt;Apply subject-matter expertise across areas such as pathogen research, microbiology, molecular biology, cancer biology, synthetic biology, or related disciplines.&lt;/li&gt;\n&lt;li&gt;Identify ambiguous or challenging cases and clearly document the reasoning behind decisions.&lt;/li&gt;\n&lt;li&gt;Help improve the consistency and quality of biological safety review processes.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;h2&gt;&lt;strong&gt;What We&#39;re Looking For&lt;/strong&gt;&lt;/h2&gt;\n&lt;ul&gt;\n&lt;li&gt;Strong academic or professional background in biology, microbiology, virology, molecular biology, cancer biology, biotechnology, synthetic biology, or a related field.&lt;/li&gt;\n&lt;li&gt;Ability to understand technical biological research, terminology, methods, and experimental concepts.&lt;/li&gt;\n&lt;li&gt;Strong analytical judgment and attention to detail.&lt;/li&gt;\n&lt;li&gt;Ability to consistently apply written policies to complex and ambiguous scientific scenarios.&lt;/li&gt;\n&lt;li&gt;Interest or experience in biosecurity, biodefense, biosafety, biorisk, dual-use biotechnology, or biological threat assessment.&lt;/li&gt;\n&lt;li&gt;Strong written communication skills.&lt;/li&gt;\n&lt;li&gt;Must be legally authorized to work in the United States.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;h2&gt;&lt;strong&gt;Preferred Background&lt;/strong&gt;&lt;/h2&gt;\n&lt;p&gt;We&#39;re open to a range of educational and professional backgrounds. A PhD is not required.&lt;/p&gt;\n&lt;p&gt;Particularly relevant experience may include:&lt;/p&gt;\n&lt;ul&gt;\n&lt;li&gt;Government, national security, or biodefense work involving biological threats.&lt;/li&gt;\n&lt;li&gt;Biosecurity, biosafety, biorisk, or dual-use research.&lt;/li&gt;\n&lt;li&gt;Pathogen, infectious disease, microbiology, or virology research.&lt;/li&gt;\n&lt;li&gt;Cancer biology, molecular biology, genomics, or related biomedical research.&lt;/li&gt;\n&lt;li&gt;Academic or industry research involving emerging biotechnology.&lt;/li&gt;\n&lt;li&gt;Master&#39;s-level scientific training combined with government, biodefense, or biosecurity experience.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;h2&gt;&lt;strong&gt;What You’ll Gain&lt;/strong&gt;&lt;/h2&gt;\n&lt;ul&gt;\n&lt;li&gt;Opportunity to apply deep biological knowledge to emerging challenges at the intersection of biotechnology, safety, and AI.&lt;/li&gt;\n&lt;li&gt;Exposure to frontier AI capabilities and risks in biology.&amp;nbsp;&lt;/li&gt;\n&lt;li&gt;Opportunity to meet and work with leading researchers.&amp;nbsp;&lt;/li&gt;\n&lt;/ul&gt;\n&lt;h2&gt;&lt;strong&gt;Contract Details&lt;/strong&gt;&lt;/h2&gt;\n&lt;ul&gt;\n&lt;li&gt;&lt;strong&gt;Duration:&lt;/strong&gt; 11-12 months&lt;/li&gt;\n&lt;li&gt;&lt;strong&gt;Commitment:&lt;/strong&gt; 40 hours per week&lt;/li&gt;\n&lt;li&gt;&lt;strong&gt;Location:&lt;/strong&gt; Remote – United States&lt;/li&gt;\n&lt;li&gt;&lt;strong&gt;Employment Type:&lt;/strong&gt; Contract&lt;/li&gt;\n&lt;li&gt;&lt;strong&gt;Compensation:&lt;/strong&gt; $160,000–$195,000 depending on experience&lt;/li&gt;\n&lt;/ul&gt;\n&lt;p&gt;&amp;nbsp;&lt;/p&gt;",
+    "departments": [
+      {
+        "id": 4004567009,
+        "name": "AI Safety",
+        "child_ids": [],
+        "parent_id": null
+      }
+    ],
+    "offices": [
+      {
+        "id": 4001338009,
+        "name": "10a Labs ",
+        "location": null,
+        "child_ids": [],
+        "parent_id": null
+      }
+    ],
+    "ai_disclaimer": null,
+    "include_ai_disclaimer": false,
+    "ai_opt_out_request_url": "http://app9.greenhouse.io/ai_opt_out_request/job_post/4387699009/ai_opt_out"
+  }
+]

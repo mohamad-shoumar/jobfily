@@ -1,0 +1,195 @@
+{
+  "go": {
+    "Go": "context"
+  },
+  "c": {
+    "C": "context"
+  },
+  "r": {
+    "R": "context"
+  },
+  "rust": {
+    "Rust": "cased"
+  },
+  "swift": {
+    "Swift": "cased"
+  },
+  "spring": {
+    "Spring": "list"
+  },
+  "express": {
+    "Express": "list"
+  },
+  "react": {
+    "React": "cased"
+  },
+  "ruby": {
+    "Ruby": "cased"
+  },
+  "rest": {
+    "REST": "cased"
+  },
+  "embedded": {
+    "embedded": "never"
+  },
+  "computer vision": {
+    "computer vision": "never"
+  },
+  "nlp": {
+    "NLP": "never",
+    "Natural Language Processing": "never"
+  },
+  "serverless": {
+    "serverless": "never"
+  },
+  "typescript": {
+    "TS": "list"
+  },
+  "node.js": {
+    "Node": "cased"
+  },
+  "aws lambda": {
+    "Lambda": "cased"
+  },
+  "d3.js": {
+    "D3": "list"
+  },
+  "ray": {
+    "Ray": "list"
+  },
+  "phoenix": {
+    "Phoenix": "list"
+  },
+  "gin": {
+    "Gin": "list"
+  },
+  "assembly": {
+    "Assembly": "context"
+  },
+  "vite": {
+    "Vite": "cased"
+  },
+  "vue": {
+    "Vue": "cased"
+  },
+  "rails": {
+    "Rails": "cased"
+  },
+  "helm": {
+    "Helm": "cased"
+  },
+  "spark": {
+    "Spark": "cased"
+  },
+  "vault": {
+    "Vault": "context"
+  },
+  "hive": {
+    "Hive": "cased"
+  },
+  "beam": {
+    "Beam": "cased"
+  },
+  "expo": {
+    "Expo": "cased"
+  },
+  "jest": {
+    "Jest": "cased"
+  },
+  "dart": {
+    "Dart": "cased"
+  },
+  "unity": {
+    "Unity": "context"
+  },
+  "celery": {
+    "Celery": "cased"
+  },
+  "elixir": {
+    "Elixir": "cased"
+  },
+  "groovy": {
+    "Groovy": "cased"
+  },
+  "maven": {
+    "Maven": "context"
+  },
+  "jax": {
+    "JAX": "cased"
+  },
+  "unreal engine": {
+    "Unreal": "cased"
+  },
+  "ionic": {
+    "Ionic": "cased"
+  },
+  "cucumber": {
+    "Cucumber": "cased"
+  },
+  "postman": {
+    "Postman": "cased"
+  },
+  "trino": {
+    "Presto": "cased"
+  },
+  "hibernate": {
+    "Hibernate": "cased"
+  },
+  "tableau": {
+    "Tableau": "cased"
+  },
+  "sap": {
+    "SAP": "cased"
+  },
+  "bash": {
+    "Bash": "cased"
+  },
+  "jenkins": {
+    "Jenkins": "cased"
+  },
+  "cassandra": {
+    "Cassandra": "cased"
+  },
+  "cursor": {
+    "Cursor": "cased"
+  },
+  "claude": {
+    "Claude": "cased"
+  },
+  "codex": {
+    "Codex": "cased"
+  },
+  "sentry": {
+    "Sentry": "cased"
+  },
+  "confluence": {
+    "Confluence": "cased"
+  },
+  "s3": {
+    "S3": "context"
+  },
+  "spi": {
+    "SPI": "cased"
+  },
+  "can bus": {
+    "CAN": "list"
+  },
+  "triton": {
+    "Triton": "cased"
+  },
+  "bedrock": {
+    "Bedrock": "cased"
+  },
+  "ros": {
+    "ROS": "cased"
+  },
+  "puppet": {
+    "Puppet": "cased"
+  },
+  "github copilot": {
+    "Copilot": "list"
+  },
+  "openai": {
+    "OpenAI": "list"
+  }
+}

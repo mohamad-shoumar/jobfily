@@ -1,0 +1,83 @@
+[
+  {
+    "title": "Accountant (m/f/d), Germany focus - Remote (Europe)",
+    "shortcode": "C3AE620215",
+    "code": "",
+    "employment_type": "Full-time",
+    "telecommuting": true,
+    "department": "Helios Software Group",
+    "url": "https://apply.workable.com/j/C3AE620215",
+    "shortlink": "https://apply.workable.com/j/C3AE620215",
+    "application_url": "https://apply.workable.com/j/C3AE620215/apply",
+    "published_on": "2026-11-05",
+    "created_at": "2026-10-13",
+    "country": "Germany",
+    "city": "",
+    "state": "",
+    "education": "",
+    "experience": "",
+    "function": "Accounting/Auditing",
+    "industry": "Computer Software",
+    "locations": [
+      { "country": "Germany", "countryCode": "DE", "city": "", "region": null, "hidden": true },
+      { "country": "France", "countryCode": "FR", "city": "", "region": null, "hidden": true },
+      { "country": "Netherlands", "countryCode": "NL", "city": "", "region": null, "hidden": true },
+      { "country": "Portugal", "countryCode": "PT", "city": "", "region": null, "hidden": true }
+    ],
+    "description": "<p>Helios Software Group is looking for a detail-oriented, self-motivated Accountant to join our growing finance team. You’ll be responsible for the day-to-day accounting of our German operations.</p><p>Helios is part of Valsoft Corporation, an international group that acquires and grows vertical market software businesses. As part of Valsoft, you’ll benefit from the stability of a large group while working in a hands-on, entrepreneurial team.</p>"
+  },
+  {
+    "title": "AI Infrastructure Engineer (Storage)",
+    "shortcode": "34F41728EE",
+    "code": "",
+    "employment_type": "Full-time",
+    "telecommuting": false,
+    "department": null,
+    "url": "https://apply.workable.com/j/34F41728EE",
+    "shortlink": "https://apply.workable.com/j/34F41728EE",
+    "application_url": "https://apply.workable.com/j/34F41728EE/apply",
+    "published_on": "2026-04-28",
+    "created_at": "2025-11-17",
+    "country": "United Kingdom",
+    "city": "Cambridge",
+    "state": "England",
+    "education": "",
+    "experience": "Mid-Senior level",
+    "function": "Engineering",
+    "industry": "Computer Software",
+    "locations": [
+      {
+        "country": "United Kingdom",
+        "countryCode": "GB",
+        "city": "Cambridge",
+        "region": "England",
+        "hidden": false
+      }
+    ],
+    "description": "<p>CommonAI CIC is a non-profit membership organisation, founded on a belief in collaborative engineering for the safe and responsible development of foundational AI technologies. A place where AI startups, enterprises large and small, public sector bodies and academia can share resources and knowledge, to codevelop and grow businesses, fast.</p>"
+  },
+  {
+    "title": "Forward Deployment Engineer",
+    "shortcode": "9DA2519626",
+    "code": "",
+    "employment_type": "Full-time",
+    "telecommuting": true,
+    "department": null,
+    "url": "https://apply.workable.com/j/9DA2519626",
+    "shortlink": "https://apply.workable.com/j/9DA2519626",
+    "application_url": "https://apply.workable.com/j/9DA2519626/apply",
+    "published_on": "2026-07-13",
+    "created_at": "2026-07-13",
+    "country": "Mexico",
+    "city": "",
+    "state": "",
+    "education": "Bachelor's Degree",
+    "experience": "Mid-Senior level",
+    "function": "Business Analyst",
+    "industry": "Information Technology and Services",
+    "locations": [
+      { "country": "Mexico", "countryCode": "MX", "city": "", "region": null, "hidden": false }
+    ],
+    "description": "<p><strong>You </strong></p><p>Are passionate about technology, wake up every morning to experiment, learn and develop new solutions!</p><p>&nbsp;</p><p></p><p><strong>You Will</strong></p><ul><li>Work on latest edge Cloud computing to solve difficult, manual and repeatable tasks for users adopting Cloud technologies like AWS, Salesforce, Microsoft and more</li><li>Use the latest trends on building SaaS applications using multitenancy, scalability large data volumes / Big Data and more</li><li>Develop and expand our portfolio to support most popular Cloud apps (200+)</li></ul>"
+  }
+]

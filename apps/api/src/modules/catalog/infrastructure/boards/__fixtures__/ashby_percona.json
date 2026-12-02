@@ -1,0 +1,214 @@
+{
+  "jobs": [
+    {
+      "id": "99ee2a07-7925-4b8e-9b3c-fb5e43cacc50",
+      "title": "PostgreSQL Database Support Engineer - EMEA (Remote)",
+      "department": "GLOBAL SERVICES",
+      "team": "Support Services",
+      "employmentType": "FullTime",
+      "location": "EMEA",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [
+        {
+          "location": "Bucharest",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Bucharest",
+              "addressCountry": "Romania",
+              "addressLocality": "Bucharest"
+            }
+          }
+        },
+        {
+          "location": "Dublin",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Ireland",
+              "addressCountry": "Ireland",
+              "addressLocality": "Dublin"
+            }
+          }
+        },
+        {
+          "location": "UK",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "United Kingdom",
+              "addressCountry": "UK",
+              "addressLocality": "United Kingdom"
+            }
+          }
+        },
+        {
+          "location": "Warsaw",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Poland",
+              "addressCountry": "Poland",
+              "addressLocality": "Warsaw"
+            }
+          }
+        },
+        {
+          "location": "Lisbon",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Portugal",
+              "addressCountry": "Portugal",
+              "addressLocality": "Lisbon"
+            }
+          }
+        },
+        {
+          "location": "Frankfurt",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Frankfurt",
+              "addressCountry": "Germany",
+              "addressLocality": "Frankfurt"
+            }
+          }
+        },
+        {
+          "location": "Paris",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "France",
+              "addressCountry": "France",
+              "addressLocality": "Paris"
+            }
+          }
+        }
+      ],
+      "publishedAt": "2026-07-24T09:08:01.643+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": null,
+      "jobUrl": "https://jobs.ashbyhq.com/percona/99ee2a07-7925-4b8e-9b3c-fb5e43cacc50",
+      "applyUrl": "https://jobs.ashbyhq.com/percona/99ee2a07-7925-4b8e-9b3c-fb5e43cacc50/application",
+      "descriptionHtml": "<p style=\"min-height:1.5em\">Percona Support is a global, elite team of engineers who love getting to the bottom of weird and interesting database behaviour. We understand our customers’ business needs and the nuances of their technical environments. This allows us to help our customers see the big picture and identify opportunities to improve their overall database infrastructures. </p><p style=\"min-height:1.5em\"> </p><p style=\"min-height:1.5em\">What you’ll be doing…</p><p style=\"min-height:1.5em\"> </p>",
+      "descriptionPlain": "Percona Support is a global, elite team of engineers who love getting to the bottom of weird and interesting database behaviour. We understand our customers’ business needs and the nuances of their technical environments. This allows us to help our customers see the big picture and identify opportunities to improve their overall database infrastructures. \n\n \n\nWhat you’ll be doing…\n\n \n",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "d49c11d8-3762-4c2b-8bc5-a7a84c74e6d6",
+      "title": "PostgreSQL Database Support Engineer - AMERICAS (Remote)",
+      "department": "GLOBAL SERVICES",
+      "team": "Support Services",
+      "employmentType": "FullTime",
+      "location": "Americas",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [
+        {
+          "location": "Vancouver",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "British Columbia",
+              "addressCountry": "Canada",
+              "addressLocality": "Vancouver"
+            }
+          }
+        },
+        {
+          "location": "Sao Paulo",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Sao Paulo",
+              "addressCountry": "Brazil",
+              "addressLocality": "Sao Paulo"
+            }
+          }
+        },
+        {
+          "location": "Buenos Aires",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Buenos Aires",
+              "addressCountry": "Argentina",
+              "addressLocality": "Buenos Aires"
+            }
+          }
+        },
+        {
+          "location": "Mexico City",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Mexico",
+              "addressCountry": "Mexico",
+              "addressLocality": "Mexico City"
+            }
+          }
+        },
+        {
+          "location": "Toronto",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Ontario",
+              "addressCountry": "Canada",
+              "addressLocality": "Toronto"
+            }
+          }
+        },
+        {
+          "location": "Montevideo",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Montevideo",
+              "addressCountry": "Uruguay",
+              "addressLocality": "Montevideo"
+            }
+          }
+        }
+      ],
+      "publishedAt": "2025-05-07T09:08:37.098+00:00",
+      "isListed": true,
+      "isRemote": null,
+      "workplaceType": null,
+      "address": null,
+      "jobUrl": "https://jobs.ashbyhq.com/percona/d49c11d8-3762-4c2b-8bc5-a7a84c74e6d6",
+      "applyUrl": "https://jobs.ashbyhq.com/percona/d49c11d8-3762-4c2b-8bc5-a7a84c74e6d6/application",
+      "descriptionHtml": "<p style=\"min-height:1.5em\">Percona Support is a global, elite team of engineers who love getting to the bottom of weird and interesting database behaviour. We understand our customers’ business needs and the nuances of their technical environments. This allows us to help our customers see the big picture and identify opportunities to improve their overall database infrastructures. </p><p style=\"min-height:1.5em\"> </p><p style=\"min-height:1.5em\"><strong><u>*THIS ROLE IS BASED IN THE AMERICAS TIME ZONE</u></strong>*</p><p style=\"min-height:1.5em\"></p>",
+      "descriptionPlain": "Percona Support is a global, elite team of engineers who love getting to the bottom of weird and interesting database behaviour. We understand our customers’ business needs and the nuances of their technical environments. This allows us to help our customers see the big picture and identify opportunities to improve their overall database infrastructures. \n\n \n",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "48b4e7c4-4f8c-4696-add9-e35ab0701964",
+      "title": "Growth Marketing Manager, Cloud Native (Talent Pool)",
+      "department": "Engineering-Cloud Native",
+      "team": "Engineering-Cloud Native",
+      "employmentType": "FullTime",
+      "location": "Budapest",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [],
+      "publishedAt": "2026-08-24T12:59:47.704+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": { "addressCountry": "Hungary", "addressLocality": "Budapest" }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/percona/48b4e7c4-4f8c-4696-add9-e35ab0701964",
+      "applyUrl": "https://jobs.ashbyhq.com/percona/48b4e7c4-4f8c-4696-add9-e35ab0701964/application",
+      "descriptionHtml": "<h2><strong>Growth Marketing Manager, Cloud Native</strong></h2><p style=\"min-height:1.5em\"><strong>Talent Pooling Opportunity</strong></p><p style=\"min-height:1.5em\">We are currently building a talent pool for this role and welcoming applications from candidates who may be interested in joining us in early Q4. Please note that this is a forward-planning recruitment process, so there may be a delay in responding to applications. We appreciate your patience and will be in touch with suitable candidates as the process progresses.</p><p style=\"min-height:1.5em\"></p>",
+      "descriptionPlain": "GROWTH MARKETING MANAGER, CLOUD NATIVE\n\nTalent Pooling Opportunity\n",
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    }
+  ],
+  "apiVersion": "1"
+}

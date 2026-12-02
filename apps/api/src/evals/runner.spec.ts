@@ -1,0 +1,301 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { fixedClock } from '../shared/clock.js';
+import type { DedupKeyFn, Tagger } from './contracts.js';
+import type { DedupPairLabel, TaggerLabel } from './labels.js';
+import type { EvalRegistry } from './registry.js';
+import { runEval, type RunDeps } from './runner.js';
+import { label, NOT_STATED_TAG, pair, posting, rightAnswer } from './test-labels.js';
+
+/**
+ * The runner on real files in a temp folder, with the code under test passed in (nothing is registered
+ * yet). Two checks start the real CLI process; they cover only what does not depend on the registry.
+ */
+let root: string;
+let hiddenDir: string;
+let out: string[];
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'jobfily-evals-'));
+  hiddenDir = mkdtempSync(join(tmpdir(), 'jobfily-hidden-'));
+  out = [];
+});
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+  rmSync(hiddenDir, { recursive: true, force: true });
+});
+
+function deps(registry: EvalRegistry, env: Record<string, string | undefined> = {}): RunDeps {
+  return {
+    registry,
+    root,
+    cwd: root,
+    env: { JOBFILY_HIDDEN_EVALS_DIR: hiddenDir, ...env },
+    clock: fixedClock('2026-12-01T10:00:00Z'),
+    gitCommit: () => 'abc1234',
+    write: (text) => out.push(text),
+  };
+}
+
+const output = () => out.join('');
+
+function writeJson(path: string, data: unknown) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify(data));
+}
+
+/** Enough items that every eval 1-3 target has something to count. */
+function tuneSet(): TaggerLabel[] {
+  return [
+    ...Array.from({ length: 5 }, () => label()),
+    ...Array.from({ length: 5 }, () => label({ yearsMin: NOT_STATED_TAG })),
+    ...Array.from({ length: 5 }, (_, i) =>
+      label({
+        input: posting(`vet${i}`, 'Senior Mobile Veterinarian'),
+        role: { value: 'not_developer', evidence: 'Mobile Veterinarian' },
+      }),
+    ),
+  ];
+}
+
+/** A tagger that gives each posting its label's answer: the "code under test" a passing run needs. */
+function taggerFor(labels: TaggerLabel[]): Tagger {
+  const byId = new Map(labels.map((l) => [l.input.externalId, l]));
+  return (input) => rightAnswer(byId.get(input.externalId)!);
+}
+
+const tune = (name: string) => join(root, 'evals', name, 'tune.json');
+
+describe('pnpm eval tagger', () => {
+  it('prints each number with its target and PASS, and exits 0 when every target is met', async () => {
+    const labels = tuneSet();
+    writeJson(tune('tagger'), labels);
+    expect(await runEval(['tagger'], deps({ tagger: taggerFor(labels) }))).toBe(0);
+    const text = output();
+    expect(text).toMatch(/role: overall\s+100\.0%\s+>= 90%\s+PASS\s+15\/15/);
+    expect(text).toMatch(/role: non-developer kept\s+0\.0%\s+<= 2%\s+PASS\s+0\/5/);
+    expect(text).toMatch(/years: made up\s+0\.0%\s+<= 0%\s+PASS/);
+    expect(text).toMatch(/skills: recall\s+100\.0%\s+>= 85%\s+PASS\s+30\/30/);
+    expect(text).toMatch(/role: backend\s+100\.0%\s+>= 80%\s+PASS\s+10\/10/);
+    expect(text).toMatch(/role: frontend\s+-\s+>= 80%\s+NOT JUDGED\s+0\/0, fewer than 5 items/);
+    expect(text).not.toContain('FAIL');
+    expect(text).toContain('tagger (tune, 15 items): PASS');
+  });
+
+  it('exits 1 with FAIL rows when the tagger answers every posting with an empty object', async () => {
+    writeJson(tune('tagger'), tuneSet());
+    expect(await runEval(['tagger'], deps({ tagger: (() => ({})) as unknown as Tagger }))).toBe(1);
+    expect(output()).toMatch(/role: overall\s+0\.0%\s+>= 90%\s+FAIL\s+0\/15/);
+    expect(output()).toContain('tagger (tune, 15 items): FAIL');
+  });
+
+  it('a tagger that throws on one posting is scored as no answer there, and the run still finishes', async () => {
+    const labels = tuneSet();
+    writeJson(tune('tagger'), labels);
+    const good = taggerFor(labels);
+    const tagger: Tagger = (input) => {
+      if (input.externalId === labels[0]!.input.externalId) throw new Error('boom');
+      return good(input);
+    };
+    expect(await runEval(['tagger'], deps({ tagger }))).toBe(1);
+    expect(output()).toMatch(/role: overall\s+93\.3%\s+>= 90%\s+PASS\s+14\/15/);
+    expect(output()).toContain('1 item threw');
+  });
+
+  it('refuses to run with a clear message until a tagger is registered', async () => {
+    writeJson(tune('tagger'), tuneSet());
+    expect(await runEval(['tagger'], deps({}))).toBe(2);
+    expect(output()).toContain('no tagger registered yet');
+  });
+
+  it('says where the tune set should be when it is missing', async () => {
+    expect(await runEval(['tagger'], deps({ tagger: taggerFor([]) }))).toBe(2);
+    expect(output()).toContain(`no label file at ${tune('tagger')}`);
+  });
+
+  it('refuses a tune set that breaks the label format, naming the field', async () => {
+    const bad = tuneSet();
+    writeJson(tune('tagger'), [...bad, { ...bad[0], level: { value: 'senior', evidence: null } }]);
+    expect(await runEval(['tagger'], deps({ tagger: taggerFor(bad) }))).toBe(2);
+    expect(output()).toContain('does not match the label format');
+    expect(output()).toContain('level');
+  });
+
+  it('refuses a tune set that is not JSON', async () => {
+    mkdirSync(dirname(tune('tagger')), { recursive: true });
+    writeFileSync(tune('tagger'), '[{');
+    expect(await runEval(['tagger'], deps({ tagger: taggerFor([]) }))).toBe(2);
+    expect(output()).toContain('is not valid JSON');
+  });
+
+  it('an empty tune set fails: nothing scored is never a pass', async () => {
+    writeJson(tune('tagger'), []);
+    expect(await runEval(['tagger'], deps({ tagger: taggerFor([]) }))).toBe(1);
+    expect(output()).toContain('no items to score');
+  });
+});
+
+describe('pnpm eval dedup', () => {
+  const pairs = (): DedupPairLabel[] => [
+    ...Array.from({ length: 3 }, () => pair(true)),
+    ...Array.from({ length: 3 }, () => pair(false)),
+  ];
+  /** Same opening gets the pair's id; different openings get one key per posting. */
+  function keyFor(labels: DedupPairLabel[]): DedupKeyFn {
+    const keys = new Map<string, string>();
+    for (const l of labels) {
+      keys.set(l.a.externalId, `${l.id}:a`);
+      keys.set(l.b.externalId, l.sameOpening ? `${l.id}:a` : `${l.id}:b`);
+    }
+    return (p) => keys.get(p.externalId)!;
+  }
+
+  it('prints both numbers per 100 pairs and exits 0 when they are met', async () => {
+    const labels = pairs();
+    writeJson(tune('dedup'), labels);
+    expect(await runEval(['dedup'], deps({ dedupKey: keyFor(labels) }))).toBe(0);
+    expect(output()).toMatch(
+      /dedup: wrong merges\s+0\.0 per 100 pairs\s+<= 1 per 100 pairs\s+PASS\s+0\/6/,
+    );
+    expect(output()).toContain('dedup (tune, 6 pairs): PASS');
+  });
+
+  it('exits 1 when the key function returns an empty key for everything', async () => {
+    writeJson(tune('dedup'), pairs());
+    expect(await runEval(['dedup'], deps({ dedupKey: () => '' }))).toBe(1);
+    expect(output()).toMatch(
+      /dedup: missed duplicates\s+50\.0 per 100 pairs\s+<= 5 per 100 pairs\s+FAIL\s+3\/6/,
+    );
+  });
+
+  it('refuses to run until a dedup key is registered', async () => {
+    writeJson(tune('dedup'), pairs());
+    expect(await runEval(['dedup'], deps({}))).toBe(2);
+    expect(output()).toContain('no dedup key registered yet');
+  });
+});
+
+describe('--hidden', () => {
+  const log = () => join(root, 'evals', 'hidden-runs.log');
+
+  it('refuses to run without JOBFILY_HIDDEN_EVALS_DIR and logs nothing', async () => {
+    const labels = tuneSet();
+    writeJson(tune('tagger'), labels);
+    const d = deps({ tagger: taggerFor(labels) }, { JOBFILY_HIDDEN_EVALS_DIR: undefined });
+    expect(await runEval(['tagger', '--hidden'], d)).toBe(2);
+    expect(output()).toContain('JOBFILY_HIDDEN_EVALS_DIR');
+    expect(existsSync(log())).toBe(false);
+  });
+
+  it('scores the hidden file, not the tune file, and appends one line per run to the log', async () => {
+    const hidden = tuneSet();
+    writeJson(join(hiddenDir, 'tagger', 'hidden.json'), hidden);
+    writeJson(tune('tagger'), [label()]);
+    const d = deps({ tagger: taggerFor(hidden) });
+    expect(await runEval(['tagger', '--hidden'], d)).toBe(0);
+    expect(output()).toContain('tagger (hidden, 15 items): PASS');
+    expect(await runEval(['tagger', '--hidden'], d)).toBe(0);
+    const lines = readFileSync(log(), 'utf8').trim().split('\n');
+    expect(lines).toHaveLength(2);
+    const entry = JSON.parse(lines[0]!);
+    expect(entry).toMatchObject({
+      at: '2026-12-01T10:00:00.000Z',
+      commit: 'abc1234',
+      eval: 'tagger',
+      items: 15,
+      passed: true,
+    });
+    expect(entry.scores['role: overall']).toEqual({ hits: 15, total: 15, status: 'PASS' });
+  });
+
+  it('logs a failed hidden run too', async () => {
+    writeJson(join(hiddenDir, 'dedup', 'hidden.json'), [pair(true)]);
+    expect(await runEval(['dedup', '--hidden'], deps({ dedupKey: () => '' }))).toBe(1);
+    expect(JSON.parse(readFileSync(log(), 'utf8'))).toMatchObject({ eval: 'dedup', passed: false });
+  });
+
+  it('prints only totals, never a hidden posting id or title', async () => {
+    const hidden = [label({ input: posting('secret-42', 'Secret Backend Engineer') })];
+    writeJson(join(hiddenDir, 'tagger', 'hidden.json'), hidden);
+    await runEval(['tagger', '--hidden'], deps({ tagger: (() => ({})) as unknown as Tagger }));
+    expect(output()).not.toContain('secret-42');
+    expect(output()).not.toContain('Secret');
+  });
+
+  it('says where the hidden file should be when it is missing, and logs nothing', async () => {
+    const d = deps({ tagger: taggerFor([]) });
+    expect(await runEval(['tagger', '--hidden'], d)).toBe(2);
+    expect(output()).toContain(`no label file at ${join(hiddenDir, 'tagger', 'hidden.json')}`);
+    expect(existsSync(log())).toBe(false);
+  });
+});
+
+describe('--json', () => {
+  it('writes the results to the named file for CI, relative to where pnpm was run', async () => {
+    const labels = tuneSet();
+    writeJson(tune('tagger'), labels);
+    expect(
+      await runEval(['tagger', '--json', 'out/results.json'], deps({ tagger: taggerFor(labels) })),
+    ).toBe(0);
+    const results = JSON.parse(readFileSync(join(root, 'out', 'results.json'), 'utf8'));
+    expect(results).toMatchObject({
+      eval: 'tagger',
+      split: 'tune',
+      items: 15,
+      threw: 0,
+      passed: true,
+    });
+    expect(results.metrics[0]).toMatchObject({
+      name: 'role: overall',
+      hits: 15,
+      total: 15,
+      status: 'PASS',
+    });
+  });
+
+  it('needs a file name', async () => {
+    expect(await runEval(['tagger', '--json'], deps({}))).toBe(2);
+    expect(output()).toContain('usage: pnpm eval tagger|dedup [--hidden] [--json <file>]');
+  });
+});
+
+describe('arguments', () => {
+  it('refuses an unknown eval or flag with the usage line', async () => {
+    for (const argv of [[], ['tagger', 'dedup'], ['shortlist'], ['tagger', '--hiden']]) {
+      out = [];
+      expect(await runEval(argv, deps({}))).toBe(2);
+      expect(output()).toContain('usage: pnpm eval tagger|dedup [--hidden] [--json <file>]');
+    }
+  });
+});
+
+// Each test starts node and compiles the CLI with SWC: 3 s on a quiet Mac, past vitest's 5 s default
+// when other test files share the CPU. The child process itself is already capped at 60 s.
+describe('the real CLI process', { timeout: 60_000 }, () => {
+  const api = join(dirname(fileURLToPath(import.meta.url)), '../..');
+  function cli(args: string[]) {
+    const env = { ...process.env };
+    delete env.JOBFILY_HIDDEN_EVALS_DIR;
+    return spawnSync(
+      process.execPath,
+      ['--import', '@swc-node/register/esm-register', 'src/evals/eval.cli.ts', ...args],
+      { cwd: api, env, encoding: 'utf8', timeout: 60_000 },
+    );
+  }
+
+  it('exits 2 with the usage line when no eval is named', () => {
+    const run = cli([]);
+    expect(run.status).toBe(2);
+    expect(run.stdout).toContain('usage: pnpm eval tagger|dedup');
+  });
+
+  it('exits 2 on --hidden without JOBFILY_HIDDEN_EVALS_DIR', () => {
+    const run = cli(['tagger', '--hidden']);
+    expect(run.status).toBe(2);
+    expect(run.stdout).toContain('JOBFILY_HIDDEN_EVALS_DIR is not set');
+  });
+});

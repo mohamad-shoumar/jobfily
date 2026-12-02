@@ -1,0 +1,97 @@
+# Jobfily: notes for agents
+
+Jobfily is a job-search app for developers. It has a shared job catalog tagged by code, a shortlist decided by code, and "Prepare", a LangGraph agent that writes a tailored CV and form answers with every line traced to the user's profile. A Chrome extension fills the form, and the user presses Submit. An MCP server is also planned. How a thing is proven (tests, evals) matters as much as the thing.
+
+Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/evals.md` (evals 1-14), `docs/testing.md`, and decision records in `docs/adr/`.
+
+## Stack
+
+- pnpm workspace on Node 26:
+  - `apps/api`: NestJS. One codebase, two processes: `main.api.ts` (HTTP) and `main.worker.ts` (queue). ADR 001.
+  - `apps/web`: React + Vite.
+  - `apps/extension`
+  - `packages/shared`: zod schemas shared by api, web and extension.
+  - `e2e`: Playwright.
+- Postgres 16 (Neon in production), Kysely with plain SQL migrations (ADR 011), and pg-boss as the queue in the same database (ADR 003).
+
+## Architecture (CI enforces it, see `eslint.config.js` and `src/architecture.spec.ts`)
+
+`apps/api/src/modules/<context>/` has four layers, and dependencies point inward only:
+
+| Layer             | Holds                                                                                     | May import                             |
+| ----------------- | ----------------------------------------------------------------------------------------- | -------------------------------------- |
+| `domain/`         | pure rules and types: tagger, dedup key, skill bits, fact check                           | only `domain/` and `src/shared/`       |
+| `application/`    | use cases, plus the **ports** (interfaces) they need                                      | `domain/`, `shared/`                   |
+| `infrastructure/` | adapters that fill ports: Kysely repositories, pg-boss, board HTTP clients, LLM providers | `application/`, `domain/`, `database/` |
+| `interface/`      | NestJS controllers, queue handlers, `*.module.ts` wiring                                  | everything                             |
+
+- **No Nest in use cases.** A use case is a plain class taking its ports in the constructor. The module wires it with `useFactory`; copy `modules/platform/`.
+- **Contexts:** `platform` (health, queue), `catalog` (boards, postings, jobs, tagger), `identity`, `shortlist`, `tracker`, `profile`, `prepare`, `mcp`.
+- **Time comes from a `Clock`** (`src/shared/clock.ts`), never `new Date()` in a rule.
+- **Every per-user query goes through a repository method that takes `userId`** (data rule 7).
+
+## TDD and tests
+
+- **Red first.** For every behaviour, the failing test is committed before the code (`test: ...`, then `feat: ...`). A bug fix arrives with a test that failed before it.
+- Test names state the rule they guard, e.g. "London and Berlin Backend Engineer get different dedup keys".
+- **Layers:**
+  - unit: `*.spec.ts` next to the code;
+  - integration: `*.int.spec.ts`, against real Postgres 16 via Testcontainers, a fresh database per file (`createTestDatabase()`);
+  - contract: recorded real responses in `__fixtures__/`;
+  - end to end: `e2e/`;
+  - evals: `evals/`;
+  - performance: k6;
+  - mutation: Stryker on `domain/`, score ≥ 80.
+- **A test doesn't count (it fails review) when it:**
+  1. stubs the thing it is testing;
+  2. only checks that a stub was called;
+  3. only compares a snapshot;
+  4. can't fail (no check on the result);
+  5. tests the framework instead of our rule;
+  6. uses made-up data where a trimmed real posting or form exists.
+- **Allowed stand-ins are outside services only:** AI providers and job boards, as recorded real replies. Never stand in for our own database, queue or use case in an integration test.
+- **Fixtures are trimmed copies of real public postings**, with the board and posting named in a comment. If no real sample exists for a case, say so; don't invent one.
+- **Eval hidden splits** live outside the repo (`JOBFILY_HIDDEN_EVALS_DIR`). Code under test is tuned on `evals/*/tune.json` only: whoever writes it never reads the hidden split and never runs `pnpm eval ... --hidden`. A maintainer runs the hidden split once per frozen commit; a fail is reported and fixed with new tune data, never by tuning against hidden items.
+
+## Database
+
+- Migrations are `apps/api/src/database/migrations/NNNN_name.up.sql` plus a `.down.sql`. Every up has a down, and the number is unique. Use the number you were assigned.
+- `database/schema.ts` (the Kysely types) changes in the same commit as the migration.
+- Data rules (`docs/data-model.md`), in short:
+  - Every per-user table has `user_id ... references users on delete cascade`, and its main index leads with `user_id` (rules 1, 6).
+  - `CHECK` lists for `status`, `stage`, `level`, `role` and `verdict`; `timestamptz` for every time; `NOT NULL` where a value is required (rule 5).
+  - Write only what changed: no daily `last_seen` updates (rule 3).
+  - Skill bit positions are fixed forever; a removed skill is retired and its position never reused (rule 4).
+  - The shortlist refuses a request with no role and adds last-30-days when no date is given (rule 8).
+
+## Security and privacy
+
+- **No secrets.**
+  - Never commit a `.env`, key or connection string. CI runs gitleaks.
+  - Error messages carry variable names, never values (`loadConfig`).
+- **The user's AI key never touches the database, the queue, a checkpoint or a log** (ADR 006). It is held in api memory by run id.
+- **Made-up profiles only** in tests and evals. No real person's CV, name or contact details.
+- **We never press Submit** on an application form (ADR 007).
+- **Stage files by path.** Never `git add -A`.
+
+## Commands
+
+```
+pnpm install
+pnpm lint && pnpm typecheck
+pnpm test:unit
+pnpm test:integration        # needs Docker running
+pnpm --filter @jobfily/api test:mutation
+pnpm --filter @jobfily/e2e test:e2e
+```
+
+## Working as one of several parallel agents
+
+- Stay inside the folders your brief names. Use only the migration number you were given.
+- Don't add dependencies without saying so in your report, because a lockfile change conflicts with other agents.
+- **Shell commands:**
+  - Run them in the foreground only.
+  - Set the Bash tool `timeout` to 600000 for install, test and build.
+  - Wrap long ones as `perl -e 'alarm 500; exec @ARGV' <cmd> > LOG 2>&1` and read the log.
+  - Integration tests start Postgres containers; run them through the lock so agents take turns: `perl scripts/int-lock.pl pnpm test:integration > LOG 2>&1` (from the repo root).
+- **Finish** with `pnpm lint`, `pnpm typecheck`, and the unit and integration tests green. Commit on your branch with the red commit before the green one.

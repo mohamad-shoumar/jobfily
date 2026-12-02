@@ -1,0 +1,168 @@
+[
+  {
+    "id": "d6bb6f9f-4d9b-4b9d-bc64-84f16f22d123",
+    "title": "Oracle Principal Pre-Sales &amp; Delivery Architect",
+    "department": "Center of Excellence",
+    "team": "Center of Excellence",
+    "employmentType": "FullTime",
+    "location": "Remote in the U.S.",
+    "shouldDisplayCompensationOnJobPostings": true,
+    "secondaryLocations": [],
+    "publishedAt": "2026-11-23T18:36:09.827+00:00",
+    "isListed": true,
+    "isRemote": true,
+    "workplaceType": "Remote",
+    "address": {
+      "postalAddress": { "addressCountry": "United States", "addressLocality": "Remote" }
+    },
+    "jobUrl": "https://jobs.ashbyhq.com/tessera-labs/d6bb6f9f-4d9b-4b9d-bc64-84f16f22d123",
+    "applyUrl": "https://jobs.ashbyhq.com/tessera-labs/d6bb6f9f-4d9b-4b9d-bc64-84f16f22d123/application",
+    "descriptionHtml": "<p style=\"min-height:1.5em\"><strong>Oracle Principal Pre-Sales &amp; Delivery Architect</strong></p><p style=\"min-height:1.5em\"><strong>Center of Excellence | Working alongside Tessera AI Agents</strong></p><p style=\"min-height:1.5em\"><strong>Location: US-based.</strong></p><p style=\"min-height:1.5em\"><strong>Remote: Yes, within the US, with travel to customer and partner sites as needed.</strong></p><p style=\"min-height:1.5em\"><strong>Experience: 15+ years</strong></p><p style=\"min-height:1.5em\"><strong>Employment type: Full-time, permanent.</strong></p>",
+    "descriptionPlain": "Oracle Principal Pre-Sales & Delivery Architect\n\nCenter of Excellence | Working alongside Tessera AI Agents\n\nLocation: US-based.\n\nRemote: Yes, within the US, with travel to customer and partner sites as needed.\n\nExperience: 15+ years\n\nEmployment type: Full-time, permanent.\n\nPositions: 1\n\nReports to: VP, Center of Excellence\n\nStart date: Immediate.\n",
+    "compensation": {
+      "compensationTierSummary": "$190K – $225K",
+      "scrapeableCompensationSalarySummary": "$190K - $225K",
+      "compensationTiers": [
+        {
+          "id": "bb6f1f4a-b7b8-4616-90a6-65ac3151bc76",
+          "tierSummary": "$190K – $225K",
+          "title": null,
+          "additionalInformation": null,
+          "components": [
+            {
+              "id": "fe281dc2-499c-47fc-adee-2956a78e2f4f",
+              "summary": "$190K – $225K",
+              "compensationType": "Salary",
+              "interval": "1 YEAR",
+              "currencyCode": "USD",
+              "minValue": 190000,
+              "maxValue": 225000
+            }
+          ]
+        }
+      ],
+      "summaryComponents": [
+        {
+          "compensationType": "Salary",
+          "interval": "1 YEAR",
+          "currencyCode": "USD",
+          "minValue": 190000,
+          "maxValue": 225000
+        }
+      ]
+    }
+  },
+  {
+    "id": "ebb6992d-72a6-45e4-8b45-c50d309f04c1",
+    "title": "<insert-job-you-excel-at/>",
+    "department": "ML",
+    "team": "ML",
+    "employmentType": "FullTime",
+    "location": "San Francisco",
+    "shouldDisplayCompensationOnJobPostings": true,
+    "secondaryLocations": [],
+    "publishedAt": "2024-02-14T22:29:38.427+00:00",
+    "isListed": true,
+    "isRemote": false,
+    "workplaceType": "OnSite",
+    "address": {
+      "postalAddress": {
+        "addressRegion": "California",
+        "addressCountry": "USA",
+        "addressLocality": "San Francisco"
+      }
+    },
+    "jobUrl": "https://jobs.ashbyhq.com/magic.dev/ebb6992d-72a6-45e4-8b45-c50d309f04c1",
+    "applyUrl": "https://jobs.ashbyhq.com/magic.dev/ebb6992d-72a6-45e4-8b45-c50d309f04c1/application",
+    "descriptionHtml": "<p style=\"min-height:1.5em\">Magic’s mission is to build safe AGI that accelerates humanity’s progress on the world’s most important problems. We believe the most promising path to safe AGI lies in automating research and code generation to improve models and solve alignment more reliably than humans can alone. Our approach combines frontier-scale pretraining, domain-specific RL, ultra-long context, and inference-time compute to achieve this goal.</p><p style=\"min-height:1.5em\"></p>",
+    "descriptionPlain": "Magic’s mission is to build safe AGI that accelerates humanity’s progress on the world’s most important problems. We believe the most promising path to safe AGI lies in automating research and code generation to improve models and solve alignment more reliably than humans can alone. Our approach combines frontier-scale pretraining, domain-specific RL, ultra-long context, and inference-time compute",
+    "compensation": {
+      "compensationTierSummary": "$100K – $550K",
+      "scrapeableCompensationSalarySummary": "$100K - $550K",
+      "compensationTiers": [
+        {
+          "id": "e85fee32-7103-4a4c-9f7f-6ce3b8a7d528",
+          "tierSummary": "$100K – $550K",
+          "title": null,
+          "additionalInformation": null,
+          "components": [
+            {
+              "id": "ca3e7358-f422-4e37-aed3-bb26783b34df",
+              "summary": "$100K – $550K",
+              "compensationType": "Salary",
+              "interval": "1 YEAR",
+              "currencyCode": "USD",
+              "minValue": 100000,
+              "maxValue": 550000
+            }
+          ]
+        }
+      ],
+      "summaryComponents": [
+        {
+          "compensationType": "Salary",
+          "interval": "1 YEAR",
+          "currencyCode": "USD",
+          "minValue": 100000,
+          "maxValue": 550000
+        }
+      ]
+    }
+  },
+  {
+    "id": "f215ac30-02c2-4145-a7aa-17ed3f87ce1b",
+    "title": "AI Platform Engineer ",
+    "department": "Engineering",
+    "team": "Engineering",
+    "employmentType": "FullTime",
+    "location": "China",
+    "shouldDisplayCompensationOnJobPostings": false,
+    "secondaryLocations": [],
+    "publishedAt": "2026-09-11T11:29:49.140+00:00",
+    "isListed": true,
+    "isRemote": true,
+    "workplaceType": "Remote",
+    "address": null,
+    "jobUrl": "https://jobs.ashbyhq.com/0g/f215ac30-02c2-4145-a7aa-17ed3f87ce1b",
+    "applyUrl": "https://jobs.ashbyhq.com/0g/f215ac30-02c2-4145-a7aa-17ed3f87ce1b/application",
+    "descriptionHtml": "<p style=\"min-height:1.5em\"><strong>Key Responsibilities:</strong></p><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\"><strong>Platform Development:</strong> Design, develop, and maintain a scalable AI platform for integrating, training, and deploying ML models.</p></li><li><p style=\"min-height:1.5em\"><strong>Infrastructure Optimization:</strong> Manage and optimize cloud infrastructure (e.g., AWS, GCP, Azure) to balance high-performance AI workload requirements with cost-effectiveness.</p></li></ul>",
+    "descriptionPlain": "Key Responsibilities:\n\n - Platform Development: Design, develop, and maintain a scalable AI platform for integrating, training, and deploying ML models.\n\n - Infrastructure Optimization: Manage and optimize cloud infrastructure (e.g., AWS, GCP, Azure) to balance high-performance AI workload requirements with cost-effectiveness.\n",
+    "compensation": {
+      "compensationTierSummary": null,
+      "scrapeableCompensationSalarySummary": null,
+      "compensationTiers": [],
+      "summaryComponents": []
+    }
+  },
+  {
+    "id": "bad819ef-25e5-4c20-87c3-252f922c7f3b",
+    "title": "Backend Engineer (Open Platform Engineering)",
+    "department": "ENGINEERING",
+    "team": "Software",
+    "employmentType": "FullTime",
+    "location": "Pangyo (Software Dream Center), South Korea",
+    "shouldDisplayCompensationOnJobPostings": false,
+    "secondaryLocations": [],
+    "publishedAt": "2026-09-14T02:28:05.987+00:00",
+    "isListed": true,
+    "isRemote": true,
+    "workplaceType": "Hybrid",
+    "address": {
+      "postalAddress": {
+        "addressRegion": "Gyeonggi-do",
+        "addressCountry": "South Korea",
+        "addressLocality": "Pangyo"
+      }
+    },
+    "jobUrl": "https://jobs.ashbyhq.com/42dot/bad819ef-25e5-4c20-87c3-252f922c7f3b",
+    "applyUrl": "https://jobs.ashbyhq.com/42dot/bad819ef-25e5-4c20-87c3-252f922c7f3b/application",
+    "descriptionHtml": "<h1><strong>About the Team &amp; Mission</strong></h1><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\">Open Platform Engineering 팀은 내부와 외부의 수많은 API의 입구를 책임지며, 보안과 유연성을 갖춘 인증·인가 체계부터 고가용성 플랫폼 운영, API 거버넌스까지 복합적인 기술 과제를 해결해 나갑니다.</p><p style=\"min-height:1.5em\"></p><h2><strong>Responsibilities</strong></h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">API Gateway, 서비스 간 연동 구조를 이해하고, 외부 트래픽 흐름에 맞춘 보안 정책 및 접근 제어 로직을 개발합니다.</p></li><li><p style=\"min-height:1.5em\">안정성, 보안, 확장성을 고려한 백엔드 아키텍처 설계 및 코드 품질 개선을 주도합니다.</p></li></ul>",
+    "descriptionPlain": "ABOUT THE TEAM & MISSION\n\n\n\nOpen Platform Engineering 팀은 내부와 외부의 수많은 API의 입구를 책임지며, 보안과 유연성을 갖춘 인증·인가 체계부터 고가용성 플랫폼 운영, API 거버넌스까지 복합적인 기술 과제를 해결해 나갑니다.\n\n\n\n\nRESPONSIBILITIES\n\n - API Gateway, 서비스 간 연동 구조를 이해하고, 외부 트래픽 흐름에 맞춘 보안 정책 및 접근 제어 로직을 개발합니다.\n\n - 안정성, 보안, 확장성을 고려한 백엔드 아키텍처 설계 및 코드 품질 개선을 주도합니다.\n\n - 사용자와 API의 인증(Authentication) 및 인가(Authorization) 흐름을 설계하고 구현합니다.\n\n\n\n\nQUALIFICATIONS\n",
+    "compensation": {
+      "compensationTierSummary": null,
+      "scrapeableCompensationSalarySummary": null,
+      "compensationTiers": [],
+      "summaryComponents": []
+    }
+  }
+]

@@ -1,0 +1,135 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Read-only token: no job here writes to the repo, its issues or its packages.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Actions are pinned to a full commit SHA (a tag can be moved to other code); the comment is the release it was.
+jobs:
+  static:
+    name: Lint, format, typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:unit
+
+  evals:
+    name: Code evals on the tune set (dedup, tagger)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # report-only until the taggers meet their targets; then it becomes a gate
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - id: install
+        run: pnpm install --frozen-lockfile
+      # Tune set only. The hidden split is never run in CI (no --hidden, no JOBFILY_HIDDEN_EVALS_DIR).
+      # shell: bash runs with pipefail, so the eval's exit code survives the pipe through tee.
+      - name: pnpm eval dedup (tune set)
+        shell: bash
+        run: |
+          { echo '### pnpm eval dedup (tune set)'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          trap 'echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"' EXIT
+          pnpm -s eval dedup 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      # Runs even when dedup failed, so both tables always reach the summary.
+      - name: pnpm eval tagger (tune set)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          { echo '### pnpm eval tagger (tune set)'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          trap 'echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"' EXIT
+          pnpm -s eval tagger 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  migration-order:
+    name: New migration numbers come after the base branch's
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version-file: .nvmrc }
+      # Review finding 4: Kysely refuses out-of-order migrations, so a branch's new migration numbers must
+      # be above every number on the base branch, and the base branch's migrations must stay.
+      # Exit 1 = out of order (reasons printed), exit 2 = could not compare (base ref missing).
+      - name: Check migration order
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: node scripts/check-migration-order.mjs "$BASE_REF"
+
+  integration:
+    name: Integration tests (real Postgres 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      # Testcontainers starts postgres:16-alpine through the runner's Docker.
+      - run: pnpm test:integration
+
+  e2e:
+    name: End to end (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @jobfily/e2e exec playwright install --with-deps chromium
+      # Builds api, worker and web, then starts them on Postgres 16 (Testcontainers) and drives the page.
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with: { name: playwright-report, path: e2e/playwright-report }
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 0, persist-credentials: false }
+      # The gitleaks image directly, pinned by digest (the v8.28.0 multi-arch index): scans every
+      # commit, prints findings redacted.
+      - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0@sha256:cdbb7c955abce02001a9f6c9f602fb195b7fadc1e812065883f695d1eeaba854 git /repo --redact --verbose --exit-code 1

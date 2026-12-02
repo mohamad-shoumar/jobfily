@@ -1,0 +1,46 @@
+# Testing
+
+Every feature is a vertical slice (database → worker/API → screen) and ships with the tests and evals for each layer that applies. The failing test is committed before the code, and every bug fix arrives with a test that failed first.
+
+## Layers
+
+| Layer           | What it proves                                                                                          | Real parts                                                                     | Allowed stand-ins                                 | Runs                    |
+| --------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------- | ----------------------- |
+| **Unit**        | one pure function's rules: tagger, dedup key, skill bits, fact check                                    | trimmed real postings as inputs                                                | none needed                                       | every push              |
+| **Integration** | our code with the real database and queue: constraints, migrations, pg-boss, HTTP routes through NestJS | Postgres 16 (Testcontainers, a fresh database per file), pg-boss, the Nest app | outside services only, as recorded real responses | every push              |
+| **Contract**    | each job board still answers in the shape our adapter expects                                           | recorded real responses in `__fixtures__/`                                     | —                                                 | every push              |
+| **Agent graph** | Prepare's routing: max 2 revisions, drop-and-ask, call cap, crash resume                                | real graph, real checkpoints in Postgres                                       | the model replays recorded real replies           | every push              |
+| **End to end**  | a user's flow through the real web app, API, worker and database                                        | Playwright in Chrome                                                           | AI provider replays recorded replies              | every push to main      |
+| **Evals**       | quality against labelled sets ([`evals.md`](evals.md))                                                  | real code; real models for AI evals                                            | —                                                 | CI / before release     |
+| **Performance** | speed under a stated load, as pass/fail limits                                                          | the real catalog on Neon                                                       | —                                                 | nightly, before release |
+| **Mutation**    | the tests catch bugs: Stryker changes the code and the tests must fail                                  | Stryker on `domain/` and the scorers                                           | —                                                 | PRs touching domain     |
+
+## A test doesn't count when it
+
+1. stubs the thing it is testing;
+2. only checks that a stub was called;
+3. only compares a snapshot;
+4. can't fail (no check on the result);
+5. tests the framework instead of our rule;
+6. uses made-up data where a trimmed real posting or form exists.
+
+Test names state the rule they guard, e.g. "London and Berlin Backend Engineer get different dedup keys".
+
+## Performance limits
+
+| What            | Load                           | Limit                                                                        |
+| --------------- | ------------------------------ | ---------------------------------------------------------------------------- |
+| Shortlist API   | 20 users at once for 5 minutes | p95 < 500 ms, p99 < 1 s, 0 errors                                            |
+| Other read APIs | same                           | p95 < 200 ms                                                                 |
+| Daily fetch     | all active boards              | < 3 h; tagging ≥ 500 jobs a minute; no board skipped without a logged reason |
+| Prepare         | the 90 eval runs               | median < 90 s, p95 < 3 min per job                                           |
+| Extension fill  | 40 saved forms                 | < 3 s per form                                                               |
+
+## Commands
+
+```sh
+pnpm test:unit
+pnpm test:integration                 # needs Docker
+pnpm --filter @jobfily/api test:mutation
+pnpm test:e2e
+```

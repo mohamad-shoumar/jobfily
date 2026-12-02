@@ -1,0 +1,42 @@
+{
+  "name": "@jobfily/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm --filter @jobfily/shared build && tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/database/migrations','dist/database/migrations',{recursive:true})\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start:api": "node dist/main.api.js",
+    "start:worker": "node dist/main.worker.js",
+    "migrate": "node --import @swc-node/register/esm-register src/database/migrate.cli.ts",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:mutation": "stryker run"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "11",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
+    "@swc-node/register": "^1.12.1",
+    "@swc/core": "^1.16.22",
+    "@testcontainers/postgresql": "^12.2.2",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "testcontainers": "^12.2.2",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@jobfily/shared": "workspace:^",
+    "@nestjs/common": "11",
+    "@nestjs/core": "11",
+    "@nestjs/platform-express": "11",
+    "kysely": "^0.29.9",
+    "pg": "^8.23.1",
+    "pg-boss": "^12.40.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
+  }
+}

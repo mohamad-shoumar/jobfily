@@ -1,0 +1,1556 @@
+[
+  {
+    "bit": 0,
+    "name": "python",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 1,
+    "name": "django",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 2,
+    "name": "flask",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 3,
+    "name": "fastapi",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 4,
+    "name": "java",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 5,
+    "name": "spring",
+    "aliases": ["Spring Boot"],
+    "retired": false
+  },
+  {
+    "bit": 6,
+    "name": "kotlin",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 7,
+    "name": "scala",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 8,
+    "name": "go",
+    "aliases": ["Golang"],
+    "retired": false
+  },
+  {
+    "bit": 9,
+    "name": "rust",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 10,
+    "name": "c++",
+    "aliases": ["cpp"],
+    "retired": false
+  },
+  {
+    "bit": 11,
+    "name": "c#",
+    "aliases": ["csharp", "C Sharp"],
+    "retired": false
+  },
+  {
+    "bit": 12,
+    "name": ".net",
+    "aliases": ["dotnet", ".NET Core", "ASP.NET", "ASP.NET Core"],
+    "retired": false
+  },
+  {
+    "bit": 13,
+    "name": "ruby",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 14,
+    "name": "rails",
+    "aliases": ["Ruby on Rails", "RoR"],
+    "retired": false
+  },
+  {
+    "bit": 15,
+    "name": "php",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 16,
+    "name": "laravel",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 17,
+    "name": "javascript",
+    "aliases": ["JS", "ECMAScript"],
+    "retired": false
+  },
+  {
+    "bit": 18,
+    "name": "typescript",
+    "aliases": ["TS"],
+    "retired": false
+  },
+  {
+    "bit": 19,
+    "name": "node.js",
+    "aliases": ["Node", "NodeJS"],
+    "retired": false
+  },
+  {
+    "bit": 20,
+    "name": "nestjs",
+    "aliases": ["Nest.js"],
+    "retired": false
+  },
+  {
+    "bit": 21,
+    "name": "express",
+    "aliases": ["Express.js", "ExpressJS"],
+    "retired": false
+  },
+  {
+    "bit": 22,
+    "name": "react",
+    "aliases": ["React.js", "ReactJS"],
+    "retired": false
+  },
+  {
+    "bit": 23,
+    "name": "angular",
+    "aliases": ["AngularJS"],
+    "retired": false
+  },
+  {
+    "bit": 24,
+    "name": "vue",
+    "aliases": ["Vue.js", "VueJS"],
+    "retired": false
+  },
+  {
+    "bit": 25,
+    "name": "next.js",
+    "aliases": ["NextJS"],
+    "retired": false
+  },
+  {
+    "bit": 26,
+    "name": "swift",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 27,
+    "name": "ios",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 28,
+    "name": "android",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 29,
+    "name": "flutter",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 30,
+    "name": "react native",
+    "aliases": ["React-Native"],
+    "retired": false
+  },
+  {
+    "bit": 31,
+    "name": "postgresql",
+    "aliases": ["Postgres"],
+    "retired": false
+  },
+  {
+    "bit": 32,
+    "name": "mysql",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 33,
+    "name": "mongodb",
+    "aliases": ["Mongo"],
+    "retired": false
+  },
+  {
+    "bit": 34,
+    "name": "redis",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 35,
+    "name": "kafka",
+    "aliases": ["Apache Kafka"],
+    "retired": false
+  },
+  {
+    "bit": 36,
+    "name": "rabbitmq",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 37,
+    "name": "elasticsearch",
+    "aliases": ["Elastic Search"],
+    "retired": false
+  },
+  {
+    "bit": 38,
+    "name": "snowflake",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 39,
+    "name": "bigquery",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 40,
+    "name": "spark",
+    "aliases": ["Apache Spark", "PySpark"],
+    "retired": false
+  },
+  {
+    "bit": 41,
+    "name": "airflow",
+    "aliases": ["Apache Airflow"],
+    "retired": false
+  },
+  {
+    "bit": 42,
+    "name": "dbt",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 43,
+    "name": "databricks",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 44,
+    "name": "aws",
+    "aliases": ["Amazon Web Services"],
+    "retired": false
+  },
+  {
+    "bit": 45,
+    "name": "gcp",
+    "aliases": ["Google Cloud", "Google Cloud Platform"],
+    "retired": false
+  },
+  {
+    "bit": 46,
+    "name": "azure",
+    "aliases": ["Microsoft Azure"],
+    "retired": false
+  },
+  {
+    "bit": 47,
+    "name": "kubernetes",
+    "aliases": ["K8s"],
+    "retired": false
+  },
+  {
+    "bit": 48,
+    "name": "docker",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 49,
+    "name": "terraform",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 50,
+    "name": "linux",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 51,
+    "name": "graphql",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 52,
+    "name": "grpc",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 53,
+    "name": "rest",
+    "aliases": ["RESTful", "REST API"],
+    "retired": false
+  },
+  {
+    "bit": 54,
+    "name": "sql",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 55,
+    "name": "nosql",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 56,
+    "name": "pytorch",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 57,
+    "name": "tensorflow",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 58,
+    "name": "llm",
+    "aliases": ["LLMs", "Large Language Models"],
+    "retired": false
+  },
+  {
+    "bit": 59,
+    "name": "langchain",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 60,
+    "name": "rag",
+    "aliases": ["Retrieval-Augmented Generation"],
+    "retired": false
+  },
+  {
+    "bit": 61,
+    "name": "pandas",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 62,
+    "name": "ci/cd",
+    "aliases": ["CI-CD", "Continuous Integration"],
+    "retired": false
+  },
+  {
+    "bit": 63,
+    "name": "git",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 64,
+    "name": "microservices",
+    "aliases": ["Microservice", "micro-services"],
+    "retired": false
+  },
+  {
+    "bit": 65,
+    "name": "selenium",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 66,
+    "name": "playwright",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 67,
+    "name": "cypress",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 68,
+    "name": "solidity",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 69,
+    "name": "unity",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 70,
+    "name": "embedded",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 71,
+    "name": "figma",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 72,
+    "name": "tableau",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 73,
+    "name": "looker",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 74,
+    "name": "salesforce",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 75,
+    "name": "sap",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 76,
+    "name": "hadoop",
+    "aliases": ["Apache Hadoop"],
+    "retired": false
+  },
+  {
+    "bit": 77,
+    "name": "haskell",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 78,
+    "name": "elixir",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 79,
+    "name": "clojure",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 80,
+    "name": "c",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 81,
+    "name": "objective-c",
+    "aliases": ["ObjC"],
+    "retired": false
+  },
+  {
+    "bit": 82,
+    "name": "perl",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 83,
+    "name": "r",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 84,
+    "name": "matlab",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 85,
+    "name": "dart",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 86,
+    "name": "lua",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 87,
+    "name": "bash",
+    "aliases": ["Shell scripting"],
+    "retired": false
+  },
+  {
+    "bit": 88,
+    "name": "powershell",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 89,
+    "name": "groovy",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 90,
+    "name": "erlang",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 91,
+    "name": "assembly",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 92,
+    "name": "html",
+    "aliases": ["HTML5"],
+    "retired": false
+  },
+  {
+    "bit": 93,
+    "name": "css",
+    "aliases": ["CSS3"],
+    "retired": false
+  },
+  {
+    "bit": 94,
+    "name": "sass",
+    "aliases": ["SCSS"],
+    "retired": false
+  },
+  {
+    "bit": 95,
+    "name": "svelte",
+    "aliases": ["SvelteKit"],
+    "retired": false
+  },
+  {
+    "bit": 96,
+    "name": "nuxt",
+    "aliases": ["Nuxt.js"],
+    "retired": false
+  },
+  {
+    "bit": 97,
+    "name": "redux",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 98,
+    "name": "tailwind css",
+    "aliases": ["Tailwind", "TailwindCSS"],
+    "retired": false
+  },
+  {
+    "bit": 99,
+    "name": "jquery",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 100,
+    "name": "webpack",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 101,
+    "name": "vite",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 102,
+    "name": "storybook",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 103,
+    "name": "three.js",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 104,
+    "name": "d3.js",
+    "aliases": ["D3"],
+    "retired": false
+  },
+  {
+    "bit": 105,
+    "name": "webassembly",
+    "aliases": ["Wasm"],
+    "retired": false
+  },
+  {
+    "bit": 106,
+    "name": "fastify",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 107,
+    "name": "gin",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 108,
+    "name": "phoenix",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 109,
+    "name": "symfony",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 110,
+    "name": "quarkus",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 111,
+    "name": "deno",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 112,
+    "name": "celery",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 113,
+    "name": "sqlalchemy",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 114,
+    "name": "hibernate",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 115,
+    "name": "prisma",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 116,
+    "name": "sqlite",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 117,
+    "name": "oracle",
+    "aliases": ["Oracle Database"],
+    "retired": false
+  },
+  {
+    "bit": 118,
+    "name": "sql server",
+    "aliases": ["MSSQL", "Microsoft SQL Server"],
+    "retired": false
+  },
+  {
+    "bit": 119,
+    "name": "mariadb",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 120,
+    "name": "cassandra",
+    "aliases": ["Apache Cassandra"],
+    "retired": false
+  },
+  {
+    "bit": 121,
+    "name": "dynamodb",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 122,
+    "name": "neo4j",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 123,
+    "name": "clickhouse",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 124,
+    "name": "redshift",
+    "aliases": ["Amazon Redshift"],
+    "retired": false
+  },
+  {
+    "bit": 125,
+    "name": "firebase",
+    "aliases": ["Firestore"],
+    "retired": false
+  },
+  {
+    "bit": 126,
+    "name": "supabase",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 127,
+    "name": "memcached",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 128,
+    "name": "opensearch",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 129,
+    "name": "solr",
+    "aliases": ["Apache Solr"],
+    "retired": false
+  },
+  {
+    "bit": 130,
+    "name": "pgvector",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 131,
+    "name": "aws lambda",
+    "aliases": ["Lambda"],
+    "retired": false
+  },
+  {
+    "bit": 132,
+    "name": "serverless",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 133,
+    "name": "cloudflare",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 134,
+    "name": "heroku",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 135,
+    "name": "vercel",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 136,
+    "name": "openshift",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 137,
+    "name": "cloudformation",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 138,
+    "name": "ansible",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 139,
+    "name": "helm",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 140,
+    "name": "argo cd",
+    "aliases": ["ArgoCD"],
+    "retired": false
+  },
+  {
+    "bit": 141,
+    "name": "jenkins",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 142,
+    "name": "github actions",
+    "aliases": ["GH Actions"],
+    "retired": false
+  },
+  {
+    "bit": 143,
+    "name": "gitlab ci",
+    "aliases": ["GitLab CI/CD"],
+    "retired": false
+  },
+  {
+    "bit": 144,
+    "name": "circleci",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 145,
+    "name": "pulumi",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 146,
+    "name": "prometheus",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 147,
+    "name": "grafana",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 148,
+    "name": "datadog",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 149,
+    "name": "splunk",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 150,
+    "name": "opentelemetry",
+    "aliases": ["OTel"],
+    "retired": false
+  },
+  {
+    "bit": 151,
+    "name": "istio",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 152,
+    "name": "nginx",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 153,
+    "name": "vault",
+    "aliases": ["HashiCorp Vault"],
+    "retired": false
+  },
+  {
+    "bit": 154,
+    "name": "gradle",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 155,
+    "name": "maven",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 156,
+    "name": "numpy",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 157,
+    "name": "scikit-learn",
+    "aliases": ["sklearn"],
+    "retired": false
+  },
+  {
+    "bit": 158,
+    "name": "keras",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 159,
+    "name": "jax",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 160,
+    "name": "hugging face",
+    "aliases": ["HuggingFace"],
+    "retired": false
+  },
+  {
+    "bit": 161,
+    "name": "xgboost",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 162,
+    "name": "mlflow",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 163,
+    "name": "kubeflow",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 164,
+    "name": "sagemaker",
+    "aliases": ["Amazon SageMaker"],
+    "retired": false
+  },
+  {
+    "bit": 165,
+    "name": "vertex ai",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 166,
+    "name": "openai",
+    "aliases": ["OpenAI API"],
+    "retired": false
+  },
+  {
+    "bit": 167,
+    "name": "langgraph",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 168,
+    "name": "llamaindex",
+    "aliases": ["Llama Index"],
+    "retired": false
+  },
+  {
+    "bit": 169,
+    "name": "nlp",
+    "aliases": ["Natural Language Processing"],
+    "retired": false
+  },
+  {
+    "bit": 170,
+    "name": "computer vision",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 171,
+    "name": "opencv",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 172,
+    "name": "spacy",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 173,
+    "name": "cuda",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 174,
+    "name": "jupyter",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 175,
+    "name": "polars",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 176,
+    "name": "ray",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 177,
+    "name": "flink",
+    "aliases": ["Apache Flink"],
+    "retired": false
+  },
+  {
+    "bit": 178,
+    "name": "beam",
+    "aliases": ["Apache Beam"],
+    "retired": false
+  },
+  {
+    "bit": 179,
+    "name": "kinesis",
+    "aliases": ["Amazon Kinesis"],
+    "retired": false
+  },
+  {
+    "bit": 180,
+    "name": "sqs",
+    "aliases": ["Amazon SQS"],
+    "retired": false
+  },
+  {
+    "bit": 181,
+    "name": "hive",
+    "aliases": ["Apache Hive"],
+    "retired": false
+  },
+  {
+    "bit": 182,
+    "name": "trino",
+    "aliases": ["Presto"],
+    "retired": false
+  },
+  {
+    "bit": 183,
+    "name": "power bi",
+    "aliases": ["PowerBI"],
+    "retired": false
+  },
+  {
+    "bit": 184,
+    "name": "swiftui",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 185,
+    "name": "jetpack compose",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 186,
+    "name": "kotlin multiplatform",
+    "aliases": ["KMP"],
+    "retired": false
+  },
+  {
+    "bit": 187,
+    "name": "ionic",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 188,
+    "name": "expo",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 189,
+    "name": "unreal engine",
+    "aliases": ["Unreal"],
+    "retired": false
+  },
+  {
+    "bit": 190,
+    "name": "jest",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 191,
+    "name": "vitest",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 192,
+    "name": "pytest",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 193,
+    "name": "junit",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 194,
+    "name": "rspec",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 195,
+    "name": "cucumber",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 196,
+    "name": "appium",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 197,
+    "name": "puppeteer",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 198,
+    "name": "postman",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 199,
+    "name": "testcontainers",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 200,
+    "name": "k6",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 201,
+    "name": "websockets",
+    "aliases": ["WebSocket"],
+    "retired": false
+  },
+  {
+    "bit": 202,
+    "name": "webrtc",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 203,
+    "name": "oauth",
+    "aliases": ["OAuth2", "OAuth 2.0"],
+    "retired": false
+  },
+  {
+    "bit": 204,
+    "name": "protobuf",
+    "aliases": ["Protocol Buffers"],
+    "retired": false
+  },
+  {
+    "bit": 205,
+    "name": "openapi",
+    "aliases": ["Swagger"],
+    "retired": false
+  },
+  {
+    "bit": 206,
+    "name": "verilog",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 207,
+    "name": "vhdl",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 208,
+    "name": "fpga",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 209,
+    "name": "rtos",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 210,
+    "name": "claude code",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 211,
+    "name": "cursor",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 212,
+    "name": "jira",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 213,
+    "name": "github",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 214,
+    "name": "azure devops",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 215,
+    "name": "github copilot",
+    "aliases": ["Copilot", "GitHub Co-Pilot"],
+    "retired": false
+  },
+  {
+    "bit": 216,
+    "name": "mcp",
+    "aliases": ["Model Context Protocol"],
+    "retired": false
+  },
+  {
+    "bit": 217,
+    "name": "claude",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 218,
+    "name": "codex",
+    "aliases": ["OpenAI Codex"],
+    "retired": false
+  },
+  {
+    "bit": 219,
+    "name": "servicenow",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 220,
+    "name": "tcp/ip",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 221,
+    "name": "sentry",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 222,
+    "name": "eks",
+    "aliases": ["Amazon EKS"],
+    "retired": false
+  },
+  {
+    "bit": 223,
+    "name": "gitlab",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 224,
+    "name": "confluence",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 225,
+    "name": "jwt",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 226,
+    "name": "kibana",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 227,
+    "name": "openid connect",
+    "aliases": ["OIDC"],
+    "retired": false
+  },
+  {
+    "bit": 228,
+    "name": "slurm",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 229,
+    "name": "ec2",
+    "aliases": ["Amazon EC2"],
+    "retired": false
+  },
+  {
+    "bit": 230,
+    "name": "s3",
+    "aliases": ["Amazon S3"],
+    "retired": false
+  },
+  {
+    "bit": 231,
+    "name": "cloudwatch",
+    "aliases": ["Amazon CloudWatch"],
+    "retired": false
+  },
+  {
+    "bit": 232,
+    "name": "delta lake",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 233,
+    "name": "uart",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 234,
+    "name": "spi",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 235,
+    "name": "i2c",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 236,
+    "name": "can bus",
+    "aliases": ["CANbus", "CAN-bus", "CAN"],
+    "retired": false
+  },
+  {
+    "bit": 237,
+    "name": "systemverilog",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 238,
+    "name": "tensorrt",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 239,
+    "name": "triton",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 240,
+    "name": "crewai",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 241,
+    "name": "semantic kernel",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 242,
+    "name": "gke",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 243,
+    "name": "aks",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 244,
+    "name": "microsoft fabric",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 245,
+    "name": "keycloak",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 246,
+    "name": "uikit",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 247,
+    "name": "bitbucket",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 248,
+    "name": "new relic",
+    "aliases": ["NewRelic"],
+    "retired": false
+  },
+  {
+    "bit": 249,
+    "name": "pagerduty",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 250,
+    "name": "vllm",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 251,
+    "name": "bedrock",
+    "aliases": ["Amazon Bedrock", "AWS Bedrock"],
+    "retired": false
+  },
+  {
+    "bit": 252,
+    "name": "ros",
+    "aliases": ["ROS2", "ROS 2"],
+    "retired": false
+  },
+  {
+    "bit": 253,
+    "name": "n8n",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 254,
+    "name": "bazel",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 255,
+    "name": "puppet",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 256,
+    "name": "simulink",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 257,
+    "name": "langfuse",
+    "aliases": [],
+    "retired": false
+  },
+  {
+    "bit": 258,
+    "name": "autogen",
+    "aliases": [],
+    "retired": false
+  }
+]

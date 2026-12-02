@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { pgBossOptions, workOptions } from './pg-boss-job-queue.js';
+
+const base = { databaseUrl: 'postgres://u:p@localhost:5432/jobfily', poolSize: 2 };
+const queue = { pollingSeconds: 30, superviseSeconds: 60 };
+
+describe('pg-boss settings per process', () => {
+  it('the api only sends: no cron timers, no maintenance, no instance heartbeat, so an idle api sends the database nothing', () => {
+    const options = pgBossOptions({ ...base, role: 'api', queue });
+    expect(options.schedule).toBe(false);
+    expect(options.supervise).toBe(false);
+    expect(options.registerInstance).toBe(false);
+  });
+
+  it('the api slows the two timers pg-boss always runs (queue-list refresh, background-migration check) to once an hour', () => {
+    const options = pgBossOptions({ ...base, role: 'api', queue });
+    expect(options.queueCacheIntervalSeconds).toBe(3600);
+    expect(options.bamIntervalSeconds).toBe(3600);
+  });
+
+  it('the worker alone runs schedules and maintenance, at the configured maintenance interval', () => {
+    const options = pgBossOptions({
+      ...base,
+      role: 'worker',
+      queue: { ...queue, superviseSeconds: 7 },
+    });
+    expect(options.schedule).toBe(true);
+    expect(options.supervise).toBe(true);
+    expect(options.superviseIntervalSeconds).toBe(7);
+    // A stuck job is only looked at when the queue's monitor is due: same interval, or a crash waits longer.
+    expect(options.monitorIntervalSeconds).toBe(7);
+  });
+
+  it('both processes may install or upgrade the pg-boss schema, so either can start first on a new database', () => {
+    expect(pgBossOptions({ ...base, role: 'api', queue }).migrate).toBe(true);
+    expect(pgBossOptions({ ...base, role: 'worker', queue }).migrate).toBe(true);
+  });
+
+  it('the worker polls for jobs at the configured interval, not every second', () => {
+    expect(workOptions({ pollingSeconds: 30, superviseSeconds: 60 }).pollingIntervalSeconds).toBe(
+      30,
+    );
+    expect(workOptions({ pollingSeconds: 1, superviseSeconds: 60 }).pollingIntervalSeconds).toBe(1);
+  });
+});
