@@ -79,7 +79,8 @@ describe('the database pool', () => {
   it('gives up on a query stuck past the query timeout, and the pool answers again once the database does', async () => {
     await sql`create table held (id int)`.execute(t.db);
     const db = createDatabase(t.url, { max: 1, queryTimeoutMs: 300 });
-    // A real stuck query: another session holds the table locked, so the read waits.
+    // A real stuck query: another session holds the table locked, so the read waits. Postgres's own
+    // limit ends it; the client's timer, CLIENT_GRACE_MS later, is only for a network that died.
     const locker = new pg.Client({ connectionString: t.url });
     await locker.connect();
     try {

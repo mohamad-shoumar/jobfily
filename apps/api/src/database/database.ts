@@ -11,8 +11,10 @@ export interface DatabaseOptions {
   /** How long opening a connection may take, in ms. */
   connectTimeoutMs?: number;
   /**
-   * How long one query may wait for its answer, in ms, measured in this process. Bounds a query on a
-   * connection whose network died without closing. `null` for migrations, which may build big indexes.
+   * How long one query may run, in ms. Postgres enforces it (`statement_timeout`) and cancels the
+   * statement with SQLSTATE 57014, so the work stops on the server too. This process also stops
+   * waiting `CLIENT_GRACE_MS` later, which bounds a query on a connection whose network died without
+   * closing. `null` for migrations, which may build big indexes: no limit on either side.
    */
   queryTimeoutMs?: number | null;
   /** Gets the message of an error on an idle connection. Never the error object, which holds the password. */
@@ -22,6 +24,14 @@ export interface DatabaseOptions {
 /** Long enough for a suspended Neon compute to wake (a few seconds); short enough that a black-holed host fails. */
 export const CONNECT_TIMEOUT_MS = 10_000;
 export const QUERY_TIMEOUT_MS = 30_000;
+/**
+ * How much longer the client waits than the server's limit. The server's clock starts when the
+ * statement arrives, after the client's has started, so equal limits would race: the client would
+ * often give up first, leaving Postgres still running the query on a connection the pool thinks is
+ * free. With the client a little later, the server's cancel (a clean error, the connection reusable)
+ * comes first whenever the network is alive; the client's own timer fires only when it is not.
+ */
+export const CLIENT_GRACE_MS = 1_000;
 
 const logger = new Logger('Database');
 
@@ -37,7 +47,11 @@ export function createDatabase(url: string, options: DatabaseOptions = {}): Data
     connectionString: url,
     max: options.max ?? 5,
     connectionTimeoutMillis: options.connectTimeoutMs ?? CONNECT_TIMEOUT_MS,
-    ...(queryTimeoutMs === null ? {} : { query_timeout: queryTimeoutMs }),
+    // Sent as a startup parameter on each new connection. Fine on a direct connection (ADR 002);
+    // a PgBouncer pooled endpoint may refuse unknown startup parameters.
+    ...(queryTimeoutMs === null
+      ? {}
+      : { statement_timeout: queryTimeoutMs, query_timeout: queryTimeoutMs + CLIENT_GRACE_MS }),
   });
   // An idle connection the server closes (a Neon restart, an admin kill) makes the pool emit 'error'.
   // With no listener Node throws it and the whole process dies; the pool already drops that
