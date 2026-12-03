@@ -1,5 +1,15 @@
-import { PgBoss, type ConstructorOptions, type WorkOptions } from 'pg-boss';
-import type { JobQueue, QueuedJob } from '../application/job-queue.js';
+import {
+  PgBoss,
+  type ConstructorOptions,
+  type QueuePolicy,
+  type WorkOptions as PgBossWorkOptions,
+} from 'pg-boss';
+import type {
+  JobQueue,
+  KeyedSendOptions,
+  QueuedJob,
+  WorkOptions,
+} from '../application/job-queue.js';
 
 /** Finished jobs are deleted by pg-boss maintenance one day after they finish (data rule 1). */
 export const KEEP_FINISHED_SECONDS = 24 * 60 * 60;
@@ -72,10 +82,24 @@ export function pgBossOptions(options: Omit<PgBossJobQueueOptions, 'onError'>): 
   };
 }
 
-/** How a worker waits for jobs: one at a time, asking every `pollingSeconds` while idle. */
-export function workOptions(timing: QueueTiming): WorkOptions {
-  return { batchSize: 1, pollingIntervalSeconds: timing.pollingSeconds };
+/**
+ * How a worker waits for jobs: each loop takes one job at a time, asking every `pollingSeconds` while
+ * idle; `concurrency` loops run side by side in this process.
+ */
+export function workOptions(timing: QueueTiming, concurrency = 1): PgBossWorkOptions {
+  return {
+    batchSize: 1,
+    pollingIntervalSeconds: timing.pollingSeconds,
+    localConcurrency: concurrency,
+  };
 }
+
+/**
+ * A keyed queue is pg-boss's `stately` policy: per key, one job may wait and one may run. So a key
+ * already waiting is not queued twice, while a running job can still queue its own next run.
+ */
+const KEYED: QueuePolicy = 'stately';
+const UNKEYED: QueuePolicy = 'standard';
 
 /**
  * The queue as pg-boss tables in our own Postgres (ADR 003), schema `pgboss`, created by pg-boss itself.
@@ -95,24 +119,45 @@ export class PgBossJobQueue implements JobQueue {
 
   async send<Data extends object>(queue: string, data: Data): Promise<string> {
     this.assertRunning();
-    await this.ensureQueue(queue);
+    await this.ensureQueue(queue, UNKEYED);
     const id = await this.boss.send(queue, data);
     if (!id) throw new Error(`queue ${queue} refused the job`);
     return id;
   }
 
-  async work<Data extends object>(
+  async sendKeyed<Data extends object>(
     queue: string,
-    handler: (job: QueuedJob<Data>) => Promise<void>,
-  ): Promise<void> {
-    await this.ensureQueue(queue);
-    await this.boss.work<Data>(queue, workOptions(this.options.queue), async ([job]) => {
-      if (job) await handler({ id: job.id, data: job.data });
+    data: Data,
+    options: KeyedSendOptions,
+  ): Promise<string | null> {
+    this.assertRunning();
+    await this.ensureQueue(queue, KEYED);
+    // pg-boss inserts with ON CONFLICT DO NOTHING: a key already waiting gives null, no error, so
+    // the caller's transaction is not aborted.
+    return this.boss.send(queue, data, {
+      singletonKey: options.key,
+      ...(options.startAfter ? { startAfter: options.startAfter } : {}),
+      ...(options.within ? { db: options.within } : {}),
     });
   }
 
+  async work<Data extends object>(
+    queue: string,
+    handler: (job: QueuedJob<Data>) => Promise<void>,
+    options: WorkOptions = {},
+  ): Promise<void> {
+    await this.ensureQueue(queue, options.keyed ? KEYED : UNKEYED);
+    await this.boss.work<Data>(
+      queue,
+      workOptions(this.options.queue, options.concurrency),
+      async ([job]) => {
+        if (job) await handler({ id: job.id, data: job.data });
+      },
+    );
+  }
+
   async schedule(queue: string, cron: string): Promise<void> {
-    await this.ensureQueue(queue);
+    await this.ensureQueue(queue, UNKEYED);
     await this.boss.schedule(queue, cron, {}, { tz: 'UTC' });
   }
 
@@ -160,23 +205,36 @@ export class PgBossJobQueue implements JobQueue {
    * Creates `name` the first time this process uses it, so the shared queue never has to know
    * another context's queue names: sending to, working on or scheduling a queue declares it.
    */
-  private ensureQueue(name: string): Promise<void> {
+  private ensureQueue(name: string, policy: QueuePolicy): Promise<void> {
     let ready = this.ready.get(name);
     if (!ready) {
-      ready = this.makeReady(name).catch((error: unknown) => {
+      ready = this.makeReady(name, policy).catch((error: unknown) => {
         this.ready.delete(name); // try again on the next call
         throw error;
       });
       this.ready.set(name, ready);
     }
-    return ready;
+    return ready.then(() => this.assertPolicy(name, policy));
   }
 
-  private async makeReady(name: string): Promise<void> {
+  private readonly policies = new Map<string, QueuePolicy>();
+
+  private async makeReady(name: string, policy: QueuePolicy): Promise<void> {
     await this.start();
     // create does nothing when the queue exists (api and worker both use it), so update too:
-    // a queue made by an older build gets today's settings.
-    await this.boss.createQueue(name, JOB_SETTINGS);
+    // a queue made by an older build gets today's settings. The policy is set only at creation.
+    await this.boss.createQueue(name, { ...JOB_SETTINGS, policy });
     await this.boss.updateQueue(name, JOB_SETTINGS);
+    const stored = (await this.boss.getQueue(name))?.policy ?? UNKEYED;
+    this.policies.set(name, stored);
+  }
+
+  /** A queue keeps the policy it was created with; using it the other way is a bug, said loudly. */
+  private assertPolicy(name: string, wanted: QueuePolicy): void {
+    const stored = this.policies.get(name);
+    if (stored !== wanted) {
+      const how = (p: QueuePolicy | undefined) => (p === KEYED ? 'keyed' : 'not keyed');
+      throw new Error(`queue ${name} is ${how(stored)}, but was used as ${how(wanted)}`);
+    }
   }
 }
