@@ -11,6 +11,13 @@ import type { TagPath } from '../modules/catalog/domain/tagger/routing.js';
 import type { AiFallback } from '../modules/catalog/domain/tagger/stored-tags.js';
 import type { PostingVerdict } from '../modules/catalog/domain/verdict.js';
 import type { RateLimitScope, SignInProvider } from '../modules/identity/domain/providers.js';
+import type { McpScope } from '../modules/mcp/domain/scopes.js';
+import type {
+  ClientKind,
+  LimitScope as McpLimitScope,
+  RevokeReason,
+  TokenKind,
+} from '../modules/mcp/domain/vocabulary.js';
 import type { HideReason } from '../modules/shortlist/domain/hidden-jobs.js';
 
 /**
@@ -39,6 +46,12 @@ export interface DB {
   sign_in_rate_limits: SignInRateLimitsTable;
   saved_filters: SavedFiltersTable;
   hidden_jobs: HiddenJobsTable;
+  mcp_clients: McpClientsTable;
+  mcp_authorization_requests: McpAuthorizationRequestsTable;
+  mcp_grants: McpGrantsTable;
+  mcp_authorization_codes: McpAuthorizationCodesTable;
+  mcp_tokens: McpTokensTable;
+  mcp_rate_limits: McpRateLimitsTable;
 }
 
 /** `bigint` ids: pg returns them as strings; a number or string may be sent. */
@@ -265,4 +278,74 @@ export interface HiddenJobsTable {
   reason: HideReason;
   note: string | null;
   created_at: Timestamp;
+}
+
+/** A client of the MCP server (migration 0010): registered here, or a metadata document's copy. */
+export interface McpClientsTable {
+  id: string;
+  kind: ClientKind;
+  name: string | null;
+  uri: string | null;
+  redirect_uris: string[];
+  created_at: Timestamp;
+  /** A metadata document's copy is read again after this; null for a registered client. */
+  refresh_after: Timestamp | null;
+}
+
+/** An authorization request waiting on the consent page, by the SHA-256 of its id. 10 minutes. */
+export interface McpAuthorizationRequestsTable {
+  id_hash: Buffer;
+  client_id: string;
+  redirect_uri: string;
+  code_challenge: string;
+  scopes: McpScope[];
+  resource: string;
+  state: string | null;
+  created_at: Timestamp;
+  expires_at: Timestamp;
+}
+
+/** One user's connection to one client, and the family of tokens issued under it. */
+export interface McpGrantsTable {
+  id: GeneratedUuid;
+  user_id: string;
+  client_id: string;
+  scopes: McpScope[];
+  resource: string;
+  created_at: Timestamp;
+  revoked_at: Timestamp | null;
+  revoked_reason: RevokeReason | null;
+}
+
+/** An authorization code, by its SHA-256: single use, bound to the user who approved. */
+export interface McpAuthorizationCodesTable {
+  code_hash: Buffer;
+  user_id: string;
+  client_id: string;
+  redirect_uri: string;
+  code_challenge: string;
+  scopes: McpScope[];
+  resource: string;
+  created_at: Timestamp;
+  expires_at: Timestamp;
+  used_at: Timestamp | null;
+  grant_id: string | null;
+}
+
+/** An access or refresh token, by its SHA-256. A refresh token is used once. */
+export interface McpTokensTable {
+  token_hash: Buffer;
+  grant_id: string;
+  kind: TokenKind;
+  created_at: Timestamp;
+  expires_at: Timestamp;
+  used_at: Timestamp | null;
+}
+
+/** MCP requests per connection, and client registrations per IP, in fixed windows. */
+export interface McpRateLimitsTable {
+  scope: McpLimitScope;
+  key_hash: Buffer;
+  window_start: Timestamp;
+  hits: number;
 }

@@ -1,7 +1,7 @@
 import type { ClientMetadata } from '../../domain/client-metadata.js';
+import type { ClientKind } from '../../domain/vocabulary.js';
 
-/** How a client got its id: registered here (RFC 7591), or its own metadata document URL. */
-export type ClientKind = 'registered' | 'metadata_document';
+export type { ClientKind };
 
 export interface StoredClient extends ClientMetadata {
   id: string;

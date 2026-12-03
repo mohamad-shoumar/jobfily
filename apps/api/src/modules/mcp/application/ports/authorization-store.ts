@@ -1,4 +1,5 @@
 import type { McpScope } from '../../domain/scopes.js';
+import type { LimitScope, RevokeReason } from '../../domain/vocabulary.js';
 
 /** An authorization request waiting for the user on the consent page. It has no user yet. */
 export interface PendingRequest {
@@ -57,11 +58,7 @@ export interface FoundToken {
   usedAt: Date | null;
 }
 
-/** Why a connection was revoked. */
-export type RevokeReason =
-  'user' | 'logout_everywhere' | 'refresh_reuse' | 'code_reuse' | 'token_revoked';
-
-export type LimitScope = 'connection' | 'registration';
+export type { LimitScope, RevokeReason };
 
 /**
  * Port: the authorization server's own store. It finds who holds a secret (a consent request, a code

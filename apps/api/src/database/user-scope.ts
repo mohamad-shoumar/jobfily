@@ -19,6 +19,8 @@ export const USER_SCOPED_TABLES: Readonly<Record<string, string>> = {
   sessions: 'user_id',
   saved_filters: 'user_id',
   hidden_jobs: 'user_id',
+  mcp_grants: 'user_id',
+  mcp_authorization_codes: 'user_id',
 };
 
 /** A per-user query that does not filter on its user. It is never sent to the database. */
