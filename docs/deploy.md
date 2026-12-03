@@ -72,8 +72,8 @@ cd /opt/jobfily && git checkout <release tag>
 
 ```sh
 cd /opt/jobfily/deploy
-cp .env.production.example .env.production
-chmod 600 .env.production
+cp .env.production.example .env
+chmod 600 .env
 ```
 
 Fill in `DATABASE_URL` (Neon's string from step 1), `PUBLIC_BASE_URL=https://jobfily.example`, and Google's two settings if you use it. Leave `NODE_ENV=production`, `TRUST_PROXY_HOPS=1` and `CATALOG_AI_TAGGER=off`, and leave `PING_ROUTE` unset. The file is ignored by git; keep a copy in a password manager.
@@ -82,11 +82,11 @@ Fill in `DATABASE_URL` (Neon's string from step 1), `PUBLIC_BASE_URL=https://job
 
 ```sh
 cd /opt/jobfily/deploy
-docker compose --env-file .env.production up -d --build
+docker compose up -d --build
 docker compose ps
 ```
 
-`--env-file` lets Compose read `PUBLIC_BASE_URL`, which becomes Caddy's site address; the containers get the same file through `env_file`. Compose builds both images on the server, runs `migrate` (it must exit 0), then starts the api and the worker, and Caddy once the api is healthy.
+Compose reads `deploy/.env` twice: for `PUBLIC_BASE_URL`, which becomes Caddy's site address, and as the containers' environment (`env_file`). Run `docker compose` from `deploy/`, so it finds the file. Compose builds both images on the server, runs `migrate` (it must exit 0), then starts the api and the worker, and Caddy once the api is healthy.
 
 Check it:
 
@@ -103,9 +103,9 @@ The worker's health check passes from its first heartbeat, about 30 seconds afte
 ```sh
 cd /opt/jobfily && git fetch --tags && git checkout <new tag>
 cd deploy
-docker compose --env-file .env.production build
-docker compose --env-file .env.production run --rm migrate
-docker compose --env-file .env.production up -d
+docker compose build
+docker compose run --rm migrate
+docker compose up -d
 ```
 
 Build and migrate first, while the running api and worker are left alone: if a migration fails, its transaction is rolled back, the old containers keep serving, and the error is in the output. (A plain `up -d --build` also migrates first, but it stops the old api and worker before it knows whether the migration worked, so a failure leaves the site down.) For the moments between the migration and the restart, the old code runs on the new schema, so a migration must not remove or rename what the running release still uses: add first, remove in a later release. The api is down for the few seconds its container restarts.
@@ -116,9 +116,9 @@ Build and migrate first, while the running api and worker are left alone: if a m
 - **The release added migrations:** undo them while the new code is still checked out (only it has their `down` files), one per migration added, then go back:
 
   ```sh
-  docker compose --env-file .env.production run --rm migrate migrate down
+  docker compose run --rm migrate migrate down
   git checkout <previous tag>
-  docker compose --env-file .env.production up -d --build
+  docker compose up -d --build
   ```
 
 - **Data went wrong:** restore from Neon (next step) and point `DATABASE_URL` at the restored branch.

@@ -2,21 +2,20 @@
 # a one-shot migrate that must finish before either starts. Postgres is Neon, not a service here.
 #
 #   cd deploy
-#   docker compose --env-file .env.production up -d --build     # first deploy
+#   cp .env.production.example .env      # then fill it in
+#   docker compose up -d --build          # first deploy
 #
 # Updates build and migrate before touching the running api and worker (docs/deploy.md):
-#   docker compose --env-file .env.production build
-#   docker compose --env-file .env.production run --rm migrate
-#   docker compose --env-file .env.production up -d
+#   docker compose build && docker compose run --rm migrate && docker compose up -d
 #
-# .env.production (copy .env.production.example) is read twice: as the app's environment (env_file),
-# and for PUBLIC_BASE_URL below (--env-file), which becomes Caddy's site address.
+# deploy/.env is read twice: as the app's environment (env_file), and by Compose itself, which reads
+# .env next to this file for ${...} below: PUBLIC_BASE_URL becomes Caddy's site address.
 name: jobfily
 
 x-app: &app
   image: jobfily-app:${JOBFILY_TAG:-latest}
   build: { context: .., target: app }
-  env_file: ${JOBFILY_ENV_FILE:-.env.production}
+  env_file: ${JOBFILY_ENV_FILE:-.env}
   init: true
   read_only: true
   tmpfs: [/tmp]
@@ -69,7 +68,7 @@ services:
     depends_on:
       api: { condition: service_healthy }
     environment:
-      SITE_ADDRESS: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL in .env.production and pass --env-file}
+      SITE_ADDRESS: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL in deploy/.env}
     ports:
       - '80:80'
       - '443:443'
@@ -78,6 +77,8 @@ services:
       # Certificates and the ACME account: keep them, or every restart asks for new certificates.
       - caddy_data:/data
       - caddy_config:/config
+    read_only: true
+    tmpfs: [/tmp]
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
     security_opt: [no-new-privileges:true]

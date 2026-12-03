@@ -1,10 +1,10 @@
-# The local smoke test's additions to compose.yml (scripts/smoke-deploy.mjs starts both): a throwaway
+# The local smoke test's additions to compose.yml (e2e/smoke/global-setup.ts starts both): a throwaway
 # Postgres 16 in place of Neon, a non-production NODE_ENV (production needs a real mail sender, which
 # does not exist yet), and nothing kept on disk: no named volume, data in tmpfs.
 # SMOKE_PORT and PUBLIC_BASE_URL (https://localhost:SMOKE_PORT) come from the smoke script.
 
-x-smoke-env:
-  &smoke-env # The app's other settings come from .env.production.example, so the example is tested too.
+# The app's other settings come from .env.production.example, so the example is tested too.
+x-smoke-env: &smoke-env
   NODE_ENV: test
   DATABASE_URL: postgres://jobfily:jobfily@postgres:5432/jobfily
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?}
