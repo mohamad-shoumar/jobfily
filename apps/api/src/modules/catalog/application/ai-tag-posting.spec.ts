@@ -243,7 +243,9 @@ describe('AiTagPosting: one queued AI-tag job', () => {
     expect(stored.tags).toEqual(codeTags(HASH, ios).tags);
     expect(stored.taggerVersion).toBe(CODE_TAGGER_VERSION);
     expect(stored.aiFallback).toBe('over_cap');
-    expect(stored.aiFallbackDetail).toContain('2026-12-04T00:00:00.000Z');
+    expect(stored.aiFallbackDetail).toBe(
+      'the daily spend cap was reached; the job waits for the next UTC day',
+    );
     expect(store.deferred).toEqual([{ job, until: TOMORROW }]);
   });
 
@@ -253,6 +255,30 @@ describe('AiTagPosting: one queued AI-tag job', () => {
     await run(new Model([]), 0.05);
     expect(store.writes).toBe(1);
     expect(store.deferred).toHaveLength(2);
+  });
+
+  it('a posting held back by the cap day after day is written once, not once a day (data rule 3)', async () => {
+    ledger.refuse = true;
+    let now = NOW;
+    const deferAt = () =>
+      new AiTagPosting({
+        store,
+        tagger: new AiTagger(new Model([])),
+        ledger,
+        clock: { now: () => new Date(now) },
+        capUsd: 0.05,
+      }).execute(job);
+    await deferAt();
+    now = new Date('2026-12-04T00:00:05Z');
+    await deferAt();
+    now = new Date('2026-12-05T00:00:05Z');
+    await deferAt();
+    expect(store.writes).toBe(1);
+    expect(store.deferred.map((d) => d.until.toISOString())).toEqual([
+      '2026-12-04T00:00:00.000Z',
+      '2026-12-05T00:00:00.000Z',
+      '2026-12-06T00:00:00.000Z',
+    ]);
   });
 
   it('a posting the code called not a developer job, which the model reads as one, becomes a developer posting', async () => {
