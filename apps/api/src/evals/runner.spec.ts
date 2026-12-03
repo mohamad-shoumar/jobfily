@@ -300,6 +300,99 @@ describe('--hidden', () => {
   });
 });
 
+describe('--check', () => {
+  const log = () => join(root, 'evals', 'hidden-runs.log');
+  const checkFile = (name: string) => join(hiddenDir, name, 'check.json');
+
+  it('scores the check file, not the tune or hidden file, and logs one line naming the split', async () => {
+    const check = tuneSet();
+    writeJson(checkFile('tagger'), check);
+    writeJson(join(hiddenDir, 'tagger', 'hidden.json'), [label()]);
+    writeJson(tune('tagger'), [label()]);
+    expect(await runEval(['tagger', '--check'], deps({ tagger: taggerFor(check) }))).toBe(0);
+    expect(output()).toContain('tagger (check, 15 items): PASS');
+    const lines = readFileSync(log(), 'utf8').trim().split('\n');
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      at: '2026-12-01T10:00:00.000Z',
+      commit: 'abc1234',
+      eval: 'tagger',
+      split: 'check',
+      items: 15,
+      passed: true,
+    });
+  });
+
+  it('logs a failed check run too', async () => {
+    writeJson(checkFile('dedup'), [pair(true)]);
+    expect(await runEval(['dedup', '--check'], deps({ dedupKey: () => '' }))).toBe(1);
+    expect(JSON.parse(readFileSync(log(), 'utf8'))).toMatchObject({
+      eval: 'dedup',
+      split: 'check',
+      passed: false,
+    });
+  });
+
+  it('never prints or logs a check posting id, title or skill name, only totals', async () => {
+    const check = [
+      ...tuneSet(),
+      label({
+        input: {
+          ...posting('secret-42', 'Secret Backend Engineer'),
+          descriptionText: `${DESCRIPTION} We run Secretskill.`,
+        },
+        skills: [{ name: 'secretskill', evidence: 'Secretskill' }],
+      }),
+    ];
+    writeJson(checkFile('tagger'), check);
+    await runEval(
+      ['tagger', '--check', '--json', 'out/check.json'],
+      deps({ tagger: taggerFor(check) }),
+    );
+    expect(output()).toMatch(/skills: registry coverage/);
+    for (const text of [
+      output(),
+      readFileSync(log(), 'utf8'),
+      readFileSync(join(root, 'out', 'check.json'), 'utf8'),
+    ]) {
+      expect(text).not.toContain('secret-42');
+      expect(text).not.toContain('Secret');
+      expect(text).not.toContain('secretskill');
+    }
+  });
+
+  it('refuses to run without JOBFILY_HIDDEN_EVALS_DIR, names check.json, and logs nothing', async () => {
+    writeJson(tune('tagger'), tuneSet());
+    const d = deps({ tagger: taggerFor(tuneSet()) }, { JOBFILY_HIDDEN_EVALS_DIR: undefined });
+    expect(await runEval(['tagger', '--check'], d)).toBe(2);
+    expect(output()).toContain('JOBFILY_HIDDEN_EVALS_DIR is not set');
+    expect(output()).toContain('check.json');
+    expect(existsSync(log())).toBe(false);
+  });
+
+  it('says where the check file should be when it is missing, and logs nothing', async () => {
+    writeJson(join(hiddenDir, 'tagger', 'hidden.json'), tuneSet());
+    expect(await runEval(['tagger', '--check'], deps({ tagger: taggerFor([]) }))).toBe(2);
+    expect(output()).toContain(`no label file at ${checkFile('tagger')}`);
+    expect(existsSync(log())).toBe(false);
+  });
+
+  it('--hidden and --check together are a usage error, in either order, and log nothing', async () => {
+    const labels = tuneSet();
+    writeJson(checkFile('tagger'), labels);
+    writeJson(join(hiddenDir, 'tagger', 'hidden.json'), labels);
+    for (const argv of [
+      ['tagger', '--hidden', '--check'],
+      ['tagger', '--check', '--hidden'],
+    ]) {
+      out = [];
+      expect(await runEval(argv, deps({ tagger: taggerFor(labels) }))).toBe(2);
+      expect(output()).toContain('usage: pnpm eval tagger|dedup [--hidden|--check]');
+    }
+    expect(existsSync(log())).toBe(false);
+  });
+});
+
 describe('--json', () => {
   it('writes the results to the named file for CI, relative to where pnpm was run', async () => {
     const labels = tuneSet();
@@ -325,7 +418,7 @@ describe('--json', () => {
 
   it('needs a file name', async () => {
     expect(await runEval(['tagger', '--json'], deps({}))).toBe(2);
-    expect(output()).toContain('usage: pnpm eval tagger|dedup [--hidden] [--json <file>]');
+    expect(output()).toContain('usage: pnpm eval tagger|dedup [--hidden|--check] [--json <file>]');
   });
 });
 
@@ -334,7 +427,9 @@ describe('arguments', () => {
     for (const argv of [[], ['tagger', 'dedup'], ['shortlist'], ['tagger', '--hiden']]) {
       out = [];
       expect(await runEval(argv, deps({}))).toBe(2);
-      expect(output()).toContain('usage: pnpm eval tagger|dedup [--hidden] [--json <file>]');
+      expect(output()).toContain(
+        'usage: pnpm eval tagger|dedup [--hidden|--check] [--json <file>]',
+      );
     }
   });
 });
@@ -357,6 +452,12 @@ describe('the real CLI process', { timeout: 60_000 }, () => {
     const run = cli([]);
     expect(run.status).toBe(2);
     expect(run.stdout).toContain('usage: pnpm eval tagger|dedup');
+  });
+
+  it('exits 2 on --check without JOBFILY_HIDDEN_EVALS_DIR', () => {
+    const run = cli(['tagger', '--check']);
+    expect(run.status).toBe(2);
+    expect(run.stdout).toContain('JOBFILY_HIDDEN_EVALS_DIR is not set');
   });
 
   it('exits 2 on --hidden without JOBFILY_HIDDEN_EVALS_DIR', () => {
@@ -489,6 +590,26 @@ describe('pnpm eval tagger with the AI tagger', () => {
     expect(ai.seen[0]).toMatchObject({ record: true, maxUsd: 0.5 });
     await runEval(['tagger', '--tagger', 'ai', '--hidden'], deps(registry));
     expect(ai.seen[1]).toMatchObject({ repliesDir: join(hiddenDir, 'tagger', 'replies') });
+  });
+
+  it('a check run keeps its replies in the outside folder and never lists dropped developer ids', async () => {
+    const labels = tuneSet();
+    writeJson(tune('tagger'), labels);
+    writeJson(join(hiddenDir, 'tagger', 'check.json'), labels);
+    const developer = labels.find((l) => l.role.value !== 'not_developer')!;
+    const ai = aiTarget(labels, { cannotRun: null }, (l) =>
+      l.id === developer.id
+        ? { role: { value: 'not_developer', evidence: developer.role.evidence } }
+        : {},
+    );
+    const registry = { tagger: taggerFor(labels), aiTagger: ai.factory };
+    expect(await runEval(['tagger', '--tagger', 'ai', '--check'], deps(registry))).toBe(1);
+    expect(ai.seen[0]).toMatchObject({ repliesDir: join(hiddenDir, 'tagger', 'replies') });
+    expect(output()).toContain('tagger ai (check, 15 items): FAIL');
+    expect(output()).not.toContain(developer.id);
+    expect(output()).not.toContain('developer postings the model drops:');
+    const entry = JSON.parse(readFileSync(join(root, 'evals', 'hidden-runs.log'), 'utf8'));
+    expect(entry).toMatchObject({ tagger: 'ai', split: 'check', passed: false });
   });
 
   it('the spend cap defaults to $1 and must be a positive number', async () => {
