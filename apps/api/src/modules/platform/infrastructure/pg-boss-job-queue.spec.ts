@@ -31,6 +31,12 @@ describe('pg-boss settings per process', () => {
     expect(options.monitorIntervalSeconds).toBe(7);
   });
 
+  it('the worker registers in pg-boss under the name "worker", which its container health check looks for', () => {
+    const options = pgBossOptions({ ...base, role: 'worker', queue });
+    expect(options.registerInstance).toBe(true);
+    expect(options.instanceName).toBe('worker');
+  });
+
   it('both processes may install or upgrade the pg-boss schema, so either can start first on a new database', () => {
     expect(pgBossOptions({ ...base, role: 'api', queue }).migrate).toBe(true);
     expect(pgBossOptions({ ...base, role: 'worker', queue }).migrate).toBe(true);
