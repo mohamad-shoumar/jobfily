@@ -236,6 +236,25 @@ describe('the shortlist query on real Postgres (ADR 005, data rule 8)', { timeou
     expect(rank(SKYDROPX)).toBeLessThan(rank(CALDER));
   });
 
+  it('title words come before the date: an older title naming your role ranks above a newer one that does not', async () => {
+    expect(stored.get(TERMGRID)!.title).toMatch(/Backend/);
+    expect(stored.get(SKYDROPX)!.title).not.toMatch(/Backend|Server/i);
+    const jobs = await all(filters());
+    const rank = (tuneId: string) => jobs.findIndex((j) => j.id === jobId(tuneId));
+    // TERMGRID was listed 2026-11-15, SKYDROPX 2026-11-28.
+    expect(rank(TERMGRID)).toBeLessThan(rank(SKYDROPX));
+  });
+
+  it('skills come before title words: a job naming your skill ranks above a Backend title that does not', async () => {
+    const skill = stored
+      .get(SKYDROPX)!
+      .tags.skills.find((s) => !stored.get(BUZZ)!.tags.skills.includes(s));
+    expect(skill).toBeDefined();
+    const jobs = await all(filters({ skills: [skill!] }));
+    const rank = (tuneId: string) => jobs.findIndex((j) => j.id === jobId(tuneId));
+    expect(rank(SKYDROPX)).toBeLessThan(rank(BUZZ));
+  });
+
   it('jobs to leave out are never returned', async () => {
     const without = await all(filters(), 50, { excludeJobIds: [jobId(CALDER), jobId(BUZZ)] });
     expect(tuneIds(without)).not.toContain(CALDER);
@@ -266,3 +285,80 @@ describe('the shortlist query on real Postgres (ADR 005, data rule 8)', { timeou
     expect(horizon.url).toBe(`${stored.get(HORIZON3)!.url}#repost-1`);
   });
 });
+
+// ADR 012: the merged tagger keeps the model's "not stated" level even where it keeps stated years,
+// so a job can have years and no level. The code rules never leave that shape (they derive the
+// level from the years), so these jobs have their level cleared after they are stored.
+describe(
+  'with no level stated, the required years decide the level filter',
+  { timeout: 60_000 },
+  () => {
+    const CLEAREDGE = 'lever:clearedge:6da8e66e-b8e4-48fd-b80c-5893db33269a'; // 14 years
+    const YEARS: [string, number][] = [
+      [MASTERBORN, 1],
+      [TERMGRID, 2],
+      [CAPCO, 4],
+      [BUZZ, 5],
+      [ZEELY, 7],
+      [CLEAREDGE, 14],
+    ];
+    let t: TestDatabase;
+    let stored: StoredTuneJob[];
+    let use: GetShortlist;
+
+    beforeAll(async () => {
+      t = await createTestDatabase();
+      stored = await storeTuneJobs(
+        t.db,
+        YEARS.map(([id]) => ({ id, postedAt: d('2026-11-30'), firstSeen: d('2026-11-30') })),
+      );
+      await t.db.updateTable('jobs').set({ level: null }).execute();
+      const weights = new KyselyTitleWordWeights(t.db);
+      use = new GetShortlist(new KyselyShortlist(t.db), weights, fixedClock(NOW));
+    });
+    afterAll(async () => t?.destroy());
+
+    it('the stored years are the ones the brackets are tested at', () => {
+      expect(stored.map((s) => s.tags.yearsMin)).toEqual(YEARS.map(([, years]) => years));
+    });
+
+    it('each bracket (0-1, 2-4, 5-7, 8+) keeps exactly the jobs fits() keeps', async () => {
+      const expected: Record<string, number[]> = {
+        entry: [1],
+        mid: [2, 4],
+        senior: [5, 7],
+        staff_plus: [14],
+      };
+      for (const [level, years] of Object.entries(expected)) {
+        const f = {
+          roles: ['backend' as const],
+          levels: [level as 'entry'],
+          countries: [],
+          remote: false,
+          arrangements: [],
+          skills: [],
+          postedWithinDays: 30,
+        };
+        const page = await use.execute({ filters: f, limit: 50 });
+        const got = page.jobs.map((j) => stored.find((s) => s.jobId === j.id)!.tags.yearsMin);
+        expect(
+          got.sort((a, b) => a! - b!),
+          level,
+        ).toEqual(years);
+        const byFits = stored.filter((s) =>
+          fits({ ...s.tags, level: null, listedAt: d('2026-11-30') }, f, sinceOf(NOW, 30)),
+        );
+        expect(
+          byFits.map((s) => s.tags.yearsMin).sort((a, b) => a! - b!),
+          level,
+        ).toEqual(years);
+        for (const job of page.jobs) {
+          expect(job.reasons.find((r) => r.filter === 'level')).toMatchObject({
+            tag: 'years',
+            value: level,
+          });
+        }
+      }
+    });
+  },
+);
