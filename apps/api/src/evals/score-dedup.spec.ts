@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DedupLabelFile, type DedupPairLabel } from './labels.js';
 import { scoreDedup, type DedupCase } from './score-dedup.js';
-import { pair } from './test-labels.js';
+import { pair, readRepoFile } from './test-labels.js';
 
 const right = (l: DedupPairLabel): DedupCase => ({
   label: l,
@@ -102,9 +101,7 @@ describe('eval 5, same job on two boards', () => {
 });
 
 describe('the dedup tune pairs themselves', () => {
-  const tune = DedupLabelFile.parse(
-    JSON.parse(readFileSync(new URL('../../../../evals/dedup/tune.json', import.meta.url), 'utf8')),
-  );
+  const tune = DedupLabelFile.parse(JSON.parse(readRepoFile('evals/dedup/tune.json')));
   const own = (p: DedupPairLabel['a']) => `${p.ats}:${p.board}:${p.externalId}`;
 
   it('a key that never merges (each posting its own id) fails on missed duplicates', () => {

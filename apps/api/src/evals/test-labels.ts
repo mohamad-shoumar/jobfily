@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { TaggerAnswer } from './contracts.js';
 import type { DedupPairLabel, TaggerLabel } from './labels.js';
 
@@ -64,4 +67,19 @@ export function pair(sameOpening: boolean, id = String((next += 1))): DedupPairL
     sameOpening,
     why: sameOpening ? 'same title and office on two boards' : 'different team',
   };
+}
+
+/**
+ * Reads a file by its path from the repo root. The root is found by walking up to pnpm-workspace.yaml,
+ * so the same test works in the repo and in the copy of the package that mutation testing runs in.
+ */
+export function readRepoFile(path: string): string {
+  let dir = dirname(fileURLToPath(import.meta.url));
+  while (!existsSync(join(dir, 'pnpm-workspace.yaml'))) {
+    const up = dirname(dir);
+    if (up === dir)
+      throw new Error(`no pnpm-workspace.yaml above ${fileURLToPath(import.meta.url)}`);
+    dir = up;
+  }
+  return readFileSync(join(dir, path), 'utf8');
 }

@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ROLES } from '../modules/catalog/domain/taxonomy.js';
 import { TaggerLabelFile, type TaggerLabel } from './labels.js';
@@ -10,7 +9,14 @@ import {
   scoreTagger,
   type TaggerCase,
 } from './score-tagger.js';
-import { DESCRIPTION, label, NOT_STATED_TAG, posting, rightAnswer } from './test-labels.js';
+import {
+  DESCRIPTION,
+  label,
+  NOT_STATED_TAG,
+  posting,
+  readRepoFile,
+  rightAnswer,
+} from './test-labels.js';
 
 function metric(metrics: Metric[], name: string): Metric {
   const found = metrics.find((m) => m.name === name);
@@ -593,9 +599,7 @@ describe('scoreTagger', () => {
 });
 
 /** The committed tune labels: real postings, each with the tags a person read in it. */
-const TUNE = TaggerLabelFile.parse(
-  JSON.parse(readFileSync(new URL('../../../../evals/tagger/tune.json', import.meta.url), 'utf8')),
-);
+const TUNE = TaggerLabelFile.parse(JSON.parse(readRepoFile('evals/tagger/tune.json')));
 
 function tuneLabel(id: string): TaggerLabel {
   const found = TUNE.find((l) => l.id === id);
