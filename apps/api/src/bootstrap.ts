@@ -3,6 +3,7 @@ import type { INestApplication, INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ApiModule } from './api.module.js';
 import { loadConfig } from './config/config.js';
+import { loadCatalogConfig } from './modules/catalog/interface/catalog.config.js';
 import { loadPlatformConfig } from './modules/platform/interface/platform.config.js';
 import { WorkerModule } from './worker.module.js';
 
@@ -41,7 +42,7 @@ export async function createWorker(
 ): Promise<INestApplicationContext> {
   const config = loadConfig(env);
   const app = await NestFactory.createApplicationContext(
-    WorkerModule.forRoot(config, loadPlatformConfig(env)),
+    WorkerModule.forRoot(config, loadPlatformConfig(env), loadCatalogConfig(env)),
   );
   app.enableShutdownHooks();
   return app;
