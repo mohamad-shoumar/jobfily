@@ -48,6 +48,8 @@ export interface PostingToSave {
   contentHash: string;
   verdict: PostingVerdict;
   verdictReason: string;
+  /** The date the board gives; null when it gives none. */
+  postedAt: Date | null;
 }
 
 export interface PostingRepository {

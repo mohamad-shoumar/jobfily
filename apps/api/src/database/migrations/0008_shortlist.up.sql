@@ -23,3 +23,12 @@ alter table jobs add column title_words text[] not null generated always as (
 -- of the opening instead: the newest of its open postings' dates, a posting with no date counting
 -- from the day the catalog first saw it (ADR 005).
 alter table postings add column posted_at timestamptz;
+
+-- A posting saved before this migration has no date of its own yet; its board's next change to it
+-- writes one. When it is its job's only posting, the job's posted_at (the earliest date of its
+-- postings) is that posting's own date, so it is copied now. Postings sharing a job keep none, and
+-- count from first_seen, until their board changes them.
+update postings p set posted_at = j.posted_at
+from jobs j
+where p.job_id = j.id
+  and not exists (select 1 from postings q where q.job_id = p.job_id and q.id <> p.id);

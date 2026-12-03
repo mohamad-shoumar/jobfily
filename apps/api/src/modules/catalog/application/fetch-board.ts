@@ -170,6 +170,7 @@ export class FetchBoard {
           contentHash: hash,
           verdict: verdict.verdict,
           verdictReason: verdict.reason,
+          postedAt: posting.postedAt,
         });
         toTag.push({ externalId, posting, tags });
       }

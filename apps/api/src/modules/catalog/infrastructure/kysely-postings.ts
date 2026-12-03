@@ -13,7 +13,7 @@ import type {
   StoredPosting,
 } from '../application/ports/catalog-store.js';
 
-/** Rows per insert: 7 values each keeps one statement far under Postgres's 65,535 parameters. */
+/** Rows per insert: 8 values each keeps one statement far under Postgres's 65,535 parameters. */
 const BATCH = 1000;
 
 export class KyselyPostings implements PostingRepository {
@@ -51,6 +51,7 @@ export class KyselyPostings implements PostingRepository {
         content_hash: p.contentHash,
         verdict: p.verdict,
         verdict_reason: p.verdictReason,
+        posted_at: p.postedAt,
         first_seen: at,
       }));
       const rows = await this.db
@@ -62,6 +63,7 @@ export class KyselyPostings implements PostingRepository {
             content_hash: eb.ref('excluded.content_hash'),
             verdict: eb.ref('excluded.verdict'),
             verdict_reason: eb.ref('excluded.verdict_reason'),
+            posted_at: eb.ref('excluded.posted_at'),
             // A developer posting keeps its job, a closed one listed again too (the attach step
             // reopens that job or moves the posting); one now not_developer leaves it.
             // In ON CONFLICT, "postings" is the stored row, before this update.
