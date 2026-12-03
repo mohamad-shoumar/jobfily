@@ -7,12 +7,20 @@ const Schema = z.object({
     .refine((v) => /^postgres(ql)?:\/\//.test(v), 'must be a postgres:// URL'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // Reverse proxies in front of the api whose X-Forwarded-For is believed. 0: the client's own address.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
 });
 
 export interface AppConfig {
   databaseUrl: string;
   port: number;
   nodeEnv: 'development' | 'test' | 'production';
+  /**
+   * How many reverse proxies stand in front of the api. Express then takes the client's IP from that
+   * many X-Forwarded-For entries (the sign-in rate limit counts by it); with 0 the header is ignored,
+   * so a client cannot choose its own IP.
+   */
+  trustProxyHops: number;
 }
 
 /** Thrown at start when the environment is wrong. Holds variable names only, never their values. */
@@ -34,5 +42,6 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     databaseUrl: parsed.data.DATABASE_URL,
     port: parsed.data.PORT,
     nodeEnv: parsed.data.NODE_ENV,
+    trustProxyHops: parsed.data.TRUST_PROXY_HOPS,
   };
 }

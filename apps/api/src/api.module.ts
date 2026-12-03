@@ -2,16 +2,31 @@ import { type DynamicModule, Module } from '@nestjs/common';
 import type { AppConfig } from './config/config.js';
 import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import type { IdentityConfig } from './modules/identity/interface/identity.config.js';
+import {
+  IdentityModule,
+  type IdentityOverrides,
+} from './modules/identity/interface/identity.module.js';
 import type { PlatformConfig } from './modules/platform/interface/platform.config.js';
 import { PlatformModule } from './modules/platform/interface/platform.module.js';
 
 /** The HTTP process. */
 @Module({})
 export class ApiModule {
-  static forRoot(config: AppConfig, platform: PlatformConfig): DynamicModule {
+  static forRoot(
+    config: AppConfig,
+    platform: PlatformConfig,
+    identity: IdentityConfig,
+    identityOverrides: IdentityOverrides = {},
+  ): DynamicModule {
     return {
       module: ApiModule,
-      imports: [ConfigModule.forRoot(config), DatabaseModule, PlatformModule.forRoot(platform)],
+      imports: [
+        ConfigModule.forRoot(config),
+        DatabaseModule,
+        PlatformModule.forRoot(platform),
+        IdentityModule.forRoot(identity, identityOverrides),
+      ],
     };
   }
 }

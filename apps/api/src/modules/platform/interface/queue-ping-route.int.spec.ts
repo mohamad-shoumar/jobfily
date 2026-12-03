@@ -37,7 +37,9 @@ describe('POST /queue/ping is mounted only when PING_ROUTE is on', { timeout: 12
   });
 
   it('queues a ping when PING_ROUTE is on, whatever NODE_ENV says', async () => {
-    const api = await start({ NODE_ENV: 'production', PING_ROUTE: 'on' });
+    // Not 'production': the api refuses to start there until a mail sender for sign-in links exists
+    // (MAIL_SENDER, ADR 009). loadPlatformConfig never reads NODE_ENV.
+    const api = await start({ NODE_ENV: 'development', PING_ROUTE: 'on' });
     const res = await request(api.getHttpServer()).post('/queue/ping').send({}).expect(202);
     expect(res.body.jobId).toMatch(/^[0-9a-f-]{36}$/);
   });

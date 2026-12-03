@@ -70,6 +70,7 @@ describe('email sign-in, sessions and account deletion over HTTP (ADR 009, eval 
   describe('POST /auth/email/start', () => {
     it('answers 202 the same for an address with an account and one without', async () => {
       await signIn('ada@example.com');
+      mail.sent = [];
       const known = await askLink('ada@example.com').expect(202);
       const unknown = await askLink('nobody@example.com').expect(202);
       expect(known.body).toEqual({ sent: true });
@@ -371,7 +372,12 @@ describe('email sign-in, sessions and account deletion over HTTP (ADR 009, eval 
   describe('over https', () => {
     it('the session cookie takes the __Host- prefix and Secure', async () => {
       const secure = await createApi(
-        { DATABASE_URL: t.url, NODE_ENV: 'test', PUBLIC_BASE_URL: 'https://app.example.com' },
+        {
+          DATABASE_URL: t.url,
+          NODE_ENV: 'test',
+          PUBLIC_BASE_URL: 'https://app.example.com',
+          TRUST_PROXY_HOPS: '1',
+        },
         { identity: { mailSender: mail } },
       );
       await secure.init();
@@ -380,6 +386,7 @@ describe('email sign-in, sessions and account deletion over HTTP (ADR 009, eval 
         await request(secure.getHttpServer())
           .post('/auth/email/start')
           .set(origin)
+          .set('X-Forwarded-For', from())
           .send({ email: 'secure@example.com' })
           .expect(202);
         const res = await request(secure.getHttpServer())

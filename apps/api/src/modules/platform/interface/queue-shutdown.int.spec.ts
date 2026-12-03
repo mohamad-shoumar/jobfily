@@ -13,6 +13,7 @@ import { createTestDatabase, type TestDatabase } from '../../../testing/test-dat
 import { PING_QUEUE } from '../application/ping.js';
 import type { PgBossJobQueue } from '../infrastructure/pg-boss-job-queue.js';
 import { JOB_QUEUE } from './job-queue.module.js';
+import { loadIdentityConfig } from '../../identity/interface/identity.config.js';
 import { loadPlatformConfig } from './platform.config.js';
 
 /** What a client saw from POST /queue/ping while the api was already shutting down. */
@@ -56,6 +57,7 @@ describe('api shutdown order', { timeout: 120_000 }, () => {
         ApiModule.forRoot(
           loadConfig({ DATABASE_URL: t.url, NODE_ENV: 'test' }),
           loadPlatformConfig({ PING_ROUTE: 'on' }),
+          loadIdentityConfig({ NODE_ENV: 'test' }),
         ),
         LateRequestModule,
       ],

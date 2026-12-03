@@ -4,17 +4,30 @@ import { NestFactory } from '@nestjs/core';
 import { ApiModule } from './api.module.js';
 import { loadConfig } from './config/config.js';
 import { loadCatalogConfig } from './modules/catalog/interface/catalog.config.js';
+import { loadIdentityConfig } from './modules/identity/interface/identity.config.js';
+import type { IdentityOverrides } from './modules/identity/interface/identity.module.js';
 import { loadPlatformConfig } from './modules/platform/interface/platform.config.js';
 import { WorkerModule } from './worker.module.js';
+
+/** Outside services a test may stand in for. Production (main.api.ts) passes none. */
+export interface ApiOverrides {
+  identity?: IdentityOverrides;
+}
 
 /** Builds the api. The environment is checked first, so a bad config never opens a port or a connection. */
 export async function createApi(
   env: Record<string, string | undefined>,
+  overrides: ApiOverrides = {},
 ): Promise<INestApplication> {
   const config = loadConfig(env);
-  const app = await NestFactory.create(ApiModule.forRoot(config, loadPlatformConfig(env)), {
-    logger: ['error', 'warn', 'log'],
-  });
+  const platform = loadPlatformConfig(env);
+  const identity = loadIdentityConfig(env);
+  const app = await NestFactory.create(
+    ApiModule.forRoot(config, platform, identity, overrides.identity),
+    { logger: ['error', 'warn', 'log'] },
+  );
+  // The client IP (the sign-in rate limit counts by it) is read through this many proxies only.
+  app.getHttpAdapter().getInstance().set('trust proxy', config.trustProxyHops);
   secureHeaders(app);
   app.enableShutdownHooks();
   return app;

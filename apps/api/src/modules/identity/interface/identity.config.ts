@@ -1,0 +1,90 @@
+import { z } from 'zod';
+import { ConfigError } from '../../../config/config.js';
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const DEV_APP_ORIGIN = 'http://localhost:5173';
+
+const Schema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    // The web app's address, where users browse. Email links and Google's redirect point here, and
+    // a state-changing request must come from this origin (the CSRF check).
+    PUBLIC_BASE_URL: z.string().optional(),
+    // How sign-in emails are sent. 'log' writes the link to the api log, outside production only.
+    MAIL_SENDER: z.enum(['log']).optional(),
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  })
+  .superRefine((env, ctx) => {
+    const production = env.NODE_ENV === 'production';
+    const issue = (path: string, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [path], message });
+
+    if (env.PUBLIC_BASE_URL === undefined) {
+      if (production) issue('PUBLIC_BASE_URL', 'required in production');
+    } else if (!appOrigin(env.PUBLIC_BASE_URL, production)) {
+      issue(
+        'PUBLIC_BASE_URL',
+        'must be an https origin (http only on localhost, outside production)',
+      );
+    }
+    // No mail service is built yet, and the log sender is for development: production cannot send
+    // sign-in links, so it refuses to start until a real sender exists.
+    if (production)
+      issue(
+        'MAIL_SENDER',
+        env.MAIL_SENDER === undefined ? 'required in production' : 'not for production',
+      );
+
+    if (env.GOOGLE_CLIENT_ID !== undefined && env.GOOGLE_CLIENT_SECRET === undefined)
+      issue('GOOGLE_CLIENT_SECRET', 'required with GOOGLE_CLIENT_ID');
+    if (env.GOOGLE_CLIENT_SECRET !== undefined && env.GOOGLE_CLIENT_ID === undefined)
+      issue('GOOGLE_CLIENT_ID', 'required with GOOGLE_CLIENT_SECRET');
+  });
+
+/** The origin of PUBLIC_BASE_URL, or null when it is not one the app may use. */
+function appOrigin(value: string, production: boolean): string | null {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.username || url.password || url.search || url.hash || url.pathname !== '/') return null;
+  if (url.protocol === 'https:') return url.origin;
+  if (url.protocol === 'http:' && !production && LOCAL_HOSTS.has(url.hostname)) return url.origin;
+  return null;
+}
+
+export interface IdentityConfig {
+  /** PUBLIC_BASE_URL as an origin, e.g. "https://app.example.com". */
+  appOrigin: string;
+  /** Secure cookies (and the __Host- prefix) whenever the app is served over https. */
+  secureCookies: boolean;
+  mailSender: 'log';
+  /** Google sign-in is on when both its settings are given. */
+  google: { clientId: string; clientSecret: string } | null;
+}
+
+/**
+ * Sign-in settings, read and checked at start next to `loadConfig`. Errors name the variables, never
+ * their values. Only the api reads them; the worker does not sign anyone in.
+ */
+export function loadIdentityConfig(env: Record<string, string | undefined>): IdentityConfig {
+  const parsed = Schema.safeParse(env);
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))].sort();
+    throw new ConfigError(names);
+  }
+  const data = parsed.data;
+  const origin = appOrigin(data.PUBLIC_BASE_URL ?? DEV_APP_ORIGIN, false)!;
+  return {
+    appOrigin: origin,
+    secureCookies: origin.startsWith('https:'),
+    mailSender: 'log',
+    google:
+      data.GOOGLE_CLIENT_ID && data.GOOGLE_CLIENT_SECRET
+        ? { clientId: data.GOOGLE_CLIENT_ID, clientSecret: data.GOOGLE_CLIENT_SECRET }
+        : null,
+  };
+}
