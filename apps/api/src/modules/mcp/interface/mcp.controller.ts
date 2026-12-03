@@ -6,7 +6,7 @@ import { IDENTITY_SETTINGS } from '../../identity/interface/identity.tokens.js';
 import { AuthenticateBearer, CountConnectionRequest } from '../application/oauth.js';
 import { bearerChallenge } from '../domain/bearer.js';
 import type { McpEndpoints } from '../domain/resource.js';
-import { MCP_SCOPES, grants, scopeForTool, scopeText } from '../domain/scopes.js';
+import { MCP_SCOPES, type ToolName, grants, scopeForTool, scopeText } from '../domain/scopes.js';
 import { type ToolCallRecord, type ToolServices, buildMcpServer } from './mcp-tools.js';
 import { MCP_ENDPOINTS, MCP_TOOL_SERVICES } from './mcp.tokens.js';
 
@@ -64,8 +64,20 @@ export class McpController {
     });
   }
 
+  private record(call: ToolCallRecord): void {
+    this.log.log(`mcp tool call ${JSON.stringify(call)}`);
+  }
+
   @All()
   async handle(@Req() req: Request, @Res() res: ServerResponse): Promise<void> {
+    const started = performance.now();
+    /** The tool calls in this request, by tool name ("unknown" for a name that is no tool). */
+    const calls = messagesOf(req.body)
+      .filter((m) => m.method === 'tools/call')
+      .map((m) => {
+        const name = ((m.params ?? {}) as Record<string, unknown>).name;
+        return scopeForTool(name) === null ? 'unknown' : (name as ToolName);
+      });
     const origin = req.headers.origin;
     if (origin !== undefined && origin !== this.identity.appOrigin)
       return refuse(res, 403, 'Forbidden: this origin may not call the MCP server');
@@ -79,12 +91,24 @@ export class McpController {
       return refuse(res, 401, 'Unauthorized', { 'www-authenticate': challenge });
     }
     const { principal } = auth;
+    const refused = () => {
+      for (const tool of calls)
+        this.record({
+          user: principal.userId,
+          client: principal.clientId,
+          tool,
+          ms: Math.round(performance.now() - started),
+          outcome: 'refused',
+        });
+    };
 
     const limited = await this.limit.execute(principal.connectionId);
-    if (!limited.ok)
+    if (!limited.ok) {
+      refused();
       return refuse(res, 429, 'Too many requests', {
         'retry-after': String(limited.retryAfterSeconds),
       });
+    }
 
     if (req.method !== 'POST') {
       // Stateless: no server-to-client stream (GET) and no session to end (DELETE).
@@ -97,18 +121,24 @@ export class McpController {
       if (message.method !== 'tools/call') continue;
       const params = (message.params ?? {}) as Record<string, unknown>;
       const needed = scopeForTool(params.name);
-      if (needed !== null && !grants(principal.scopes, needed))
+      if (needed !== null && !grants(principal.scopes, needed)) {
+        refused();
         return refuse(res, 403, 'Forbidden: insufficient scope', {
           'www-authenticate': this.challenge(
             'insufficient_scope',
             `${String(params.name)} needs ${needed}`,
           ),
         });
+      }
     }
 
-    const server = buildMcpServer(principal, this.services, (call: ToolCallRecord) =>
-      this.log.log(`mcp tool call ${JSON.stringify(call)}`),
-    );
+    // The tools log their own calls; a call that never reached one (arguments the schema refused, a
+    // tool that does not exist) is logged as an error once the transport has answered.
+    const ran: string[] = [];
+    const server = buildMcpServer(principal, this.services, (call: ToolCallRecord) => {
+      ran.push(call.tool);
+      this.record(call);
+    });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
@@ -119,5 +149,19 @@ export class McpController {
     });
     await server.connect(transport);
     await transport.handleRequest(req, res, req.body);
+    for (const tool of calls) {
+      const at = ran.indexOf(tool);
+      if (at !== -1) {
+        ran.splice(at, 1);
+        continue;
+      }
+      this.record({
+        user: principal.userId,
+        client: principal.clientId,
+        tool,
+        ms: Math.round(performance.now() - started),
+        outcome: 'error',
+      });
+    }
   }
 }

@@ -20,8 +20,11 @@ export interface McpClients {
    * (data rule 3), and its next read time.
    */
   saveDocument(id: string, client: ClientMetadata, refreshAfter: Date, at: Date): Promise<void>;
-  /** Deletes registered clients made before `before` that no user ever connected. */
-  pruneRegistered(before: Date): Promise<number>;
+  /**
+   * Deletes clients no user ever connected: registered ones made before `registeredBefore`, and
+   * metadata documents' copies due for a new read before `documentsDueBefore` (read again if used).
+   */
+  pruneUnused(registeredBefore: Date, documentsDueBefore: Date): Promise<number>;
 }
 
 /** What fetching a client ID metadata document gave. */

@@ -18,6 +18,9 @@ export interface Connections {
   list(userId: string): Promise<Connection[]>;
   /** Revokes one of the user's live connections. False when the user has no such live connection. */
   revoke(userId: string, connectionId: string, reason: RevokeReason, at: Date): Promise<boolean>;
-  /** Revokes every live connection of the user; how many. */
+  /**
+   * Revokes every live connection of the user, and deletes their codes not yet traded, so none can
+   * become a connection afterwards; how many connections.
+   */
   revokeAll(userId: string, reason: RevokeReason, at: Date): Promise<number>;
 }

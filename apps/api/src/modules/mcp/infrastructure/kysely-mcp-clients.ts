@@ -59,11 +59,18 @@ export class KyselyMcpClients implements McpClients {
       .execute();
   }
 
-  async pruneRegistered(before: Date): Promise<number> {
+  async pruneUnused(registeredBefore: Date, documentsDueBefore: Date): Promise<number> {
     const result = await this.db
       .deleteFrom('mcp_clients')
-      .where('kind', '=', 'registered')
-      .where('created_at', '<', before)
+      .where((eb) =>
+        eb.or([
+          eb.and([eb('kind', '=', 'registered'), eb('created_at', '<', registeredBefore)]),
+          eb.and([
+            eb('kind', '=', 'metadata_document'),
+            eb('refresh_after', '<', documentsDueBefore),
+          ]),
+        ]),
+      )
       .where(({ not, exists, selectFrom }) =>
         not(
           exists(

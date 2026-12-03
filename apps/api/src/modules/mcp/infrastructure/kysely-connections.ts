@@ -52,13 +52,21 @@ export class KyselyConnections implements Connections {
   }
 
   async revokeAll(userId: string, reason: RevokeReason, at: Date): Promise<number> {
-    const rows = await this.db
-      .updateTable('mcp_grants')
-      .set({ revoked_at: at, revoked_reason: reason })
-      .where('user_id', '=', userId)
-      .where('revoked_at', 'is', null)
-      .returning('id')
-      .execute();
-    return rows.length;
+    return this.db.transaction().execute(async (trx) => {
+      // A code approved but not yet traded would otherwise become a new connection afterwards.
+      await trx
+        .deleteFrom('mcp_authorization_codes')
+        .where('user_id', '=', userId)
+        .where('used_at', 'is', null)
+        .execute();
+      const rows = await trx
+        .updateTable('mcp_grants')
+        .set({ revoked_at: at, revoked_reason: reason })
+        .where('user_id', '=', userId)
+        .where('revoked_at', 'is', null)
+        .returning('id')
+        .execute();
+      return rows.length;
+    });
   }
 }

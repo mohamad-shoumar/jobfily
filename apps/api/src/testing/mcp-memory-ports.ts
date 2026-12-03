@@ -74,14 +74,15 @@ export class MemoryMcp implements McpClients, AuthorizationStore, Connections {
     });
   }
 
-  async pruneRegistered(before: Date): Promise<number> {
+  async pruneUnused(registeredBefore: Date, documentsDueBefore: Date): Promise<number> {
     let n = 0;
     for (const [id, c] of this.clients) {
-      if (
-        c.kind === 'registered' &&
-        c.createdAt < before &&
-        !this.grants.some((g) => g.clientId === id)
-      ) {
+      const unused = !this.grants.some((g) => g.clientId === id);
+      const old =
+        c.kind === 'registered'
+          ? c.createdAt < registeredBefore
+          : c.refreshAfter !== null && c.refreshAfter < documentsDueBefore;
+      if (unused && old) {
         this.clients.delete(id);
         n++;
       }
@@ -222,6 +223,8 @@ export class MemoryMcp implements McpClients, AuthorizationStore, Connections {
   }
 
   async revokeAll(userId: string, reason: RevokeReason, at: Date) {
+    for (const [hash, code] of this.codes)
+      if (code.userId === userId && code.usedAt === null) this.codes.delete(hash);
     let n = 0;
     for (const g of this.grants)
       if (g.userId === userId && (await this.revokeGrant(g.id, reason, at))) n++;

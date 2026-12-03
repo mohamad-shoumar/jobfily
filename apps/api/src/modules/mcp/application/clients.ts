@@ -15,6 +15,15 @@ const MIN_DOCUMENT_SECONDS = 5 * 60;
 const MAX_DOCUMENT_SECONDS = 24 * 60 * 60;
 /** Registered clients no user connected are deleted after this. */
 const UNUSED_CLIENT_MS = 30 * 24 * 60 * 60 * 1000;
+/** A metadata document's copy no user connected is deleted this long after it was due for a new read. */
+const STALE_DOCUMENT_MS = 24 * 60 * 60 * 1000;
+
+/** Deletes the clients no one connected, so neither registration nor documents fill the table. */
+const prune = (clients: McpClients, now: Date) =>
+  clients.pruneUnused(
+    new Date(now.getTime() - UNUSED_CLIENT_MS),
+    new Date(now.getTime() - STALE_DOCUMENT_MS),
+  );
 
 /**
  * The client a request names. A client_id that is a metadata document URL (MCP spec: client ID
@@ -58,6 +67,8 @@ export class ResolveClient {
       Math.max(MIN_DOCUMENT_SECONDS, fetched.maxAgeSeconds ?? MIN_DOCUMENT_SECONDS),
     );
     const refreshAfter = new Date(now.getTime() + seconds * 1000);
+    // Any https URL can be a client_id, so a new one first clears copies no one connected.
+    if (kept === null) await prune(this.clients, now);
     await this.clients.saveDocument(url, checked.client, refreshAfter, now);
     return {
       ok: true,
@@ -100,7 +111,7 @@ export class RegisterClient {
     const checked = checkRegistration(request.body);
     if (!checked.ok)
       return { kind: 'invalid', error: checked.error, description: checked.description };
-    await this.clients.pruneRegistered(new Date(now.getTime() - UNUSED_CLIENT_MS));
+    await prune(this.clients, now);
     const id = newSecretOf('client');
     await this.clients.register(id, checked.client, now);
     return {

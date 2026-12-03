@@ -34,13 +34,16 @@ export interface ToolServices {
   unhideJob: UnhideJob;
 }
 
-/** One tool call's record for the log: never its arguments or what it returned. */
+/**
+ * One tool call's record for the log: never its arguments or what it returned. A name that is no tool
+ * is logged as "unknown" (it is the client's text). `refused`: the call never ran (scope, rate limit).
+ */
 export interface ToolCallRecord {
   user: string;
   client: string;
-  tool: ToolName;
+  tool: ToolName | 'unknown';
   ms: number;
-  outcome: 'ok' | 'error';
+  outcome: 'ok' | 'error' | 'refused';
 }
 
 export const SERVER_INFO = { name: 'jobfily', title: 'Jobfily', version: '0.1.0' };

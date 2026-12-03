@@ -27,7 +27,7 @@ The web server must route the two `/.well-known/oauth-*` paths to the api as the
 
 ## Client registration
 
-- **Client ID metadata documents** (what the 2026-07-28 revision prefers): a `client_id` that is an https URL with a path is fetched, checked (its `client_id` equals the URL exactly, it names the client and its redirect URIs, it holds no secret, and it can use the token endpoint as a public client) and kept for its `Cache-Control` max-age, between 5 minutes and a day. Claude and ChatGPT both use this when the metadata advertises `client_id_metadata_document_supported` and `none` among the token endpoint auth methods; the integration tests use Claude's real document (fetched 2026-12-03), and the unit tests also Claude Code's and ChatGPT's.
+- **Client ID metadata documents** (what the 2026-07-28 revision prefers): a `client_id` that is an https URL with a path is fetched, checked (its `client_id` equals the URL exactly, it names the client and its redirect URIs, it holds no secret, and it can use the token endpoint as a public client) and kept for its `Cache-Control` max-age, between 5 minutes and a day. Any https URL can be a `client_id`, so each new one first deletes the copies no user connected that were due for a new read over a day ago. Claude and ChatGPT both use this when the metadata advertises `client_id_metadata_document_supported` and `none` among the token endpoint auth methods; the integration tests use Claude's real document (fetched 2026-12-03), and the unit tests also Claude Code's and ChatGPT's.
 - **The fetch is guarded** (SSRF): https on the default port only; the name is resolved in the request's own lookup and refused if any address is private, loopback, link-local, shared, reserved, multicast or an IPv4 address in IPv6 form; no redirects; 5 seconds and 64 KB.
 - **Dynamic client registration** (RFC 7591) at `/oauth/register`, for clients that do not use metadata documents (both Claude and ChatGPT fall back to it). Every client is registered as public (`token_endpoint_auth_method: none`); no client secret is ever issued. Limited to 20 registrations an hour per IP, and a registered client no user connected is deleted after 30 days.
 - **Redirect URIs** are https, or http on a loopback address. A request's redirect URI must equal a registered one exactly, with one exception: a registered loopback URI matches on any port (RFC 8252 section 7.3), which native clients such as Claude Code need.
@@ -48,7 +48,7 @@ The web server must route the two `/.well-known/oauth-*` paths to the api as the
 - **A connection** (`mcp_grants`) is one user's approval of one client: its scopes, its resource, and the family of tokens issued under it. Revoking it ends every token at once.
 - **Access tokens** live one hour. `/api/mcp` accepts one only while unexpired, its connection live, and issued for this server's resource; a token issued under another `PUBLIC_BASE_URL` is refused (RFC 8707).
 - **Refresh tokens** live 30 days and rotate: each is used once and the answer carries a new one. A used one coming back (or two refreshes racing for one) revokes the whole connection. Used refresh tokens are kept until they expire, for that check.
-- **Revocation:** `/oauth/revoke` (RFC 7009) revokes the token's connection when it was issued to the client that asks; the account page lists the user's connected assistants and disconnects one (`GET`, `DELETE /me/connections/:id`; another user's is 404); "Log out everywhere" (`POST /auth/logout-everywhere`) revokes every session and every connection; deleting the account deletes the codes, connections and tokens (on delete cascade).
+- **Revocation:** `/oauth/revoke` (RFC 7009) revokes the token's connection when it was issued to the client that asks; the account page lists the user's connected assistants and disconnects one (`GET`, `DELETE /me/connections/:id`; another user's is 404); "Log out everywhere" (`POST /auth/logout-everywhere`) revokes every session and every connection, and deletes codes approved but not yet traded; deleting the account deletes the codes, connections and tokens (on delete cascade).
 
 ## The tools
 
@@ -63,7 +63,7 @@ The web server must route the two `/.well-known/oauth-*` paths to the api as the
 - 120 requests a minute per connection (counted per grant in Postgres, so rotating tokens does not reset it): then 429 with `Retry-After`.
 - A request whose `Origin` is not the app's is 403 (DNS rebinding); servers such as Claude's and ChatGPT's send none.
 - Stateless: a server is built per request; `GET` and `DELETE` on `/api/mcp` are 405.
-- Every tool call is logged as `mcp tool call {"user","client","tool","ms","outcome"}`, never its arguments or what it returned.
+- Every tool call is logged as `mcp tool call {"user","client","tool","ms","outcome"}`, never its arguments or what it returned: `ok` or `error` from the tool, `error` too for a call the SDK refused before any tool ran (arguments the schema refuses, a name that is no tool, logged as `unknown`), and `refused` for one the scope check or the rate limit stopped.
 
 ## Data
 
@@ -84,5 +84,7 @@ Migration 0010: `mcp_clients`, `mcp_authorization_requests`, `mcp_authorization_
 - **Eval 11** (scripted tasks in real Claude and ChatGPT) needs a public https deployment: a host for the api and web app behind one origin with the two well-known paths routed, a real mail sender (production refuses to start without one), and, for ChatGPT's Free, Plus and Pro plans, OpenAI's app review (ADR 012).
 - **Claude Code's loopback redirect** matches on any port; the rest is exact. Whether to also accept a registered loopback URI with a fixed port only on that port is open.
 - **Strict reuse detection** revokes a connection when two refreshes race; if an assistant is found to refresh in parallel, a short grace period could be added.
+- **Rows kept longer than needed:** revoked connections are never deleted, and a connection's expired tokens are deleted only when it next rotates, so an abandoned connection keeps its last tokens' rows. A periodic clean-up (the worker's daily jobs) would remove both.
+- **Outbound fetches:** every new metadata document URL costs one guarded fetch; `/oauth/authorize` has no rate limit of its own yet.
 
 **Measured by:** evals 11 and 13 (`docs/evals.md`); the integration tests in `modules/mcp/` and the deletion test in `modules/identity/interface/sign-in.int.spec.ts`; the e2e test `e2e/tests/mcp-consent.spec.ts`.
