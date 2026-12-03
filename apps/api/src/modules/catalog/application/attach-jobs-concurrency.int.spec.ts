@@ -4,18 +4,37 @@ import { createDatabase, type Database } from '../../../database/database.js';
 import type { Clock } from '../../../shared/clock.js';
 import { boardFixture, RecordedBoards } from '../../../testing/recorded-boards.js';
 import { createTestDatabase, type TestDatabase } from '../../../testing/test-database.js';
+import { contentHash } from '../domain/content-hash.js';
+import { codeTags } from '../domain/tagger/stored-tags.js';
 import { boardSources } from '../infrastructure/board-sources.js';
+import { leverSource } from '../infrastructure/boards/lever.js';
 import { KyselyCatalogStore } from '../infrastructure/kysely-catalog-store.js';
+import { KyselyPostingTags } from '../infrastructure/kysely-posting-tags.js';
+import { KyselySpendLedger } from '../infrastructure/kysely-spend-ledger.js';
+import { AiTagger } from './ai-tagger/ai-tagger.js';
+import { AiTagPosting } from './ai-tag-posting.js';
 import { FetchBoard, type FetchBoardResult } from './fetch-board.js';
+import type { AiTagJob } from './ports/ai-tag-queue.js';
+import type { CatalogRepositories, CatalogStore } from './ports/catalog-store.js';
+import type { TagModel } from './ports/tag-model.js';
 
 // Recorded real reply (boards/__fixtures__): Lever metabase, 2026-09, two developer postings
 // (Analytics Engineer, CI Engineer). Many boards of one company serve it at once, as when a company
 // lists its openings on several boards and the worker fetches them together. Half the boards list
 // the postings in the opposite order, so two fetches meet the two openings in opposite orders.
 // Postgres, the repositories and the use case are real; each fetch is its own transaction on its
-// own connection.
+// own connection. The AI-tag jobs below use the same recorded postings; the model is the outside
+// service, and here every call fails, so each job keeps the code tags and still attaches.
 
 const ANALYTICS = '5eca795c-48dd-496a-be23-2181068a5450';
+const CI = 'ee8203b5-2cf7-4eae-afd6-3f9724761ad9';
+/** The model is down: each AI-tag job keeps the code tags (fallback model_error). */
+const downModel: TagModel = {
+  name: 'claude-haiku-5-5',
+  complete: async () => {
+    throw new Error('claude timed out after 120000 ms');
+  },
+};
 type Raw = Record<string, unknown>;
 const metabase = () => boardFixture('lever-metabase-2026-09.json') as Raw[];
 const urlOf = (slug: string) => `https://api.lever.co/v0/postings/${slug}?mode=json`;
@@ -168,5 +187,145 @@ describe('Attach under concurrent fetches: one open job per opening', { timeout:
       expect(listed.status).toBe('open');
       expect(listed.description).not.toBeNull();
     }
+  });
+  const aiTag = (job: AiTagJob) =>
+    new AiTagPosting({
+      store: new KyselyCatalogStore(db),
+      tagger: new AiTagger(downModel),
+      ledger: new KyselySpendLedger(db),
+      clock,
+      capUsd: 100,
+    }).execute(job);
+
+  /** The AI-tag job a fetch of this recorded posting would queue. */
+  const aiJobFor = (postingId: string, raw: Raw): AiTagJob => {
+    const parsed = leverSource.parse(raw, 'metabase');
+    return {
+      postingId,
+      contentHash: contentHash(parsed),
+      input: {
+        title: parsed.title,
+        locationText: parsed.locationText,
+        descriptionText: parsed.descriptionText,
+      },
+      postedAt: parsed.postedAt?.toISOString() ?? null,
+    };
+  };
+
+  it(`${BOARDS} AI-tag jobs at once, for one opening's postings on ${BOARDS} boards with no job yet, plus a fetch of another board, make one job`, async () => {
+    for (let round = 0; round < ROUNDS; round++) {
+      await sql`truncate boards, postings, jobs, catalog_ai_spend restart identity cascade`.execute(
+        t.db,
+      );
+      // Postings saved before they had a job: each board's analytics posting, with its code tags.
+      const raw = metabase().find((p) => p.id === ANALYTICS)!;
+      const parsed = leverSource.parse(raw, 'metabase');
+      const hash = contentHash(parsed);
+      const jobs: AiTagJob[] = [];
+      for (let i = 0; i < BOARDS; i++) {
+        const board = await addBoard(`metabase-${i}`);
+        const { id } = await t.db
+          .insertInto('postings')
+          .values({
+            board_id: board,
+            external_id: ANALYTICS,
+            url: parsed.url,
+            content_hash: hash,
+            verdict: 'developer',
+            verdict_reason: 'data: "Analytics Engineer"',
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        await new KyselyPostingTags(t.db).save(
+          [{ postingId: id, tags: codeTags(hash, parsed) }],
+          NOW,
+        );
+        jobs.push(aiJobFor(id, raw));
+      }
+      const boards = new RecordedBoards().answer(urlOf('metabase-fetched'), metabase());
+      const fetched = await addBoard('metabase-fetched');
+
+      const results = await Promise.allSettled([...jobs.map(aiTag), fetcher(boards)(fetched)]);
+
+      const failed = results.filter((r) => r.status === 'rejected');
+      expect(failed, `round ${round}: ${String(failed.map((f) => f.reason))}`).toEqual([]);
+      const analytics = await t.db
+        .selectFrom('postings')
+        .select('job_id')
+        .distinct()
+        .where('external_id', '=', ANALYTICS)
+        .execute();
+      expect(analytics).toHaveLength(1);
+      expect(analytics[0]!.job_id).not.toBeNull();
+      expect(await invariants()).toEqual({
+        'open developer posting with no open job': 0,
+        'open job with no open posting': 0,
+        'key with two open jobs': 0,
+      });
+    }
+  });
+
+  it('a posting the AI worker attaches just after a fetch read the board, and that the fetch then makes a non-developer posting, leaves no empty open job', async () => {
+    const board = await addBoard('metabase');
+    const boards = new RecordedBoards().answer(urlOf('metabase'), metabase());
+    await fetcher(boards)(board);
+    // The CI posting as it was before the attach step: no job.
+    await t.db
+      .updateTable('postings')
+      .set({ job_id: null })
+      .where('external_id', '=', CI)
+      .execute();
+    await sql`delete from jobs where not exists (select 1 from postings p where p.job_id = jobs.id)`.execute(
+      t.db,
+    );
+    const ci = await t.db
+      .selectFrom('postings')
+      .select('id')
+      .where('external_id', '=', CI)
+      .executeTakeFirstOrThrow();
+    const reply = metabase();
+    reply.find((p) => p.id === CI)!.text = 'Account Executive';
+    boards.answer(urlOf('metabase'), reply);
+
+    // The fetch's own store and repositories, real; the only addition is the moment the AI-tag job
+    // runs: right after the fetch has read the board's open postings, before it writes anything.
+    const real = new KyselyCatalogStore(db);
+    const interleaved: CatalogStore = Object.assign(Object.create(real) as CatalogStore, {
+      transaction: <T>(work: (repos: CatalogRepositories) => Promise<T>) =>
+        real.transaction((repos) => {
+          const postings = Object.create(repos.postings) as CatalogRepositories['postings'];
+          postings.openOnBoard = async (id) => {
+            const open = await repos.postings.openOnBoard(id);
+            await aiTag(
+              aiJobFor(
+                ci.id,
+                metabase().find((p) => p.id === CI)!,
+              ),
+            );
+            return open;
+          };
+          return work({ ...repos, postings });
+        }),
+    });
+    const result = await new FetchBoard({
+      store: interleaved,
+      sources: boardSources,
+      http: boards,
+      clock,
+      aiTaggerVersion: null,
+    }).execute(board);
+
+    expect(result).toMatchObject({ outcome: 'fetched', changed: 1, jobsClosed: 1 });
+    const posting = await t.db
+      .selectFrom('postings')
+      .select(['verdict', 'job_id'])
+      .where('id', '=', ci.id)
+      .executeTakeFirstOrThrow();
+    expect(posting).toEqual({ verdict: 'not_developer', job_id: null });
+    expect(await invariants()).toEqual({
+      'open developer posting with no open job': 0,
+      'open job with no open posting': 0,
+      'key with two open jobs': 0,
+    });
   });
 });
