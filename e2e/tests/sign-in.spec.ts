@@ -28,7 +28,7 @@ test('sign in by email link, stay signed in after a reload, log out', async ({ p
   await page.reload();
   await expect(shell).toContainText(`Signed in as ${email}`);
 
-  await page.getByRole('button', { name: 'Log out' }).click();
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
@@ -46,7 +46,7 @@ test('an email link works once: opened again, it says so and signs no one in', a
 
   await page.goto(link);
   await expect(page.getByRole('region', { name: 'Account' })).toContainText(email);
-  await page.getByRole('button', { name: 'Log out' }).click();
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 
   await page.goto(link);

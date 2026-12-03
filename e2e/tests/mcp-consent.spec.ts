@@ -1,0 +1,122 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { expect, test } from '@playwright/test';
+import { linkFromApiLog, webUrl } from './mail.js';
+
+// An assistant connects to a made-up user's account (ADR 014): it registers, sends the browser to the
+// authorization endpoint, the user signs in on the consent page and allows it, and the assistant
+// trades the code for tokens and calls the MCP server. The assistant is played by this test, through
+// the same public URLs (the web server's /api and /.well-known routes) a real one uses; its callback
+// is a loopback address the browser never really reaches (the test catches the navigation).
+
+const CALLBACK = 'http://127.0.0.1:43199/callback';
+
+async function mcp(token: string, body: unknown) {
+  return fetch(`${webUrl()}/api/mcp`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+test('an assistant asks, the user signs in on the consent page and allows it, the assistant calls the tools, the user disconnects it', async ({
+  page,
+}) => {
+  const origin = webUrl();
+  const discovery = await (await fetch(`${origin}/.well-known/oauth-authorization-server`)).json();
+  expect(discovery.issuer).toBe(origin);
+
+  const registered = await fetch(discovery.registration_endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ client_name: 'E2E Assistant', redirect_uris: [CALLBACK] }),
+  });
+  expect(registered.status).toBe(201);
+  const { client_id } = await registered.json();
+
+  const verifier = randomBytes(32).toString('base64url');
+  const state = randomBytes(8).toString('hex');
+  const authorize = new URL(discovery.authorization_endpoint);
+  for (const [k, v] of Object.entries({
+    response_type: 'code',
+    client_id,
+    redirect_uri: CALLBACK,
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+    code_challenge_method: 'S256',
+    scope: 'shortlist:read shortlist:write',
+    state,
+    resource: `${origin}/api/mcp`,
+  }))
+    authorize.searchParams.set(k, v);
+
+  let callback: URL | null = null;
+  await page.route(`${CALLBACK}**`, async (route) => {
+    callback = new URL(route.request().url());
+    await route.fulfill({ status: 200, contentType: 'text/plain', body: 'back in the assistant' });
+  });
+
+  // Signed out: the consent page asks to sign in first, and comes back after the email link.
+  await page.goto(authorize.toString());
+  await expect(page).toHaveURL(/\/oauth\/consent\?request=jfq_/);
+  const consent = page.getByRole('region', { name: 'Connect an assistant' });
+  await expect(consent).toContainText('Sign in first');
+  const email = `e2e-mcp-${Date.now()}@example.com`;
+  await consent.getByLabel('Email').fill(email);
+  await consent.getByRole('button', { name: 'Email me a sign-in link' }).click();
+  await expect(page.getByRole('status', { name: 'Sign-in' })).toContainText('Check your email');
+  await page.goto(await linkFromApiLog(email));
+
+  await expect(page).toHaveURL(/\/oauth\/consent\?request=jfq_/);
+  await expect(
+    page.getByRole('heading', { name: 'Connect E2E Assistant to Jobfily?' }),
+  ).toBeVisible();
+  await expect(consent).toContainText('a name the app gave itself; Jobfily has not checked it');
+  await expect(consent).toContainText('you go back to 127.0.0.1');
+  await expect(consent.getByRole('note')).toContainText('runs on your own computer');
+  await expect(
+    consent.getByRole('list', { name: 'What it can do' }).getByRole('listitem'),
+  ).toHaveCount(2);
+
+  await consent.getByRole('button', { name: 'Allow' }).click();
+  await expect.poll(() => callback?.searchParams.get('code') ?? null).toMatch(/^jfc_/);
+  expect(callback!.searchParams.get('state')).toBe(state);
+  expect(callback!.searchParams.get('iss')).toBe(origin);
+
+  const token = await fetch(discovery.token_endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: callback!.searchParams.get('code')!,
+      code_verifier: verifier,
+      client_id,
+      redirect_uri: CALLBACK,
+      resource: `${origin}/api/mcp`,
+    }),
+  });
+  expect(token.status).toBe(200);
+  const { access_token } = await token.json();
+
+  const listed = await mcp(access_token, {
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/list',
+    params: {},
+  });
+  expect(listed.status).toBe(200);
+  const names = ((await listed.json()).result.tools as { name: string }[]).map((t) => t.name);
+  expect(names).toContain('search_jobs');
+
+  // The account lists the assistant; disconnecting it stops its token at once.
+  await page.goto(origin);
+  const connected = page.getByRole('region', { name: 'Connected assistants' });
+  await expect(connected).toContainText('E2E Assistant');
+  await connected.getByRole('button', { name: 'Disconnect E2E Assistant' }).click();
+  await expect(connected).toHaveCount(0);
+  expect(
+    (await mcp(access_token, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })).status,
+  ).toBe(401);
+});
