@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { MCP_SCOPES, SCOPE_DESCRIPTIONS, grants, parseScope, scopeText } from './scopes.js';
+import {
+  MCP_SCOPES,
+  SCOPE_DESCRIPTIONS,
+  TOOL_SCOPES,
+  grants,
+  parseScope,
+  scopeForTool,
+  scopeText,
+} from './scopes.js';
 
 describe('MCP scopes', () => {
   it('there are two: reading the shortlist, and changing filters and hidden jobs', () => {
@@ -41,5 +49,20 @@ describe('MCP scopes', () => {
 
   it('scopes are written back space-separated', () => {
     expect(scopeText(['shortlist:read', 'shortlist:write'])).toBe('shortlist:read shortlist:write');
+  });
+
+  it('each tool needs one scope: reading tools shortlist:read, changing ones shortlist:write', () => {
+    expect(TOOL_SCOPES).toEqual({
+      search_jobs: 'shortlist:read',
+      get_job: 'shortlist:read',
+      get_filters: 'shortlist:read',
+      set_filters: 'shortlist:write',
+      hide_job: 'shortlist:write',
+      unhide_job: 'shortlist:write',
+    });
+    expect(scopeForTool('hide_job')).toBe('shortlist:write');
+    expect(scopeForTool('no_such_tool')).toBeNull();
+    expect(scopeForTool('toString')).toBeNull();
+    expect(scopeForTool(42)).toBeNull();
   });
 });

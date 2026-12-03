@@ -60,6 +60,48 @@ describe('email sign-in, sessions and account deletion over HTTP (ADR 009, eval 
     return cookie!.split(';')[0]!;
   }
 
+  /**
+   * Connects an MCP client for the signed-in user through the OAuth routes (ADR 014): registration,
+   * the authorization request, the consent page's approval, and, when `trade` is true, the token.
+   */
+  async function connectAssistant(cookie: string, trade: boolean): Promise<void> {
+    const redirect = 'http://127.0.0.1:9/cb';
+    const { body: client } = await http()
+      .post('/oauth/register')
+      .send({ client_name: 'Deletion test client', redirect_uris: [redirect] })
+      .expect(201);
+    const authorize = await http()
+      .get('/oauth/authorize')
+      .query({
+        response_type: 'code',
+        client_id: client.client_id,
+        redirect_uri: redirect,
+        code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+        code_challenge_method: 'S256',
+        resource: `${APP}/api/mcp`,
+      })
+      .expect(302);
+    const request = new URL(authorize.headers.location!).searchParams.get('request')!;
+    const { body: approved } = await http()
+      .post(`/oauth/requests/${request}/approve`)
+      .set('Cookie', cookie)
+      .set('Origin', APP)
+      .send({})
+      .expect(200);
+    if (!trade) return;
+    await http()
+      .post('/oauth/token')
+      .type('form')
+      .send({
+        grant_type: 'authorization_code',
+        code: new URL(approved.redirectTo).searchParams.get('code')!,
+        code_verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
+        client_id: client.client_id,
+        redirect_uri: redirect,
+      })
+      .expect(200);
+  }
+
   const me = (cookie?: string) => {
     const req = http().get('/me');
     return cookie ? req.set('Cookie', cookie) : req;
@@ -332,6 +374,10 @@ describe('email sign-in, sessions and account deletion over HTTP (ADR 009, eval 
           .send({ reason: 'other', note: `hidden by ${owner}` })
           .expect(204);
       }
+      // An assistant connected over MCP: a connection with its tokens, and a code not yet traded.
+      await connectAssistant(cookie, true);
+      await connectAssistant(cookie, false);
+      await connectAssistant(other, true);
       // Every per-user table (data rule 7's list, which a test keeps equal to the tables with a user_id
       // column) holds a row of this user before the deletion, so a table added later is not searched
       // empty: its test data must be added here first.

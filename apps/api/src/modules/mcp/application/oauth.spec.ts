@@ -140,6 +140,9 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
       ]) {
         const started = await authorize(over);
         expect(started.kind, JSON.stringify(over)).toBe('error_page');
+        expect((started as { reason: string }).reason).toBe(
+          'redirect_uri' in over ? 'redirect_uri' : 'client',
+        );
       }
       expect(db.requests.size).toBe(0);
     });
