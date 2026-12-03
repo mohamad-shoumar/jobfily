@@ -3,7 +3,6 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import type { ModelPrompt, ModelReply, TagModel } from '../../application/ports/tag-model.js';
-import { costUsd, type ModelPrice } from './price.js';
 
 /** No recorded reply for a prompt, and no live model to ask (or the spend cap is reached). */
 export class MissingReplyError extends Error {
@@ -21,6 +20,7 @@ const Line = z.object({
     inputTokens: z.number().int().min(0),
     cachedInputTokens: z.number().int().min(0),
     outputTokens: z.number().int().min(0),
+    costUsd: z.number().min(0).optional(),
   }),
 });
 
@@ -39,9 +39,11 @@ export interface RecordedTagModelOptions {
   model: string;
   /** Asked on a miss and recorded (`--record`); without it a miss throws MissingReplyError. */
   live?: TagModel;
-  /** Live calls stop once the recorded spend of this run reaches this many US dollars. */
+  /**
+   * Live calls stop once the cost the live model reported for this run's calls reaches this many US
+   * dollars. A live reply with no cost figure stops them too, since the cap could not be kept.
+   */
   maxUsd?: number;
-  price?: ModelPrice;
 }
 
 /**
@@ -54,6 +56,7 @@ export class RecordedTagModel implements TagModel {
   readonly name: string;
   private readonly replies = new Map<string, ModelReply>();
   readonly stats = { served: 0, missing: 0, recorded: 0, spentUsd: 0 };
+  private uncosted = false;
 
   constructor(private readonly options: RecordedTagModelOptions) {
     this.name = options.model;
@@ -87,17 +90,24 @@ export class RecordedTagModel implements TagModel {
       this.stats.served += 1;
       return recorded;
     }
-    const { live, maxUsd = Infinity, price } = this.options;
+    const { live, maxUsd = Infinity } = this.options;
     if (live === undefined) {
       this.stats.missing += 1;
       throw new MissingReplyError('no recorded reply for this prompt');
+    }
+    if (this.uncosted) {
+      this.stats.missing += 1;
+      throw new MissingReplyError(
+        'the live model reported no cost, so the spend cap cannot be kept',
+      );
     }
     if (this.stats.spentUsd >= maxUsd) {
       this.stats.missing += 1;
       throw new MissingReplyError(`spend cap of $${maxUsd} reached`);
     }
     const reply = await live.complete(prompt);
-    if (price !== undefined) this.stats.spentUsd += costUsd(reply.usage, price);
+    if (reply.usage.costUsd === undefined) this.uncosted = true;
+    else this.stats.spentUsd += reply.usage.costUsd;
     this.replies.set(hash, reply);
     mkdirSync(dirname(this.options.file), { recursive: true });
     appendFileSync(this.options.file, `${JSON.stringify({ hash, ...reply })}\n`);

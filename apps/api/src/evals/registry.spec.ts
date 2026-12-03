@@ -41,7 +41,11 @@ const options = (overrides: Partial<AiTargetOptions> = {}): AiTargetOptions => (
 /** Writes the recorded real replies for the iOS posting's full read and title check. */
 async function recordIos() {
   const file = join(dir, AI_REPLIES_FILE);
-  const replies = [recorded.replies['ios-read'], recorded.replies['yes-title']];
+  // with a cost figure, as the live CLI model reports one with every reply
+  const replies = [recorded.replies['ios-read'], recorded.replies['yes-title']].map((r) => ({
+    ...r,
+    usage: { ...r.usage, costUsd: 0.0001 },
+  }));
   const live = { name: CLAUDE_TAG_MODEL, complete: async () => replies.shift()! };
   const recorder = new RecordedTagModel({ file, model: CLAUDE_TAG_MODEL, live });
   await recorder.complete(readPrompt(ios));

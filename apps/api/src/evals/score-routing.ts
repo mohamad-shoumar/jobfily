@@ -4,14 +4,13 @@ import {
   checkTag,
   type TagField,
 } from '../modules/catalog/domain/tagger/quote-check.js';
-import { NOT_DEVELOPER } from '../modules/catalog/domain/taxonomy.js';
-import { costUsd, type ModelPrice } from '../modules/catalog/infrastructure/ai/price.js';
+import { NOT_DEVELOPER, ROLES } from '../modules/catalog/domain/taxonomy.js';
 import { atMost, judge, reported, type Metric } from './score-metric.js';
 import type { TaggerCase } from './score-tagger.js';
 
 /**
- * Numbers for the AI tagger beyond evals 1-3: how postings were routed (ADR 012), eval 12 (every
- * stored tag quotes the posting) and tokens and cost per path. The answer is untrusted, as in
+ * Numbers for the AI tagger beyond evals 1-3: developer jobs it drops, how postings were routed
+ * (ADR 012), eval 12 (every stored tag quotes the posting) and tokens and cost per path. The answer is untrusted, as in
  * score-tagger.ts: route information that is missing or malformed is simply not counted.
  */
 const PATHS = ['full_read', 'title_check_then_full_read', 'title_check_only'] as const;
@@ -29,8 +28,10 @@ interface Route {
 function isUsage(value: unknown): value is ModelUsage {
   if (typeof value !== 'object' || value === null) return false;
   const u = value as Record<string, unknown>;
-  return ['inputTokens', 'cachedInputTokens', 'outputTokens'].every(
-    (key) => typeof u[key] === 'number' && Number.isFinite(u[key]),
+  const finite = (key: string) => typeof u[key] === 'number' && Number.isFinite(u[key]);
+  return (
+    ['inputTokens', 'cachedInputTokens', 'outputTokens'].every(finite) &&
+    (u.costUsd === undefined || finite('costUsd'))
   );
 }
 
@@ -64,6 +65,22 @@ export function keptOut(cases: TaggerCase[]): string[] {
   return routed(cases)
     .filter(({ c, r }) => isDeveloper(c) && r.path === 'title_check_only')
     .map(({ c }) => c.label.id);
+}
+
+/** The final role, when the answer has one that is a developer role. */
+function developerRole(answer: unknown): boolean {
+  if (typeof answer !== 'object' || answer === null) return false;
+  const role = (answer as { role?: { value?: unknown } | null }).role;
+  return (ROLES as readonly unknown[]).includes(role?.value);
+}
+
+/**
+ * Ids of developer postings whose final role is not a developer role, on any path (a full read
+ * that said not_developer, a title check that kept the job out, a code tag kept as fallback), or
+ * with no role or no answer at all. No role-based shortlist would ever show them.
+ */
+export function droppedDevelopers(cases: TaggerCase[]): string[] {
+  return cases.filter((c) => isDeveloper(c) && !developerRole(c.answer)).map((c) => c.label.id);
 }
 
 const FIELDS: TagField[] = ['role', 'level', 'yearsMin', 'arrangement', 'countries'];
@@ -103,6 +120,12 @@ export function scoreRouting(cases: TaggerCase[]): Metric[] {
   const audited = (items: typeof all) => items.filter(({ r }) => r.auditTitle !== undefined);
   const { failing, total } = quoteChecks(cases);
   return [
+    judge(
+      'developer jobs the model drops (final role not a developer role)',
+      droppedDevelopers(cases).length,
+      count(cases, isDeveloper),
+      atMost(0),
+    ),
     reported(
       'routing: developer jobs kept out of the full read',
       count(developers, ({ r }) => r.path === 'title_check_only'),
@@ -138,30 +161,40 @@ const sum = (usages: ModelUsage[]): ModelUsage =>
       inputTokens: t.inputTokens + u.inputTokens,
       cachedInputTokens: t.cachedInputTokens + u.cachedInputTokens,
       outputTokens: t.outputTokens + u.outputTokens,
+      costUsd: (t.costUsd ?? 0) + (u.costUsd ?? 0),
     }),
-    { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
+    { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, costUsd: 0 },
   );
 
-/** One line: postings, mean tokens per posting, and the cost of 1,000 such postings. */
-function line(name: string, postings: number, usages: ModelUsage[], price: ModelPrice): string {
+/**
+ * One line: postings, mean tokens per posting, and the cost of 1,000 such postings from the cost each
+ * call reported. Calls with no cost figure are counted and named, so the cost is never quietly low.
+ */
+function line(name: string, postings: number, usages: ModelUsage[]): string {
   const plural = postings === 1 ? 'posting' : 'postings';
   if (postings === 0) return `  ${name.padEnd(28)}  0 postings`;
   const total = sum(usages);
   const mean = (n: number) => Math.round(n / postings);
-  const per1000 = (costUsd(total, price) / postings) * 1000;
+  const per1000 = ((total.costUsd ?? 0) / postings) * 1000;
+  const uncosted = usages.filter((u) => u.costUsd === undefined).length;
+  const note =
+    uncosted === 0 ? '' : ` (${uncosted} ${uncosted === 1 ? 'call' : 'calls'} reported no cost)`;
   return [
     `  ${name.padEnd(28)}`,
     `${postings} ${plural}`.padEnd(13),
     `${mean(total.inputTokens)} in (${mean(total.cachedInputTokens)} cached)`.padEnd(24),
     `${mean(total.outputTokens)} out`.padEnd(9),
-    `$${per1000.toFixed(3)} per 1,000`,
+    `$${per1000.toFixed(3)} per 1,000${note}`,
   ].join('  ');
 }
 
-/** Tokens and cost per routing path, for the whole set, and for the title check run alone. */
-export function costLines(cases: TaggerCase[], price: ModelPrice): string[] {
+/**
+ * Tokens and cost per routing path, for the whole set, and for the title check run alone. `source`
+ * says what the cost figures are (for the CLI: the API list-price equivalent it reports).
+ */
+export function costLines(cases: TaggerCase[], source: string): string[] {
   const all = routed(cases).map(({ r }) => r);
-  const lines = [`tokens per posting and cost per 1,000 postings (${price.source}):`];
+  const lines = [`tokens per posting and cost per 1,000 postings (${source}):`];
   for (const path of PATHS) {
     const on = all.filter((r) => r.path === path);
     lines.push(
@@ -169,7 +202,6 @@ export function costLines(cases: TaggerCase[], price: ModelPrice): string[] {
         path,
         on.length,
         on.flatMap((r) => r.calls),
-        price,
       ),
     );
   }
@@ -178,7 +210,6 @@ export function costLines(cases: TaggerCase[], price: ModelPrice): string[] {
       'all paths',
       all.length,
       all.flatMap((r) => r.calls),
-      price,
     ),
   );
   const audited = all.filter((r) => r.auditUsage.length > 0);
@@ -188,7 +219,6 @@ export function costLines(cases: TaggerCase[], price: ModelPrice): string[] {
         'title check alone',
         audited.length,
         audited.flatMap((r) => r.auditUsage),
-        price,
       ),
     );
   }

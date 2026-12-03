@@ -6,7 +6,6 @@ import type {
   Role,
   Tagged,
 } from '../modules/catalog/domain/taxonomy.js';
-import type { ModelPrice } from '../modules/catalog/infrastructure/ai/price.js';
 import type { PostingInput as PostingInputSchema } from './labels.js';
 
 /**
@@ -47,7 +46,7 @@ export interface AiTargetOptions {
   repliesDir: string;
   /** Call the model for replies not recorded yet, and record them. Off: a missing reply stops the run. */
   record: boolean;
-  /** Live calls stop once a --record run has spent this many US dollars. */
+  /** Live calls stop once a --record run's calls have cost this many US dollars, as the model reports it. */
   maxUsd: number;
   env: Record<string, string | undefined>;
 }
@@ -67,12 +66,13 @@ export interface TaggerTargetFinish {
 export interface TaggerTarget {
   /** One line naming what is scored, printed above its table. */
   title: string;
-  price: ModelPrice;
+  /** What the cost figures in the calls' usage are, printed above the cost lines. */
+  costSource: string;
   tag: (input: PostingInput) => Promise<unknown>;
   finish: () => TaggerTargetFinish;
 }
 
-/** Thrown when a tagger can't start (no key for --record, say): the eval exits 2 with this message. */
+/** Thrown when a tagger can't start: the eval exits 2 with this message. */
 export class EvalSetupError extends Error {}
 
 /** Two postings of the same opening get the same key; different openings never do (data rule 2). */

@@ -8,7 +8,7 @@ import type { EvalRegistry } from './registry.js';
 import { renderTable } from './report.js';
 import { scoreDedup, type DedupCase } from './score-dedup.js';
 import { failed, type Metric } from './score-metric.js';
-import { costLines, keptOut, scoreRouting } from './score-routing.js';
+import { costLines, droppedDevelopers, keptOut, scoreRouting } from './score-routing.js';
 import { missingSkills, scoreTagger, type TaggerCase } from './score-tagger.js';
 
 /**
@@ -261,8 +261,13 @@ async function scoreAi(
   if (finish.cannotRun !== null) throw new CannotRun(finish.cannotRun);
   const cases = labels.map((label, i): TaggerCase => ({ label, answer: answers[i] }));
   const ids = keptOut(cases);
-  const labelNotes =
-    ids.length === 0 ? [] : [`developer postings kept out of the full read: ${ids.join(', ')}`];
+  const dropped = droppedDevelopers(cases);
+  const labelNotes = [
+    ...(ids.length === 0
+      ? []
+      : [`developer postings kept out of the full read: ${ids.join(', ')}`]),
+    ...(dropped.length === 0 ? [] : [`developer postings the model drops: ${dropped.join(', ')}`]),
+  ];
   return {
     tagger: name,
     title: target.title,
@@ -271,7 +276,7 @@ async function scoreAi(
     threw,
     metrics: [...scoreTagger(cases), ...scoreRouting(cases)],
     labelNotes,
-    notes: costLines(cases, target.price),
+    notes: costLines(cases, target.costSource),
   };
 }
 

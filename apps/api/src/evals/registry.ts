@@ -4,18 +4,16 @@ import { PROMPT_VERSION } from '../modules/catalog/application/ai-tagger/prompts
 import { dedupKey } from '../modules/catalog/domain/dedup/dedup-key.js';
 import { tagPosting } from '../modules/catalog/domain/tagger/tag-posting.js';
 import {
-  DEEPSEEK_MODEL,
-  DeepSeekTagModel,
-} from '../modules/catalog/infrastructure/ai/deepseek-tag-model.js';
-import { DEEPSEEK_FLASH_PEAK } from '../modules/catalog/infrastructure/ai/price.js';
+  CLAUDE_TAG_MODEL,
+  ClaudeCliTagModel,
+} from '../modules/catalog/infrastructure/ai/claude-cli-tag-model.js';
 import { RecordedTagModel } from '../modules/catalog/infrastructure/ai/recorded-tag-model.js';
-import {
-  EvalSetupError,
-  type AiTargetOptions,
-  type DedupKeyFn,
-  type PostingInput,
-  type Tagger,
-  type TaggerTarget,
+import type {
+  AiTargetOptions,
+  DedupKeyFn,
+  PostingInput,
+  Tagger,
+  TaggerTarget,
 } from './contracts.js';
 
 /**
@@ -30,7 +28,10 @@ export interface EvalRegistry {
 }
 
 /** The recorded replies of the current prompts: one file per prompt version and model. */
-export const AI_REPLIES_FILE = `${PROMPT_VERSION}-${DEEPSEEK_MODEL}.jsonl`;
+export const AI_REPLIES_FILE = `${PROMPT_VERSION}-${CLAUDE_TAG_MODEL}.jsonl`;
+
+/** What the cost figures are: the CLI's total_cost_usd for each call. */
+const COST_SOURCE = "API list-price equivalent: the Claude Code CLI's total_cost_usd for each call";
 
 const taggerInput = (p: PostingInput) => ({
   title: p.title,
@@ -45,19 +46,14 @@ const taggerInput = (p: PostingInput) => ({
  * tag, to see the model on its own.
  */
 function aiTagger(options: AiTargetOptions): TaggerTarget {
-  let live: DeepSeekTagModel | undefined;
-  if (options.record) {
-    const apiKey = options.env.DEEPSEEK_API_KEY;
-    if (!apiKey) throw new EvalSetupError('DEEPSEEK_API_KEY is not set: --record calls the model');
-    live = new DeepSeekTagModel({ apiKey });
-  }
+  // --record starts the Claude Code CLI (`claude` on PATH, signed in) for each reply not recorded yet.
+  const live = options.record ? new ClaudeCliTagModel() : undefined;
   const file = join(options.repliesDir, AI_REPLIES_FILE);
   const model = new RecordedTagModel({
     file,
-    model: DEEPSEEK_MODEL,
+    model: CLAUDE_TAG_MODEL,
     live,
     maxUsd: options.maxUsd,
-    price: DEEPSEEK_FLASH_PEAK,
   });
   const routed = options.mode === 'ai';
   const tagger = new AiTagger(model, routed ? {} : { routing: 'full_read', fallBackToCode: false });
@@ -73,7 +69,7 @@ function aiTagger(options: AiTargetOptions): TaggerTarget {
     title: routed
       ? `ai tagger: code rules + ${tagger.version}, routed, code tags as fallback`
       : `ai-only: ${tagger.version}, a full read of every posting, no code fallback`,
-    price: DEEPSEEK_FLASH_PEAK,
+    costSource: COST_SOURCE,
     tag: async (posting) => {
       const result = await tagger.tag(taggerInput(posting));
       if (result.fallback === 'model_error') failedCall(result.fallbackDetail);
@@ -92,7 +88,7 @@ function aiTagger(options: AiTargetOptions): TaggerTarget {
     finish: () => {
       const { missing, recorded, spentUsd } = model.stats;
       const notes = options.record
-        ? [`recorded ${recorded} new replies to ${file}, about $${spentUsd.toFixed(4)}`]
+        ? [`recorded ${recorded} new replies to ${file}, $${spentUsd.toFixed(4)} at API list price`]
         : [];
       const failedCalls = [...errors.values()].reduce((a, b) => a + b, 0);
       const [commonest] = [...errors].sort((a, b) => b[1] - a[1]);
@@ -100,7 +96,7 @@ function aiTagger(options: AiTargetOptions): TaggerTarget {
       if (missing > 0) {
         cannotRun =
           `${missing} recorded ${missing === 1 ? 'reply is' : 'replies are'} missing from ${file}: ` +
-          'record them with --record (needs DEEPSEEK_API_KEY; see evals/tagger/README.md)';
+          'record them with --record (runs the Claude Code CLI; see evals/tagger/README.md)';
       } else if (failedCalls > 0) {
         cannotRun = `${failedCalls} model calls failed; the most common error: ${commonest![0]}`;
       }
