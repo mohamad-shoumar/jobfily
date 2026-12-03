@@ -17,8 +17,9 @@ export type FirstRead = 'full_read' | 'title_check';
 /** The title check's answer. */
 export type TitleVerdict = 'developer' | 'not_developer' | 'unsure';
 
-/** How a posting was tagged, recorded with its tags. */
-export type TagPath = 'full_read' | 'title_check_then_full_read' | 'title_check_only';
+/** How a posting was tagged, recorded with its tags (the CHECK list of posting_tags.ai_path). */
+export const TAG_PATHS = ['full_read', 'title_check_then_full_read', 'title_check_only'] as const;
+export type TagPath = (typeof TAG_PATHS)[number];
 
 export function firstRead(code: PostingTags): FirstRead {
   return code.role.value === NOT_DEVELOPER ? 'title_check' : 'full_read';

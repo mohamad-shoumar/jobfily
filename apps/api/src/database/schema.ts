@@ -4,8 +4,11 @@ import type {
   Ats,
   BoardRegion,
   Level,
+  NOT_DEVELOPER,
   Role,
 } from '../modules/catalog/domain/taxonomy.js';
+import type { TagPath } from '../modules/catalog/domain/tagger/routing.js';
+import type { AiFallback } from '../modules/catalog/domain/tagger/stored-tags.js';
 import type { PostingVerdict } from '../modules/catalog/domain/verdict.js';
 
 /**
@@ -24,6 +27,8 @@ export interface DB {
   jobs: JobsTable;
   skills: SkillsTable;
   title_word_weights: TitleWordWeightsTable;
+  posting_tags: PostingTagsTable;
+  catalog_ai_spend: CatalogAiSpendTable;
 }
 
 /** `bigint` ids: pg returns them as strings; a number or string may be sent. */
@@ -117,4 +122,43 @@ export interface TitleWordWeightsTable {
   word: string;
   weight: number;
   updated_at: CreatedAt;
+}
+
+/** One posting's tags as last read (migration 0005). Null and '{}' mean "not stated". */
+export interface PostingTagsTable {
+  posting_id: Id;
+  content_hash: string;
+  role: Role | typeof NOT_DEVELOPER | null;
+  level: Level | null;
+  years_min: number | null;
+  arrangement: Arrangement | null;
+  countries: TextArray;
+  skills: TextArray;
+  /** Send `JSON.stringify(...)`; one key per tag, skills as {name: words}. */
+  evidence: ColumnType<JobEvidence, string | undefined, string>;
+  tagger_version: string;
+  ai_path: TagPath | null;
+  ai_sources: ColumnType<Record<string, string> | null, string | null | undefined, string | null>;
+  ai_fallback: AiFallback | null;
+  ai_fallback_detail: string | null;
+  tagged_at: Timestamp;
+}
+
+/** `numeric`: pg returns it as a string, so no precision is lost on the way. */
+type Numeric = ColumnType<string, string | number, string | number>;
+
+/** One posting read by the catalog model, by UTC day: its reservation, then what it cost. */
+export interface CatalogAiSpendTable {
+  id: GeneratedId;
+  /** 'YYYY-MM-DD', the UTC day. pg returns a date as a Date unless parsed; send the string. */
+  day: ColumnType<string, string, string>;
+  posting_id: Id | null;
+  reserved_usd: Numeric;
+  cost_usd: ColumnType<string | null, string | number | null | undefined, string | number | null>;
+  calls: ColumnType<number, number | undefined, number>;
+  input_tokens: ColumnType<number, number | undefined, number>;
+  cached_input_tokens: ColumnType<number, number | undefined, number>;
+  output_tokens: ColumnType<number, number | undefined, number>;
+  reserved_at: Timestamp;
+  settled_at: Timestamp | null;
 }
