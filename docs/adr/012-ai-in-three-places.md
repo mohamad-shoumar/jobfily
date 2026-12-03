@@ -10,6 +10,19 @@
 2. **Personal work: the user's own assistant, through MCP.** Jobfily is an MCP server (ADR 009) that the user adds to Claude or ChatGPT. Their assistant searches the catalog, reads postings, ranks them against the user's profile, and writes the tailored CV and answers. It runs on the user's existing plan, at no cost to us. Whatever it writes comes back through our tools, and the server's fact check decides what is stored (ADR 010).
 3. **Later: a small built-in quota** for users with no Claude or ChatGPT plan, on a low-cost model we pay for.
 
+**How catalog tagging runs** (added 2026-12-03):
+
+- **Code tags inline.** The daily fetch tags each new or changed posting with the code rules inside its own transaction and stores them in `posting_tags` with `tagger_version` `code-v1`. A posting is searchable at once, and a slow or failing model never holds up a fetch.
+- **AI tags queued.** In that same transaction the fetch queues one AI-tag job per posting on pg-boss (ADR 003), keyed by posting and content hash. The job and the posting commit together, and the same content is never queued twice. The job carries the posting's text, since the catalog keeps no description on a posting row.
+- **Written only when current.** The worker runs these jobs when `CATALOG_AI_TAGGER=claude-cli`; it is off by default, so tests, CI and a fresh clone never call a model. It runs `CATALOG_AI_CONCURRENCY` jobs at a time per process. It writes the merged tags only while the posting's content hash still equals the one the job read (a posting that changed again has its own newer job), and only when they differ (data rule 3). A posting already read by the same model and prompt at that hash is skipped without a call.
+- **Fallback reasons are stored.** When the model's tags are not used, `ai_fallback` records why (`model_error`, `invalid_reply`, `over_cap`), and the code tags stay.
+- **A daily spend cap.** `CATALOG_AI_DAILY_USD` caps each UTC day, counted from the cost the CLI reports at API list price (`catalog_ai_spend`).
+  - Before calling the model, a worker reserves a fixed share for the posting. The check and the reservation happen under one advisory lock for the day, so several workers cannot pass the cap together. Afterwards the reported cost replaces the reservation.
+  - A call that failed or reported no cost is charged the reservation.
+  - Over the cap, no call is made: the code tags stay, `over_cap` is stored, and the job is queued again for 00:00 UTC the next day. It is not lost, and it is not retried in a loop.
+  - The cap can be passed only by what calls in flight cost beyond their reservations.
+- **Backfill.** `pnpm ai-backfill [--days N] [--dry-run]` queues the same jobs for recent open postings the model has not read, under the same cap. It works through a fetch of their boards, which reads the text again.
+
 **Rejected:** user API keys (ADR 006); running per-user ranking or writing on our servers for every user.
 
 **Consequences:**

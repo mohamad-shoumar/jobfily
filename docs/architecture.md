@@ -6,8 +6,13 @@
 Job boards: Greenhouse, Ashby, Lever, Workable
       │ daily fetch, polite pace                                            [worker]
       ▼
-Fetcher ──► Tagger: code rules, then a low-cost model; every tag quotes the posting,
-            and code checks each quote ─────────────────────────────────────► Postgres: jobs
+Fetcher ──► code tagger, in the fetch's transaction ──────► Postgres: postings, posting_tags
+   │                                                                   ▲
+   └─► queue: one AI-tag job per new or changed posting                │
+         └─► AI tagger (Claude Haiku, under a daily spend cap): every  │
+             tag quotes the posting and code checks each quote;        │
+             written only while the posting is unchanged ──────────────┘
+                                     attach to jobs (planned) ──► Postgres: jobs
                                                                                  ▲
 Web app (React) ──► API (NestJS) ── shortlist = one query over the tags ─────────┤
                      │              tracker, prepared answers with copy buttons  │
@@ -20,6 +25,8 @@ The user fills the form (copy buttons, or their own browser agent) and presses S
 ```
 
 AI runs in three places (ADR 012): our low-cost model tags each job once for everyone; the user's own Claude or ChatGPT does the personal work through the MCP server; and the server's fact check decides what is kept, whichever model wrote it (ADR 010).
+
+Catalog tagging runs in two steps. The fetch tags each new or changed posting with the code rules in its own transaction, so the fetch is fast and never waits on a model. In that same transaction it queues one AI-tag job per posting, keyed by posting and content hash, so the same content is never queued twice. The worker runs those jobs (`CATALOG_AI_TAGGER`, off by default) a few at a time, reserving each posting's share of the day's spend cap (`CATALOG_AI_DAILY_USD`) before calling the model. Over the cap, the posting keeps its code tags, the reason is stored, and the job waits for 00:00 UTC the next day. `pnpm ai-backfill` queues recent postings the model has not read through the same queue and cap.
 
 One NestJS codebase runs as two processes: `api` serves HTTP and MCP, `worker` runs the queue (ADR 001). Both use one Postgres, which also holds the queue (ADR 003). Parts marked as planned in the README are not built yet.
 

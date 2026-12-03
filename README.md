@@ -37,6 +37,8 @@ pnpm --filter @jobfily/web dev              # web app on :5173
 
 `GET http://localhost:3000/health` reports the database and the queue.
 
+The AI tagger is off by default, so a fresh clone never calls a model. To try it, sign in to the Claude Code CLI, set `CATALOG_AI_TAGGER=claude-cli` and a daily cap such as `CATALOG_AI_DAILY_USD=0.50` before starting the worker. `pnpm ai-backfill --dry-run` shows how many recent postings the model has not read, what that would cost, and today's spend against the cap; without `--dry-run` it queues them.
+
 ## How it's built
 
 | Part     | Stack                                                                                                            |
