@@ -11,6 +11,8 @@ import { leverSource } from '../infrastructure/boards/lever.js';
 import { KyselyCatalogStore } from '../infrastructure/kysely-catalog-store.js';
 import { KyselyPostingTags } from '../infrastructure/kysely-posting-tags.js';
 import { KyselySpendLedger } from '../infrastructure/kysely-spend-ledger.js';
+import fixture from '../domain/dedup/__fixtures__/tune-pairs.json' with { type: 'json' };
+import { attachToJobs, type PostingInHand } from './attach-jobs.js';
 import { AiTagger } from './ai-tagger/ai-tagger.js';
 import { AiTagPosting } from './ai-tag-posting.js';
 import { FetchBoard, type FetchBoardResult } from './fetch-board.js';
@@ -90,7 +92,9 @@ describe('Attach under concurrent fetches: one open job per opening', { timeout:
   /**
    * What must hold whatever order the transactions ran in: every open developer posting is on an open
    * job, every open job has an open posting, no closed job keeps an open posting, and the open jobs
-   * have one key each (the database also refuses a second open job for a key).
+   * have one key each. One key may hold two open jobs (two openings with one title and place), but
+   * not in these tests: their openings all have keys of their own, so a second open job for one key
+   * here would be one opening twice.
    */
   const invariants = async () => {
     const { rows } = await sql<{ problem: string; n: string }>`
@@ -188,6 +192,79 @@ describe('Attach under concurrent fetches: one open job per opening', { timeout:
       expect(listed.description).not.toBeNull();
     }
   });
+  it(`${BOARDS} attaches at once of one requisition under two keys (DigitalOcean's Denver and Seattle postings) make one job: the lock is per company, not per key`, async () => {
+    // Real postings (domain/dedup/__fixtures__/tune-pairs.json, tune pair2-063): one opening,
+    // "JR: 2026-8145", listed for Denver and for Seattle. Each board lists one of them.
+    const { a: denver, b: seattle } = fixture.pairs.find((p) => p.id === 'pair2-063')!;
+    for (let round = 0; round < ROUNDS; round++) {
+      await sql`truncate boards, postings, jobs restart identity cascade`.execute(t.db);
+      const digitalOcean = (
+        await t.db
+          .insertInto('companies')
+          .values({ name: 'DigitalOcean' })
+          .returning('id')
+          .executeTakeFirstOrThrow()
+      ).id;
+      const inHand: PostingInHand[] = [];
+      for (let i = 0; i < BOARDS; i++) {
+        const p = i % 2 === 0 ? denver : seattle;
+        const boardId = (
+          await t.db
+            .insertInto('boards')
+            .values({
+              company_id: digitalOcean,
+              ats: 'greenhouse',
+              slug: `do-${i}`,
+              state: 'active',
+            })
+            .returning('id')
+            .executeTakeFirstOrThrow()
+        ).id;
+        const input = {
+          title: p.title,
+          locationText: p.locationText,
+          descriptionText: p.descriptionText,
+        };
+        const tags = codeTags(`v1:${p.externalId}`, input);
+        const { id } = await t.db
+          .insertInto('postings')
+          .values({
+            board_id: boardId,
+            external_id: p.externalId,
+            url: p.url,
+            content_hash: `v1:${p.externalId}`,
+            verdict: 'developer',
+            verdict_reason: 'tune posting',
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        await new KyselyPostingTags(t.db).save([{ postingId: id, tags }], NOW);
+        inHand.push({
+          postingId: id,
+          boardId,
+          companyId: digitalOcean,
+          companyName: 'DigitalOcean',
+          input,
+          postedAt: null,
+          tags,
+        });
+      }
+
+      const results = await Promise.allSettled(
+        inHand.map((posting) =>
+          new KyselyCatalogStore(db).transaction((repos) =>
+            attachToJobs(repos, { inHand: [posting], touched: [] }, NOW),
+          ),
+        ),
+      );
+
+      const failed = results.filter((r) => r.status === 'rejected');
+      expect(failed, `round ${round}: ${String(failed.map((f) => f.reason))}`).toEqual([]);
+      expect(await openJobs()).toEqual([{ id: expect.any(String), postings: String(BOARDS) }]);
+      expect(await t.db.selectFrom('jobs').select('id').execute()).toHaveLength(1);
+    }
+  });
+
   const aiTag = (job: AiTagJob) =>
     new AiTagPosting({
       store: new KyselyCatalogStore(db),

@@ -100,6 +100,7 @@ describe(
       expect(await catchUp().execute({ dryRun: true })).toEqual({
         boards: 2,
         postings: 3,
+        unjudged: 0,
         queued: 0,
       });
       expect(await fetchJobs()).toEqual([]);
@@ -109,6 +110,7 @@ describe(
       expect(await catchUp().execute({ dryRun: false })).toEqual({
         boards: 2,
         postings: 3,
+        unjudged: 0,
         queued: 2,
       });
       expect((await fetchJobs()).map((j) => j.boardId).sort()).toEqual([metabase, gitlab].sort());
@@ -124,10 +126,60 @@ describe(
       expect(await catchUp().execute({ dryRun: false })).toEqual({
         boards: 0,
         postings: 0,
+        unjudged: 0,
         queued: 0,
       });
       expect(await fetchJobs()).toEqual([]);
       expect(await t.db.selectFrom('jobs').select('id').execute()).toEqual(jobs);
+    });
+
+    /** The catalog as an older attach step left it: jobs, and no prints. */
+    const attachedByOldRule = async () => {
+      for (const board of [metabase, gitlab]) await fetch.execute(board);
+      await t.db
+        .updateTable('postings')
+        .set({ dedup_key: null, text_sketch: null, requisitions: null })
+        .execute();
+    };
+
+    it('developer postings on a job but with no print (attached by an older rule) are counted apart, and their boards queued, so the pair rule judges them again', async () => {
+      await attachedByOldRule();
+      expect(await catchUp().execute({ dryRun: true })).toEqual({
+        boards: 2,
+        postings: 0,
+        unjudged: 3,
+        queued: 0,
+      });
+      expect(await fetchJobs()).toEqual([]);
+      expect(await catchUp().execute({ dryRun: false })).toMatchObject({ boards: 2, queued: 2 });
+      expect((await fetchJobs()).map((j) => j.boardId).sort()).toEqual([metabase, gitlab].sort());
+    });
+
+    it('once those fetches have run, a second run finds nothing, and the jobs are as they were', async () => {
+      await attachedByOldRule();
+      const jobs = await t.db.selectFrom('jobs').selectAll().orderBy('id').execute();
+      await catchUp().execute({ dryRun: false });
+      for (const job of await fetchJobs()) await fetch.execute(job.boardId);
+      await sql`delete from pgboss.job where name = ${FETCH_BOARD_QUEUE}`.execute(t.db);
+
+      expect(await catchUp().execute({ dryRun: false })).toEqual({
+        boards: 0,
+        postings: 0,
+        unjudged: 0,
+        queued: 0,
+      });
+      expect(await t.db.selectFrom('jobs').selectAll().orderBy('id').execute()).toEqual(jobs);
+    });
+
+    it('a developer posting with no role tag, which never gets a job, is never counted', async () => {
+      await attachedByOldRule();
+      await t.db.updateTable('posting_tags').set({ role: null }).execute();
+      expect(await catchUp().execute({ dryRun: true })).toEqual({
+        boards: 0,
+        postings: 0,
+        unjudged: 0,
+        queued: 0,
+      });
     });
 
     it('closed postings, postings on a dead board and non-developer postings are not counted', async () => {
@@ -140,6 +192,7 @@ describe(
       expect(await catchUp().execute({ dryRun: true })).toEqual({
         boards: 1,
         postings: 1,
+        unjudged: 0,
         queued: 0,
       });
     });

@@ -440,6 +440,33 @@ describe('Attach on real Postgres: one job per opening (data rule 2)', { timeout
     expect((await jobs()).map(strip)).toEqual(expected.map(strip));
   });
 
+  it('developer postings attached before prints were kept are judged again by the next fetch of their board, unchanged: their print is stored and their jobs stay as they were', async () => {
+    await fetchBoard(metabaseBoard);
+    const before = await jobs();
+    await t.db
+      .updateTable('postings')
+      .set({ dedup_key: null, text_sketch: null, requisitions: null })
+      .execute();
+
+    now = T2;
+    const result = await fetchBoard(metabaseBoard);
+
+    expect(result).toMatchObject({
+      unchanged: 2,
+      attached: 0,
+      jobsCreated: 0,
+      jobsUpdated: 0,
+      jobsClosed: 0,
+    });
+    expect(await jobs()).toEqual(before);
+    const prints = await t.db.selectFrom('postings').select(['dedup_key', 'text_sketch']).execute();
+    expect(prints).toHaveLength(2);
+    for (const p of prints) {
+      expect(p.dedup_key).toMatch(/^metabase\|/);
+      expect(p.text_sketch!.length).toBeGreaterThan(100);
+    }
+  });
+
   it('a developer posting with no stored tags is tagged by the code rules and attached', async () => {
     await fetchBoard(metabaseBoard);
     const expected = await jobs();
