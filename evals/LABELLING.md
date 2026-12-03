@@ -17,21 +17,30 @@ You are the labeller. Read each posting and record what it **states**, never wha
 
 Brackets have fixed edges: entry 0-1, mid 2-4, senior 5-7, staff_plus 8+ years.
 
-- **Title words:**
+Work through these steps in order.
 
-  | Words                                                                                                                   | Level      |
-  | ----------------------------------------------------------------------------------------------------------------------- | ---------- |
-  | intern, co-op, trainee, apprentice, working student, graduate, new grad, entry level, junior, jr, associate, Engineer I | entry      |
-  | mid, intermediate, medior, Engineer II/III                                                                              | mid        |
-  | senior, sr, lead, tech lead, architect, Engineer IV+                                                                    | senior     |
-  | staff, principal, distinguished, fellow, head of, director, VP                                                          | staff_plus |
+1. **Look for level words in the title:**
 
-  Manager, founding and forward deployed say nothing about level.
+   | Words                                                                                                                   | Level      |
+   | ----------------------------------------------------------------------------------------------------------------------- | ---------- |
+   | intern, co-op, trainee, apprentice, working student, graduate, new grad, entry level, junior, jr, associate, Engineer I | entry      |
+   | mid, intermediate, medior, Engineer II/III                                                                              | mid        |
+   | senior, sr, lead, tech lead, architect, Engineer IV+                                                                    | senior     |
+   | staff, principal, distinguished, fellow, head of, director, VP                                                          | staff_plus |
 
-- With no level word: use the **required** years ("5+ years" → senior). Still nothing → `not_stated`.
-- Two level words ("Junior/Mid"): take the lower. "Senior Software Engineer I" is senior.
-- **Title vs years disagree by one bracket: years win.** A "Senior" job asking 3+ years is mid. By two or more brackets: the title wins.
-- Evidence: the title word, or the years sentence when the years decided it.
+   Decision 9 adds a few more. Manager, founding and forward deployed say nothing about level. "Senior Software Engineer I" is senior: the number is not a second level word.
+
+2. **Look for an explicit ask in the description.** It counts like a title word (decision 7).
+3. **Two or more different levels** ("Junior/Mid", or several levels in one posting): take the lowest (decision 8).
+4. **Find the required years.** This is the `yearsMin` value (next section): preferred or softened years don't count. Turn it into its bracket: 3 → mid, 6 → senior.
+5. **Decide:**
+   - A level word and no required years → the word's level.
+   - No level word but required years → the years' bracket. "Software Engineer" asking "5+ years" is senior, not `not_stated`.
+   - No level word and no required years → `not_stated`.
+   - A level word and required years in the same bracket → that level.
+   - One bracket apart → **the years win**. A "Senior" job asking 3+ years is mid.
+   - Two or more brackets apart → **the word wins**. A "Junior" job asking 5+ years is entry.
+6. **Evidence:** the level word, or the years sentence when the years decided it.
 
 ## yearsMin (integer | not_stated)
 
