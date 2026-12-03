@@ -355,6 +355,22 @@ describe('placePostings: which job each posting in hand belongs to', () => {
     expect(grouped(placePostings([posting('2', A2)], jobs))).toEqual({ 'new(2)': ['2'] });
   });
 
+  it('postings are placed again until none moves: one that went first follows a later one into its job', () => {
+    // Made-up requisition "r1" on two real prints; no tune pair has this shape. X (id 1) shares only
+    // the requisition with Y (id 2), a copy of P's ad on another board. X goes first and finds no
+    // job (P is not its opening), so it opens one; Y then joins P's job as a copy; placed again, X
+    // follows Y there, and the job X opened is never made.
+    const X = { ...DENVER, board: '3', requisitions: ['mongodb|r1'] };
+    const Y = { ...A2, requisitions: ['mongodb|r1'] };
+    const jobs = new Map([['7', open(A.key, [['5', A]])]]);
+    const postings = [posting('1', X), posting('2', Y)];
+    const result = placePostings(postings, jobs);
+    expect(grouped(result)).toEqual({ '7': ['1', '2'] });
+    expect(result.created.size).toBe(0);
+    const { second } = again(postings, result);
+    expect(grouped(second)).toEqual({ '7': ['1', '2'] });
+  });
+
   it('a job left empty is not reported; a new job is named by the first posting on it', () => {
     const result = placePostings([posting('2', A2), posting('1', A)], new Map());
     expect([...result.created.values()]).toEqual(['1']);
