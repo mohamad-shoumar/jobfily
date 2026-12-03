@@ -40,6 +40,15 @@ another model can take its place.
 | `ai`       | production: code rules, then the title check or full read that routing asks for, model tags kept only when their quote passes |
 | `ai-only`  | a full read of every posting, no title check, no code fallback: the model on its own                                          |
 
+**How model and code tags are merged** (`domain/tagger/merge-tags.ts`, ADR 012): field by field, the
+model's tag is kept when its quote passes the quote check; else the code tag, when it passes the same
+check; else not stated. One exception: for arrangement and countries, a model's `not_stated` gives way
+to a code tag that passes the check. On tune the model often stays silent where the posting does say
+("We operate a hybrid working model", a bare "San Francisco"), while the code tags for these two fields
+are rarely wrong when they find words at all. For years and level the same rule brought back years
+the posting softens, so they keep the model's `not_stated`. `ai-only` has no code tags, so the rule
+never applies there.
+
 **Recorded replies.** The model is never called by default. Replies are read from
 `replies/<PROMPT_VERSION>-<model>.jsonl` (one JSON line each: `hash`, `content` as the model sent
 it, `usage` with the call's tokens and cost), keyed by a SHA-256 of the model name and the exact
@@ -87,33 +96,46 @@ is for.
 ### Prompt versions
 
 Each version has its own replies file. Every change was made from a category of errors on the tune
-split, so the tune numbers of later versions are optimistic.
+split, so the tune numbers of later versions are optimistic. A version's replies replay only with its
+exact prompt text: v3 at commit `43ae490` (v1 and v2 at the commits that recorded them), v5 at
+`054a12c`.
 
-| Version | Change                                                                                                                                                                                   |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| v1      | first version, a short form of `evals/LABELLING.md`                                                                                                                                      |
-| v2      | arrangement: in-person work implied by the duties (hospital, store, shop floor) is onsite; office perks, relocation and a bare list of cities say nothing; under 5 office days is hybrid |
-| v3      | years: years under a "Desired" heading, softened by "typically acquired through", or one way in next to a way with no years (a PhD, a vocational degree) are not required                |
+| Version | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1      | first version, a short form of `evals/LABELLING.md`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| v2      | arrangement: in-person work implied by the duties (hospital, store, shop floor) is onsite; office perks, relocation and a bare list of cities say nothing; under 5 office days is hybrid                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| v3      | years: years under a "Desired" heading, softened by "typically acquired through", or one way in next to a way with no years (a PhD, a vocational degree) are not required                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| v4      | role: the value is one of the listed tokens (v3 sometimes answered `forward_deployed_engineer` or `analytics_engineer`), every role says what it covers (mobile had no description), an in-house architect is a developer job; arrangement: a choice that includes remote stays remote next to office or hybrid words, client-site days below 5 are hybrid, an office or HQ named as the location is onsite, a benefits line that names the arrangement counts; years: "ideal candidate" (decision 16); skills: registry protocols and methods (decision 17); title check: data analysts, FPGA/HDL engineers and architects are "unsure" |
+| v5      | tried and reverted: repairs of v4's side effects (years under "good fit if" headings, bare cities, managers of non-software engineers). It won back the years but lost more in level and arrangement and brought back two `ai-only` drops (an off-list role value, a reply that was not valid JSON)                                                                                                                                                                                                                                                                                                                                      |
 
-### Results on tune (prompt v3, the first 248 tune postings)
+### Results on tune (prompt v4, with the arrangement and countries fallbacks)
 
-| Number                                | code  | ai     | ai-only |
-| ------------------------------------- | ----- | ------ | ------- |
-| role: overall                         | 98.0% | 93.5%  | 92.3%   |
-| role: non-developer kept (<= 2%)      | 0/62  | 2/62   | 5/62    |
-| level                                 | 99.2% | 94.0%  | 94.0%   |
-| years: exact when stated              | 98.0% | 98.0%  | 98.6%   |
-| years: made up (<= 0%)                | 0/101 | 0/101  | 0/101   |
-| place (countries)                     | 96.4% | 94.8%  | 93.1%   |
-| arrangement (>= 90%)                  | 92.3% | 89.5%  | 93.5%   |
-| skills: precision                     | 95.0% | 96.5%  | 96.5%   |
-| skills: recall                        | 98.4% | 95.6%  | 95.6%   |
-| developer jobs the model drops        | -     | 0/186  | 0/186   |
-| eval 12: tags failing the quote check | -     | 0/2742 | 0/2742  |
-| cost per 1,000 postings (API list)    | -     | $0.97  | $1.08   |
+The first 248 tune postings (old) and the newest 150 (new) are shown apart: the prompts up to v3 and
+the code rules were written against the old 248 only. The v4 prompt and both fallbacks were then
+written after reading the errors on all 398, so the new 150 are no longer unseen either; the check
+and hidden splits decide.
 
-The code rules were also written against this split, which is why they lead here; the hidden split
-decides between them.
+| Number                                | code old | code new | ai old | ai new | ai-only old | ai-only new |
+| ------------------------------------- | -------- | -------- | ------ | ------ | ----------- | ----------- |
+| role: overall                         | 98.0%    | 78.0%    | 92.7%  | 89.3%  | 91.5%       | 89.3%       |
+| role: non-developer kept (<= 2%)      | 0/62     | 5/24     | 4/62   | 6/24   | 7/62        | 6/24        |
+| level                                 | 99.2%    | 90.7%    | 90.7%  | 92.0%  | 89.5%       | 92.0%       |
+| years: exact when stated              | 97.9%    | 88.8%    | 94.5%  | 95.9%  | 93.8%       | 96.9%       |
+| years: made up (<= 0%)                | 1/102    | 4/52     | 0/102  | 1/52   | 0/102       | 1/52        |
+| place (countries)                     | 96.4%    | 92.7%    | 97.2%  | 98.0%  | 90.3%       | 89.3%       |
+| arrangement (>= 90%)                  | 92.7%    | 73.3%    | 91.9%  | 86.7%  | 96.0%       | 89.3%       |
+| skills: precision                     | 96.2%    | 96.4%    | 98.3%  | 98.1%  | 98.3%       | 98.2%       |
+| skills: recall                        | 97.6%    | 96.2%    | 93.5%  | 94.4%  | 93.5%       | 94.4%       |
+| developer jobs the model drops        | -        | -        | 0/186  | 0/126  | 0/186       | 0/126       |
+| eval 12: tags failing the quote check | -        | -        | 0/2713 | 0/1741 | 0/2713      | 0/1740      |
+
+Cost per 1,000 postings (API list price, all 398): `ai` $1.05, `ai-only` $1.09; by path, a full read
+$1.12 and a title check alone $0.23.
+
+Before (prompt v3, no fallbacks), on the same split: `ai` arrangement 89.9% old and 81.3% new, place
+94.8% and 96.7%, non-developer kept 2/62 and 5/24, and 3 developer jobs dropped on the new 150
+(`ai-only`: 4). The arrangement fallback alone, on the v3 replies, took `ai` arrangement to 92.3% old
+and 82.7% new.
 
 ## How each number is counted
 
