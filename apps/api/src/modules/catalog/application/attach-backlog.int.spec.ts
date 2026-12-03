@@ -1,0 +1,147 @@
+import { sql } from 'kysely';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Clock } from '../../../shared/clock.js';
+import { boardFixture, RecordedBoards } from '../../../testing/recorded-boards.js';
+import { createTestDatabase, type TestDatabase } from '../../../testing/test-database.js';
+import { PgBossJobQueue } from '../../platform/infrastructure/pg-boss-job-queue.js';
+import { boardSources } from '../infrastructure/board-sources.js';
+import { JobQueueFetchQueue } from '../infrastructure/job-queue-fetch-queue.js';
+import { KyselyCatalogStore } from '../infrastructure/kysely-catalog-store.js';
+import { EnqueueAttachBacklog } from './attach-backlog.js';
+import { FETCH_BOARD_QUEUE, FetchBoard, type FetchBoardJob } from './fetch-board.js';
+
+// Recorded real replies: Lever metabase (2 developer postings) and Greenhouse GitLab (an AI Engineer
+// and a non-developer posting), 2026-09. Postgres, pg-boss and the use cases are real. The backlog is
+// the catalog as it was before the attach step existed: postings and their tags, and no jobs.
+const METABASE_URL = 'https://api.lever.co/v0/postings/metabase?mode=json';
+const GITLAB_URL = 'https://boards-api.greenhouse.io/v1/boards/gitlab/jobs?content=true';
+const ANALYTICS = '5eca795c-48dd-496a-be23-2181068a5450';
+const NOW = new Date('2026-12-03T09:00:00Z');
+
+describe(
+  'EnqueueAttachBacklog: developer postings that have no job yet',
+  { timeout: 60_000 },
+  () => {
+    let t: TestDatabase;
+    let queue: PgBossJobQueue;
+    let metabase: string;
+    let gitlab: string;
+    let fetch: FetchBoard;
+    const clock: Clock = { now: () => new Date(NOW) };
+
+    beforeAll(async () => {
+      t = await createTestDatabase();
+      queue = new PgBossJobQueue({
+        databaseUrl: t.url,
+        role: 'api',
+        poolSize: 2,
+        queue: { pollingSeconds: 1, superviseSeconds: 60 },
+        onError: () => {},
+      });
+      // Starts pg-boss, so its tables exist before a test reads them.
+      await queue.sendKeyed('test.start', {}, { key: 'start' });
+    });
+    afterAll(async () => {
+      await queue?.stop();
+      await t?.destroy();
+    });
+
+    beforeEach(async () => {
+      await sql`truncate companies, boards, postings, jobs restart identity cascade`.execute(t.db);
+      await sql`delete from pgboss.job where name = ${FETCH_BOARD_QUEUE}`.execute(t.db);
+      const company = async (name: string) =>
+        (
+          await t.db
+            .insertInto('companies')
+            .values({ name })
+            .returning('id')
+            .executeTakeFirstOrThrow()
+        ).id;
+      const board = async (companyId: string, ats: 'lever' | 'greenhouse', slug: string) =>
+        (
+          await t.db
+            .insertInto('boards')
+            .values({ company_id: companyId, ats, slug, state: 'active' })
+            .returning('id')
+            .executeTakeFirstOrThrow()
+        ).id;
+      metabase = await board(await company('Metabase'), 'lever', 'metabase');
+      gitlab = await board(await company('GitLab'), 'greenhouse', 'gitlab');
+      fetch = new FetchBoard({
+        store: new KyselyCatalogStore(t.db),
+        sources: boardSources,
+        http: new RecordedBoards()
+          .answer(METABASE_URL, boardFixture('lever-metabase-2026-09.json'))
+          .answer(GITLAB_URL, boardFixture('greenhouse-gitlab-2026-09.json')),
+        clock,
+        aiTaggerVersion: null,
+      });
+      await fetch.execute(metabase);
+      await fetch.execute(gitlab);
+      await t.db.updateTable('postings').set({ job_id: null }).execute();
+      await t.db.deleteFrom('jobs').execute();
+    });
+
+    const catchUp = () =>
+      new EnqueueAttachBacklog({
+        postings: new KyselyCatalogStore(t.db).postings,
+        fetchQueue: new JobQueueFetchQueue(queue),
+      });
+
+    const fetchJobs = async () =>
+      (
+        await sql<{ data: FetchBoardJob }>`
+        select data from pgboss.job where name = ${FETCH_BOARD_QUEUE} order by created_on`.execute(
+          t.db,
+        )
+      ).rows.map((r) => r.data);
+
+    it('a dry run counts the open developer postings with no job, by board, and queues nothing', async () => {
+      expect(await catchUp().execute({ dryRun: true })).toEqual({
+        boards: 2,
+        postings: 3,
+        queued: 0,
+      });
+      expect(await fetchJobs()).toEqual([]);
+    });
+
+    it('a real run queues one fetch per such board, since only a fetch has the text the key is made from', async () => {
+      expect(await catchUp().execute({ dryRun: false })).toEqual({
+        boards: 2,
+        postings: 3,
+        queued: 2,
+      });
+      expect((await fetchJobs()).map((j) => j.boardId).sort()).toEqual([metabase, gitlab].sort());
+    });
+
+    it('once the queued fetches have run, a second run finds nothing and queues nothing', async () => {
+      await catchUp().execute({ dryRun: false });
+      for (const job of await fetchJobs()) await fetch.execute(job.boardId);
+      await sql`delete from pgboss.job where name = ${FETCH_BOARD_QUEUE}`.execute(t.db);
+      const jobs = await t.db.selectFrom('jobs').select('id').execute();
+      expect(jobs).toHaveLength(3);
+
+      expect(await catchUp().execute({ dryRun: false })).toEqual({
+        boards: 0,
+        postings: 0,
+        queued: 0,
+      });
+      expect(await fetchJobs()).toEqual([]);
+      expect(await t.db.selectFrom('jobs').select('id').execute()).toEqual(jobs);
+    });
+
+    it('closed postings, postings on a dead board and non-developer postings are not counted', async () => {
+      await t.db
+        .updateTable('postings')
+        .set({ closed_at: NOW })
+        .where('external_id', '=', ANALYTICS)
+        .execute();
+      await t.db.updateTable('boards').set({ state: 'dead' }).where('id', '=', gitlab).execute();
+      expect(await catchUp().execute({ dryRun: true })).toEqual({
+        boards: 1,
+        postings: 1,
+        queued: 0,
+      });
+    });
+  },
+);

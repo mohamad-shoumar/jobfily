@@ -14,10 +14,12 @@ import { KyselyCatalogStore } from '../infrastructure/kysely-catalog-store.js';
 import { FetchBoard, type FetchBoardResult } from './fetch-board.js';
 
 // Recorded real replies (boards/__fixtures__): Lever metabase (2 developer postings, 2026-09),
-// Greenhouse GitLab (2 postings, 2026-09) and the live Lever EU peppy board (2026-12-01).
+// Greenhouse GitLab (2 postings, 2026-09) and the live Lever EU peppy board (2026-12-01). A second
+// Lever board of the same company serves the metabase reply too, as one company on two boards.
 // The boards are played back by RecordedBoards; Postgres, the repositories and the use case are real.
 
 const METABASE_URL = 'https://api.lever.co/v0/postings/metabase?mode=json';
+const METABASE_TWO_URL = 'https://api.lever.co/v0/postings/metabase-two?mode=json';
 const GITLAB_URL = 'https://boards-api.greenhouse.io/v1/boards/gitlab/jobs?content=true';
 const PEPPY_EU_URL = 'https://api.eu.lever.co/v0/postings/peppy?mode=json';
 
@@ -50,6 +52,7 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
   const clock: Clock = { now: () => new Date(now) };
   let companyId: string;
   let metabaseBoard: string;
+  let metabaseTwoBoard: string;
   let gitlabBoard: string;
 
   beforeAll(async () => {
@@ -75,8 +78,12 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
           .executeTakeFirstOrThrow()
       ).id;
     metabaseBoard = await board('lever', 'metabase');
+    metabaseTwoBoard = await board('lever', 'metabase-two');
     gitlabBoard = await board('greenhouse', 'gitlab');
-    boards = new RecordedBoards().answer(METABASE_URL, metabase()).answer(GITLAB_URL, gitlab());
+    boards = new RecordedBoards()
+      .answer(METABASE_URL, metabase())
+      .answer(METABASE_TWO_URL, metabase())
+      .answer(GITLAB_URL, gitlab());
     now = T1;
   });
 
@@ -106,28 +113,23 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
         .executeTakeFirstOrThrow()
     ).last_fetched_at;
 
-  /** A job row put in by hand (the attach step is not built yet), linked to the given postings. */
-  const openJob = async (title: string, postings: string[]): Promise<string> => {
-    const { id } = await t.db
-      .insertInto('jobs')
-      .values({
-        company_id: companyId,
-        title,
-        role: 'data',
-        tagger_version: 'test',
-        dedup_key: `metabase|${title.toLowerCase()}`,
-        description: `${title}: the description of the job`,
-        excerpt: `${title}: the excerpt`,
-      })
-      .returning('id')
-      .executeTakeFirstOrThrow();
-    await t.db
-      .updateTable('postings')
-      .set({ job_id: id })
-      .where('external_id', 'in', postings)
-      .execute();
-    return id;
-  };
+  /** The job the attach step gave one posting of a board. */
+  const jobOf = async (boardId: string, externalId: string): Promise<string> =>
+    (
+      await t.db
+        .selectFrom('postings')
+        .select('job_id')
+        .where('board_id', '=', boardId)
+        .where('external_id', '=', externalId)
+        .executeTakeFirstOrThrow()
+    ).job_id!;
+
+  /** The description the attach step copies from a metabase posting. */
+  const metabaseText = (externalId: string): string =>
+    leverSource.parse(
+      metabase().find((p) => p.id === externalId)!,
+      'metabase',
+    ).descriptionText;
 
   const job = (id: string) =>
     t.db
@@ -140,7 +142,7 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
   const markStale = () =>
     t.db.updateTable('postings').set({ verdict_reason: 'judged by an older tagger' }).execute();
 
-  it("a board's first fetch stores each posting with its hash, the tagger's verdict and no job", async () => {
+  it("a board's first fetch stores each posting with its hash and the tagger's verdict, and gives a developer posting a job", async () => {
     const result = await fetchBoard(metabaseBoard);
 
     expect(result).toMatchObject({ outcome: 'fetched', added: 2, changed: 0, unchanged: 0 });
@@ -153,8 +155,7 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
       expect(row.content_hash).toBe(contentHash(parsed));
       expect(row.verdict).toBe(expected.verdict);
       expect(row.verdict_reason).toBe(expected.reason);
-      // Attaching developer postings to jobs waits for the dedup design.
-      expect(row.job_id).toBeNull();
+      expect(row.job_id === null).toBe(expected.verdict !== 'developer');
       expect(row.first_seen).toEqual(T1);
       expect(row.closed_at).toBeNull();
     }
@@ -222,8 +223,8 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
 
   it('a posting missing from a successful fetch is closed, and its job loses description and excerpt', async () => {
     await fetchBoard(metabaseBoard);
-    const analyticsJob = await openJob('Analytics Engineer', [ANALYTICS]);
-    const ciJob = await openJob('CI Engineer', [CI]);
+    const analyticsJob = await jobOf(metabaseBoard, ANALYTICS);
+    const ciJob = await jobOf(metabaseBoard, CI);
     boards.answer(
       METABASE_URL,
       metabase().filter((p) => p.id !== ANALYTICS),
@@ -244,16 +245,14 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
       description: null,
       excerpt: null,
     });
-    expect(await job(ciJob)).toMatchObject({
-      status: 'open',
-      description: 'CI Engineer: the description of the job',
-    });
+    expect(await job(ciJob)).toMatchObject({ status: 'open', description: metabaseText(CI) });
   });
 
   it('a job stays open while another board still lists one of its postings', async () => {
     await fetchBoard(metabaseBoard);
-    await fetchBoard(gitlabBoard);
-    const shared = await openJob('Analytics Engineer', [ANALYTICS, AI_ENGINEER]);
+    await fetchBoard(metabaseTwoBoard);
+    const shared = await jobOf(metabaseBoard, ANALYTICS);
+    expect(await jobOf(metabaseTwoBoard, ANALYTICS)).toBe(shared);
     boards.answer(
       METABASE_URL,
       metabase().filter((p) => p.id !== ANALYTICS),
@@ -265,7 +264,7 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
     expect(result).toMatchObject({ outcome: 'fetched', closed: 1, jobsClosed: 0 });
     expect(await job(shared)).toMatchObject({
       status: 'open',
-      description: 'Analytics Engineer: the description of the job',
+      description: metabaseText(ANALYTICS),
     });
   });
 
@@ -293,7 +292,8 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
 
     it.each(failures)('%s', async (_case, fail) => {
       await fetchBoard(metabaseBoard);
-      const jobId = await openJob('Analytics Engineer', [ANALYTICS]);
+      const jobId = await jobOf(metabaseBoard, ANALYTICS);
+      const jobBefore = await job(jobId);
       const before = await rows(metabaseBoard);
       fail();
 
@@ -307,10 +307,8 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
         expect(after.get(id)!.closed_at).toBeNull();
         expect(after.get(id)!.xmin).toBe(before.get(id)!.xmin);
       }
-      expect(await job(jobId)).toMatchObject({
-        status: 'open',
-        excerpt: 'Analytics Engineer: the excerpt',
-      });
+      expect(await job(jobId)).toEqual(jobBefore);
+      expect(jobBefore.status).toBe('open');
       expect(await lastFetchedAt(metabaseBoard)).toEqual(T1);
     });
 
@@ -325,13 +323,13 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
 
   it('a broken posting costs only itself: it is neither closed nor rewritten, and the others are written', async () => {
     await fetchBoard(metabaseBoard);
-    const jobId = await openJob('Analytics Engineer', [ANALYTICS]);
+    const jobId = await jobOf(metabaseBoard, ANALYTICS);
     await markStale();
     const before = await rows(metabaseBoard);
     const reply = metabase();
     delete reply.find((p) => p.id === ANALYTICS)!.text; // Lever's title: parse refuses it
     const ci = reply.find((p) => p.id === CI)!;
-    ci.text = 'Senior CI Engineer';
+    ci.descriptionPlain = `${String(ci.descriptionPlain)}\nThe role is fully remote.`;
     // A new posting with no id at all cannot be stored or matched; it is only reported.
     const noId = structuredClone(ci);
     delete noId.id;
@@ -353,9 +351,9 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
     expect(await lastFetchedAt(metabaseBoard)).toEqual(T2);
   });
 
-  it('a closed posting listed again is open again, and waits for the attach step with no job', async () => {
+  it('a closed posting listed again is open again, back on its own job, which opens again', async () => {
     await fetchBoard(metabaseBoard);
-    const jobId = await openJob('Analytics Engineer', [ANALYTICS]);
+    const jobId = await jobOf(metabaseBoard, ANALYTICS);
     boards.answer(
       METABASE_URL,
       metabase().filter((p) => p.id !== ANALYTICS),
@@ -371,8 +369,12 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
     expect(result).toMatchObject({ outcome: 'fetched', added: 1, unchanged: 1 });
     const row = (await rows(metabaseBoard)).get(ANALYTICS)!;
     expect(row.closed_at).toBeNull();
-    expect(row.job_id).toBeNull();
+    expect(row.job_id).toBe(jobId);
     expect(row.first_seen).toEqual(T1);
+    expect(await job(jobId)).toMatchObject({
+      status: 'open',
+      description: metabaseText(ANALYTICS),
+    });
   });
 
   it('a Lever board hosted in the EU is fetched from api.eu.lever.co', async () => {

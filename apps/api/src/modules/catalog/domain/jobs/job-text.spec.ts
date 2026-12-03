@@ -25,9 +25,9 @@ describe('excerptOf: the 280-character excerpt a job list shows', () => {
   });
 
   it('newlines and runs of spaces read as one space', () => {
-    expect(excerptOf('iOS Developer (Part-Time / Contract)\nWe are   building\t\ta photo app')).toBe(
-      'iOS Developer (Part-Time / Contract) We are building a photo app',
-    );
+    expect(
+      excerptOf('iOS Developer (Part-Time / Contract)\nWe are   building\t\ta photo app'),
+    ).toBe('iOS Developer (Part-Time / Contract) We are building a photo app');
   });
 
   it('a description of exactly 280 characters is kept whole, with no ellipsis', () => {
