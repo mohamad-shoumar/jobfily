@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ConsentResponse, MeResponse } from '@jobfily/shared';
 import { SignIn } from '../identity/SignIn';
 import { answerConsent, getConsent } from './api';
-import { clientLine, consentError } from './consent-text';
+import { clientLine, consentError, framed } from './consent-text';
 import { saveReturnTo } from './return-to';
 
 /** The consent page's address (the authorization server sends the browser here). */
@@ -42,6 +42,12 @@ export function Consent({ me }: { me: MeResponse | null | undefined }) {
     }
   }
 
+  if (framed(window))
+    return (
+      <section aria-label="Connect an assistant">
+        <p role="alert">This page cannot be used inside another site. Open Jobfily directly.</p>
+      </section>
+    );
   if (error !== null)
     return (
       <section aria-label="Connect an assistant">

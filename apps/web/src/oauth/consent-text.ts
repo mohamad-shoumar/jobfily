@@ -22,3 +22,12 @@ const ERRORS: Record<string, string> = {
 export function consentError(reason: string): string {
   return `This connection request cannot be used. ${ERRORS[reason] ?? 'It is not valid.'} Start again from your assistant.`;
 }
+
+/**
+ * Whether the page is inside another page's frame. The consent page then never offers Allow, so no
+ * other site can trick a click on it (clickjacking); the web server should also send
+ * `Content-Security-Policy: frame-ancestors 'none'`.
+ */
+export function framed(win: Window): boolean {
+  return win.top !== win.self;
+}
