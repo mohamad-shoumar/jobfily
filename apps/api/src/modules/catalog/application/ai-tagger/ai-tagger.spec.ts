@@ -184,6 +184,14 @@ describe('AiTagger: a model failure never throws, and keeps the code tags', () =
     expect(m.prompts).toHaveLength(1);
   });
 
+  it('with no code fallback (the ai-only eval), a failed read stores nothing but not_stated', async () => {
+    const tagger = new AiTagger(model('Sure!'), { routing: 'full_read', fallBackToCode: false });
+    const result = await tagger.tag(ios);
+    expect(result.fallback).toBe('invalid_reply');
+    expect(result.tags.role).toEqual({ value: 'not_stated', evidence: null });
+    expect(result.tags.skills).toEqual([]);
+  });
+
   it('a title check reply that is not one of yes, no or unsure keeps the code tags', async () => {
     const result = await new AiTagger(model('{"developer":"maybe"}')).tag(sales);
     expect(result.fallback).toBe('invalid_reply');

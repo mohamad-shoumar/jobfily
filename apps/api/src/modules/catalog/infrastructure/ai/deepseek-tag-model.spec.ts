@@ -9,7 +9,7 @@ import { DEEPSEEK_ORIGINS, DeepSeekTagModel, TagModelError } from './deepseek-ta
 // timeout are what is tested. The answer body is a recorded real DeepSeek chat completion
 // (__fixtures__/deepseek-chat-completion-2026-12-03.json); variants change one field of it.
 
-const KEY = 'sk-test-0123456789abcdef';
+const FAKE = 'fake-deepseek-value-for-tests';
 const PROMPT = {
   system: 'Answer in JSON: {"developer": "yes"|"no"|"unsure"}.',
   user: '<title>Senior Backend Engineer at the secret posting</title>',
@@ -46,7 +46,7 @@ async function serve(handler: Handler) {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const model = (timeoutMs = 5_000) =>
-    new DeepSeekTagModel({ apiKey: KEY, baseUrl: origin, allowedOrigins: [origin], timeoutMs });
+    new DeepSeekTagModel({ apiKey: FAKE, baseUrl: origin, allowedOrigins: [origin], timeoutMs });
   return { origin, seen, model };
 }
 
@@ -77,9 +77,9 @@ async function failure(promise: Promise<unknown>): Promise<TagModelError> {
 
 /** No key, no prompt text, no posting text and no answer body in an error. */
 function expectNothingSecret(error: Error) {
-  for (const secret of [KEY, PROMPT.system, PROMPT.user, 'secret posting', 'Invalid key']) {
+  for (const secret of [FAKE, PROMPT.system, PROMPT.user, 'secret posting', 'Invalid value']) {
     expect(error.message).not.toContain(secret);
-    expect(String(error.stack)).not.toContain(KEY);
+    expect(String(error.stack)).not.toContain(FAKE);
   }
   expect(error.cause).toBeUndefined();
 }
@@ -91,7 +91,7 @@ describe('DeepSeekTagModel: the request', () => {
     const [request] = seen;
     expect(request!.method).toBe('POST');
     expect(request!.url).toBe('/chat/completions');
-    expect(request!.headers.authorization).toBe(`Bearer ${KEY}`);
+    expect(request!.headers.authorization).toBe(`Bearer ${FAKE}`);
     expect(request!.body).toMatchObject({
       model: 'deepseek-flash',
       temperature: 0,
@@ -127,7 +127,7 @@ describe('DeepSeekTagModel: only api.deepseek.com', () => {
       'http://api.deepseek.com',
       BOARD_ORIGINS[0]!,
     ]) {
-      expect(() => new DeepSeekTagModel({ apiKey: KEY, baseUrl })).toThrow(
+      expect(() => new DeepSeekTagModel({ apiKey: FAKE, baseUrl })).toThrow(
         /not an allowed model host/,
       );
     }
@@ -147,7 +147,7 @@ describe('DeepSeekTagModel: only api.deepseek.com', () => {
 
 describe('DeepSeekTagModel: failures carry the status and host, never the key, prompt or body', () => {
   it('an HTTP error', async () => {
-    const { model } = await serve(json(401, { error: { message: 'Invalid key sk-test-0123' } }));
+    const { model } = await serve(json(401, { error: { message: 'Invalid value fake-deepseek' } }));
     const error = await failure(model().complete(PROMPT));
     expect(error.status).toBe(401);
     expect(error.message).toMatch(/^HTTP 401 from http:\/\/127\.0\.0\.1:\d+\/chat\/completions$/);
@@ -176,7 +176,7 @@ describe('DeepSeekTagModel: failures carry the status and host, never the key, p
   it('an answer that is not JSON', async () => {
     const { model } = await serve((res) => {
       res.writeHead(200, { 'content-type': 'text/html' });
-      res.end('<html>Invalid key sk-test-0123</html>');
+      res.end('<html>Invalid value fake-deepseek</html>');
     });
     expectNothingSecret(await failure(model().complete(PROMPT)));
   });

@@ -70,11 +70,11 @@ describe('RecordedTagModel', () => {
     expect(readFileSync(file, 'utf8').trim().split('\n')).toHaveLength(1);
   });
 
-  it('each line holds the key, the raw content and the tokens, and nothing about the request', async () => {
+  it('each line holds the prompt hash, the raw content and the tokens, and nothing about the request', async () => {
     await new RecordedTagModel({ file, model: 'deepseek-flash', live: live() }).complete(PROMPT);
     const line = JSON.parse(readFileSync(file, 'utf8'));
-    expect(Object.keys(line).sort()).toEqual(['content', 'key', 'usage']);
-    expect(line.key).toBe(RecordedTagModel.key('deepseek-flash', PROMPT));
+    expect(Object.keys(line).sort()).toEqual(['content', 'hash', 'usage']);
+    expect(line.hash).toBe(RecordedTagModel.hash('deepseek-flash', PROMPT));
     expect(line.content).toBe(REAL.content);
   });
 
@@ -97,7 +97,7 @@ describe('RecordedTagModel', () => {
   });
 
   it('refuses a replies file with a line that is not a recorded reply', () => {
-    writeFileSync(join(dir, 'bad.jsonl'), '{"key":"abc","content":"x"}\n');
+    writeFileSync(join(dir, 'bad.jsonl'), '{"hash":"abc","content":"x"}\n');
     expect(() => new RecordedTagModel({ file: join(dir, 'bad.jsonl'), model: 'm' })).toThrow(
       /bad\.jsonl:1 is not a recorded reply/,
     );
