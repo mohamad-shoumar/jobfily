@@ -13,7 +13,7 @@ import type { ModelPrompt } from '../ports/tag-model.js';
  * The rules are a short form of evals/LABELLING.md. Fixed text comes first and the posting last, so
  * the provider's prompt cache serves the fixed part of every call.
  */
-export const PROMPT_VERSION = 'v2';
+export const PROMPT_VERSION = 'v3';
 
 /** Longer descriptions are cut before the model sees them (cost cap); quotes are still checked against the whole posting. */
 export const MAX_DESCRIPTION_CHARS = 24_000;
@@ -48,8 +48,9 @@ level: one of ${LEVELS.join(', ')}, or not_stated. Brackets: entry 0-1 years, mi
 
 yearsMin: the required minimum years of professional experience as an integer, or not_stated.
 - "5+ years" is 5; "3-5 years" is 3; "at least two years" is 2; "around 3+ years" is 3; a figure in months is 0; "1.5 years" is 1.
-- Not required: preferred or softened years ("ideally", "preferred", "nice to have", "bonus", "typically", "usually", "likely have", "suggested"), company history ("for the past 12 years we"), benefits ("after 5 years of service"), age.
-- Several figures: the overall figure, not one skill's; when the only figure is one skill's ("3+ years of Python"), use it. By degree ("8 with a Bachelor's, 6 with a Master's"): the Bachelor's figure.
+- Not required: preferred or softened years ("ideally", "preferred", "nice to have", "bonus", "typically", "typically acquired through", "usually", "likely have", "suggested"), company history ("for the past 12 years we"), benefits ("after 5 years of service"), age.
+- Also not required: years listed under a heading such as "Desired", "Preferred", "Nice to have" or "Bonus" (the heading softens every line below it), and years that are only one way in when another way needs no years ("a PhD, or a Master's with 4+ years"; "a vocational degree, or alternatively 1 year as a team lead"; "for mid-level candidates 3+ years; junior candidates with internships considered").
+- Several figures: the overall figure, not one skill's; when the only figure is one skill's ("3+ years of Python"), use it. By degree ("8 with a Bachelor's, 6 with a Master's"): the Bachelor's figure, when every path names years and none is softened.
 - quote: the words holding the number.
 
 arrangement: one of ${ARRANGEMENTS.join(', ')}, or not_stated.
