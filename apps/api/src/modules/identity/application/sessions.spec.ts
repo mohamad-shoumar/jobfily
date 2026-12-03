@@ -3,7 +3,13 @@ import { fixedClock } from '../../../shared/clock.js';
 import { MemoryIdentity } from '../../../testing/identity-memory-ports.js';
 import { newSecret, sha256 } from '../domain/secrets.js';
 import { SESSION_IDLE_MS, SESSION_MAX_MS, newSessionTimes } from '../domain/session-policy.js';
-import { ListSessions, ResolveSession, RevokeSession, startSession } from './sessions.js';
+import {
+  ListSessions,
+  LogOutEverywhere,
+  ResolveSession,
+  RevokeSession,
+  startSession,
+} from './sessions.js';
 
 const NOW = new Date('2026-12-03T10:00:00Z');
 const HOUR = 3_600_000;
@@ -137,5 +143,26 @@ describe('sessions', () => {
     const { sessionId } = await startSession(store, NOW, ada);
     const stored = store.sessions.find((s) => s.id === sessionId)!;
     expect(stored).toMatchObject(newSessionTimes(NOW));
+  });
+
+  it("logging out everywhere revokes every session of the user and their assistants' connections, and no one else's", async () => {
+    const a1 = await startSession(store, NOW, ada);
+    const a2 = await startSession(store, NOW, ada);
+    const g = await startSession(store, NOW, grace);
+    const disconnected: string[] = [];
+    const apps = {
+      disconnectAll: async (userId: string) => {
+        disconnected.push(userId);
+        return 2;
+      },
+    };
+    expect(await new LogOutEverywhere(store, apps, fixedClock(later(1))).execute(ada)).toEqual({
+      sessions: 2,
+      connections: 2,
+    });
+    expect(disconnected).toEqual([ada]);
+    expect(await resolve(a1.token, later(2))).toBeNull();
+    expect(await resolve(a2.token, later(2))).toBeNull();
+    expect(await resolve(g.token, later(2))).not.toBeNull();
   });
 });
