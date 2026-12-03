@@ -10,6 +10,7 @@ import type {
   QueuedJob,
   WorkOptions,
 } from '../application/job-queue.js';
+import { WORKER_INSTANCE_NAME } from '../application/worker-health.js';
 
 /** Finished jobs are deleted by pg-boss maintenance one day after they finish (data rule 1). */
 export const KEEP_FINISHED_SECONDS = 24 * 60 * 60;
@@ -75,6 +76,8 @@ export function pgBossOptions(options: Omit<PgBossJobQueueOptions, 'onError'>): 
     schedule: worker,
     supervise: worker,
     registerInstance: worker,
+    // The worker container's health check looks for this name (application/worker-health.ts).
+    ...(worker ? { instanceName: WORKER_INSTANCE_NAME } : {}),
     ...(worker ? {} : { queueCacheIntervalSeconds: HOUR, bamIntervalSeconds: HOUR }),
     // A dead worker's job is only handed back when its queue's monitor is due, so both run together.
     superviseIntervalSeconds: options.queue.superviseSeconds,
