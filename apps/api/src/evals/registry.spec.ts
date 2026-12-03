@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import recorded from '../modules/catalog/application/ai-tagger/__fixtures__/deepseek-replies-2026-12-03.json' with { type: 'json' };
 import { readPrompt, titlePrompt } from '../modules/catalog/application/ai-tagger/prompts.js';
+import dedupPairs from '../modules/catalog/domain/dedup/__fixtures__/tune-pairs.json' with { type: 'json' };
+import { openingPrint, sameOpening } from '../modules/catalog/domain/dedup/same-opening.js';
 import iosPosting from '../modules/catalog/domain/tagger/__fixtures__/ios-developer-proto-town.json' with { type: 'json' };
 import { CLAUDE_TAG_MODEL } from '../modules/catalog/infrastructure/ai/claude-cli-tag-model.js';
 import { RecordedTagModel } from '../modules/catalog/infrastructure/ai/recorded-tag-model.js';
@@ -94,5 +96,42 @@ describe('the AI tagger in pnpm eval tagger', () => {
     const answer = (await target.tag(ios)) as Record<string, unknown>;
     expect(answer.path).toBe('full_read');
     expect(answer.auditTitle).toBeUndefined();
+  });
+});
+
+describe('the pair rule in pnpm eval dedup', () => {
+  // Real postings from the eval 5 tune split (domain/dedup/__fixtures__/tune-pairs.json).
+  const tunePair = (id: string) => dedupPairs.pairs.find((p) => p.id === id)!;
+
+  it('is the domain rule, with the board slug as the company and ats/slug as the board', () => {
+    const { a, b } = tunePair('pair-271');
+    const print = (p: PostingInput) =>
+      openingPrint({
+        company: p.board,
+        board: `${p.ats}/${p.board}`,
+        title: p.title,
+        locationText: p.locationText,
+        descriptionText: p.descriptionText,
+      });
+    for (const id of ['pair-011', 'pair-024', 'pair-271', 'pair-289', 'pair2-063', 'pair-239']) {
+      const pair = tunePair(id) as { a: PostingInput; b: PostingInput };
+      expect(registry.sameOpening!(pair.a, pair.b)).toBe(sameOpening(print(pair.a), print(pair.b)));
+    }
+    // Kalshi's SRE on Greenhouse and Ashby: two boards, so the two-board threshold applies.
+    expect(registry.sameOpening!(a as PostingInput, b as PostingInput)).toBe(true);
+  });
+
+  it('one slug on two ATSs is two boards; two slugs are two companies', () => {
+    const { a } = tunePair('pair-024') as { a: PostingInput };
+    expect(registry.sameOpening!(a, { ...a, externalId: 'x' })).toBe(true);
+    // Half of the text: too little for one board, enough for two boards of one company...
+    const half = {
+      ...a,
+      descriptionText: a.descriptionText.slice(0, a.descriptionText.length / 2),
+    };
+    expect(registry.sameOpening!(a, half)).toBe(false);
+    expect(registry.sameOpening!(a, { ...half, ats: 'lever' })).toBe(true);
+    // ...and a copy under another company's slug is another company's job.
+    expect(registry.sameOpening!(a, { ...a, board: 'other-board' })).toBe(false);
   });
 });

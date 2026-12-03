@@ -3,15 +3,9 @@ import { DedupLabelFile, type DedupPairLabel } from './labels.js';
 import { scoreDedup, type DedupCase } from './score-dedup.js';
 import { pair, readRepoFile } from './test-labels.js';
 
-const right = (l: DedupPairLabel): DedupCase => ({
-  label: l,
-  keyA: `acme|backend engineer|london|${l.id}`,
-  keyB: l.sameOpening
-    ? `acme|backend engineer|london|${l.id}`
-    : `acme|backend engineer|berlin|${l.id}`,
-});
-const merged = (l: DedupPairLabel): DedupCase => ({ label: l, keyA: 'k', keyB: 'k' });
-const split = (l: DedupPairLabel): DedupCase => ({ label: l, keyA: 'k1', keyB: 'k2' });
+const right = (l: DedupPairLabel): DedupCase => ({ label: l, answer: l.sameOpening });
+const merged = (l: DedupPairLabel): DedupCase => ({ label: l, answer: true });
+const split = (l: DedupPairLabel): DedupCase => ({ label: l, answer: false });
 
 function score(cases: DedupCase[]) {
   const [wrongMerges, missed] = scoreDedup(cases);
@@ -25,7 +19,7 @@ const hundred = () => [
 ];
 
 describe('eval 5, same job on two boards', () => {
-  it('keys that match the labels pass both targets, reported per 100 pairs', () => {
+  it('answers that match the labels pass both targets, reported per 100 pairs', () => {
     const { wrongMerges, missed } = score(hundred().map(right));
     expect(wrongMerges).toMatchObject({
       name: 'dedup: wrong merges',
@@ -74,23 +68,17 @@ describe('eval 5, same job on two boards', () => {
     expect([wrongMerges.hits, missed.hits]).toEqual([1, 1]);
   });
 
-  it('two empty keys on the same opening are a miss, never a right merge', () => {
-    for (const key of ['', '   ', undefined, null, 7, {}]) {
-      const { missed } = score([{ label: pair(true), keyA: key, keyB: key }]);
-      expect(missed.hits).toBe(1);
+  it('an answer that is not true or false (a throw is undefined) is a miss on the same opening', () => {
+    for (const answer of [undefined, null, 'true', 1, 0, '', {}]) {
+      const { missed, wrongMerges } = score([{ label: pair(true), answer }]);
+      expect([missed.hits, wrongMerges.hits]).toEqual([1, 0]);
     }
   });
 
-  it('an empty key on either side of different openings counts as a wrong merge', () => {
-    for (const [keyA, keyB] of [
-      ['', 'k2'],
-      ['k1', ''],
-      [undefined, 'k2'],
-      ['k1', '  '],
-      [null, null],
-    ]) {
-      const { wrongMerges } = score([{ label: pair(false), keyA, keyB }]);
-      expect(wrongMerges.hits).toBe(1);
+  it('an answer that is not true or false is a wrong merge on different openings', () => {
+    for (const answer of [undefined, null, 'false', 0, 1, '', {}]) {
+      const { missed, wrongMerges } = score([{ label: pair(false), answer }]);
+      expect([missed.hits, wrongMerges.hits]).toEqual([0, 1]);
     }
   });
 
@@ -102,20 +90,16 @@ describe('eval 5, same job on two boards', () => {
 
 describe('the dedup tune pairs themselves', () => {
   const tune = DedupLabelFile.parse(JSON.parse(readRepoFile('evals/dedup/tune.json')));
-  const own = (p: DedupPairLabel['a']) => `${p.ats}:${p.board}:${p.externalId}`;
-
-  it('a key that never merges (each posting its own id) fails on missed duplicates', () => {
+  it('a rule that never merges fails on missed duplicates', () => {
     // Both numbers are per 100 pairs over every pair, so this holds only while more than 5 in 100
     // tune pairs are the same opening (19 of 108 today).
-    const { wrongMerges, missed } = score(
-      tune.map((l) => ({ label: l, keyA: own(l.a), keyB: own(l.b) })),
-    );
+    const { wrongMerges, missed } = score(tune.map((l) => ({ label: l, answer: false })));
     expect(wrongMerges.status).toBe('PASS');
     expect(missed.status).toBe('FAIL');
   });
 
-  it('a key that merges everything fails on wrong merges', () => {
-    const { wrongMerges } = score(tune.map((l) => ({ label: l, keyA: 'job', keyB: 'job' })));
+  it('a rule that merges everything fails on wrong merges', () => {
+    const { wrongMerges } = score(tune.map((l) => ({ label: l, answer: true })));
     expect(wrongMerges.status).toBe('FAIL');
   });
 });

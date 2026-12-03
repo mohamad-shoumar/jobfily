@@ -8,7 +8,7 @@ import { fixedClock } from '../shared/clock.js';
 import {
   EvalSetupError,
   type AiTargetOptions,
-  type DedupKeyFn,
+  type SameOpeningFn,
   type Tagger,
   type TaggerTarget,
   type TaggerTargetFinish,
@@ -193,38 +193,58 @@ describe('pnpm eval dedup', () => {
     ...Array.from({ length: 3 }, () => pair(true)),
     ...Array.from({ length: 3 }, () => pair(false)),
   ];
-  /** Same opening gets the pair's id; different openings get one key per posting. */
-  function keyFor(labels: DedupPairLabel[]): DedupKeyFn {
-    const keys = new Map<string, string>();
-    for (const l of labels) {
-      keys.set(l.a.externalId, `${l.id}:a`);
-      keys.set(l.b.externalId, l.sameOpening ? `${l.id}:a` : `${l.id}:b`);
-    }
-    return (p) => keys.get(p.externalId)!;
+  /** Answers each pair as labelled. */
+  function answerFor(labels: DedupPairLabel[]): SameOpeningFn {
+    const same = new Map(labels.map((l) => [`${l.a.externalId}|${l.b.externalId}`, l.sameOpening]));
+    return (a, b) => same.get(`${a.externalId}|${b.externalId}`)!;
   }
 
   it('prints both numbers per 100 pairs and exits 0 when they are met', async () => {
     const labels = pairs();
     writeJson(tune('dedup'), labels);
-    expect(await runEval(['dedup'], deps({ dedupKey: keyFor(labels) }))).toBe(0);
+    expect(await runEval(['dedup'], deps({ sameOpening: answerFor(labels) }))).toBe(0);
     expect(output()).toMatch(
       /dedup: wrong merges\s+0\.0 per 100 pairs\s+<= 1 per 100 pairs\s+PASS\s+0\/6/,
     );
     expect(output()).toContain('dedup (tune, 6 pairs): PASS');
   });
 
-  it('exits 1 when the key function returns an empty key for everything', async () => {
+  it('exits 1 when the pair function answers no for everything', async () => {
     writeJson(tune('dedup'), pairs());
-    expect(await runEval(['dedup'], deps({ dedupKey: () => '' }))).toBe(1);
+    expect(await runEval(['dedup'], deps({ sameOpening: () => false }))).toBe(1);
     expect(output()).toMatch(
       /dedup: missed duplicates\s+50\.0 per 100 pairs\s+<= 5 per 100 pairs\s+FAIL\s+3\/6/,
     );
   });
 
-  it('refuses to run until a dedup key is registered', async () => {
+  it('a pair function that throws is wrong on every pair, and the throws are counted', async () => {
+    writeJson(tune('dedup'), pairs());
+    const threw = () => {
+      throw new Error('no');
+    };
+    expect(await runEval(['dedup'], deps({ sameOpening: threw }))).toBe(1);
+    expect(output()).toMatch(/dedup: wrong merges\s+50\.0 per 100 pairs.*3\/6/);
+    expect(output()).toMatch(/dedup: missed duplicates\s+50\.0 per 100 pairs.*3\/6/);
+    expect(output()).toContain('6 items threw; scored as no answer');
+  });
+
+  it('gives the pair function copies, so it cannot change the labels', async () => {
+    const labels = pairs();
+    writeJson(tune('dedup'), labels);
+    const answer = answerFor(labels);
+    const mutate: SameOpeningFn = (a, b) => {
+      const same = answer(a, b);
+      a.externalId = 'changed';
+      b.externalId = 'changed';
+      return same;
+    };
+    expect(await runEval(['dedup'], deps({ sameOpening: mutate }))).toBe(0);
+  });
+
+  it('refuses to run until a pair function is registered', async () => {
     writeJson(tune('dedup'), pairs());
     expect(await runEval(['dedup'], deps({}))).toBe(2);
-    expect(output()).toContain('no dedup key registered yet');
+    expect(output()).toContain('no dedup pair function registered yet');
   });
 });
 
@@ -263,7 +283,7 @@ describe('--hidden', () => {
 
   it('logs a failed hidden run too', async () => {
     writeJson(join(hiddenDir, 'dedup', 'hidden.json'), [pair(true)]);
-    expect(await runEval(['dedup', '--hidden'], deps({ dedupKey: () => '' }))).toBe(1);
+    expect(await runEval(['dedup', '--hidden'], deps({ sameOpening: () => false }))).toBe(1);
     expect(JSON.parse(readFileSync(log(), 'utf8'))).toMatchObject({ eval: 'dedup', passed: false });
   });
 
@@ -325,7 +345,7 @@ describe('--check', () => {
 
   it('logs a failed check run too', async () => {
     writeJson(checkFile('dedup'), [pair(true)]);
-    expect(await runEval(['dedup', '--check'], deps({ dedupKey: () => '' }))).toBe(1);
+    expect(await runEval(['dedup', '--check'], deps({ sameOpening: () => false }))).toBe(1);
     expect(JSON.parse(readFileSync(log(), 'utf8'))).toMatchObject({
       eval: 'dedup',
       split: 'check',
