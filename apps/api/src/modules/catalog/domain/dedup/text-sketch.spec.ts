@@ -50,6 +50,12 @@ describe('textSketch: a fixed-size fingerprint of a posting text', () => {
     expect(textSketch(text('pair2-033', 'a')).length).toBeGreaterThan(100);
   });
 
+  it('a shingle hash is 32-bit FNV-1a of its words joined by one space, as a signed integer, fixed for good: stored sketches must compare with new ones', () => {
+    // FNV-1a("a") is 0xe40c292c, the published test vector; as a signed 32-bit integer, -468965076.
+    expect(shingleHashes('one two three four five')).toEqual([437486757]);
+    expect(shingleHashes('One, two; three four five six')).toEqual([437486757, 1622303317]);
+  });
+
   it('an empty text, or one under five words, has an empty sketch', () => {
     expect(textSketch('')).toEqual([]);
     expect(textSketch('Remote role.')).toEqual([]);
