@@ -1,0 +1,190 @@
+import type { ModelUsage } from '../modules/catalog/application/ports/tag-model.js';
+import {
+  checkSkill,
+  checkTag,
+  type TagField,
+} from '../modules/catalog/domain/tagger/quote-check.js';
+import { NOT_DEVELOPER } from '../modules/catalog/domain/taxonomy.js';
+import { costUsd, type ModelPrice } from '../modules/catalog/infrastructure/ai/price.js';
+import { atMost, judge, reported, type Metric } from './score-metric.js';
+import type { TaggerCase } from './score-tagger.js';
+
+/**
+ * Numbers for the AI tagger beyond evals 1-3: how postings were routed (ADR 012), eval 12 (every
+ * stored tag quotes the posting) and tokens and cost per path. The answer is untrusted, as in
+ * score-tagger.ts: route information that is missing or malformed is simply not counted.
+ */
+const PATHS = ['full_read', 'title_check_then_full_read', 'title_check_only'] as const;
+type Path = (typeof PATHS)[number];
+
+interface Route {
+  path: Path;
+  fallback: unknown;
+  /** The title check run on its own on every posting, when the eval asked for it. */
+  auditTitle: unknown;
+  calls: ModelUsage[];
+  auditUsage: ModelUsage[];
+}
+
+function isUsage(value: unknown): value is ModelUsage {
+  if (typeof value !== 'object' || value === null) return false;
+  const u = value as Record<string, unknown>;
+  return ['inputTokens', 'cachedInputTokens', 'outputTokens'].every(
+    (key) => typeof u[key] === 'number' && Number.isFinite(u[key]),
+  );
+}
+
+function route(answer: unknown): Route | null {
+  if (typeof answer !== 'object' || answer === null) return null;
+  const a = answer as Record<string, unknown>;
+  if (!(PATHS as readonly unknown[]).includes(a.path)) return null;
+  const calls = Array.isArray(a.calls)
+    ? a.calls.map((c: unknown) => (c as { usage?: unknown } | null)?.usage).filter(isUsage)
+    : [];
+  const auditUsage = Array.isArray(a.auditUsage) ? a.auditUsage.filter(isUsage) : [];
+  return {
+    path: a.path as Path,
+    fallback: a.fallback ?? null,
+    auditTitle: a.auditTitle,
+    calls,
+    auditUsage,
+  };
+}
+
+const isDeveloper = (c: TaggerCase) => c.label.role.value !== NOT_DEVELOPER;
+const count = <T>(items: T[], test: (item: T) => boolean) => items.filter(test).length;
+const routed = (cases: TaggerCase[]) =>
+  cases.flatMap((c) => {
+    const r = route(c.answer);
+    return r === null ? [] : [{ c, r }];
+  });
+
+/** Ids of developer postings that never got a full read: invisible later, so listed by name. */
+export function keptOut(cases: TaggerCase[]): string[] {
+  return routed(cases)
+    .filter(({ c, r }) => isDeveloper(c) && r.path === 'title_check_only')
+    .map(({ c }) => c.label.id);
+}
+
+const FIELDS: TagField[] = ['role', 'level', 'yearsMin', 'arrangement', 'countries'];
+
+/** Stored tags (five fields and each skill) and how many fail the production quote check. */
+function quoteChecks(cases: TaggerCase[]): { failing: number; total: number } {
+  let failing = 0;
+  let total = 0;
+  for (const c of cases) {
+    const a = (typeof c.answer === 'object' && c.answer !== null ? c.answer : {}) as Record<
+      string,
+      unknown
+    >;
+    for (const field of FIELDS) {
+      total += 1;
+      if (!checkTag(field, a[field], c.label.input)) failing += 1;
+    }
+    for (const skill of Array.isArray(a.skills) ? (a.skills as unknown[]) : []) {
+      total += 1;
+      const { name, evidence } = (skill ?? {}) as { name?: unknown; evidence?: unknown };
+      if (typeof name !== 'string' || !checkSkill(name, evidence, c.label.input)) failing += 1;
+    }
+  }
+  return { failing, total };
+}
+
+export function scoreRouting(cases: TaggerCase[]): Metric[] {
+  const all = routed(cases);
+  const developers = all.filter(({ c }) => isDeveloper(c));
+  const others = all.filter(({ c }) => !isDeveloper(c));
+  const audited = (items: typeof all) => items.filter(({ r }) => r.auditTitle !== undefined);
+  const { failing, total } = quoteChecks(cases);
+  return [
+    reported(
+      'routing: developer jobs kept out of the full read',
+      count(developers, ({ r }) => r.path === 'title_check_only'),
+      developers.length,
+    ),
+    reported(
+      'routing: non-developer jobs given a full read',
+      count(others, ({ r }) => r.path !== 'title_check_only'),
+      others.length,
+    ),
+    reported(
+      'title check alone: developer jobs called not developer',
+      count(audited(developers), ({ r }) => r.auditTitle === 'not_developer'),
+      audited(developers).length,
+    ),
+    reported(
+      'title check alone: non-developer jobs sent on to a full read',
+      count(audited(others), ({ r }) => r.auditTitle !== 'not_developer'),
+      audited(others).length,
+    ),
+    reported(
+      'fallbacks to code tags',
+      count(all, ({ r }) => r.fallback !== null),
+      all.length,
+    ),
+    judge('eval 12: stored tags failing the quote check', failing, total, atMost(0)),
+  ];
+}
+
+const sum = (usages: ModelUsage[]): ModelUsage =>
+  usages.reduce(
+    (t, u) => ({
+      inputTokens: t.inputTokens + u.inputTokens,
+      cachedInputTokens: t.cachedInputTokens + u.cachedInputTokens,
+      outputTokens: t.outputTokens + u.outputTokens,
+    }),
+    { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
+  );
+
+/** One line: postings, mean tokens per posting, and the cost of 1,000 such postings. */
+function line(name: string, postings: number, usages: ModelUsage[], price: ModelPrice): string {
+  const plural = postings === 1 ? 'posting' : 'postings';
+  if (postings === 0) return `  ${name.padEnd(28)}  0 postings`;
+  const total = sum(usages);
+  const mean = (n: number) => Math.round(n / postings);
+  const per1000 = (costUsd(total, price) / postings) * 1000;
+  return [
+    `  ${name.padEnd(28)}`,
+    `${postings} ${plural}`.padEnd(13),
+    `${mean(total.inputTokens)} in (${mean(total.cachedInputTokens)} cached)`.padEnd(24),
+    `${mean(total.outputTokens)} out`.padEnd(9),
+    `$${per1000.toFixed(3)} per 1,000`,
+  ].join('  ');
+}
+
+/** Tokens and cost per routing path, for the whole set, and for the title check run alone. */
+export function costLines(cases: TaggerCase[], price: ModelPrice): string[] {
+  const all = routed(cases).map(({ r }) => r);
+  const lines = [`tokens per posting and cost per 1,000 postings (${price.source}):`];
+  for (const path of PATHS) {
+    const on = all.filter((r) => r.path === path);
+    lines.push(
+      line(
+        path,
+        on.length,
+        on.flatMap((r) => r.calls),
+        price,
+      ),
+    );
+  }
+  lines.push(
+    line(
+      'all paths',
+      all.length,
+      all.flatMap((r) => r.calls),
+      price,
+    ),
+  );
+  const audited = all.filter((r) => r.auditUsage.length > 0);
+  if (audited.length > 0) {
+    lines.push(
+      line(
+        'title check alone',
+        audited.length,
+        audited.flatMap((r) => r.auditUsage),
+        price,
+      ),
+    );
+  }
+  return lines;
+}

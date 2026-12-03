@@ -6,6 +6,7 @@ import type {
   Role,
   Tagged,
 } from '../modules/catalog/domain/taxonomy.js';
+import type { ModelPrice } from '../modules/catalog/infrastructure/ai/price.js';
 import type { PostingInput as PostingInputSchema } from './labels.js';
 
 /**
@@ -35,7 +36,44 @@ export interface TaggerAnswer {
   skills: SkillAnswer[];
 }
 
-export type Tagger = (input: PostingInput) => TaggerAnswer;
+/** The code tagger answers at once; a tagger that asks a model returns a promise. */
+export type Tagger = (input: PostingInput) => TaggerAnswer | Promise<TaggerAnswer>;
+
+/** What the runner needs to start the AI tagger (`pnpm eval tagger`, see evals/tagger/README.md). */
+export interface AiTargetOptions {
+  /** "ai": routed, with the code tags as fallback (production). "ai-only": a full read of every posting, no fallback. */
+  mode: 'ai' | 'ai-only';
+  /** Folder of the recorded replies files: evals/tagger/replies, or the hidden folder's for --hidden. */
+  repliesDir: string;
+  /** Call the model for replies not recorded yet, and record them. Off: a missing reply stops the run. */
+  record: boolean;
+  /** Live calls stop once a --record run has spent this many US dollars. */
+  maxUsd: number;
+  env: Record<string, string | undefined>;
+}
+
+/** What the AI tagger reports once every item is tagged. */
+export interface TaggerTargetFinish {
+  /** Set when the run can't be trusted (replies missing): the runner exits 2 with it. */
+  cannotRun: string | null;
+  /** Lines printed after the table (replies recorded, money spent). Totals only: safe on a hidden run. */
+  notes?: string[];
+}
+
+/**
+ * A tagger the runner scores with extra numbers: routing, eval 12 and cost. `tag` returns a
+ * TaggerAnswer plus how it was made (`path`, `calls`, `fallback`, ...), read by score-routing.ts.
+ */
+export interface TaggerTarget {
+  /** One line naming what is scored, printed above its table. */
+  title: string;
+  price: ModelPrice;
+  tag: (input: PostingInput) => Promise<unknown>;
+  finish: () => TaggerTargetFinish;
+}
+
+/** Thrown when a tagger can't start (no key for --record, say): the eval exits 2 with this message. */
+export class EvalSetupError extends Error {}
 
 /** Two postings of the same opening get the same key; different openings never do (data rule 2). */
 export type DedupKeyFn = (posting: PostingInput) => string;

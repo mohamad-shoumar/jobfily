@@ -2,17 +2,24 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import type { Clock } from '../shared/clock.js';
+import { EvalSetupError, type AiTargetOptions } from './contracts.js';
 import { DedupLabelFile, TaggerLabelFile, type TaggerLabel } from './labels.js';
 import type { EvalRegistry } from './registry.js';
 import { renderTable } from './report.js';
 import { scoreDedup, type DedupCase } from './score-dedup.js';
 import { failed, type Metric } from './score-metric.js';
+import { costLines, keptOut, scoreRouting } from './score-routing.js';
 import { missingSkills, scoreTagger, type TaggerCase } from './score-tagger.js';
 
 /**
  * `pnpm eval tagger|dedup [--hidden] [--json <file>]`. Reads the labels, runs the registered code on
  * every item, prints a table of numbers against their targets. Exit 0 = every judged target met,
- * 1 = a target failed, 2 = it could not run (bad arguments, no labels, nothing registered).
+ * 1 = a target failed, 2 = it could not run (bad arguments, no labels, nothing registered, recorded
+ * model replies missing).
+ *
+ * The tagger eval scores the code tagger and, when one is registered, the AI tagger (its options:
+ * --tagger code|ai|ai-only to score one, --record to call the model for missing replies, --max-usd
+ * to cap that spend, --sample N to score N items spread over the set). See evals/tagger/README.md.
  *
  * --hidden reads $JOBFILY_HIDDEN_EVALS_DIR/<name>/hidden.json (outside the repo), prints totals only,
  * and appends one line to evals/hidden-runs.log, so every look at the hidden split is on record.
@@ -33,33 +40,72 @@ export interface RunDeps {
 const EVALS = ['tagger', 'dedup'] as const;
 type EvalName = (typeof EVALS)[number];
 
-export const USAGE = 'usage: pnpm eval tagger|dedup [--hidden] [--json <file>]';
+export const USAGE =
+  'usage: pnpm eval tagger|dedup [--hidden] [--json <file>] [--tagger code|ai|ai-only] [--record] [--max-usd <n>] [--sample <n>]';
 const HIDDEN_ENV = 'JOBFILY_HIDDEN_EVALS_DIR';
+
+const TAGGERS = ['code', 'ai', 'ai-only'] as const;
+type TaggerName = (typeof TAGGERS)[number];
+
+/** The spend cap of a --record run when none is given, in US dollars. */
+export const DEFAULT_MAX_USD = 1;
+/** Postings tagged at once by an async tagger (replay is instant; a --record run waits on the model). */
+export const CONCURRENCY = 8;
 
 interface Args {
   name: EvalName;
   hidden: boolean;
   json: string | null;
+  tagger: TaggerName | null;
+  record: boolean;
+  maxUsd: number;
+  sample: number | null;
 }
 
 /** Thrown for anything that stops the eval before it scores: exit 2 with this message. */
 class CannotRun extends Error {}
 
+function positive(text: string | undefined): number | null {
+  if (text === undefined || !/^\d+(\.\d+)?$/.test(text)) return null;
+  const n = Number(text);
+  return n > 0 ? n : null;
+}
+
 function parseArgs(argv: string[]): Args | null {
+  const args: Omit<Args, 'name'> = {
+    hidden: false,
+    json: null,
+    tagger: null,
+    record: false,
+    maxUsd: DEFAULT_MAX_USD,
+    sample: null,
+  };
   let name: EvalName | null = null;
-  let hidden = false;
-  let json: string | null = null;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
-    if (arg === '--hidden') hidden = true;
+    const value = () => argv[(i += 1)];
+    if (arg === '--hidden') args.hidden = true;
+    else if (arg === '--record') args.record = true;
     else if (arg === '--json') {
-      const path = argv[(i += 1)];
+      const path = value();
       if (path === undefined || path.startsWith('--')) return null;
-      json = path;
+      args.json = path;
+    } else if (arg === '--tagger') {
+      const tagger = value();
+      if (!(TAGGERS as readonly (string | undefined)[]).includes(tagger)) return null;
+      args.tagger = tagger as TaggerName;
+    } else if (arg === '--max-usd') {
+      const max = positive(value());
+      if (max === null) return null;
+      args.maxUsd = max;
+    } else if (arg === '--sample') {
+      const sample = positive(value());
+      if (sample === null || !Number.isInteger(sample)) return null;
+      args.sample = sample;
     } else if (name === null && (EVALS as readonly string[]).includes(arg)) name = arg as EvalName;
     else return null;
   }
-  return name === null ? null : { name, hidden, json };
+  return name === null ? null : { ...args, name };
 }
 
 function loadLabels<T>(file: string, schema: z.ZodType<T>): T {
@@ -95,13 +141,49 @@ function attempt<T>(run: () => T, onThrow: () => void): T | undefined {
   }
 }
 
+/** The async form: a rejected promise is no answer too. */
+async function attemptAsync(run: () => unknown, onThrow: () => void): Promise<unknown> {
+  try {
+    return await run();
+  } catch {
+    onThrow();
+    return undefined;
+  }
+}
+
+/** `work` on every item, at most `limit` at a time, results in item order. */
+async function pool<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await work(items[i]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+/** n items spread evenly over the list (the first, then every k-th), so a sample covers every board. */
+export function spread<T>(items: T[], n: number | null): T[] {
+  if (n === null || n >= items.length) return items;
+  return Array.from({ length: n }, (_, i) => items[Math.floor((i * items.length) / n)]!);
+}
+
 interface Scored {
+  /** The tagger scored ("code", "ai", "ai-only"); null for dedup. */
+  tagger: TaggerName | null;
+  /** A line naming what is scored, printed above the table when more than one tagger runs. */
+  title: string | null;
   items: number;
   noun: string;
   threw: number;
   metrics: Metric[];
   /** Lines quoting the labels (skill names, say): printed on the tune split only. */
   labelNotes: string[];
+  /** Totals printed after the table on every split (routing cost, replies recorded). */
+  notes: string[];
 }
 
 /** How many of the most frequent missing skill names a tune run lists. */
@@ -120,33 +202,94 @@ function missingSkillNotes(labels: TaggerLabel[]): string[] {
   ];
 }
 
-function scoreTaggerFile(file: string, deps: RunDeps): Scored {
+async function scoreCode(labels: TaggerLabel[], deps: RunDeps): Promise<Scored> {
   const tagger = deps.registry.tagger;
   if (!tagger)
     throw new CannotRun('no tagger registered yet: add it to apps/api/src/evals/registry.ts');
-  const labels = loadLabels(file, TaggerLabelFile);
   let threw = 0;
-  const cases = labels.map((label): TaggerCase => ({
-    label,
-    answer: attempt(
+  const answers = await pool(labels, CONCURRENCY, (label) =>
+    attemptAsync(
       () => tagger(structuredClone(label.input)),
       () => (threw += 1),
     ),
-  }));
+  );
+  const cases = labels.map((label, i): TaggerCase => ({ label, answer: answers[i] }));
   return {
+    tagger: 'code',
+    title: 'code tagger',
     items: labels.length,
     noun: 'items',
     threw,
     metrics: scoreTagger(cases),
     labelNotes: missingSkillNotes(labels),
+    notes: [],
   };
 }
 
-function scoreDedupFile(file: string, deps: RunDeps): Scored {
+async function scoreAi(
+  name: 'ai' | 'ai-only',
+  labels: TaggerLabel[],
+  args: Args,
+  deps: RunDeps,
+): Promise<Scored> {
+  const factory = deps.registry.aiTagger;
+  if (!factory)
+    throw new CannotRun('no AI tagger registered yet: add it to apps/api/src/evals/registry.ts');
+  const options: AiTargetOptions = {
+    mode: name,
+    repliesDir: join(evalDir(args, deps), 'replies'),
+    record: args.record,
+    maxUsd: args.maxUsd,
+    env: deps.env,
+  };
+  let target;
+  try {
+    target = factory(options);
+  } catch (error) {
+    if (error instanceof EvalSetupError) throw new CannotRun(error.message);
+    throw error;
+  }
+  let threw = 0;
+  const answers = await pool(labels, CONCURRENCY, (label) =>
+    attemptAsync(
+      () => target.tag(structuredClone(label.input)),
+      () => (threw += 1),
+    ),
+  );
+  const finish = target.finish();
+  for (const note of finish.notes ?? []) deps.write(`${note}\n`);
+  if (finish.cannotRun !== null) throw new CannotRun(finish.cannotRun);
+  const cases = labels.map((label, i): TaggerCase => ({ label, answer: answers[i] }));
+  const ids = keptOut(cases);
+  const labelNotes =
+    ids.length === 0 ? [] : [`developer postings kept out of the full read: ${ids.join(', ')}`];
+  return {
+    tagger: name,
+    title: target.title,
+    items: labels.length,
+    noun: 'items',
+    threw,
+    metrics: [...scoreTagger(cases), ...scoreRouting(cases)],
+    labelNotes,
+    notes: costLines(cases, target.price),
+  };
+}
+
+/** One run per tagger, scored and printed in turn, so a later one that can't run keeps the earlier tables. */
+function taggerRuns(file: string, args: Args, deps: RunDeps): (() => Promise<Scored>)[] {
+  const labels = spread(loadLabels(file, TaggerLabelFile), args.sample);
+  const names: TaggerName[] =
+    args.tagger !== null ? [args.tagger] : deps.registry.aiTagger ? ['code', 'ai'] : ['code'];
+  return names.map((name) =>
+    name === 'code' ? () => scoreCode(labels, deps) : () => scoreAi(name, labels, args, deps),
+  );
+}
+
+function scoreDedupFile(file: string, args: Args, deps: RunDeps): Scored {
   const dedupKey = deps.registry.dedupKey;
   if (!dedupKey)
     throw new CannotRun('no dedup key registered yet: add it to apps/api/src/evals/registry.ts');
-  const labels = loadLabels(file, DedupLabelFile);
+  const labels = spread(loadLabels(file, DedupLabelFile), args.sample);
   let threw = 0;
   const key = (posting: DedupCase['label']['a']) =>
     attempt(
@@ -158,18 +301,39 @@ function scoreDedupFile(file: string, deps: RunDeps): Scored {
     keyA: key(label.a),
     keyB: key(label.b),
   }));
-  return { items: labels.length, noun: 'pairs', threw, metrics: scoreDedup(cases), labelNotes: [] };
+  return {
+    tagger: null,
+    title: null,
+    items: labels.length,
+    noun: 'pairs',
+    threw,
+    metrics: scoreDedup(cases),
+    labelNotes: [],
+    notes: [],
+  };
 }
 
-function labelFile(args: Args, deps: RunDeps): string {
-  if (!args.hidden) return join(deps.root, 'evals', args.name, 'tune.json');
+/** The folder of this eval's files: evals/<name> in the repo, or $JOBFILY_HIDDEN_EVALS_DIR/<name>. */
+function evalDir(args: Args, deps: RunDeps): string {
+  if (!args.hidden) return join(deps.root, 'evals', args.name);
   const dir = deps.env[HIDDEN_ENV];
   if (!dir) {
     throw new CannotRun(
       `${HIDDEN_ENV} is not set: --hidden reads $${HIDDEN_ENV}/${args.name}/hidden.json, kept outside the repo`,
     );
   }
-  return join(dir, args.name, 'hidden.json');
+  return join(dir, args.name);
+}
+
+function labelFile(args: Args, deps: RunDeps): string {
+  return join(evalDir(args, deps), args.hidden ? 'hidden.json' : 'tune.json');
+}
+
+/** "tagger" for the code tagger (as before the AI tagger), "tagger ai" for the others. */
+function runName(args: Args, scored: Scored): string {
+  return scored.tagger === null || scored.tagger === 'code'
+    ? args.name
+    : `${args.name} ${scored.tagger}`;
 }
 
 export async function runEval(argv: string[], deps: RunDeps): Promise<number> {
@@ -179,47 +343,102 @@ export async function runEval(argv: string[], deps: RunDeps): Promise<number> {
     say(USAGE);
     return 2;
   }
-  let scored: Scored;
+  const split = args.hidden ? 'hidden' : 'tune';
+  let runs: (() => Promise<Scored>)[];
   try {
     const file = labelFile(args, deps);
-    scored = args.name === 'tagger' ? scoreTaggerFile(file, deps) : scoreDedupFile(file, deps);
+    runs =
+      args.name === 'tagger'
+        ? taggerRuns(file, args, deps)
+        : [() => Promise.resolve(scoreDedupFile(file, args, deps))];
   } catch (error) {
     if (!(error instanceof CannotRun)) throw error;
     say(error.message);
     return 2;
   }
 
-  const split = args.hidden ? 'hidden' : 'tune';
-  const passed = !failed(scored.metrics);
-  say(renderTable(scored.metrics));
-  say('');
-  if (!args.hidden && scored.labelNotes.length > 0) {
-    for (const line of scored.labelNotes) say(line);
+  const several = runs.length > 1;
+  const summaries: { scored: Scored; passed: boolean }[] = [];
+  let stopped = false;
+  for (const run of runs) {
+    let scored: Scored;
+    try {
+      scored = await run();
+    } catch (error) {
+      if (!(error instanceof CannotRun)) throw error;
+      say(error.message);
+      stopped = true;
+      break;
+    }
+    const ok = !failed(scored.metrics);
+    if (several && scored.title !== null) say(`== ${scored.title}`);
+    say(renderTable(scored.metrics));
     say('');
-  }
-  if (scored.threw > 0)
-    say(`${scored.threw} ${scored.threw === 1 ? 'item' : 'items'} threw; scored as no answer`);
-  say(`${args.name} (${split}, ${scored.items} ${scored.noun}): ${passed ? 'PASS' : 'FAIL'}`);
-
-  const summary = { eval: args.name, split, items: scored.items, threw: scored.threw, passed };
-  if (args.hidden) {
-    const scores = Object.fromEntries(
-      scored.metrics.map((m) => [m.name, { hits: m.hits, total: m.total, status: m.status }]),
+    if (!args.hidden && scored.labelNotes.length > 0) {
+      for (const line of scored.labelNotes) say(line);
+      say('');
+    }
+    if (scored.notes.length > 0) {
+      for (const line of scored.notes) say(line);
+      say('');
+    }
+    if (scored.threw > 0)
+      say(`${scored.threw} ${scored.threw === 1 ? 'item' : 'items'} threw; scored as no answer`);
+    say(
+      `${runName(args, scored)} (${split}, ${scored.items} ${scored.noun}): ${ok ? 'PASS' : 'FAIL'}`,
     );
-    const line = {
-      at: deps.clock.now().toISOString(),
-      commit: deps.gitCommit(),
-      ...summary,
-      scores,
-    };
+    if (several) say('');
+    summaries.push({ scored, passed: ok });
+  }
+  if (summaries.length === 0) return 2;
+  const passed = summaries.every((s) => s.passed);
+
+  if (args.hidden) {
     const log = join(deps.root, 'evals', 'hidden-runs.log');
     mkdirSync(dirname(log), { recursive: true });
-    appendFileSync(log, `${JSON.stringify(line)}\n`);
+    for (const { scored, passed: ok } of summaries) {
+      const scores = Object.fromEntries(
+        scored.metrics.map((m) => [m.name, { hits: m.hits, total: m.total, status: m.status }]),
+      );
+      const line = {
+        at: deps.clock.now().toISOString(),
+        commit: deps.gitCommit(),
+        eval: args.name,
+        ...(scored.tagger === null ? {} : { tagger: scored.tagger }),
+        split,
+        items: scored.items,
+        threw: scored.threw,
+        passed: ok,
+        scores,
+      };
+      appendFileSync(log, `${JSON.stringify(line)}\n`);
+    }
   }
   if (args.json !== null) {
     const out = resolve(deps.cwd, args.json);
     mkdirSync(dirname(out), { recursive: true });
-    writeFileSync(out, `${JSON.stringify({ ...summary, metrics: scored.metrics }, null, 2)}\n`);
+    const first = summaries[0]!.scored;
+    const report = {
+      eval: args.name,
+      split,
+      items: first.items,
+      threw: first.threw,
+      passed,
+      metrics: first.metrics,
+      ...(first.tagger === null
+        ? {}
+        : {
+            taggers: summaries.map(({ scored, passed: ok }) => ({
+              name: scored.tagger,
+              items: scored.items,
+              threw: scored.threw,
+              passed: ok,
+              metrics: scored.metrics,
+            })),
+          }),
+    };
+    writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
   }
+  if (stopped) return 2;
   return passed ? 0 : 1;
 }
