@@ -1,11 +1,31 @@
-import type { HealthResponse } from '@jobfily/shared';
-import { useEffect, useState } from 'react';
+import type { HealthResponse, MeResponse } from '@jobfily/shared';
+import { useCallback, useEffect, useState } from 'react';
 import { getHealth, pingWorker } from './health/api';
 import { pollUntil } from './health/poll';
 import { answerFor, describeAnswer } from './health/round-trip';
+import { Account } from './identity/Account';
+import { getMe } from './identity/api';
+import { EmailLanding } from './identity/EmailLanding';
+import { SignIn } from './identity/SignIn';
 
-/** Shows GET /health and proves the api → queue → worker round trip with one button. */
+/** The email link's page (EMAIL_LINK_PATH in the api). */
+const EMAIL_LANDING = '/sign-in/email';
+
+/** Who is signed in: undefined while asking the api, null when no one. */
+function useMe() {
+  const [me, setMe] = useState<MeResponse | null | undefined>(undefined);
+  useEffect(() => {
+    if (window.location.pathname === EMAIL_LANDING) return;
+    getMe().then(setMe, () => setMe(null));
+  }, []);
+  return [me, setMe] as const;
+}
+
+/** Sign-in, or the signed-in shell; then the api's health and the queue round trip. */
 export function App() {
+  const [me, setMe] = useMe();
+  const signedIn = useCallback((who: MeResponse) => setMe(who), [setMe]);
+  const [landing, setLanding] = useState(() => window.location.pathname === EMAIL_LANDING);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [pingResult, setPingResult] = useState('');
@@ -37,6 +57,18 @@ export function App() {
   return (
     <main>
       <h1>Jobfily</h1>
+      {landing ? (
+        <EmailLanding
+          onSignedIn={(who) => {
+            setLanding(false);
+            signedIn(who);
+          }}
+        />
+      ) : me ? (
+        <Account me={me} onSignedOut={() => setMe(null)} />
+      ) : me === null ? (
+        <SignIn />
+      ) : null}
       <section aria-label="Health">
         {healthError && <p>Could not reach the api: {healthError}</p>}
         {health && (
