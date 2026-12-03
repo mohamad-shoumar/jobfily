@@ -52,7 +52,7 @@ create table hidden_jobs (
   user_id    uuid not null
     constraint hidden_jobs_user_id_fkey references users on delete cascade,
   job_id     bigint not null
-    constraint hidden_jobs_job_id_fkey references jobs on delete cascade,
+    constraint hidden_jobs_job_id_fkey references jobs,
   reason     text not null
     constraint hidden_jobs_reason_check check (reason in ('wrong_role', 'wrong_level',
       'wrong_place', 'wrong_stack', 'company', 'other')),

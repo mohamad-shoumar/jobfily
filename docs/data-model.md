@@ -164,4 +164,4 @@ A signed-in user's shortlist (`GET /me/shortlist`'s use case: the saved filters,
 | One role, last 365 days  | 21 / 24 ms  | 21 / 23 ms                        | 20 / 22 ms                              |
 | All four                 | 20 / 49 ms  | 21 / 44 ms                        | 20 / 42 ms                              |
 
-Leaving out 500 ids costs nothing measurable. The anti-join was no faster; on the first run, before `hidden_jobs` had been analysed, it was slower (36 / 37 ms against 19 / 22 ms for role + level).
+Leaving out 500 ids costs nothing measurable. The anti-join was no faster: the same on this run, and slower on an earlier run of 40 a shape (36 / 37 ms against 19 / 22 ms for role + level).
