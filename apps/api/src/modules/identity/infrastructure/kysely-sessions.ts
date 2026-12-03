@@ -42,4 +42,15 @@ export class KyselySessions implements Sessions {
       .executeTakeFirst();
     return row !== undefined;
   }
+
+  async revokeAll(userId: string, now: Date): Promise<number> {
+    const rows = await this.db
+      .updateTable('sessions')
+      .set({ revoked_at: now })
+      .where('user_id', '=', userId)
+      .where('revoked_at', 'is', null)
+      .returning('id')
+      .execute();
+    return rows.length;
+  }
 }

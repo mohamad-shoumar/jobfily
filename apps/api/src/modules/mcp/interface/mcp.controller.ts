@@ -1,0 +1,123 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { All, Controller, Inject, Logger, Req, Res } from '@nestjs/common';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import type { IdentitySettings } from '../../identity/interface/identity.tokens.js';
+import { IDENTITY_SETTINGS } from '../../identity/interface/identity.tokens.js';
+import { AuthenticateBearer, CountConnectionRequest } from '../application/oauth.js';
+import { bearerChallenge } from '../domain/bearer.js';
+import type { McpEndpoints } from '../domain/resource.js';
+import { MCP_SCOPES, grants, scopeForTool, scopeText } from '../domain/scopes.js';
+import { type ToolCallRecord, type ToolServices, buildMcpServer } from './mcp-tools.js';
+import { MCP_ENDPOINTS, MCP_TOOL_SERVICES } from './mcp.tokens.js';
+
+type Request = IncomingMessage & { body?: unknown };
+
+const REFUSED_TOKEN: Record<string, string> = {
+  invalid: 'The access token is not valid',
+  expired: 'The access token expired',
+  revoked: 'The access token was revoked',
+  wrong_resource: 'The access token was issued for another resource',
+};
+
+/** A JSON answer that is not the MCP transport's: a JSON-RPC error with no id. */
+function refuse(
+  res: ServerResponse,
+  status: number,
+  message: string,
+  headers: Record<string, string> = {},
+): void {
+  res.writeHead(status, { 'content-type': 'application/json', ...headers });
+  res.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32001, message } }));
+}
+
+/** The JSON-RPC requests in a body: one, or a batch (older clients). */
+const messagesOf = (body: unknown): Record<string, unknown>[] =>
+  (Array.isArray(body) ? body : [body]).filter(
+    (m): m is Record<string, unknown> => m !== null && typeof m === 'object',
+  );
+
+/**
+ * The MCP endpoint (the app's /api/mcp), Streamable HTTP, stateless: every POST is answered on its
+ * own, by a server built for the user and client its access token names. In order: the Origin of a
+ * web page (DNS rebinding), the bearer token (RFC 6750, RFC 9728: a 401 points to the metadata), the
+ * connection's rate limit, the scope a tool call needs (403 insufficient_scope), then the SDK's
+ * transport. Every tool call is logged with user, client, tool, time and outcome, never its arguments.
+ */
+@Controller('mcp')
+export class McpController {
+  private readonly log = new Logger('McpToolCall');
+
+  constructor(
+    @Inject(MCP_ENDPOINTS) private readonly endpoints: McpEndpoints,
+    @Inject(IDENTITY_SETTINGS) private readonly identity: IdentitySettings,
+    @Inject(AuthenticateBearer) private readonly authenticate: AuthenticateBearer,
+    @Inject(CountConnectionRequest) private readonly limit: CountConnectionRequest,
+    @Inject(MCP_TOOL_SERVICES) private readonly services: ToolServices,
+  ) {}
+
+  private challenge(error?: 'invalid_token' | 'insufficient_scope', description?: string): string {
+    return bearerChallenge({
+      resourceMetadata: this.endpoints.resourceMetadata,
+      scope: scopeText(MCP_SCOPES),
+      ...(error ? { error } : {}),
+      ...(description ? { description } : {}),
+    });
+  }
+
+  @All()
+  async handle(@Req() req: Request, @Res() res: ServerResponse): Promise<void> {
+    const origin = req.headers.origin;
+    if (origin !== undefined && origin !== this.identity.appOrigin)
+      return refuse(res, 403, 'Forbidden: this origin may not call the MCP server');
+
+    const auth = await this.authenticate.execute(req.headers.authorization);
+    if (!auth.ok) {
+      const challenge =
+        auth.reason === 'missing'
+          ? this.challenge()
+          : this.challenge('invalid_token', REFUSED_TOKEN[auth.reason]);
+      return refuse(res, 401, 'Unauthorized', { 'www-authenticate': challenge });
+    }
+    const { principal } = auth;
+
+    const limited = await this.limit.execute(principal.connectionId);
+    if (!limited.ok)
+      return refuse(res, 429, 'Too many requests', {
+        'retry-after': String(limited.retryAfterSeconds),
+      });
+
+    if (req.method !== 'POST') {
+      // Stateless: no server-to-client stream (GET) and no session to end (DELETE).
+      res.writeHead(405, { allow: 'POST' });
+      res.end();
+      return;
+    }
+
+    for (const message of messagesOf(req.body)) {
+      if (message.method !== 'tools/call') continue;
+      const params = (message.params ?? {}) as Record<string, unknown>;
+      const needed = scopeForTool(params.name);
+      if (needed !== null && !grants(principal.scopes, needed))
+        return refuse(res, 403, 'Forbidden: insufficient scope', {
+          'www-authenticate': this.challenge(
+            'insufficient_scope',
+            `${String(params.name)} needs ${needed}`,
+          ),
+        });
+    }
+
+    const server = buildMcpServer(principal, this.services, (call: ToolCallRecord) =>
+      this.log.log(`mcp tool call ${JSON.stringify(call)}`),
+    );
+    const transport = new StreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+      enableJsonResponse: true,
+    });
+    res.on('close', () => {
+      void transport.close();
+      void server.close();
+    });
+    await server.connect(transport);
+    await transport.handleRequest(req, res, req.body);
+  }
+}

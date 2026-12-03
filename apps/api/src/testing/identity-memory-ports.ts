@@ -163,6 +163,12 @@ export class MemoryIdentity implements SignInStore, Accounts, Sessions {
     session.revokedAt = now;
     return true;
   }
+
+  async revokeAll(userId: string, now: Date): Promise<number> {
+    const live = this.sessions.filter((s) => s.userId === userId && s.revokedAt === null);
+    for (const session of live) session.revokedAt = now;
+    return live.length;
+  }
 }
 
 /** Keeps every email it was asked to send. */

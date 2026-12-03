@@ -11,4 +11,6 @@ export interface Sessions {
   list(userId: string, now: Date): Promise<SessionSummary[]>;
   /** Revokes one of the user's live sessions. False when the user has no such live session. */
   revoke(userId: string, sessionId: string, now: Date): Promise<boolean>;
+  /** Revokes every live session of the user; how many. */
+  revokeAll(userId: string, now: Date): Promise<number>;
 }

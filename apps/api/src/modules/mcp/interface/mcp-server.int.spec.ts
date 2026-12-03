@@ -247,7 +247,6 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       data(
         await call(ada, 'set_filters', {
           roles: ['backend', 'full_stack', 'software_engineer'],
-          remote: true,
         }),
       );
       const filters = data(await call(ada, 'get_filters'));

@@ -35,3 +35,21 @@ export function grants(granted: readonly string[], needed: McpScope): boolean {
 export function scopeText(scopes: readonly string[]): string {
   return scopes.join(' ');
 }
+
+/** The scope each MCP tool needs. A tool not listed here does not exist. */
+export const TOOL_SCOPES = {
+  search_jobs: 'shortlist:read',
+  get_job: 'shortlist:read',
+  get_filters: 'shortlist:read',
+  set_filters: 'shortlist:write',
+  hide_job: 'shortlist:write',
+  unhide_job: 'shortlist:write',
+} as const satisfies Record<string, McpScope>;
+export type ToolName = keyof typeof TOOL_SCOPES;
+
+/** The scope a tool call needs; null when there is no such tool. */
+export function scopeForTool(name: unknown): McpScope | null {
+  return typeof name === 'string' && Object.hasOwn(TOOL_SCOPES, name)
+    ? TOOL_SCOPES[name as ToolName]
+    : null;
+}

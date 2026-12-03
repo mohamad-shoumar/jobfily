@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { DATABASE } from '../../../database/database.module.js';
 import type { Database } from '../../../database/database.js';
 import { systemClock } from '../../../shared/clock.js';
+import { GetJob } from '../application/get-job.js';
 import { GetShortlist } from '../application/get-shortlist.js';
 import {
   GetMyShortlist,
@@ -12,6 +13,7 @@ import {
   UnhideJob,
 } from '../application/my-shortlist.js';
 import { KyselyHiddenJobs } from '../infrastructure/kysely-hidden-jobs.js';
+import { KyselyJobDetails } from '../infrastructure/kysely-job-details.js';
 import { KyselySavedFilters } from '../infrastructure/kysely-saved-filters.js';
 import { KyselyShortlist } from '../infrastructure/kysely-shortlist.js';
 import { KyselyTitleWordWeights } from '../infrastructure/kysely-title-word-weights.js';
@@ -20,7 +22,8 @@ import { ShortlistController } from './shortlist.controller.js';
 
 /**
  * Wiring only: the api side. GET /shortlist (public, no user), and the signed-in user's /me/filters,
- * /me/shortlist and "not for me" (SessionGuard comes from the global identity module).
+ * /me/shortlist and "not for me" (SessionGuard comes from the global identity module). The use cases
+ * are exported: the MCP tools call the same ones (ADR 014).
  */
 @Module({
   controllers: [ShortlistController, MyShortlistController],
@@ -62,6 +65,12 @@ import { ShortlistController } from './shortlist.controller.js';
       inject: [DATABASE],
       useFactory: (db: Database) => new ListHiddenJobs(new KyselyHiddenJobs(db)),
     },
+    {
+      provide: GetJob,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new GetJob(new KyselyJobDetails(db)),
+    },
   ],
+  exports: [GetMyShortlist, GetSavedFilters, SaveFilters, HideJob, UnhideJob, GetJob],
 })
 export class ShortlistModule {}

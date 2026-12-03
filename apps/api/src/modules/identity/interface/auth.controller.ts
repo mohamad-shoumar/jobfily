@@ -12,7 +12,12 @@ import {
 } from '@nestjs/common';
 import type { AuthOptions, MeResponse } from '@jobfily/shared';
 import { RequestEmailLink, SignInWithEmailLink } from '../application/email-sign-in.js';
-import { RevokeSession, type CurrentUser, type NewSession } from '../application/sessions.js';
+import {
+  LogOutEverywhere,
+  RevokeSession,
+  type CurrentUser,
+  type NewSession,
+} from '../application/sessions.js';
 import { clearCookie, setCookie } from '../domain/cookies.js';
 import { SESSION_MAX_MS } from '../domain/session-policy.js';
 import { addCookies, type HttpRequest, type HttpResponse } from './http.js';
@@ -37,6 +42,7 @@ export class AuthController {
     @Inject(RequestEmailLink) private readonly requestLink: RequestEmailLink,
     @Inject(SignInWithEmailLink) private readonly signIn: SignInWithEmailLink,
     @Inject(RevokeSession) private readonly revoke: RevokeSession,
+    @Inject(LogOutEverywhere) private readonly logOutEverywhere: LogOutEverywhere,
   ) {}
 
   @Get('options')
@@ -87,6 +93,24 @@ export class AuthController {
     @Res({ passthrough: true }) res: HttpResponse,
   ): Promise<void> {
     await this.revoke.execute(user.userId, user.sessionId);
+    addCookies(
+      res,
+      clearCookie(this.settings.sessionCookie, { secure: this.settings.secureCookies }),
+    );
+  }
+
+  /**
+   * Logs out every browser and disconnects every assistant connected over MCP (ADR 014): use it when
+   * a device or an assistant account may be in someone else's hands.
+   */
+  @Post('logout-everywhere')
+  @HttpCode(204)
+  @UseGuards(SessionGuard)
+  async logoutEverywhere(
+    @SignedIn() user: CurrentUser,
+    @Res({ passthrough: true }) res: HttpResponse,
+  ): Promise<void> {
+    await this.logOutEverywhere.execute(user.userId);
     addCookies(
       res,
       clearCookie(this.settings.sessionCookie, { secure: this.settings.secureCookies }),

@@ -1,6 +1,7 @@
 import type { Clock } from '../../../shared/clock.js';
 import { isSessionToken, newSecret, sha256 } from '../domain/secrets.js';
 import { isLive, newSessionTimes, touch } from '../domain/session-policy.js';
+import type { ConnectedApps } from './ports/connected-apps.js';
 import type { SessionSummary, Sessions } from './ports/sessions.js';
 import type { SignInStore } from './ports/sign-in-store.js';
 
@@ -77,5 +78,25 @@ export class RevokeSession {
     return (await this.sessions.revoke(userId, sessionId, this.clock.now()))
       ? 'revoked'
       : 'not_found';
+  }
+}
+
+/**
+ * Logs the user out everywhere: every session (this browser's included) and every assistant
+ * connected over MCP, whose tokens stop working at once.
+ */
+export class LogOutEverywhere {
+  constructor(
+    private readonly sessions: Sessions,
+    private readonly apps: ConnectedApps,
+    private readonly clock: Clock,
+  ) {}
+
+  async execute(userId: string): Promise<{ sessions: number; connections: number }> {
+    const now = this.clock.now();
+    return {
+      sessions: await this.sessions.revokeAll(userId, now),
+      connections: await this.apps.disconnectAll(userId, now),
+    };
   }
 }

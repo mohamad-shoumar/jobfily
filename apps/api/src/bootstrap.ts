@@ -5,11 +5,13 @@ import { ApiModule } from './api.module.js';
 import { loadConfig } from './config/config.js';
 import { loadIdentityConfig } from './modules/identity/interface/identity.config.js';
 import type { IdentityOverrides } from './modules/identity/interface/identity.module.js';
+import type { McpOverrides } from './modules/mcp/interface/mcp.module.js';
 import { loadPlatformConfig } from './modules/platform/interface/platform.config.js';
 
 /** Outside services a test may stand in for. Production (main.api.ts) passes none. */
 export interface ApiOverrides {
   identity?: IdentityOverrides;
+  mcp?: McpOverrides;
 }
 
 /** Builds the api. The environment is checked first, so a bad config never opens a port or a connection. */
@@ -21,7 +23,7 @@ export async function createApi(
   const platform = loadPlatformConfig(env);
   const identity = loadIdentityConfig(env);
   const app = await NestFactory.create(
-    ApiModule.forRoot(config, platform, identity, overrides.identity),
+    ApiModule.forRoot(config, platform, identity, overrides.identity, overrides.mcp),
     { logger: ['error', 'warn', 'log'] },
   );
   // The client IP (the sign-in rate limit counts by it) is read through this many proxies only.

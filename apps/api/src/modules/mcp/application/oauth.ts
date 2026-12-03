@@ -35,8 +35,11 @@ function one(params: Record<string, unknown>, name: string): string | undefined 
 }
 
 export type AuthorizationStart =
-  /** The request cannot be answered to the client: the user sees why, and nothing is redirected. */
-  | { kind: 'error_page'; description: string }
+  /**
+   * The request cannot be answered to the client: the user sees why (a fixed reason, never text from
+   * the request), and nothing is redirected.
+   */
+  | { kind: 'error_page'; reason: 'client' | 'redirect_uri'; description: string }
   /** Where the browser goes: the consent page, or the client with an error. */
   | { kind: 'redirect'; url: string };
 
@@ -56,9 +59,11 @@ export class StartAuthorization {
 
   async execute(params: AuthorizationParams): Promise<AuthorizationStart> {
     const client = await this.resolve.execute(one(params, 'client_id'));
-    if (!client.ok) return { kind: 'error_page', description: client.description };
+    if (!client.ok)
+      return { kind: 'error_page', reason: 'client', description: client.description };
     const redirect = checkRedirectUri(params, client.client.redirectUris);
-    if (!redirect.ok) return { kind: 'error_page', description: redirect.description };
+    if (!redirect.ok)
+      return { kind: 'error_page', reason: 'redirect_uri', description: redirect.description };
 
     const checked = checkAuthorizationRequest(params, this.endpoints.resource);
     if (!checked.ok)

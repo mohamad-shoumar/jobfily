@@ -8,7 +8,13 @@ import { FinishGoogleSignIn, StartGoogleSignIn } from '../application/google-sig
 import type { MailSender } from '../application/ports/mail-sender.js';
 import type { OidcProvider } from '../application/ports/oidc-provider.js';
 import type { SignInStore } from '../application/ports/sign-in-store.js';
-import { ListSessions, ResolveSession, RevokeSession } from '../application/sessions.js';
+import {
+  ListSessions,
+  LogOutEverywhere,
+  ResolveSession,
+  RevokeSession,
+} from '../application/sessions.js';
+import { KyselyConnections } from '../../mcp/infrastructure/kysely-connections.js';
 import { sessionCookieName } from '../domain/cookies.js';
 import { KyselyAccounts } from '../infrastructure/kysely-accounts.js';
 import { KyselySessions } from '../infrastructure/kysely-sessions.js';
@@ -83,6 +89,21 @@ export class IdentityModule {
         provide: RevokeSession,
         inject: [DATABASE],
         useFactory: (db: Database) => new RevokeSession(new KyselySessions(db), systemClock),
+      },
+      {
+        provide: LogOutEverywhere,
+        inject: [DATABASE],
+        useFactory: (db: Database) => {
+          // The assistants connected over MCP are disconnected too (ADR 014).
+          const connections = new KyselyConnections(db);
+          return new LogOutEverywhere(
+            new KyselySessions(db),
+            {
+              disconnectAll: (userId, at) => connections.revokeAll(userId, 'logout_everywhere', at),
+            },
+            systemClock,
+          );
+        },
       },
       {
         provide: GetAccount,

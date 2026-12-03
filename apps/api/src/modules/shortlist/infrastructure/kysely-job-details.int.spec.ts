@@ -15,12 +15,10 @@ describe('one job read in full from Postgres', () => {
 
   beforeAll(async () => {
     t = await createTestDatabase();
-    [calder] = (await storeTuneJobs(t.db, [{ id: CALDER, postedAt: T0, firstSeen: T0 }])) as [
-      { jobId: string; url: string; title: string },
-    ];
-    [closed] = (await storeTuneJobs(t.db, [
-      { id: SURFSHARK, postedAt: T0, firstSeen: T0, status: 'closed' },
-    ])) as [{ jobId: string }];
+    calder = (await storeTuneJobs(t.db, [{ id: CALDER, postedAt: T0, firstSeen: T0 }]))[0]!;
+    closed = (
+      await storeTuneJobs(t.db, [{ id: SURFSHARK, postedAt: T0, firstSeen: T0, status: 'closed' }])
+    )[0]!;
   });
   afterAll(async () => {
     await t?.destroy();
