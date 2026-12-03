@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { MAX_COMPANY_CHARS, companyKey } from './company.js';
 import { dedupKey } from './dedup-key.js';
 import { MAX_LOCATION_CHARS, placeKey, placeNames } from './place.js';
+import { requisitionIds } from './requisition.js';
+import { openingPrint } from './same-opening.js';
+import { MAX_SKETCH_CHARS, textSketch } from './text-sketch.js';
 import { MAX_TITLE_CHARS, titleKey } from './title.js';
 
 // Titles, company names and location texts are written by third parties and keyed in the worker,
@@ -46,6 +49,49 @@ describe('dedup keys on hostile input', () => {
     expect(msFor(() => placeKey(text))).toBeLessThan(100);
     expect(msFor(() => placeNames(text))).toBeLessThan(100);
     expect(msFor(() => titleKey('Backend Engineer (London)', text))).toBeLessThan(100);
+  });
+});
+
+describe('posting prints on hostile input', () => {
+  const MB2 = 2_000_000;
+
+  it.each([
+    ['one word over and over', fill('engineer ', MB2)],
+    ['a long run of spaces', `a${' '.repeat(MB2)}x`],
+    ['requisition labels with no id', fill('Req ID: JR: ', MB2)],
+    [
+      'requisition labels with long dashed ids',
+      fill('Req ID: R1-2-3-4-5-6-7-8-9-0-1-2-3-4-5-6x ', MB2),
+    ],
+    ['digits and dashes', fill('1-', MB2)],
+  ])('a description of %s (2 MB) is printed in well under 500 ms', (_name, text) => {
+    expect(
+      msFor(() =>
+        openingPrint({
+          company: 'Acme',
+          board: '1',
+          title: 'Engineer',
+          locationText: null,
+          descriptionText: text,
+        }),
+      ),
+    ).toBeLessThan(500);
+  });
+
+  it.each([
+    ['brackets', fill('(', KB80)],
+    ['bracketed numbers', fill('(12345678901234567890', KB80)],
+    ['hashes and digits', fill('#1', KB80)],
+  ])('a title of %s (80 KB) is read for requisitions in well under 100 ms', (_name, title) => {
+    expect(msFor(() => requisitionIds(title, ''))).toBeLessThan(100);
+  });
+
+  it('a description is read up to MAX_SKETCH_CHARS for its sketch and its requisitions', () => {
+    const head = fill('build our api in go and ship ', MAX_SKETCH_CHARS);
+    expect(textSketch(`${head} Req ID: 4273634028 and more words to shingle`)).toEqual(
+      textSketch(head),
+    );
+    expect(requisitionIds('Engineer', `${head} Req ID: 4273634028`)).toEqual([]);
   });
 });
 
