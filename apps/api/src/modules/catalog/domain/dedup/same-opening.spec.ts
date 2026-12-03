@@ -106,8 +106,8 @@ describe('sameOpening: the pair rule (eval 5, data rule 2)', () => {
 
   it("another company's posting with the same requisition number is another opening", () => {
     const p = pair('pair2-063');
-    const other = openingPrint(input(p.b, { board: 'another-company' }));
-    expect(other.requisitions).toEqual(['another-company|2026-8145']);
+    const other = openingPrint(input(p.b, { board: 'linode' }));
+    expect(other.requisitions).toEqual(['linode|2026-8145']);
     expect(sameOpening(openingPrint(input(p.a)), other)).toBe(false);
   });
 
