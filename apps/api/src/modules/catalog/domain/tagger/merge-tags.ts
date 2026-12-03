@@ -47,10 +47,11 @@ function fromModel<T>(tag: ModelTag<T> | null): Tagged<T> | null {
 
 /**
  * Fields where the model's not_stated is only silence: a code tag that passes the quote check takes
- * its place. On the tune set the model leaves out arrangement words that are there ("We operate a
- * hybrid working model") and leaves bare well-known cities unplaced ("San Francisco"), while the code
- * rules' arrangement and countries are rarely wrong when they find words at all. For years and level
- * the same rule brought back years the posting softens, so they keep the model's not_stated.
+ * its place. On the tune set the model sometimes leaves out arrangement words that are there ("We
+ * operate a hybrid working model") and leaves bare well-known cities unplaced ("San Francisco"); where
+ * it did, the code tag was right far more often than not (counts in evals/tagger/README.md). Years and
+ * level keep the model's not_stated: there the same rule also brought in years the posting does not
+ * require, and a made-up year is the one error with a target of zero.
  */
 const SILENCE_GIVES_WAY: ReadonlySet<TagField> = new Set(['arrangement', 'countries']);
 

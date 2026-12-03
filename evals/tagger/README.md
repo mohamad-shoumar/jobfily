@@ -43,11 +43,13 @@ another model can take its place.
 **How model and code tags are merged** (`domain/tagger/merge-tags.ts`, ADR 012): field by field, the
 model's tag is kept when its quote passes the quote check; else the code tag, when it passes the same
 check; else not stated. One exception: for arrangement and countries, a model's `not_stated` gives way
-to a code tag that passes the check. On tune the model often stays silent where the posting does say
-("We operate a hybrid working model", a bare "San Francisco"), while the code tags for these two fields
-are rarely wrong when they find words at all. For years and level the same rule brought back years
-the posting softens, so they keep the model's `not_stated`. `ai-only` has no code tags, so the rule
-never applies there.
+to a code tag that passes the check, because the model sometimes stays silent where the posting does
+say ("We operate a hybrid working model", a bare "San Francisco"). Counted on tune, where the model
+said `not_stated` and the code tag differed: arrangement 9 fixed and 1 broken with the v3 replies, 1
+and 1 with v4, 3 and 1 with v5; countries 9 and 1 with v3, 27 and 1 with v4. Years are left out
+because the same rule broke 1 of 3 (`ai`) and 2 of 4 (`ai-only`) on the newest 150 with the v3
+replies, and a made-up year has a target of zero; level follows years. `ai-only` has no code tags,
+so the rule never applies there.
 
 **Recorded replies.** The model is never called by default. Replies are read from
 `replies/<PROMPT_VERSION>-<model>.jsonl` (one JSON line each: `hash`, `content` as the model sent
@@ -98,7 +100,7 @@ is for.
 Each version has its own replies file. Every change was made from a category of errors on the tune
 split, so the tune numbers of later versions are optimistic. A version's replies replay only with its
 exact prompt text: v3 at commit `43ae490` (v1 and v2 at the commits that recorded them), v5 at
-`054a12c`.
+`df66259`.
 
 | Version | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
