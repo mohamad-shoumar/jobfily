@@ -105,6 +105,18 @@ describe('sameStoredTags: a row is rewritten only when something in it changes (
       { tags: { ...stored().tags, role: { ...stored().tags.role, evidence: 'other words' } } },
     ],
     ['a skill', { tags: { ...stored().tags, skills: [{ name: 'go', evidence: 'Go' }] } }],
+    ['level', { tags: { ...stored().tags, level: { value: 'staff_plus', evidence: 'Staff' } } }],
+    ['years', { tags: { ...stored().tags, yearsMin: { value: 9, evidence: '9+ years' } } }],
+    ['countries', { tags: { ...stored().tags, countries: { value: ['GB'], evidence: 'UK' } } }],
+    [
+      'a skill quote',
+      {
+        tags: {
+          ...stored().tags,
+          skills: stored().tags.skills.map((s) => ({ ...s, evidence: `${s.evidence}!` })),
+        },
+      },
+    ],
     ['the content hash', { contentHash: 'v1:zzz' }],
     ['the tagger version', { taggerVersion: CODE_TAGGER_VERSION }],
     ['the path', { aiPath: 'title_check_then_full_read' as const }],
@@ -113,6 +125,11 @@ describe('sameStoredTags: a row is rewritten only when something in it changes (
     ["the fallback's detail", { aiFallbackDetail: 'other' }],
   ])('a different %s is a change', (_what, change) => {
     expect(sameStoredTags(stored(), stored(change as Partial<StoredTags>))).toBe(false);
+  });
+  it('the same field sources listed in another order are the same row', () => {
+    const a = stored({ aiSources: { role: 'model', level: 'code' } });
+    const b = stored({ aiSources: { level: 'code', role: 'model' } });
+    expect(sameStoredTags(a, b)).toBe(true);
   });
 });
 
@@ -131,6 +148,10 @@ describe('aiPassDone: whether a queued AI-tag job may skip the model', () => {
   it('tags from an older hash or another prompt version: not done', () => {
     expect(aiPassDone(stored(), 'v1:new', AI)).toBe(false);
     expect(aiPassDone(stored(), 'v1:aaa', 'code-v1+claude-haiku-5-5/prompt-v5')).toBe(false);
+  });
+
+  it('a cap deferral recorded on an AI row is asked again too', () => {
+    expect(aiPassDone(stored({ aiFallback: 'over_cap' }), 'v1:aaa', AI)).toBe(false);
   });
 
   it('a reply that was not valid is not asked again; a failed call or a cap deferral is', () => {
