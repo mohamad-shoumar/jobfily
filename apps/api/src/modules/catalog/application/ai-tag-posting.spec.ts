@@ -8,6 +8,7 @@ import {
   type StoredTags,
 } from '../domain/tagger/stored-tags.js';
 import { tagPosting } from '../domain/tagger/tag-posting.js';
+import type { OpeningPrint } from '../domain/dedup/same-opening.js';
 import type { TaggerInput } from '../domain/tagger/types.js';
 import type { PostingVerdict } from '../domain/verdict.js';
 import recorded from './ai-tagger/__fixtures__/deepseek-replies-2026-12-03.json' with { type: 'json' };
@@ -101,29 +102,49 @@ class Store implements CatalogStore {
       return left;
     },
     lockForAttach: async (ids: string[]) =>
-      new Map(ids.map((id) => [id, this.rows.get(id)!.jobId])),
+      new Map(
+        ids.map((id) => [
+          id,
+          { jobId: this.rows.get(id)!.jobId, key: this.printOf(id)?.key ?? null },
+        ]),
+      ),
     setJobs: async (moves: { postingId: string; jobId: string }[]) => {
       for (const m of moves) this.rows.get(m.postingId)!.jobId = m.jobId;
     },
+    savePrints: async (rows: { postingId: string; print: OpeningPrint }[]) => {
+      for (const r of rows) this.prints.set(r.postingId, r.print);
+    },
+    openingsNear: async (near: { jobIds: string[]; keys: string[]; requisitions: string[] }) =>
+      [...this.rows]
+        .filter(
+          ([, p]) => p.open && p.jobId !== null && this.jobRows.get(p.jobId)?.status === 'open',
+        )
+        .filter(
+          ([id, p]) =>
+            near.jobIds.includes(p.jobId!) ||
+            near.keys.includes(this.printOf(id)?.key ?? '') ||
+            (this.printOf(id)?.requisitions ?? []).some((r) => near.requisitions.includes(r)),
+        )
+        .map(([id, p]) => ({
+          postingId: id,
+          jobId: p.jobId!,
+          jobKey: this.jobRows.get(p.jobId!)!.key,
+          print: this.printOf(id),
+        })),
   } as unknown as CatalogStore['postings'];
+  /** Each posting's stored print, as the attach step wrote it. */
+  prints = new Map<string, OpeningPrint>();
+  printOf = (id: string): OpeningPrint | null => this.prints.get(id) ?? null;
   readonly jobs: CatalogStore['jobs'] = {
-    lockKeys: async () => undefined,
+    lockCompanies: async () => undefined,
     find: async (ids) =>
       new Map(ids.flatMap((id) => (this.jobRows.has(id) ? [[id, this.jobRows.get(id)!]] : []))),
-    openByKeys: async (keys) =>
-      new Map(
-        [...this.jobRows]
-          .filter(([, j]) => j.status === 'open' && keys.includes(j.key))
-          .map(([id, j]) => [j.key, id]),
-      ),
     create: async (jobs) =>
-      new Map(
-        jobs.map((j) => {
-          const id = String(this.jobRows.size + 1);
-          this.jobRows.set(id, { key: j.key, status: 'open' });
-          return [j.key, id];
-        }),
-      ),
+      jobs.map((j) => {
+        const id = String(this.jobRows.size + 1);
+        this.jobRows.set(id, { key: j.key, status: 'open' });
+        return id;
+      }),
     reopen: async (id) => {
       this.jobRows.get(id)!.status = 'open';
     },
@@ -153,6 +174,7 @@ class Store implements CatalogStore {
         open,
         verdict,
         jobId,
+        boardId: '1',
         companyId: '1',
         companyName: 'Proto Town',
         stored,

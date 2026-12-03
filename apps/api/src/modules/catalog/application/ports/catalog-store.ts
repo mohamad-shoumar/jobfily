@@ -1,3 +1,4 @@
+import type { OpeningPrint } from '../../domain/dedup/same-opening.js';
 import type { JobTags } from '../../domain/jobs/job-tags.js';
 import type { JobText } from '../../domain/jobs/job-text.js';
 import type { StoredTags } from '../../domain/tagger/stored-tags.js';
@@ -33,6 +34,8 @@ export interface StoredPosting {
   verdict: PostingVerdict;
   jobId: string | null;
   firstSeen: Date;
+  /** It has a stored print: it was attached under the pair rule (migration 0006). */
+  printed: boolean;
 }
 
 /** What a posting's stored tags say about the model's read of it (see aiPassDone). */
@@ -59,14 +62,28 @@ export interface PostingRepository {
   save(boardId: string, postings: PostingToSave[], at: Date): Promise<Map<string, SavedPosting>>;
   /**
    * Holds these posting rows until the transaction ends, in id order, and returns the job each one
-   * points to now (read after the lock, so a job another transaction just gave it is seen).
+   * points to now and its stored key (read after the lock, so a job another transaction just gave
+   * it is seen).
    */
-  lockForAttach(postingIds: string[]): Promise<Map<string, string | null>>;
+  lockForAttach(postingIds: string[]): Promise<Map<string, LockedPosting>>;
   /** Points each posting at its job; a row that already points there is not written (data rule 3). */
   setJobs(moves: { postingId: string; jobId: string }[]): Promise<void>;
+  /** Stores each posting's print; a row whose print is the same is not written (data rule 3). */
+  savePrints(rows: { postingId: string; print: OpeningPrint }[]): Promise<void>;
   /**
-   * Per board that is not dead: its open developer postings with no job, which a fetch of the board
-   * attaches. A posting whose stored role is not stated is left out, since it can never get a job.
+   * The open developer postings on open jobs that the attach step weighs: those of these jobs, and
+   * those with one of these keys or requisitions. Each with its stored print (null when it has none
+   * yet) and its job's key.
+   */
+  openingsNear(near: {
+    jobIds: string[];
+    keys: string[];
+    requisitions: string[];
+  }): Promise<NearPosting[]>;
+  /**
+   * Per board that is not dead: its open developer postings with no job, or on a job but with no
+   * print (attached before the pair rule), which a fetch of the board attaches. A posting whose
+   * stored role is not stated is left out, since it can never get a job.
    */
   awaitingAttach(): Promise<BoardAwaitingAttach[]>;
   /** Sets closed_at on these postings and returns the ids of the jobs they belonged to. */
@@ -89,9 +106,28 @@ export interface SavedPosting {
   jobId: string | null;
 }
 
+export interface LockedPosting {
+  jobId: string | null;
+  /** The key stored with its print; null when it has none yet. */
+  key: string | null;
+}
+
+/** An open developer posting on an open job, as the attach step weighs it. */
+export interface NearPosting {
+  postingId: string;
+  jobId: string;
+  /** The key of the posting that opened the job. */
+  jobKey: string;
+  /** Null for a posting attached before prints were kept. */
+  print: OpeningPrint | null;
+}
+
 export interface BoardAwaitingAttach {
   boardId: string;
+  /** Open developer postings with no job. */
   postings: number;
+  /** Open developer postings on a job but with no print: the pair rule has not judged them. */
+  unjudged: number;
 }
 
 export interface BoardAwaitingAiRead {
@@ -108,6 +144,7 @@ export interface PostingForTagging {
   open: boolean;
   verdict: PostingVerdict;
   jobId: string | null;
+  boardId: string;
   /** The posting's company, through its board: the attach step keys the job by its name. */
   companyId: string;
   companyName: string;
@@ -157,20 +194,16 @@ export interface JobUpdate {
 
 export interface JobRepository {
   /**
-   * Takes a transaction lock per key, in one sorted pass, so every transaction that creates,
-   * reopens, joins, updates or closes the job of a key takes its turn, and two transactions that
-   * meet the same keys in different orders cannot wait on each other.
+   * Takes a transaction lock per company key (the company part of a dedup key), in one sorted
+   * pass, so every transaction that creates, reopens, joins, updates or closes a job of a company
+   * takes its turn, and two transactions that meet the same companies in different orders cannot
+   * wait on each other. Per company, not per key: one requisition joins postings of two keys.
    */
-  lockKeys(keys: string[]): Promise<void>;
+  lockCompanies(companyKeys: string[]): Promise<void>;
   /** The key and status of each of these jobs. */
   find(jobIds: string[]): Promise<Map<string, JobKey>>;
-  /** The open job of each of these keys (at most one: a unique index on open jobs' keys). */
-  openByKeys(keys: string[]): Promise<Map<string, string>>;
-  /**
-   * Inserts these jobs; one whose key already has an open job is skipped by the unique index, not an
-   * error. Returns the id of each job inserted, by key.
-   */
-  create(jobs: NewJob[], at: Date): Promise<Map<string, string>>;
+  /** Inserts these jobs and returns their ids, in the same order. */
+  create(jobs: NewJob[], at: Date): Promise<string[]>;
   /** Opens a closed job again (its text comes back with the next update). */
   reopen(jobId: string, at: Date): Promise<void>;
   /** The open developer postings of each of these jobs that have a role tag, with their tags. */

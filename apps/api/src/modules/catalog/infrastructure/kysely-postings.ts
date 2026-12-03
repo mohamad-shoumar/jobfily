@@ -1,9 +1,12 @@
 import { sql } from 'kysely';
 import type { Database } from '../../../database/database.js';
 import type { PostingVerdict } from '../domain/verdict.js';
+import type { OpeningPrint } from '../domain/dedup/same-opening.js';
 import type {
   BoardAwaitingAiRead,
   BoardAwaitingAttach,
+  LockedPosting,
+  NearPosting,
   PostingRepository,
   PostingToSave,
   SavedPosting,
@@ -19,7 +22,7 @@ export class KyselyPostings implements PostingRepository {
   async openOnBoard(boardId: string): Promise<StoredPosting[]> {
     const rows = await this.db
       .selectFrom('postings')
-      .select(['id', 'external_id', 'content_hash', 'verdict', 'job_id', 'first_seen'])
+      .select(['id', 'external_id', 'content_hash', 'verdict', 'job_id', 'first_seen', 'dedup_key'])
       .where('board_id', '=', boardId)
       .where('closed_at', 'is', null)
       .execute();
@@ -30,6 +33,7 @@ export class KyselyPostings implements PostingRepository {
       verdict: r.verdict,
       jobId: r.job_id,
       firstSeen: r.first_seen,
+      printed: r.dedup_key !== null,
     }));
   }
 
@@ -74,16 +78,85 @@ export class KyselyPostings implements PostingRepository {
     return ids;
   }
 
-  async lockForAttach(postingIds: string[]): Promise<Map<string, string | null>> {
+  async lockForAttach(postingIds: string[]): Promise<Map<string, LockedPosting>> {
     if (postingIds.length === 0) return new Map();
     const rows = await this.db
       .selectFrom('postings')
-      .select(['id', 'job_id'])
+      .select(['id', 'job_id', 'dedup_key'])
       .where(sql<boolean>`id = any(${postingIds}::bigint[])`)
       .orderBy('id')
       .forUpdate()
       .execute();
-    return new Map(rows.map((r) => [r.id, r.job_id]));
+    return new Map(rows.map((r) => [r.id, { jobId: r.job_id, key: r.dedup_key }]));
+  }
+
+  async savePrints(rows: { postingId: string; print: OpeningPrint }[]): Promise<void> {
+    if (rows.length === 0) return;
+    // One row per posting: its sketch and requisitions travel as JSON, since Postgres has no
+    // array of arrays of uneven length.
+    const prints = JSON.stringify(
+      rows.map((r) => ({
+        id: r.postingId,
+        key: r.print.key,
+        sketch: r.print.sketch,
+        requisitions: r.print.requisitions,
+      })),
+    );
+    await sql`
+      update postings p set dedup_key = n.key, text_sketch = n.sketch, requisitions = n.requisitions
+      from (
+        select (e->>'id')::bigint as id, e->>'key' as key,
+               array(select v::integer from jsonb_array_elements_text(e->'sketch')
+                     with ordinality as s(v, i) order by i) as sketch,
+               array(select v from jsonb_array_elements_text(e->'requisitions')
+                     with ordinality as r(v, i) order by i) as requisitions
+        from jsonb_array_elements(${prints}::jsonb) as e) as n
+      where p.id = n.id
+        and (p.dedup_key, p.text_sketch, p.requisitions)
+          is distinct from (n.key, n.sketch, n.requisitions)`.execute(this.db);
+  }
+
+  async openingsNear(near: {
+    jobIds: string[];
+    keys: string[];
+    requisitions: string[];
+  }): Promise<NearPosting[]> {
+    const { jobIds, keys, requisitions } = near;
+    if (jobIds.length === 0 && keys.length === 0 && requisitions.length === 0) return [];
+    // The three lookups each match one index (postings_job_id_idx, postings_dedup_key_open_idx,
+    // postings_requisitions_open_idx); "job_id is not null" lets the partial ones be used.
+    const { rows } = await sql<{
+      id: string;
+      job_id: string;
+      job_key: string;
+      board_id: string;
+      dedup_key: string | null;
+      text_sketch: number[] | null;
+      requisitions: string[] | null;
+    }>`
+      select p.id::text, p.job_id::text, j.dedup_key as job_key, p.board_id::text, p.dedup_key,
+             p.text_sketch, p.requisitions
+      from postings p
+      join jobs j on j.id = p.job_id and j.status = 'open'
+      where p.closed_at is null and p.job_id is not null and p.verdict = 'developer'
+        and (p.job_id = any(${jobIds}::bigint[])
+             or p.dedup_key = any(${keys}::text[])
+             or p.requisitions && ${requisitions}::text[])
+      order by p.id`.execute(this.db);
+    return rows.map((r) => ({
+      postingId: r.id,
+      jobId: r.job_id,
+      jobKey: r.job_key,
+      print:
+        r.dedup_key === null
+          ? null
+          : {
+              key: r.dedup_key,
+              board: r.board_id,
+              sketch: r.text_sketch!,
+              requisitions: r.requisitions!,
+            },
+    }));
   }
 
   async setJobs(moves: { postingId: string; jobId: string }[]): Promise<void> {
@@ -96,21 +169,28 @@ export class KyselyPostings implements PostingRepository {
   }
 
   async awaitingAttach(): Promise<BoardAwaitingAttach[]> {
-    const { rows } = await sql<{ board_id: string; postings: string }>`
-      select p.board_id::text as board_id, count(*) as postings
+    const { rows } = await sql<{ board_id: string; postings: string; unjudged: string }>`
+      select p.board_id::text as board_id,
+             count(*) filter (where p.job_id is null) as postings,
+             count(*) filter (where p.job_id is not null) as unjudged
       from postings p
       join boards b on b.id = p.board_id
       left join posting_tags t on t.posting_id = p.id
       where p.closed_at is null
         and p.verdict = 'developer'
-        and p.job_id is null
+        -- No job, or a job given by the rule before the pair rule (no print).
+        and (p.job_id is null or p.dedup_key is null)
         and b.state <> 'dead'
         -- A stored role of null or not_developer can never give a job; no tags yet is tagged by the fetch.
         and (t.posting_id is null or t.content_hash <> p.content_hash
              or (t.role is not null and t.role <> 'not_developer'))
       group by p.board_id
       order by count(*) desc, p.board_id`.execute(this.db);
-    return rows.map((r) => ({ boardId: r.board_id, postings: Number(r.postings) }));
+    return rows.map((r) => ({
+      boardId: r.board_id,
+      postings: Number(r.postings),
+      unjudged: Number(r.unjudged),
+    }));
   }
 
   async close(postingIds: string[], at: Date): Promise<string[]> {

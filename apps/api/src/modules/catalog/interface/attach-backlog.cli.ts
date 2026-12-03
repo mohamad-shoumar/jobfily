@@ -8,8 +8,9 @@ import { KyselyPostings } from '../infrastructure/kysely-postings.js';
 import { parseAttachBacklogArgs } from './attach-backlog.args.js';
 
 /**
- * pnpm attach-backlog [--dry-run]: counts the open developer postings that have no job, by board,
- * and queues one fetch per such board; the worker's fetch reads the text and attaches them. Safe to
+ * pnpm attach-backlog [--dry-run]: counts the open developer postings that have no job, and those
+ * on a job given before the pair rule (no print, ADR 013), by board, and queues one fetch per such
+ * board; the worker's fetch reads the text and attaches them, judging the old ones again. Safe to
  * run again: once those fetches are done it finds nothing and queues nothing.
  */
 let args: ReturnType<typeof parseAttachBacklogArgs>;
@@ -36,7 +37,7 @@ try {
   }).execute(args);
   console.log(
     [
-      `attach-backlog: ${plan.postings} open developer postings with no job, on ${plan.boards} boards`,
+      `attach-backlog: ${plan.postings} open developer postings with no job, and ${plan.unjudged} on a job the pair rule has not judged, on ${plan.boards} boards`,
       args.dryRun
         ? 'dry run: nothing queued'
         : `queued ${plan.queued} fetches; the worker attaches their postings as it fetches them`,

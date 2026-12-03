@@ -213,6 +213,7 @@ export class AiTagPosting {
               ? [
                   {
                     postingId: job.postingId,
+                    boardId: posting.boardId,
                     companyId: posting.companyId,
                     companyName: posting.companyName,
                     input: job.input,

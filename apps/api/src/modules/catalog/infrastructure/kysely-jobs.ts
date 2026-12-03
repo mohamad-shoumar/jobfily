@@ -9,8 +9,12 @@ import type {
 } from '../application/ports/catalog-store.js';
 import { fromRow, type TagsRow } from './kysely-posting-tags.js';
 
-/** Any fixed number: the first half of the advisory lock key, so a job key lock is ours alone. */
-const JOB_KEY_LOCK = 52_017;
+/**
+ * Any fixed number: the first half of the advisory lock key, so a company lock is ours alone. Not
+ * the number the per-key locks used before migration 0006, so a worker still running the old code
+ * during a deploy cannot be mistaken for one taking a company's turn.
+ */
+const COMPANY_LOCK = 52_018;
 
 /** Rows per insert: 16 values each keeps one statement far under Postgres's 65,535 parameters. */
 const BATCH = 1000;
@@ -18,13 +22,13 @@ const BATCH = 1000;
 export class KyselyJobs implements JobRepository {
   constructor(private readonly db: Database) {}
 
-  async lockKeys(keys: string[]): Promise<void> {
-    if (keys.length === 0) return;
-    // One statement, one sorted order for every caller: hashtext collisions only make two keys
+  async lockCompanies(companyKeys: string[]): Promise<void> {
+    if (companyKeys.length === 0) return;
+    // One statement, one sorted order for every caller: hashtext collisions only make two companies
     // share a turn. The ORDER BY in the subquery fixes the order the locks are taken in.
     await sql`
-      select pg_advisory_xact_lock(${JOB_KEY_LOCK}, h)
-      from (select distinct hashtext(k) as h from unnest(${keys}::text[]) as k order by h) as locks`.execute(
+      select pg_advisory_xact_lock(${COMPANY_LOCK}, h)
+      from (select distinct hashtext(k) as h from unnest(${companyKeys}::text[]) as k order by h) as locks`.execute(
       this.db,
     );
   }
@@ -39,19 +43,8 @@ export class KyselyJobs implements JobRepository {
     return new Map(rows.map((r) => [r.id, { key: r.dedup_key, status: r.status }]));
   }
 
-  async openByKeys(keys: string[]): Promise<Map<string, string>> {
-    if (keys.length === 0) return new Map();
-    const rows = await this.db
-      .selectFrom('jobs')
-      .select(['id', 'dedup_key'])
-      .where(sql<boolean>`dedup_key = any(${keys}::text[])`)
-      .where('status', '=', 'open')
-      .execute();
-    return new Map(rows.map((r) => [r.dedup_key, r.id]));
-  }
-
-  async create(jobs: NewJob[], at: Date): Promise<Map<string, string>> {
-    const ids = new Map<string, string>();
+  async create(jobs: NewJob[], at: Date): Promise<string[]> {
+    const ids: string[] = [];
     for (let i = 0; i < jobs.length; i += BATCH) {
       const values = jobs.slice(i, i + BATCH).map((job) => ({
         company_id: job.companyId,
@@ -72,12 +65,9 @@ export class KyselyJobs implements JobRepository {
         created_at: at,
         updated_at: at,
       }));
-      const rows = await this.db
-        .insertInto('jobs')
-        .values(values)
-        .returning(['id', 'dedup_key'])
-        .execute();
-      for (const row of rows) ids.set(row.dedup_key, row.id);
+      const rows = await this.db.insertInto('jobs').values(values).returning('id').execute();
+      // Postgres returns an INSERT's rows in the order of its VALUES.
+      ids.push(...rows.map((r) => r.id));
     }
     return ids;
   }

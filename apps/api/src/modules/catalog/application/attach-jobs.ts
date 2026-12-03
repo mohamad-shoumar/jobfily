@@ -1,7 +1,13 @@
-import { dedupKey } from '../domain/dedup/dedup-key.js';
+import {
+  companyOf,
+  companyOfKey,
+  type OpeningPrint,
+  openingPrint,
+} from '../domain/dedup/same-opening.js';
 import { type JobTags, jobTags } from '../domain/jobs/job-tags.js';
 import { jobText } from '../domain/jobs/job-text.js';
 import { leadPosting } from '../domain/jobs/lead-posting.js';
+import { type JobToPlaceIn, placePostings } from '../domain/jobs/place-postings.js';
 import type { StoredTags } from '../domain/tagger/stored-tags.js';
 import type { TaggerInput } from '../domain/tagger/types.js';
 import type { CatalogRepositories, NewJob } from './ports/catalog-store.js';
@@ -12,6 +18,8 @@ import type { CatalogRepositories, NewJob } from './ports/catalog-store.js';
  */
 export interface PostingInHand {
   postingId: string;
+  /** The board it is listed on: the pair rule compares postings on one board more strictly. */
+  boardId: string;
   companyId: string;
   companyName: string;
   input: TaggerInput;
@@ -46,7 +54,7 @@ export const NOTHING_ATTACHED: AttachResult = {
 };
 
 interface Item extends PostingInHand {
-  key: string;
+  print: OpeningPrint;
   jobTags: JobTags;
 }
 
@@ -57,23 +65,31 @@ const earliest = (dates: (Date | null)[]): Date | null =>
   );
 
 /**
- * The attach step (data rule 2: one job per opening). It runs inside the caller's transaction, from
- * the daily fetch and from the AI-tag worker, so both follow the same rules:
+ * The attach step (data rule 2: one job per opening, decided by the pair rule; ADR 013). It runs
+ * inside the caller's transaction, from the daily fetch and from the AI-tag worker, so both follow
+ * the same rules:
  *
- * - A posting's job is the open job with its key (company + cleaned title + place), else a new one.
- *   A posting listed again after it closed brings back its own job when that job has the same key and
- *   no open job holds the key. A changed posting stays on its job while its key is the same; a new
- *   key moves it to the job for that key, and the old job closes if nothing else keeps it open.
+ * - Each posting in hand gets its print (domain/dedup/same-opening.ts: its key, a sketch of its
+ *   text, its requisitions), stored on its row. Its job is then chosen by placePostings
+ *   (domain/jobs/place-postings.ts) among its own job and the open jobs holding a posting with its
+ *   key or one of its requisitions, judged against every open posting of each, by their stored
+ *   prints: no full text is compared, and no job is read beyond those.
+ * - A posting that leaves a job, or a job that lost a posting, may leave it with no open posting:
+ *   it is closed. A closed posting listed again brings back its own job when nothing open holds its
+ *   opening and its key is still its own.
  * - Every job touched is brought up to date from its lead posting (domain/jobs/lead-posting.ts):
  *   all tags, their words and the tagger version from that one posting, and the title, description
  *   and excerpt from it when its text is in hand (no extra fetch); otherwise the job keeps its text.
  *   A job with no open posting left is closed, which deletes its text (the retention rule). Nothing
  *   is written when nothing differs (data rule 3).
  *
- * Concurrency: the posting rows are locked first, then one lock per key in a single sorted pass, then
- * the jobs are read and written. Two fetches of boards listing the same opening therefore take turns
- * on its key, and two that meet several keys in opposite orders cannot wait on each other. The unique
- * index on open jobs' keys stays the backstop.
+ * Concurrency, in this lock order: the posting rows in hand first (by id), then one lock per
+ * company key in a single sorted pass (KyselyJobs.lockCompanies), then the jobs and their postings
+ * are read and written. The pair rule only ever joins postings of one company key (one dedup key,
+ * or one company's requisition), so two transactions that could give one opening two jobs take
+ * turns on its company, and two that meet several companies in opposite orders cannot wait on each
+ * other. Per company, not per key: one requisition joins postings of two keys. Nothing else in the
+ * database stops two open jobs for one opening, since one key may hold two openings.
  */
 export async function attachToJobs(
   repos: CatalogRepositories,
@@ -85,77 +101,87 @@ export async function attachToJobs(
     const tags = jobTags(posting.tags);
     // No role to give a job (not stated): the posting stays without one; the catch-up leaves it out.
     if (tags === null) continue;
-    const key = dedupKey({
+    const print = openingPrint({
       company: posting.companyName,
+      board: posting.boardId,
       title: posting.input.title,
       locationText: posting.input.locationText,
+      descriptionText: posting.input.descriptionText,
     });
-    items.push({ ...posting, key, jobTags: tags });
+    items.push({ ...posting, print, jobTags: tags });
   }
-  items.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   if (items.length === 0 && work.touched.length === 0) return NOTHING_ATTACHED;
 
-  const current = await repos.postings.lockForAttach(items.map((i) => i.postingId));
-  const jobIdOf = (item: Item): string | null => current.get(item.postingId) ?? null;
+  const locked = await repos.postings.lockForAttach(items.map((i) => i.postingId));
+  const jobIdOf = (item: Item): string | null => locked.get(item.postingId)?.jobId ?? null;
   const known = [...new Set([...items.flatMap((i) => jobIdOf(i) ?? []), ...work.touched])];
-  // A job's key never changes, so the keys read here are the ones to lock.
-  const keysBefore = await repos.jobs.find(known);
-  await repos.jobs.lockKeys([
-    ...items.map((i) => i.key),
-    ...[...keysBefore.values()].map((j) => j.key),
+  // A job's key never changes, so the companies read here are the ones to lock.
+  const jobsBefore = await repos.jobs.find(known);
+  await repos.jobs.lockCompanies([
+    ...items.map((i) => companyOf(i.print)),
+    ...[...jobsBefore.values()].map((j) => companyOfKey(j.key)),
   ]);
   // Read again under the locks: another transaction may have closed or opened them meanwhile.
   const jobs = await repos.jobs.find(known);
-  const open = await repos.jobs.openByKeys(items.map((i) => i.key));
+  await repos.postings.savePrints(items.map((i) => ({ postingId: i.postingId, print: i.print })));
+  const near = await repos.postings.openingsNear({
+    jobIds: known.filter((id) => jobs.get(id)?.status === 'open'),
+    keys: [...new Set(items.map((i) => i.print.key))],
+    requisitions: [...new Set(items.flatMap((i) => i.print.requisitions))],
+  });
+
+  const candidates = new Map<string, JobToPlaceIn>();
+  for (const [id, job] of jobs) {
+    candidates.set(id, { key: job.key, open: job.status === 'open', postings: new Map() });
+  }
+  for (const n of near) {
+    const job = candidates.get(n.jobId) ?? { key: n.jobKey, open: true, postings: new Map() };
+    job.postings.set(n.postingId, n.print);
+    candidates.set(n.jobId, job);
+  }
+  const placed = placePostings(
+    items.map((i) => ({
+      postingId: i.postingId,
+      print: i.print,
+      jobId: jobIdOf(i),
+      storedKey: locked.get(i.postingId)?.key ?? null,
+    })),
+    candidates,
+  );
 
   const result: AttachResult = { ...NOTHING_ATTACHED };
+  for (const jobId of placed.reopened) {
+    await repos.jobs.reopen(jobId, at);
+    result.reopened++;
+  }
+  const byId = new Map(items.map((i) => [i.postingId, i]));
+  const refs = [...placed.created];
+  const ids = await repos.jobs.create(
+    refs.map(([, postingId]) => newJob(byId.get(postingId)!)),
+    at,
+  );
+  result.created = ids.length;
+  const idOf = new Map(refs.map(([ref], n) => [ref, ids[n]!]));
+
   const refresh = new Set(work.touched);
-  const target = new Map<string, string>(); // posting id -> job id
-  const toCreate = new Map<string, Item>(); // key -> the posting that opens the job
-  for (const item of items) {
-    const jobId = jobIdOf(item);
-    const own = jobId === null ? undefined : jobs.get(jobId);
-    if (jobId !== null && own?.key === item.key) {
-      if (own.status === 'open') {
-        target.set(item.postingId, jobId);
-        continue;
-      }
-      if (!open.has(item.key)) {
-        await repos.jobs.reopen(jobId, at);
-        open.set(item.key, jobId);
-        result.reopened++;
-      }
-    }
-    if (jobId !== null) refresh.add(jobId);
-    const openJob = open.get(item.key);
-    if (openJob !== undefined) target.set(item.postingId, openJob);
-    else if (!toCreate.has(item.key)) toCreate.set(item.key, item);
-  }
-
-  if (toCreate.size > 0) {
-    const created = await create(repos, [...toCreate.values()], at);
-    result.created = created.inserted;
-    for (const [key, id] of created.ids) open.set(key, id);
-    for (const item of items) {
-      if (!target.has(item.postingId)) target.set(item.postingId, open.get(item.key)!);
-    }
-  }
-
   const moves: { postingId: string; jobId: string }[] = [];
   const inHandOf = new Map<string, Item[]>(); // job id -> its postings in hand
   for (const item of items) {
-    const jobId = target.get(item.postingId)!;
-    if (jobId !== jobIdOf(item)) moves.push({ postingId: item.postingId, jobId });
+    const ref = placed.jobOf.get(item.postingId)!;
+    const jobId = idOf.get(ref) ?? ref;
+    const before = jobIdOf(item);
+    if (jobId !== before) moves.push({ postingId: item.postingId, jobId });
+    if (before !== null) refresh.add(before);
     refresh.add(jobId);
     inHandOf.set(jobId, [...(inHandOf.get(jobId) ?? []), item]);
   }
   await repos.postings.setJobs(moves);
   result.attached = moves.length;
 
-  const ids = [...refresh].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
-  const postings = await repos.jobs.postingsOf(ids);
+  const refreshIds = [...refresh].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
+  const postings = await repos.jobs.postingsOf(refreshIds);
   const empty: string[] = [];
-  for (const id of ids) {
+  for (const id of refreshIds) {
     const lead = leadPosting(
       (postings.get(id) ?? []).map((p) => ({
         ...p,
@@ -186,28 +212,13 @@ export async function attachToJobs(
   return result;
 }
 
-/** Inserts the new jobs; a key another transaction opened first is read back instead (the backstop). */
-async function create(
-  repos: CatalogRepositories,
-  items: Item[],
-  at: Date,
-): Promise<{ ids: Map<string, string>; inserted: number }> {
-  const jobs: NewJob[] = items.map((item) => ({
+/** A new job, from the posting that opens it: its company, key, tags, text and date. */
+function newJob(item: Item): NewJob {
+  return {
     companyId: item.companyId,
-    key: item.key,
+    key: item.print.key,
     tags: item.jobTags,
     text: jobText(item.input),
     postedAt: item.postedAt,
-  }));
-  const ids = await repos.jobs.create(jobs, at);
-  const inserted = ids.size;
-  const missing = items.map((i) => i.key).filter((key) => !ids.has(key));
-  if (missing.length > 0) {
-    for (const [key, id] of await repos.jobs.openByKeys(missing)) ids.set(key, id);
-    const lost = missing.filter((key) => !ids.has(key));
-    if (lost.length > 0) {
-      throw new Error(`attach: no open job for ${lost.length} key(s) after inserting them`);
-    }
-  }
-  return { ids, inserted };
+  };
 }

@@ -61,9 +61,15 @@ export function openingPrint(input: OpeningInput): OpeningPrint {
   };
 }
 
+/** The company part of a dedup key: everything before the first "|" (a company key has none). */
+export function companyOfKey(key: string): string {
+  const bar = key.indexOf('|');
+  return bar === -1 ? key : key.slice(0, bar);
+}
+
 /** The company part of a print's key. */
 export function companyOf(print: OpeningPrint): string {
-  return print.key.slice(0, print.key.indexOf('|'));
+  return companyOfKey(print.key);
 }
 
 /** How much text the two postings share, 0 to 1 (see sketchSimilarity). */

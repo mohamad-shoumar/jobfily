@@ -91,7 +91,8 @@ function message(error: unknown): string {
  *
  * Each developer posting is attached to its job (attach-jobs.ts) in the same transaction, while the
  * text is in hand: new and changed ones, and unchanged ones that have no job yet (saved before the
- * attach step existed, or waiting for it), so a fetch also clears that backlog.
+ * attach step existed, or waiting for it) or no print (attached before the pair rule, migration
+ * 0006), so a fetch also clears that backlog.
  *
  * Each new or changed posting is also queued for the AI tagger (ADR 012), in the same transaction,
  * so the posting and its job commit together; the model never slows or blocks the fetch.
@@ -143,7 +144,10 @@ export class FetchBoard {
         posting: ParsedPosting;
         tags: ReturnType<typeof codeTags>;
       }[] = [];
-      /** Unchanged developer postings with no job: attached below, as the text is in hand. */
+      /**
+       * Unchanged developer postings with no job, or with no print (attached before the pair rule):
+       * attached below, as the text is in hand.
+       */
       const waiting: StoredPosting[] = [];
       const touched = new Set<string>();
       let added = 0;
@@ -151,7 +155,9 @@ export class FetchBoard {
       for (const [externalId, { posting, hash }] of listed) {
         const stored = open.get(externalId);
         if (stored?.contentHash === hash) {
-          if (stored.verdict === 'developer' && stored.jobId === null) waiting.push(stored);
+          if (stored.verdict === 'developer' && (stored.jobId === null || !stored.printed)) {
+            waiting.push(stored);
+          }
           continue;
         }
         if (stored) changed++;
@@ -177,7 +183,7 @@ export class FetchBoard {
       const changedRows = toSave.flatMap((p) => open.get(p.externalId) ?? []);
       const jobsNow = await repos.postings.lockForAttach(changedRows.map((p) => p.id));
       for (const p of toSave) {
-        const jobId = jobsNow.get(open.get(p.externalId)?.id ?? '') ?? null;
+        const jobId = jobsNow.get(open.get(p.externalId)?.id ?? '')?.jobId ?? null;
         if (jobId !== null && p.verdict !== 'developer') touched.add(jobId);
       }
       const saved = await repos.postings.save(board.id, toSave, fetchedAt);
@@ -214,6 +220,7 @@ export class FetchBoard {
 
       const inHand = (postingId: string, posting: ParsedPosting, tags: StoredTags) => ({
         postingId,
+        boardId: board.id,
         companyId: board.companyId,
         companyName: board.companyName,
         input: taggerInput(posting),

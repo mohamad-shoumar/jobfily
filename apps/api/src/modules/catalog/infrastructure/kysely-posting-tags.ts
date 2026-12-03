@@ -95,6 +95,7 @@ export class KyselyPostingTags implements PostingTagRepository {
       .leftJoin('posting_tags', 'posting_tags.posting_id', 'postings.id')
       .select([
         'companies.id as company_id',
+        'postings.board_id',
         'companies.name as company_name',
         'postings.id',
         'postings.content_hash as posting_hash',
@@ -125,6 +126,7 @@ export class KyselyPostingTags implements PostingTagRepository {
       open: row.closed_at === null,
       verdict: row.verdict,
       jobId: row.job_id,
+      boardId: row.board_id,
       companyId: row.company_id,
       companyName: row.company_name,
       stored: row.content_hash === null ? null : fromRow(row as TagsRow),
