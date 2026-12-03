@@ -135,7 +135,7 @@ export const ShortlistJob = z.object({
   postedAt: z.string().nullable(),
   reasons: z.array(ShortlistReason),
   /** Your skills the posting names, each with the posting's words. */
-  matchedSkills: z.array(z.object({ name: z.string(), quote: z.string() })),
+  matchedSkills: z.array(z.object({ name: z.string(), quote: z.string().nullable() })),
   notStated: z.array(ShortlistField),
 });
 export type ShortlistJob = z.infer<typeof ShortlistJob>;
