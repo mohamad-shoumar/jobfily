@@ -134,7 +134,7 @@ describe('AiTagger: tags come from the model only through the quote check', () =
     expect(result.sources.role).toBe('model');
     expect(result.fallback).toBeNull();
     expect(result.calls[0]!.usage).toEqual(recorded.replies['ios-read'].usage);
-    expect(result.taggerVersion).toBe(`code+deepseek-flash/prompt-${PROMPT_VERSION}`);
+    expect(result.taggerVersion).toBe(`code-v1+deepseek-flash/prompt-${PROMPT_VERSION}`);
     expectOnlyCheckedTags(result.tags, ios);
   });
 
