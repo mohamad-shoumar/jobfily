@@ -78,6 +78,13 @@ export interface PostingsTable {
   job_id: Id | null;
   first_seen: CreatedAt;
   closed_at: Timestamp | null;
+  /**
+   * What the pair rule compares (migration 0006): all three set together by the attach step, or all
+   * null on a posting not attached since. Requisitions are "company|id".
+   */
+  dedup_key: string | null;
+  text_sketch: ColumnType<number[] | null, number[] | null | undefined, number[] | null>;
+  requisitions: ColumnType<string[] | null, string[] | null | undefined, string[] | null>;
 }
 
 export interface JobsTable {
@@ -103,6 +110,7 @@ export interface JobsTable {
   /** Send `JSON.stringify(evidence)`: pg would send a plain object fine, but not an array. */
   evidence: ColumnType<JobEvidence, string | undefined, string>;
   tagger_version: string;
+  /** The key of the posting that opened the job. Two open jobs may share one (migration 0006). */
   dedup_key: string;
   created_at: CreatedAt;
   updated_at: CreatedAt;

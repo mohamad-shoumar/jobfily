@@ -75,8 +75,6 @@ export class KyselyJobs implements JobRepository {
       const rows = await this.db
         .insertInto('jobs')
         .values(values)
-        // The unique index on open jobs' keys: a key another transaction opened is skipped here.
-        .onConflict((oc) => oc.column('dedup_key').where('status', '=', 'open').doNothing())
         .returning(['id', 'dedup_key'])
         .execute();
       for (const row of rows) ids.set(row.dedup_key, row.id);
