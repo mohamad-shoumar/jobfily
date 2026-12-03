@@ -45,6 +45,14 @@ function fromModel<T>(tag: ModelTag<T> | null): Tagged<T> | null {
   return tag.value === NOT_STATED ? notStated() : { value: tag.value, evidence: tag.quote };
 }
 
+/**
+ * Fields where the model's not_stated is only silence: a code tag that passes the quote check takes
+ * its place. Arrangement only. On the tune set the model leaves out arrangement words that are there
+ * ("We operate a hybrid working model"), while the code rules' arrangement is rarely wrong when it
+ * finds words at all; for years and level the same rule brought back years the posting softens.
+ */
+const SILENCE_GIVES_WAY: ReadonlySet<TagField> = new Set(['arrangement']);
+
 function pick<T>(
   field: TagField,
   input: TaggerInput,
@@ -53,6 +61,10 @@ function pick<T>(
 ): { tag: Tagged<T>; source: TagSource } {
   const proposed = fromModel(model);
   if (proposed !== null && checkTag(field, proposed, input)) {
+    const silent = proposed.value === NOT_STATED;
+    if (silent && SILENCE_GIVES_WAY.has(field) && code !== null && code.value !== NOT_STATED) {
+      if (checkTag(field, code, input)) return { tag: code, source: 'code' };
+    }
     return { tag: proposed, source: 'model' };
   }
   if (code !== null && checkTag(field, code, input)) return { tag: code, source: 'code' };
@@ -78,7 +90,8 @@ function modelSkills(input: TaggerInput, skills: { name: string; quote: string }
 
 /**
  * The stored tags for one posting from a model's reading (ADR 012). The rule, field by field:
- * 1. the model's tag, when its quote passes the quote check (quote-check.ts), or it is not_stated;
+ * 1. the model's tag, when its quote passes the quote check (quote-check.ts), or it is not_stated
+ *    (except arrangement: there a not_stated gives way to a code tag that passes the check);
  * 2. else the code tagger's tag for that field, when it passes the same check;
  * 3. else not_stated.
  * Falling back to the code tag rather than straight to not_stated, because role is never
