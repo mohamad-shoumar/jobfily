@@ -186,7 +186,7 @@ describe('mergeTags: skills', () => {
   });
 });
 
-describe('mergeTags: arrangement, where a model is often silent and the code rules are not', () => {
+describe('mergeTags: arrangement and countries, where a model is often silent and the code rules are not', () => {
   // A real Ashby posting (wayve): the only arrangement words are "We operate a hybrid working model"
   // under "How we work". The code rules tag it hybrid from those words; a model that reads the line
   // as a company perk answers not_stated.
@@ -234,7 +234,14 @@ describe('mergeTags: arrangement, where a model is often silent and the code rul
     expect(sources.arrangement).toBe('model');
   });
 
-  it("only arrangement works this way: the model's not_stated years stay even when the code found years", () => {
+  it("the model's not_stated countries give way to code countries whose quote passes the check", () => {
+    expect(hybridCode.countries).toEqual({ value: ['GB'], evidence: 'London, United Kingdom' });
+    const { tags, sources } = mergeTags(hybrid, model({ countries: silent }), hybridCode);
+    expect(tags.countries).toEqual(hybridCode.countries);
+    expect(sources.countries).toBe('code');
+  });
+
+  it("other fields keep the model's not_stated: years stay not_stated even when the code found years", () => {
     const { tags, sources } = mergeTags(
       input,
       model({ yearsMin: { value: 'not_stated', quote: null } }),
