@@ -633,15 +633,16 @@ const PART = 'partial name, no alias in the skill registry';
 const SYNONYM = 'other words for the skill, no alias in the skill registry';
 const LANGUAGE = 'the skill in another language';
 const TYPO = 'the posting misspells it';
+const MONTHS = 'years given in months, and years evidence must name the number';
+const LEVEL_WORD = 'a level word the quote check does not know';
 
 /**
  * Tune labels whose evidence the scorer refuses, each with why. None of them is a general rule the
  * scorer could loosen without letting wrong tags through: "Compose" or "CAN" as kubernetes-style
  * aliases would back any sentence with that word. A tagger that answers exactly like the labeller
- * gets these 13 tags marked wrong in precision. The 6 whose names the registry knows (jetpack compose,
- * rtos, microservices, kubernetes, python, llm) also cost recall; the other 7 are outside recall,
- * which counts registry skills only, and show up in registry coverage instead. Fix by adding aliases
- * to the registry or by relabelling, then delete the line here.
+ * gets these tags marked wrong: a skill in precision (and in recall when the registry knows its name;
+ * the others show up in registry coverage instead), years and level in their own numbers. Fix by
+ * adding aliases to the registry or by relabelling, then delete the line here.
  */
 const REFUSED_TUNE_TAGS: Record<string, string> = {
   'greenhouse:atwellgroup:5277269007 skill microsoft office': `${PART}: "MS office"`,
@@ -657,6 +658,21 @@ const REFUSED_TUNE_TAGS: Record<string, string> = {
   'ashby:Skydropx:8c01a3d3-90b7-46f2-a846-a860d9cf3a66 skill windows server': `${LANGUAGE}: "servidores Windows"`,
   'ashby:thought-machine:ab2745ac-35d2-4639-a957-fefbb2b17867 skill kubernetes': `${TYPO}: "Kuberbetes"`,
   'greenhouse:pdtpartners:5403145 skill python': `${TYPO}: "p ython"`,
+  'ashby:sardine:608df249-9777-4149-8fd2-5e3130c760a4 skill android ndk': `${PART}: "NDK"`,
+  'greenhouse:microblink:5280049007 skill kotlin flows': `${PART}: "Flows"`,
+  'lever:zoyi:3d2ea22d-be02-4c26-a491-2d4c9db531d1 skill aws config': `${PART}: "Config"`,
+  'ashby:kandou-ai:eb8ed0af-0d99-4131-9c27-1393a4bbf6da skill ci/cd': `${PART}: "CI"`,
+  'greenhouse:machindustries:4387877009 skill ci/cd': `${PART}: "CI-based validation"`,
+  'ashby:Molg:bf03c0e2-b2f5-4e75-b822-e9a75d4eb2f5 skill python': `${SYNONYM}: "Python3"`,
+  'ashby:egym:0a97ad45-3e80-45e5-9b87-75786b5aa820 skill pub/sub': `${SYNONYM}: "Google PubSub"`,
+  'greenhouse:anthropic:5438030008 skill llm': `${SYNONYM}: "large language model" (the alias is plural only)`,
+  'lever:unitq:4af63d78-028b-41e0-957f-040db10603ab skill ci/cd': `${SYNONYM}: "continuous build, integration, and deployment"`,
+  'lever:zoyi:3d2ea22d-be02-4c26-a491-2d4c9db531d1 skill microservices': `${LANGUAGE}: "마이크로서비스"`,
+  'greenhouse:truckstop:5284941007 skill aws lambda': `${TYPO}: "AWS Lamba"`,
+  'greenhouse:truckstop:5284941007 skill rabbitmq': `${TYPO}: "Rabbit MQ"`,
+  'workable:centrapay:99E31D4406 skill github': `${TYPO}: "Git hub"`,
+  'greenhouse:avride:4516788009 yearsMin': `${MONTHS}: "36 months"`,
+  'lever:coinspaid:8e8376f2-13e1-432b-8733-c75519ecebfb level': `${LEVEL_WORD}: "Middle"`,
 };
 
 describe('the tune labels themselves', () => {
