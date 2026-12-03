@@ -76,6 +76,7 @@ describe('placePostings: which job each posting in hand belongs to', () => {
   it('a posting with no job and no job like it opens a new job', () => {
     const result = placePostings([posting('10', A)], new Map());
     expect(grouped(result)).toEqual({ 'new(10)': ['10'] });
+    expect(result.created).toEqual(new Map([['new:0', '10']]));
     expect(result.reopened).toEqual([]);
   });
 
@@ -85,10 +86,14 @@ describe('placePostings: which job each posting in hand belongs to', () => {
   });
 
   it('two openings with one title and place on one board get two jobs, in one batch or one by one (MongoDB)', () => {
-    expect(grouped(placePostings([posting('10', A), posting('11', B)], new Map()))).toEqual({
-      'new(10)': ['10'],
-      'new(11)': ['11'],
-    });
+    const batch = placePostings([posting('11', B), posting('10', A)], new Map());
+    expect(grouped(batch)).toEqual({ 'new(10)': ['10'], 'new(11)': ['11'] });
+    expect(batch.created).toEqual(
+      new Map([
+        ['new:0', '10'],
+        ['new:1', '11'],
+      ]),
+    );
     const jobs = new Map([['7', open(A.key, [['1', A]])]]);
     expect(grouped(placePostings([posting('11', B)], jobs))).toEqual({ 'new(11)': ['11'] });
   });
@@ -222,9 +227,68 @@ describe('placePostings: which job each posting in hand belongs to', () => {
     });
     // Its title changed: another key, another opening.
     const renamed = { ...A, key: 'mongodb|staff solutions architect|paris' };
-    expect(grouped(placePostings([posting('1', renamed, '7', A.key)], jobs))).toEqual({
-      'new(1)': ['1'],
+    const result = placePostings([posting('1', renamed, '7', A.key)], jobs);
+    expect(grouped(result)).toEqual({ 'new(1)': ['1'] });
+    expect([...result.created.keys()]).toEqual(['new:0']);
+  });
+
+  it("a posting that joined by its requisition keeps the job alone, by its own stored key, not the job's", () => {
+    const jobs = new Map([['7', open(DENVER.key, [['2', SEATTLE]])]]);
+    expect(grouped(placePostings([posting('2', SEATTLE, '7', SEATTLE.key)], jobs))).toEqual({
+      '7': ['2'],
     });
+  });
+
+  it('a requisition holds two postings that share no text at all', () => {
+    const blank = { ...SEATTLE, sketch: [] };
+    const jobs = new Map([['7', open(DENVER.key, [['1', DENVER]])]]);
+    expect(grouped(placePostings([posting('2', blank)], jobs))).toEqual({ '7': ['2'] });
+    const both = new Map([
+      [
+        '7',
+        open(DENVER.key, [
+          ['1', DENVER],
+          ['2', blank],
+        ]),
+      ],
+    ]);
+    expect(grouped(placePostings([posting('2', blank, '7')], both))).toEqual({ '7': ['2'] });
+  });
+
+  it('only a posting on the same board with the same key that is not a copy turns a job away', () => {
+    // A's job also holds a posting of another key on A's board, and one of A's key on another board
+    // sharing no text: neither is A's opening, neither is a conflict, so A stays with its copy A2.
+    const otherKey = { ...DENVER, board: '1' };
+    const otherBoard = { ...B, board: '2', sketch: [] };
+    const jobs = new Map([
+      [
+        '7',
+        open(A.key, [
+          ['1', A],
+          ['3', A2],
+          ['5', otherKey],
+          ['6', otherBoard],
+        ]),
+      ],
+    ]);
+    expect(grouped(placePostings([posting('1', A, '7')], jobs))).toEqual({ '7': ['1'] });
+  });
+
+  it('judged again, two companies named Flex an old rule put on one job are split: no shared text', () => {
+    const flexA = printOn(pair('pair-289').a, '1');
+    const flexB = printOn(pair('pair-289').b, '2');
+    expect(flexA.key).toBe(flexB.key);
+    const jobs = new Map([
+      [
+        '7',
+        open(flexA.key, [
+          ['1', null],
+          ['2', null],
+        ]),
+      ],
+    ]);
+    const result = placePostings([posting('1', flexA, '7'), posting('2', flexB, '7')], jobs);
+    expect(grouped(result)).toEqual({ 'new(1)': ['1'], '7': ['2'] });
   });
 
   it("a posting with no stored key yet is judged against its job's key", () => {

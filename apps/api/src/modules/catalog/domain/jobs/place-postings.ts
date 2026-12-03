@@ -22,7 +22,7 @@ export interface JobToPlaceIn {
 export interface Placements {
   /** Each posting's job: an existing job's id, or a "new:<n>" ref for a job to create. */
   jobOf: Map<string, string>;
-  /** Closed jobs opened again for their own postings, in id order. */
+  /** Closed jobs opened again for their own postings. */
   reopened: string[];
   /** Jobs to create, by ref: the posting (lowest id) whose text and tags open each one. */
   created: Map<string, string>;
@@ -32,17 +32,8 @@ export interface Placements {
 const MAX_PASSES = 4;
 
 const NEW = 'new:';
-const isNew = (ref: string) => ref.startsWith(NEW);
 
-/** Job order for ties: existing jobs oldest (lowest id) first, then new ones in the order made. */
-function before(a: string, b: string): boolean {
-  if (isNew(a) !== isNew(b)) return !isNew(a);
-  if (isNew(a)) return Number(a.slice(NEW.length)) < Number(b.slice(NEW.length));
-  return BigInt(a) < BigInt(b);
-}
-
-const byPostingId = (a: PostingToPlace, b: PostingToPlace) =>
-  BigInt(a.postingId) < BigInt(b.postingId) ? -1 : 1;
+const byId = (a: string, b: string) => (BigInt(a) < BigInt(b) ? -1 : 1);
 
 /** What a job's other postings say about a posting (see placePostings). */
 interface Reading {
@@ -52,7 +43,8 @@ interface Reading {
   conflict: boolean;
   /** One of its postings has no print yet: it can't be told apart. */
   unknown: boolean;
-  others: number;
+  /** It has a posting besides this one. */
+  shared: boolean;
 }
 
 /**
@@ -73,21 +65,24 @@ interface Reading {
  *
  * Postings are taken in id order, and again until none moves (at most MAX_PASSES), so the result
  * does not depend on the order they came in, and placing them again on that result moves nothing.
+ * Jobs are tried oldest first (lowest id), then new ones in the order made: a tie goes to the first.
  */
 export function placePostings(
   postings: PostingToPlace[],
   jobs: Map<string, JobToPlaceIn>,
 ): Placements {
-  const order = [...postings].sort(byPostingId);
+  const order = [...postings].sort((a, b) => byId(a.postingId, b.postingId));
+  // In job order, so the first job read wins a tie; new and reopened jobs are added at the end.
   const members = new Map<string, Map<string, OpeningPrint | null>>();
   const keyOf = new Map<string, string>();
-  for (const [id, job] of jobs) {
+  for (const id of [...jobs.keys()].sort(byId)) {
+    const job = jobs.get(id)!;
     keyOf.set(id, job.key);
     if (job.open) members.set(id, new Map(job.postings));
   }
   const at = new Map<string, string | null>();
   for (const p of order) {
-    const own = p.jobId === null ? undefined : members.get(p.jobId);
+    const own = members.get(p.jobId ?? '');
     at.set(p.postingId, own === undefined ? null : p.jobId);
     own?.set(p.postingId, p.print);
   }
@@ -95,10 +90,10 @@ export function placePostings(
   let made = 0;
 
   const read = (p: PostingToPlace, jobId: string): Reading => {
-    const reading: Reading = { best: -1, conflict: false, unknown: false, others: 0 };
+    const reading: Reading = { best: -1, conflict: false, unknown: false, shared: false };
     for (const [id, q] of members.get(jobId)!) {
       if (id === p.postingId) continue;
-      reading.others++;
+      reading.shared = true;
       if (q === null) reading.unknown = true;
       else if (sameOpening(p.print, q))
         reading.best = Math.max(reading.best, openingSimilarity(p.print, q));
@@ -116,17 +111,15 @@ export function placePostings(
     if (own !== null && !own.conflict && (own.best >= 0 || own.unknown)) return from!;
     let target: string | null = null;
     let score = -1;
+    // Its own job is never a candidate here: had it one of the opening and no conflict, it stayed.
     for (const jobId of members.keys()) {
-      if (jobId === from) continue;
       const r = read(p, jobId);
-      if (r.conflict || r.best < 0) continue;
-      if (r.best > score || (r.best === score && before(jobId, target!))) {
-        target = jobId;
-        score = r.best;
-      }
+      if (r.conflict || r.best <= score) continue;
+      target = jobId;
+      score = r.best;
     }
     if (target !== null) return target;
-    if (own !== null && own.others === 0 && stillItself(p, from!)) return from!;
+    if (own !== null && !own.shared && stillItself(p, from!)) return from!;
     if (p.jobId !== null && jobs.has(p.jobId) && !members.has(p.jobId) && stillItself(p, p.jobId)) {
       members.set(p.jobId, new Map());
       reopened.add(p.jobId);
@@ -156,12 +149,8 @@ export function placePostings(
   const created = new Map<string, string>();
   for (const p of order) {
     const ref = jobOf.get(p.postingId)!;
-    if (isNew(ref) && !created.has(ref)) created.set(ref, p.postingId);
+    if (ref.startsWith(NEW) && !created.has(ref)) created.set(ref, p.postingId);
   }
   const used = new Set(jobOf.values());
-  return {
-    jobOf,
-    reopened: [...reopened].filter((id) => used.has(id)).sort((a, b) => (before(a, b) ? -1 : 1)),
-    created,
-  };
+  return { jobOf, reopened: [...reopened].filter((id) => used.has(id)), created };
 }
