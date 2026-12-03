@@ -32,7 +32,13 @@ export const CATALOG_HTTP_CLIENT = Symbol('CATALOG_HTTP_CLIENT');
       provide: FetchBoard,
       inject: [KyselyCatalogStore, CATALOG_HTTP_CLIENT],
       useFactory: (store: KyselyCatalogStore, http: HttpClient) =>
-        new FetchBoard({ store, sources: boardSources, http, clock: systemClock }),
+        new FetchBoard({
+          store,
+          sources: boardSources,
+          http,
+          clock: systemClock,
+          aiTaggerVersion: null,
+        }),
     },
     {
       provide: EnqueueDailyFetch,

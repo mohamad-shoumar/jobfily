@@ -1,0 +1,205 @@
+import type { Clock } from '../../../shared/clock.js';
+import {
+  type AiFallback,
+  aiPassDone,
+  codeTags,
+  forStorage,
+  nextUtcDay,
+  sameStoredTags,
+  type StoredTags,
+  utcDay,
+} from '../domain/tagger/stored-tags.js';
+import { verdictFor } from '../domain/verdict.js';
+import type { AiTagResult } from './ai-tagger/ai-tagger.js';
+import type { AiTagJob } from './ports/ai-tag-queue.js';
+import type { CatalogStore } from './ports/catalog-store.js';
+import type { DaySpend, Settlement, SpendLedger } from './ports/spend-ledger.js';
+import type { ModelUsage } from './ports/tag-model.js';
+
+/**
+ * What one posting may cost before its calls run, held against the day's cap. The tune set's average
+ * is about $0.0011 for a full read and $0.0002 for a title check (evals/tagger/README.md); this leaves
+ * room for a long posting read with a cold prompt cache. The cap can be passed by at most what calls
+ * in flight cost beyond this.
+ */
+export const RESERVE_USD_PER_POSTING = 0.005;
+
+/** The AI tagger as the job needs it (AiTagger fills it). */
+export interface PostingTagger {
+  readonly version: string;
+  tag: (input: AiTagJob['input']) => Promise<AiTagResult>;
+}
+
+export interface AiTagPostingDeps {
+  store: CatalogStore;
+  tagger: PostingTagger;
+  ledger: SpendLedger;
+  clock: Clock;
+  /** The UTC day's cap, in US dollars at API list price. */
+  capUsd: number;
+}
+
+export type AiTagOutcome =
+  | { outcome: 'stale'; reason: 'no_posting' | 'changed' | 'closed' }
+  | { outcome: 'done_before' }
+  | { outcome: 'deferred'; until: Date; day: DaySpend }
+  | {
+      outcome: 'tagged';
+      /** False when the tags came out the same as the stored ones (nothing written). */
+      written: boolean;
+      fallback: AiFallback | null;
+      verdictChanged: boolean;
+      costUsd: number;
+      day: string;
+    };
+
+/**
+ * What one posting's read is charged against the cap: the costs the model reported. A call that
+ * reported no cost, or a failed call (which may still have been billed), is charged the whole
+ * reservation, or the reported cost when that is higher, so no call slips past the cap uncounted.
+ */
+export function chargeFor(
+  result: { fallback: AiTagResult['fallback']; calls: readonly { usage: ModelUsage }[] },
+  reservedUsd: number,
+): Settlement {
+  let reported = 0;
+  let uncosted = result.fallback === 'model_error';
+  const totals = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
+  for (const { usage } of result.calls) {
+    if (usage.costUsd === undefined) uncosted = true;
+    else reported += usage.costUsd;
+    totals.inputTokens += usage.inputTokens;
+    totals.cachedInputTokens += usage.cachedInputTokens;
+    totals.outputTokens += usage.outputTokens;
+  }
+  // Rounded to the column's millionths, so a sum like 0.0002 + 0.001 is stored as written.
+  const costUsd = Math.round((uncosted ? Math.max(reported, reservedUsd) : reported) * 1e6) / 1e6;
+  return { costUsd, calls: result.calls.length, ...totals };
+}
+
+/**
+ * One queued AI-tag job (ADR 012): the daily fetch has already stored the code tags; this reads the
+ * posting with the model, under the daily spend cap, and stores the merged tags.
+ *
+ * - The tags are written only while the posting's content_hash still equals the one the job read (a
+ *   posting that changed again is skipped: its own, newer job tags it), and only when they differ
+ *   from the stored ones (data rule 3).
+ * - Before a call, the posting's share of the day is reserved; over the cap there is no call, the
+ *   code tags stay with the reason, and the job is queued again for 00:00 UTC the next day.
+ * - When the model's role turns a posting into a developer posting, or out of one, its verdict follows.
+ */
+export class AiTagPosting {
+  constructor(private readonly deps: AiTagPostingDeps) {}
+
+  async execute(job: AiTagJob): Promise<AiTagOutcome> {
+    const { store, tagger, ledger, clock, capUsd } = this.deps;
+    const current = await store.tags.forTagging(job.postingId);
+    const stale = this.staleness(current, job);
+    if (stale) return stale;
+    if (aiPassDone(current!.stored, job.contentHash, tagger.version)) {
+      return { outcome: 'done_before' };
+    }
+
+    const now = clock.now();
+    const day = utcDay(now);
+    const reservation = await ledger.reserve({
+      day,
+      postingId: job.postingId,
+      amountUsd: RESERVE_USD_PER_POSTING,
+      capUsd,
+      at: now,
+    });
+    if (reservation === null) return this.defer(job, now, current!.stored);
+
+    let result: AiTagResult | undefined;
+    try {
+      result = await tagger.tag(job.input);
+    } finally {
+      // A tagger that throws (a bug: it catches every model failure) is still charged its reservation.
+      const settlement = result
+        ? chargeFor(result, reservation.amountUsd)
+        : chargeFor({ fallback: 'model_error', calls: [] }, reservation.amountUsd);
+      await ledger.settle(reservation.id, settlement, clock.now());
+    }
+    const next: StoredTags = {
+      contentHash: job.contentHash,
+      tags: forStorage(result.tags),
+      taggerVersion: result.taggerVersion,
+      aiPath: result.path,
+      aiSources: result.sources,
+      aiFallback: result.fallback,
+      aiFallbackDetail: result.fallbackDetail,
+    };
+    const write = await this.writeIfCurrent(job, next, clock.now());
+    if (write.outcome === 'stale') return write;
+    return {
+      outcome: 'tagged',
+      written: write.written,
+      fallback: result.fallback,
+      verdictChanged: write.verdictChanged,
+      costUsd: chargeFor(result, reservation.amountUsd).costUsd,
+      day,
+    };
+  }
+
+  private staleness(
+    current: Awaited<ReturnType<CatalogStore['tags']['forTagging']>>,
+    job: AiTagJob,
+  ): Extract<AiTagOutcome, { outcome: 'stale' }> | null {
+    if (current === null) return { outcome: 'stale', reason: 'no_posting' };
+    if (current.contentHash !== job.contentHash) return { outcome: 'stale', reason: 'changed' };
+    if (!current.open) return { outcome: 'stale', reason: 'closed' };
+    return null;
+  }
+
+  /** Over the cap: the stored tags (or the code tags) stay, the reason is stored, the job waits a day. */
+  private async defer(job: AiTagJob, now: Date, stored: StoredTags | null): Promise<AiTagOutcome> {
+    const until = nextUtcDay(now);
+    const base =
+      stored && stored.contentHash === job.contentHash
+        ? stored
+        : codeTags(job.contentHash, job.input);
+    await this.writeIfCurrent(
+      job,
+      {
+        ...base,
+        aiFallback: 'over_cap',
+        aiFallbackDetail: `the daily spend cap was reached; the model is asked again after ${until.toISOString()}`,
+      },
+      now,
+    );
+    await this.deps.store.aiTagQueue.defer(job, until);
+    return { outcome: 'deferred', until, day: await this.deps.ledger.total(utcDay(now)) };
+  }
+
+  /** Writes the tags, and the verdict when it flips, while the posting still holds the content read. */
+  private writeIfCurrent(
+    job: AiTagJob,
+    next: StoredTags,
+    at: Date,
+  ): Promise<
+    | Extract<AiTagOutcome, { outcome: 'stale' }>
+    | { outcome: 'ok'; written: boolean; verdictChanged: boolean }
+  > {
+    return this.deps.store.transaction(async (repos) => {
+      const current = await repos.tags.forTagging(job.postingId, { lock: true });
+      const stale = this.staleness(current, job);
+      if (stale) return stale;
+      const posting = current!;
+      const written = posting.stored === null || !sameStoredTags(posting.stored, next);
+      if (written) await repos.tags.save([{ postingId: job.postingId, tags: next }], at);
+
+      const verdict = verdictFor(next.tags.role);
+      const verdictChanged = verdict.verdict !== posting.verdict;
+      if (verdictChanged) {
+        const left = await repos.postings.setVerdict(
+          job.postingId,
+          verdict.verdict,
+          verdict.reason,
+        );
+        if (left !== null) await repos.jobs.closeWhereNoOpenPosting([left], at);
+      }
+      return { outcome: 'ok', written, verdictChanged };
+    });
+  }
+}

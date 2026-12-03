@@ -1,5 +1,7 @@
+import type { StoredTags } from '../../domain/tagger/stored-tags.js';
 import type { BoardRegion, Ats } from '../../domain/taxonomy.js';
 import type { PostingVerdict } from '../../domain/verdict.js';
+import type { AiTagQueue } from './ai-tag-queue.js';
 
 /** A board as the fetch needs it. */
 export interface BoardToFetch {
@@ -25,7 +27,11 @@ export interface StoredPosting {
   externalId: string;
   contentHash: string;
   jobId: string | null;
+  firstSeen: Date;
 }
+
+/** What a posting's stored tags say about the model's read of it (see aiPassDone). */
+export type AiPass = Pick<StoredTags, 'contentHash' | 'taggerVersion' | 'aiFallback'>;
 
 /** A new or changed posting, judged again. */
 export interface PostingToSave {
@@ -43,10 +49,35 @@ export interface PostingRepository {
    * Inserts new postings and rewrites changed ones, in batches. A posting saved here is open; it
    * keeps its job only while it was open and is still a developer posting (a closed posting listed
    * again, or one now not_developer, has no job until the attach step decides).
+   * Returns each saved posting's id by its external id.
    */
-  save(boardId: string, postings: PostingToSave[], at: Date): Promise<void>;
+  save(boardId: string, postings: PostingToSave[], at: Date): Promise<Map<string, string>>;
   /** Sets closed_at on these postings and returns the ids of the jobs they belonged to. */
   close(postingIds: string[], at: Date): Promise<string[]>;
+  /**
+   * Sets one posting's verdict. A posting that is no longer a developer posting leaves its job (the
+   * database refuses a job on a not_developer posting); returns that job's id, or null.
+   */
+  setVerdict(postingId: string, verdict: PostingVerdict, reason: string): Promise<string | null>;
+}
+
+/** A posting as the AI tagger needs it: is it still the content it read, and what is stored. */
+export interface PostingForTagging {
+  id: string;
+  contentHash: string;
+  open: boolean;
+  verdict: PostingVerdict;
+  jobId: string | null;
+  stored: StoredTags | null;
+}
+
+export interface PostingTagRepository {
+  /** One posting and its stored tags; with `lock`, the posting row is held until the transaction ends. */
+  forTagging(postingId: string, options?: { lock?: boolean }): Promise<PostingForTagging | null>;
+  /** Inserts or replaces each posting's tags. */
+  save(rows: { postingId: string; tags: StoredTags }[], at: Date): Promise<void>;
+  /** For each of these postings that has stored tags: how the model read it. */
+  aiPasses(postingIds: string[]): Promise<Map<string, AiPass>>;
 }
 
 export interface JobRepository {
@@ -62,6 +93,9 @@ export interface CatalogRepositories {
   boards: BoardRepository;
   postings: PostingRepository;
   jobs: JobRepository;
+  tags: PostingTagRepository;
+  /** In a transaction, a queued job commits with the transaction's writes (ADR 003). */
+  aiTagQueue: AiTagQueue;
 }
 
 /** The catalog's repositories, plus a transaction over all of them. */

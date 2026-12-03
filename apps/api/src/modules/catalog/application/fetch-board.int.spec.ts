@@ -86,6 +86,7 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
       sources: boardSources,
       http: boards,
       clock,
+      aiTaggerVersion: null,
     }).execute(boardId);
 
   const rows = async (boardId: string): Promise<Map<string, PostingRow>> => {

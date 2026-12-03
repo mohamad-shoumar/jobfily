@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import type { Database } from '../../../database/database.js';
+import type { PostingVerdict } from '../domain/verdict.js';
 import type {
   PostingRepository,
   PostingToSave,
@@ -15,7 +16,7 @@ export class KyselyPostings implements PostingRepository {
   async openOnBoard(boardId: string): Promise<StoredPosting[]> {
     const rows = await this.db
       .selectFrom('postings')
-      .select(['id', 'external_id', 'content_hash', 'job_id'])
+      .select(['id', 'external_id', 'content_hash', 'job_id', 'first_seen'])
       .where('board_id', '=', boardId)
       .where('closed_at', 'is', null)
       .execute();
@@ -24,10 +25,12 @@ export class KyselyPostings implements PostingRepository {
       externalId: r.external_id,
       contentHash: r.content_hash,
       jobId: r.job_id,
+      firstSeen: r.first_seen,
     }));
   }
 
-  async save(boardId: string, postings: PostingToSave[], at: Date): Promise<void> {
+  async save(boardId: string, postings: PostingToSave[], at: Date): Promise<Map<string, string>> {
+    const ids = new Map<string, string>();
     for (let i = 0; i < postings.length; i += BATCH) {
       const values = postings.slice(i, i + BATCH).map((p) => ({
         board_id: boardId,
@@ -38,7 +41,7 @@ export class KyselyPostings implements PostingRepository {
         verdict_reason: p.verdictReason,
         first_seen: at,
       }));
-      await this.db
+      const rows = await this.db
         .insertInto('postings')
         .values(values)
         .onConflict((oc) =>
@@ -56,8 +59,11 @@ export class KyselyPostings implements PostingRepository {
             // first_seen is not touched: it is when the posting was first seen, not this fetch.
           })),
         )
+        .returning(['id', 'external_id'])
         .execute();
+      for (const row of rows) ids.set(row.external_id, row.id);
     }
+    return ids;
   }
 
   async close(postingIds: string[], at: Date): Promise<string[]> {
@@ -70,5 +76,28 @@ export class KyselyPostings implements PostingRepository {
       .returning('job_id')
       .execute();
     return [...new Set(rows.flatMap((r) => (r.job_id === null ? [] : [r.job_id])))];
+  }
+
+  async setVerdict(
+    postingId: string,
+    verdict: PostingVerdict,
+    reason: string,
+  ): Promise<string | null> {
+    // The job a posting leaves, read before the update clears it.
+    const before = await this.db
+      .selectFrom('postings')
+      .select('job_id')
+      .where('id', '=', postingId)
+      .executeTakeFirst();
+    await this.db
+      .updateTable('postings')
+      .set({
+        verdict,
+        verdict_reason: reason,
+        job_id: sql<string | null>`case when ${verdict} = 'developer' then job_id end`,
+      })
+      .where('id', '=', postingId)
+      .execute();
+    return verdict === 'developer' ? null : (before?.job_id ?? null);
   }
 }

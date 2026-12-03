@@ -6,6 +6,7 @@ import {
   type TagPath,
   type TitleVerdict,
 } from '../../domain/tagger/routing.js';
+import { CODE_TAGGER_VERSION } from '../../domain/tagger/stored-tags.js';
 import { tagPosting } from '../../domain/tagger/tag-posting.js';
 import type { PostingTags, TaggerInput } from '../../domain/tagger/types.js';
 import type { ModelPrompt, ModelUsage, TagModel } from '../ports/tag-model.js';
@@ -27,7 +28,7 @@ export interface AiTagResult {
   fallbackDetail: string | null;
   /** The title check's answer, when the posting had one. */
   titleVerdict: TitleVerdict | null;
-  /** "code+<model>/prompt-<version>": which rules and prompts made these tags. */
+  /** "code-v1+<model>/prompt-<version>": which rules, model and prompts made these tags. */
   taggerVersion: string;
   /** Tokens per model call, title check first. */
   calls: { kind: 'title' | 'read'; usage: ModelUsage }[];
@@ -84,7 +85,7 @@ export class AiTagger {
   }
 
   get version(): string {
-    return `code+${this.model.name}/prompt-${PROMPT_VERSION}`;
+    return `${CODE_TAGGER_VERSION}+${this.model.name}/prompt-${PROMPT_VERSION}`;
   }
 
   async tag(input: TaggerInput): Promise<AiTagResult> {

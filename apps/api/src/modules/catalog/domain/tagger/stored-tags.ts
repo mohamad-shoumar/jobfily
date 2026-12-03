@@ -100,7 +100,7 @@ const ASK_AGAIN: ReadonlySet<AiFallback> = new Set(['model_error', 'over_cap']);
  * prompt would likely fail the same way, and each try is paid for.
  */
 export function aiPassDone(
-  stored: StoredTags | null,
+  stored: Pick<StoredTags, 'contentHash' | 'taggerVersion' | 'aiFallback'> | null,
   contentHash: string,
   aiVersion: string,
 ): boolean {

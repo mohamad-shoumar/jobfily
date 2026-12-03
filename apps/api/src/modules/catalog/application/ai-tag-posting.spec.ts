@@ -118,6 +118,7 @@ class Store implements CatalogStore {
         this.rows.get(row.postingId)!.stored = row.tags;
       }
     },
+    aiPasses: async () => new Map(),
   };
   readonly aiTagQueue: AiTagQueue = {
     enqueue: async (jobs) => jobs.length,
