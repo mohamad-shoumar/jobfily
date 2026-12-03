@@ -41,9 +41,16 @@ class MemoryFilters implements SavedFiltersStore {
   }
 }
 
+/** As Postgres does, a job id that is not a bigint is an error, never a row that is not there. */
+function bigintColumn(jobId: string): void {
+  if (!/^-?\d{1,19}$/.test(jobId))
+    throw new Error(`invalid input syntax for type bigint: "${jobId}"`);
+}
+
 class MemoryHidden implements HiddenJobs {
   rows: (HiddenJob & { userId: string })[] = [];
   async hide(userId: string, jobId: string, hide: JobHide, at: Date) {
+    bigintColumn(jobId);
     if (!JOBS.has(jobId)) return false;
     const before = this.rows.find((r) => r.userId === userId && r.jobId === jobId);
     if (before) Object.assign(before, hide);
@@ -59,6 +66,7 @@ class MemoryHidden implements HiddenJobs {
     return true;
   }
   async unhide(userId: string, jobId: string) {
+    bigintColumn(jobId);
     const before = this.rows.length;
     this.rows = this.rows.filter((r) => !(r.userId === userId && r.jobId === jobId));
     return this.rows.length < before;
@@ -174,9 +182,9 @@ describe('saved filters', () => {
     expect(await refused({ ...FILTERS, roles: [] })).toEqual([
       'roles: pick at least one role (data rule 8)',
     ]);
-    expect(await refused({ ...FILTERS, skills: ['go', 'cobol-on-cogs'] })).toEqual([
-      'skills: not in the skill registry: cobol-on-cogs',
-    ]);
+    expect(
+      await refused({ ...FILTERS, skills: ['go', 'cobol-on-cogs', 'basic-on-bikes'] }),
+    ).toEqual(['skills: not in the skill registry: cobol-on-cogs, basic-on-bikes']);
     expect(await refused({ ...FILTERS, postedWithinDays: 0 })).toEqual([
       'postedWithinDays: a whole number from 1 to 365',
     ]);

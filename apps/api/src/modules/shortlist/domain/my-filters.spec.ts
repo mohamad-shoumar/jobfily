@@ -51,6 +51,7 @@ describe("a signed-in user's shortlist filters: saved, then the request's overri
   });
 
   it('with nothing saved, only the overrides apply; no role stays no role (data rule 8 refuses it)', () => {
+    expect(filtersFor(null, {}).retiredSkills).toEqual([]);
     expect(filtersFor(null, {}).filters).toEqual({
       roles: [],
       levels: [],
