@@ -27,8 +27,9 @@ export function describeFetch(result: FetchBoardResult): string {
       return (
         `board ${result.boardId} ${result.board}: fetched in ${result.ms} ms, ${result.listed} listed, ` +
         `${result.added} added, ${result.changed} changed, ${result.unchanged} unchanged, ` +
-        `${result.closed} closed, ${result.jobsClosed} jobs closed, ${result.unread.length} unread, ` +
-        `${result.awaitingAttach} awaiting attach, ${result.aiQueued} queued for AI tags`
+        `${result.closed} closed, ${result.unread.length} unread; ${result.attached} attached to jobs, ` +
+        `jobs: ${result.jobsCreated} created, ${result.jobsReopened} reopened, ` +
+        `${result.jobsUpdated} updated, ${result.jobsClosed} closed; ${result.aiQueued} queued for AI tags`
       );
   }
 }

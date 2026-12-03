@@ -89,6 +89,8 @@ class Store implements CatalogStore {
   writes = 0;
   deferred: { job: AiTagJob; until: Date }[] = [];
   closedJobs: string[] = [];
+  /** Jobs by id: their key and status (the attach step's rules have integration tests). */
+  jobRows = new Map<string, { key: string; status: 'open' | 'closed' }>();
 
   readonly boards = {} as CatalogStore['boards'];
   readonly postings = {
@@ -98,8 +100,43 @@ class Store implements CatalogStore {
       Object.assign(p, { verdict, verdictReason: reason, jobId: left === null ? p.jobId : null });
       return left;
     },
+    lockForAttach: async (ids: string[]) =>
+      new Map(ids.map((id) => [id, this.rows.get(id)!.jobId])),
+    setJobs: async (moves: { postingId: string; jobId: string }[]) => {
+      for (const m of moves) this.rows.get(m.postingId)!.jobId = m.jobId;
+    },
   } as unknown as CatalogStore['postings'];
   readonly jobs: CatalogStore['jobs'] = {
+    lockKeys: async () => undefined,
+    find: async (ids) =>
+      new Map(ids.flatMap((id) => (this.jobRows.has(id) ? [[id, this.jobRows.get(id)!]] : []))),
+    openByKeys: async (keys) =>
+      new Map(
+        [...this.jobRows]
+          .filter(([, j]) => j.status === 'open' && keys.includes(j.key))
+          .map(([id, j]) => [j.key, id]),
+      ),
+    create: async (jobs) =>
+      new Map(
+        jobs.map((j) => {
+          const id = String(this.jobRows.size + 1);
+          this.jobRows.set(id, { key: j.key, status: 'open' });
+          return [j.key, id];
+        }),
+      ),
+    reopen: async (id) => {
+      this.jobRows.get(id)!.status = 'open';
+    },
+    postingsOf: async (ids) =>
+      new Map(
+        ids.map((id) => [
+          id,
+          [...this.rows]
+            .filter(([, p]) => p.jobId === id && p.open && p.stored !== null)
+            .map(([postingId, p]) => ({ postingId, taggedAt: NOW, stored: p.stored! })),
+        ]),
+      ),
+    update: async () => true,
     closeWhereNoOpenPosting: async (ids) => {
       this.closedJobs.push(...ids);
       return ids.length;
@@ -110,7 +147,16 @@ class Store implements CatalogStore {
       const p = this.rows.get(postingId);
       if (!p) return null;
       const { contentHash, open, verdict, jobId, stored } = p;
-      return { id: postingId, contentHash, open, verdict, jobId, stored };
+      return {
+        id: postingId,
+        contentHash,
+        open,
+        verdict,
+        jobId,
+        companyId: '1',
+        companyName: 'Proto Town',
+        stored,
+      };
     },
     save: async (rows) => {
       for (const row of rows) {
@@ -119,6 +165,10 @@ class Store implements CatalogStore {
       }
     },
     aiPasses: async () => new Map(),
+    storedFor: async (ids) =>
+      new Map(
+        ids.flatMap((id) => (this.rows.get(id)?.stored ? [[id, this.rows.get(id)!.stored!]] : [])),
+      ),
   };
   readonly aiTagQueue: AiTagQueue = {
     enqueue: async (jobs) => jobs.length,

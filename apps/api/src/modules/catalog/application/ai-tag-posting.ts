@@ -11,6 +11,7 @@ import {
 } from '../domain/tagger/stored-tags.js';
 import { verdictFor } from '../domain/verdict.js';
 import type { AiTagResult } from './ai-tagger/ai-tagger.js';
+import { attachToJobs } from './attach-jobs.js';
 import type { AiTagJob } from './ports/ai-tag-queue.js';
 import type { CatalogStore } from './ports/catalog-store.js';
 import type { DaySpend, Settlement, SpendLedger } from './ports/spend-ledger.js';
@@ -91,6 +92,10 @@ export function chargeFor(
  * - Before a call, the posting's share of the day is reserved; over the cap there is no call, the
  *   code tags stay with the reason, and the job is queued again for 00:00 UTC the next day.
  * - When the model's role turns a posting into a developer posting, or out of one, its verdict follows.
+ * - The posting's job follows in the same transaction (attach-jobs.ts): a developer posting with no
+ *   job is attached, with the text the job carries; a job whose posting's tags changed is brought up
+ *   to date; a posting that is no longer a developer posting leaves its job, which closes when
+ *   nothing else keeps it open.
  */
 export class AiTagPosting {
   constructor(private readonly deps: AiTagPostingDeps) {}
@@ -196,13 +201,30 @@ export class AiTagPosting {
 
       const verdict = verdictFor(next.tags.role);
       const verdictChanged = verdict.verdict !== posting.verdict;
-      if (verdictChanged) {
-        const left = await repos.postings.setVerdict(
-          job.postingId,
-          verdict.verdict,
-          verdict.reason,
+      const left = verdictChanged
+        ? await repos.postings.setVerdict(job.postingId, verdict.verdict, verdict.reason)
+        : null;
+      const attach = verdict.verdict === 'developer' && (posting.jobId === null || written);
+      if (attach || left !== null) {
+        await attachToJobs(
+          repos,
+          {
+            inHand: attach
+              ? [
+                  {
+                    postingId: job.postingId,
+                    companyId: posting.companyId,
+                    companyName: posting.companyName,
+                    input: job.input,
+                    postedAt: job.postedAt ? new Date(job.postedAt) : null,
+                    tags: next,
+                  },
+                ]
+              : [],
+            touched: left === null ? [] : [left],
+          },
+          at,
         );
-        if (left !== null) await repos.jobs.closeWhereNoOpenPosting([left], at);
       }
       return { outcome: 'ok', written, verdictChanged };
     });

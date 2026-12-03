@@ -1,9 +1,10 @@
 import type { Clock } from '../../../shared/clock.js';
 import { contentHash } from '../domain/content-hash.js';
 import type { ParsedPosting } from '../domain/posting.js';
-import { aiPassDone, codeTags } from '../domain/tagger/stored-tags.js';
+import { aiPassDone, codeTags, type StoredTags } from '../domain/tagger/stored-tags.js';
 import type { TaggerInput } from '../domain/tagger/types.js';
 import { verdictFor } from '../domain/verdict.js';
+import { attachToJobs, type PostingInHand } from './attach-jobs.js';
 import { type ParseFailure, parseEach } from './parse-each.js';
 import type { HttpClient } from './ports/board-source.js';
 import type { BoardSources } from './ports/board-sources.js';
@@ -42,13 +43,18 @@ export type FetchBoardResult =
       /** Same content_hash: not written at all. */
       unchanged: number;
       closed: number;
+      /** Developer postings given a job they did not point to before (new, moved, or waiting). */
+      attached: number;
+      jobsCreated: number;
+      /** Closed jobs opened again because one of their own postings is listed again. */
+      jobsReopened: number;
+      /** Open jobs rewritten because their lead posting's tags, text or date changed. */
+      jobsUpdated: number;
       jobsClosed: number;
       /** Postings parse refused; one with a readable id is kept as it is, never closed. */
       unread: ParseFailure[];
       /** Ids listed twice in one reply; the first is used. */
       duplicates: string[];
-      /** Developer postings saved without a job: the attach step (not built yet) picks them up. */
-      awaitingAttach: number;
       /** AI-tag jobs queued (0 with the AI tagger off). */
       aiQueued: number;
     })
@@ -82,6 +88,10 @@ function message(error: unknown): string {
  * is not written at all, a new or changed one is tagged by the code rules and saved with its tags,
  * and one missing from a successful fetch is closed, with its job when no other posting keeps it
  * open. A failed fetch writes nothing, so a board that is down never reads as a board with no jobs.
+ *
+ * Each developer posting is attached to its job (attach-jobs.ts) in the same transaction, while the
+ * text is in hand: new and changed ones, and unchanged ones that have no job yet (saved before the
+ * attach step existed, or waiting for it), so a fetch also clears that backlog.
  *
  * Each new or changed posting is also queued for the AI tagger (ADR 012), in the same transaction,
  * so the posting and its job commit together; the model never slows or blocks the fetch.
@@ -133,19 +143,24 @@ export class FetchBoard {
         posting: ParsedPosting;
         tags: ReturnType<typeof codeTags>;
       }[] = [];
-      const jobsToCheck = new Set<string>();
+      /** Unchanged developer postings with no job: attached below, as the text is in hand. */
+      const waiting: StoredPosting[] = [];
+      const touched = new Set<string>();
       let added = 0;
       let changed = 0;
       for (const [externalId, { posting, hash }] of listed) {
         const stored = open.get(externalId);
-        if (stored?.contentHash === hash) continue;
+        if (stored?.contentHash === hash) {
+          if (stored.verdict === 'developer' && stored.jobId === null) waiting.push(stored);
+          continue;
+        }
         if (stored) changed++;
         else added++;
         const tags = codeTags(hash, posting);
         const verdict = verdictFor(tags.tags.role);
         // A posting that is no longer a developer posting leaves its job (the database refuses a
         // job on a not_developer posting); the job closes below if nothing else keeps it open.
-        if (stored?.jobId && verdict.verdict !== 'developer') jobsToCheck.add(stored.jobId);
+        if (stored?.jobId && verdict.verdict !== 'developer') touched.add(stored.jobId);
         toSave.push({
           externalId,
           url: posting.url,
@@ -155,22 +170,30 @@ export class FetchBoard {
         });
         toTag.push({ externalId, posting, tags });
       }
-      // TODO(E1.x attach): attaching developer postings to jobs waits for the dedup design. Until
-      // then a new developer posting keeps job_id null, and a changed one keeps its job with the
-      // job's tags unchanged. The attach step slots in here, inside this transaction.
 
       const missing = [...open.values()].filter(
         (p) => !listed.has(p.externalId) && !unreadIds.has(p.externalId),
       );
-      const ids = await repos.postings.save(board.id, toSave, fetchedAt);
+      const saved = await repos.postings.save(board.id, toSave, fetchedAt);
+      const idOf = (externalId: string): string => saved.get(externalId)!.id;
+      // A waiting posting keeps the tags it has at its content; one with none is tagged now.
+      const waitingTags = await repos.tags.storedFor(waiting.map((p) => p.id));
+      const untagged = waiting.filter((p) => waitingTags.get(p.id)?.contentHash !== p.contentHash);
+      for (const p of untagged) {
+        waitingTags.set(p.id, codeTags(p.contentHash, listed.get(p.externalId)!.posting));
+      }
       await repos.tags.save(
-        toTag.map((t) => ({ postingId: ids.get(t.externalId)!, tags: t.tags })),
+        [
+          ...toTag.map((t) => ({ postingId: idOf(t.externalId), tags: t.tags })),
+          ...untagged.map((p) => ({ postingId: p.id, tags: waitingTags.get(p.id)! })),
+        ],
         fetchedAt,
       );
       const aiJobs: AiTagJob[] = toTag.map((t) => ({
-        postingId: ids.get(t.externalId)!,
+        postingId: idOf(t.externalId),
         contentHash: t.tags.contentHash,
         input: taggerInput(t.posting),
+        postedAt: t.posting.postedAt?.toISOString() ?? null,
       }));
       if (options.aiBackfillSince) {
         aiJobs.push(...(await this.backfill(repos, open, listed, options.aiBackfillSince)));
@@ -180,19 +203,43 @@ export class FetchBoard {
         missing.map((p) => p.id),
         fetchedAt,
       )) {
-        jobsToCheck.add(jobId);
+        touched.add(jobId);
       }
-      const jobsClosed = await repos.jobs.closeWhereNoOpenPosting([...jobsToCheck], fetchedAt);
+
+      const inHand = (postingId: string, posting: ParsedPosting, tags: StoredTags) => ({
+        postingId,
+        companyId: board.companyId,
+        companyName: board.companyName,
+        input: taggerInput(posting),
+        postedAt: posting.postedAt,
+        tags,
+      });
+      const attach = await attachToJobs(
+        repos,
+        {
+          inHand: [
+            ...toTag
+              .filter((t) => verdictFor(t.tags.tags.role).verdict === 'developer')
+              .map((t) => inHand(idOf(t.externalId), t.posting, t.tags)),
+            ...waiting.map((p) =>
+              inHand(p.id, listed.get(p.externalId)!.posting, waitingTags.get(p.id)!),
+            ),
+          ] satisfies PostingInHand[],
+          touched: [...touched],
+        },
+        fetchedAt,
+      );
       await repos.boards.markFetched(board.id, fetchedAt);
       return {
         added,
         changed,
         unchanged: listed.size - added - changed,
         closed: missing.length,
-        jobsClosed,
-        awaitingAttach: toSave.filter(
-          (p) => p.verdict === 'developer' && !open.get(p.externalId)?.jobId,
-        ).length,
+        attached: attach.attached,
+        jobsCreated: attach.created,
+        jobsReopened: attach.reopened,
+        jobsUpdated: attach.updated,
+        jobsClosed: attach.closed,
         aiQueued,
       };
     });
@@ -227,10 +274,14 @@ export class FetchBoard {
       .filter(
         (p) => version === null || !aiPassDone(passes.get(p.id) ?? null, p.contentHash, version),
       )
-      .map((p) => ({
-        postingId: p.id,
-        contentHash: p.contentHash,
-        input: taggerInput(listed.get(p.externalId)!.posting),
-      }));
+      .map((p) => {
+        const posting = listed.get(p.externalId)!.posting;
+        return {
+          postingId: p.id,
+          contentHash: p.contentHash,
+          input: taggerInput(posting),
+          postedAt: posting.postedAt?.toISOString() ?? null,
+        };
+      });
   }
 }

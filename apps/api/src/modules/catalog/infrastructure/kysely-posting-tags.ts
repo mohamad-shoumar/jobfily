@@ -6,6 +6,7 @@ import type {
   PostingForTagging,
   PostingTagRepository,
 } from '../application/ports/catalog-store.js';
+import { tagEvidence } from '../domain/jobs/job-tags.js';
 import type { StoredTags } from '../domain/tagger/stored-tags.js';
 import type { PostingTags } from '../domain/tagger/types.js';
 import { NOT_STATED, type Tagged } from '../domain/taxonomy.js';
@@ -22,14 +23,7 @@ const tagged = <T>(value: T | null, evidence: unknown): Tagged<T> =>
 function toRow(postingId: string, row: StoredTags, at: Date) {
   const { tags } = row;
   const countries = valueOf(tags.countries);
-  const evidence: JobEvidence = {
-    role: tags.role.evidence,
-    level: tags.level.evidence,
-    yearsMin: tags.yearsMin.evidence,
-    arrangement: tags.arrangement.evidence,
-    countries: tags.countries.evidence,
-    skills: Object.fromEntries(tags.skills.map((s) => [s.name, s.evidence])),
-  };
+  const evidence: JobEvidence = { ...tagEvidence(tags) };
   return {
     posting_id: postingId,
     content_hash: row.contentHash,
@@ -49,7 +43,7 @@ function toRow(postingId: string, row: StoredTags, at: Date) {
   };
 }
 
-interface TagsRow {
+export interface TagsRow {
   content_hash: string;
   role: Exclude<PostingTags['role']['value'], typeof NOT_STATED> | null;
   level: Exclude<PostingTags['level']['value'], typeof NOT_STATED> | null;
@@ -65,7 +59,8 @@ interface TagsRow {
   ai_fallback_detail: string | null;
 }
 
-function fromRow(row: TagsRow): StoredTags {
+/** Stored tags as read back from a posting_tags row (also used for a job's postings). */
+export function fromRow(row: TagsRow): StoredTags {
   const ev = row.evidence;
   const skillWords = (ev.skills ?? {}) as Record<string, string>;
   return {
@@ -95,8 +90,12 @@ export class KyselyPostingTags implements PostingTagRepository {
   ): Promise<PostingForTagging | null> {
     let query = this.db
       .selectFrom('postings')
+      .innerJoin('boards', 'boards.id', 'postings.board_id')
+      .innerJoin('companies', 'companies.id', 'boards.company_id')
       .leftJoin('posting_tags', 'posting_tags.posting_id', 'postings.id')
       .select([
+        'companies.id as company_id',
+        'companies.name as company_name',
         'postings.id',
         'postings.content_hash as posting_hash',
         'postings.closed_at',
@@ -126,6 +125,8 @@ export class KyselyPostingTags implements PostingTagRepository {
       open: row.closed_at === null,
       verdict: row.verdict,
       jobId: row.job_id,
+      companyId: row.company_id,
+      companyName: row.company_name,
       stored: row.content_hash === null ? null : fromRow(row as TagsRow),
     };
   }
@@ -156,6 +157,16 @@ export class KyselyPostingTags implements PostingTagRepository {
         )
         .execute();
     }
+  }
+
+  async storedFor(postingIds: string[]): Promise<Map<string, StoredTags>> {
+    if (postingIds.length === 0) return new Map();
+    const rows = await this.db
+      .selectFrom('posting_tags')
+      .selectAll()
+      .where(sql<boolean>`posting_id = any(${postingIds}::bigint[])`)
+      .execute();
+    return new Map(rows.map((r) => [r.posting_id, fromRow(r)]));
   }
 
   async aiPasses(postingIds: string[]): Promise<Map<string, AiPass>> {

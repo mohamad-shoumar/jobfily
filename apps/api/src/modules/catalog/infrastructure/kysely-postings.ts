@@ -3,8 +3,10 @@ import type { Database } from '../../../database/database.js';
 import type { PostingVerdict } from '../domain/verdict.js';
 import type {
   BoardAwaitingAiRead,
+  BoardAwaitingAttach,
   PostingRepository,
   PostingToSave,
+  SavedPosting,
   StoredPosting,
 } from '../application/ports/catalog-store.js';
 
@@ -17,7 +19,7 @@ export class KyselyPostings implements PostingRepository {
   async openOnBoard(boardId: string): Promise<StoredPosting[]> {
     const rows = await this.db
       .selectFrom('postings')
-      .select(['id', 'external_id', 'content_hash', 'job_id', 'first_seen'])
+      .select(['id', 'external_id', 'content_hash', 'verdict', 'job_id', 'first_seen'])
       .where('board_id', '=', boardId)
       .where('closed_at', 'is', null)
       .execute();
@@ -25,13 +27,18 @@ export class KyselyPostings implements PostingRepository {
       id: r.id,
       externalId: r.external_id,
       contentHash: r.content_hash,
+      verdict: r.verdict,
       jobId: r.job_id,
       firstSeen: r.first_seen,
     }));
   }
 
-  async save(boardId: string, postings: PostingToSave[], at: Date): Promise<Map<string, string>> {
-    const ids = new Map<string, string>();
+  async save(
+    boardId: string,
+    postings: PostingToSave[],
+    at: Date,
+  ): Promise<Map<string, SavedPosting>> {
+    const ids = new Map<string, SavedPosting>();
     for (let i = 0; i < postings.length; i += BATCH) {
       const values = postings.slice(i, i + BATCH).map((p) => ({
         board_id: boardId,
@@ -51,20 +58,59 @@ export class KyselyPostings implements PostingRepository {
             content_hash: eb.ref('excluded.content_hash'),
             verdict: eb.ref('excluded.verdict'),
             verdict_reason: eb.ref('excluded.verdict_reason'),
-            // The job stays only on a posting that was open and is still a developer posting.
+            // A developer posting keeps its job, a closed one listed again too (the attach step
+            // reopens that job or moves the posting); one now not_developer leaves it.
             // In ON CONFLICT, "postings" is the stored row, before this update.
             job_id: sql<string | null>`case
-              when excluded.verdict = 'developer' and postings.closed_at is null
-              then postings.job_id end`,
+              when excluded.verdict = 'developer' then postings.job_id end`,
             closed_at: null,
             // first_seen is not touched: it is when the posting was first seen, not this fetch.
           })),
         )
-        .returning(['id', 'external_id'])
+        .returning(['id', 'external_id', 'job_id'])
         .execute();
-      for (const row of rows) ids.set(row.external_id, row.id);
+      for (const row of rows) ids.set(row.external_id, { id: row.id, jobId: row.job_id });
     }
     return ids;
+  }
+
+  async lockForAttach(postingIds: string[]): Promise<Map<string, string | null>> {
+    if (postingIds.length === 0) return new Map();
+    const rows = await this.db
+      .selectFrom('postings')
+      .select(['id', 'job_id'])
+      .where(sql<boolean>`id = any(${postingIds}::bigint[])`)
+      .orderBy('id')
+      .forUpdate()
+      .execute();
+    return new Map(rows.map((r) => [r.id, r.job_id]));
+  }
+
+  async setJobs(moves: { postingId: string; jobId: string }[]): Promise<void> {
+    if (moves.length === 0) return;
+    await sql`
+      update postings p set job_id = m.job_id
+      from unnest(${moves.map((m) => m.postingId)}::bigint[], ${moves.map((m) => m.jobId)}::bigint[])
+        as m(id, job_id)
+      where p.id = m.id and p.job_id is distinct from m.job_id`.execute(this.db);
+  }
+
+  async awaitingAttach(): Promise<BoardAwaitingAttach[]> {
+    const { rows } = await sql<{ board_id: string; postings: string }>`
+      select p.board_id::text as board_id, count(*) as postings
+      from postings p
+      join boards b on b.id = p.board_id
+      left join posting_tags t on t.posting_id = p.id
+      where p.closed_at is null
+        and p.verdict = 'developer'
+        and p.job_id is null
+        and b.state <> 'dead'
+        -- A stored role of null or not_developer can never give a job; no tags yet is tagged by the fetch.
+        and (t.posting_id is null or t.content_hash <> p.content_hash
+             or (t.role is not null and t.role <> 'not_developer'))
+      group by p.board_id
+      order by count(*) desc, p.board_id`.execute(this.db);
+    return rows.map((r) => ({ boardId: r.board_id, postings: Number(r.postings) }));
   }
 
   async close(postingIds: string[], at: Date): Promise<string[]> {

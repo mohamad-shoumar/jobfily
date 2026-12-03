@@ -7,8 +7,16 @@ export class KyselyBoards implements BoardRepository {
   async get(boardId: string): Promise<BoardToFetch | null> {
     const row = await this.db
       .selectFrom('boards')
-      .select(['id', 'ats', 'slug', 'region'])
-      .where('id', '=', boardId)
+      .innerJoin('companies', 'companies.id', 'boards.company_id')
+      .select([
+        'boards.id',
+        'boards.ats',
+        'boards.slug',
+        'boards.region',
+        'companies.id as companyId',
+        'companies.name as companyName',
+      ])
+      .where('boards.id', '=', boardId)
       .executeTakeFirst();
     return row ?? null;
   }

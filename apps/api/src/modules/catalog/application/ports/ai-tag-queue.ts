@@ -11,6 +11,11 @@ export interface AiTagJob {
   /** The content_hash the text was read at; the worker writes tags only while it still matches. */
   contentHash: string;
   input: TaggerInput;
+  /**
+   * The posting's date on its board (ISO), for a job the worker attaches it to; null when the board
+   * gives none. Missing on jobs queued before it was added, which reads as null.
+   */
+  postedAt?: string | null;
 }
 
 /** The queue key: one waiting job per posting and content. */

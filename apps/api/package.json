@@ -11,7 +11,8 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:mutation": "stryker run",
-    "ai-backfill": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/catalog/interface/ai-backfill.cli.ts"
+    "ai-backfill": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/catalog/interface/ai-backfill.cli.ts",
+    "attach-backlog": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/catalog/interface/attach-backlog.cli.ts"
   },
   "devDependencies": {
     "@nestjs/testing": "11",
