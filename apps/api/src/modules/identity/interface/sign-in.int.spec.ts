@@ -6,6 +6,8 @@ import { createApi, createWorker } from '../../../bootstrap.js';
 import { ConfigError } from '../../../config/config.js';
 import { MemoryMail } from '../../../testing/identity-memory-ports.js';
 import { createTestDatabase, type TestDatabase } from '../../../testing/test-database.js';
+import { storeTuneJobs } from '../../../testing/tune-catalog.js';
+import { USER_SCOPED_TABLES } from '../../../database/user-scope.js';
 import { sha256 } from '../domain/secrets.js';
 
 // The whole email sign-in through the real NestJS app on real Postgres. The only stand-in is the mail
@@ -304,6 +306,42 @@ describe('email sign-in, sessions and account deletion over HTTP (ADR 009, eval 
         .where('email', '=', email)
         .executeTakeFirstOrThrow();
       const other = await signIn('other.user@example.com');
+      // Rows in the shortlist's per-user tables too, for both users, through the routes.
+      const [calder] = await storeTuneJobs(t.db, [
+        {
+          id: 'ashby:calder:def536e4-8ac4-42c9-be4a-a415af316119',
+          postedAt: null,
+          firstSeen: new Date(),
+        },
+      ]);
+      const jobId = calder!.jobId;
+      for (const [c, owner] of [
+        [cookie, email],
+        [other, 'other.user@example.com'],
+      ] as const) {
+        await http()
+          .put('/me/filters')
+          .set('Cookie', c)
+          .set('Origin', APP)
+          .send({ roles: ['backend'] })
+          .expect(200);
+        await http()
+          .post(`/me/jobs/${jobId}/hide`)
+          .set('Cookie', c)
+          .set('Origin', APP)
+          .send({ reason: 'other', note: `hidden by ${owner}` })
+          .expect(204);
+      }
+      // Every per-user table (data rule 7's list, which a test keeps equal to the tables with a user_id
+      // column) holds a row of this user before the deletion, so a table added later is not searched
+      // empty: its test data must be added here first.
+      for (const [table, column] of Object.entries(USER_SCOPED_TABLES)) {
+        const { rows } = await sql<{ n: number }>`
+          select count(*)::int as n from ${sql.table(table)} where ${sql.ref(column)} = ${id}`.execute(
+          t.db,
+        );
+        expect(rows[0]!.n, `${table} holds no row of the user to delete`).toBeGreaterThan(0);
+      }
 
       const res = await http().delete('/me').set('Cookie', cookie).set('Origin', APP).expect(204);
       expect(res.headers['set-cookie']).toEqual([
@@ -344,6 +382,11 @@ describe('email sign-in, sessions and account deletion over HTTP (ADR 009, eval 
         if (rows[0]!.n > 0) found.push(`${c.schema}.${c.table}.${c.column}`);
       }
       expect(found).toEqual([]);
+      // The other user's rows stay.
+      await http().get('/me/filters').set('Cookie', other).expect(200);
+      expect(
+        (await http().get('/me/jobs/hidden').set('Cookie', other).expect(200)).body.jobs,
+      ).toHaveLength(1);
     });
   });
 
