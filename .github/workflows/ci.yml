@@ -124,6 +124,25 @@ jobs:
         if: failure()
         with: { name: playwright-report, path: e2e/playwright-report }
 
+  smoke:
+    name: Deploy smoke test (images, Caddy, compose)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @jobfily/e2e exec playwright install --with-deps chromium
+      # Builds the app and web images from the Dockerfile, starts deploy/compose.yml with a local
+      # Postgres 16 (deploy/compose.smoke.yml) and checks it through Caddy only. Needs no secret.
+      - run: pnpm test:smoke
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with: { name: smoke-test-results, path: e2e/test-results }
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest
