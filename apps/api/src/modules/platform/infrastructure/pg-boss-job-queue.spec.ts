@@ -43,3 +43,15 @@ describe('pg-boss settings per process', () => {
     expect(workOptions({ pollingSeconds: 1, superviseSeconds: 60 }).pollingIntervalSeconds).toBe(1);
   });
 });
+
+describe('how many jobs of one queue a worker runs at once', () => {
+  it('one at a time unless a queue asks for more', () => {
+    expect(workOptions({ pollingSeconds: 30, superviseSeconds: 60 }).localConcurrency).toBe(1);
+  });
+
+  it('a queue that asks for 3 gets 3 loops in this process, each taking one job at a time', () => {
+    const options = workOptions({ pollingSeconds: 30, superviseSeconds: 60 }, 3);
+    expect(options.localConcurrency).toBe(3);
+    expect(options.batchSize).toBe(1);
+  });
+});

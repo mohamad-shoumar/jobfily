@@ -96,7 +96,10 @@ describe('sameStoredTags: a row is rewritten only when something in it changes (
   });
 
   it.each([
-    ['a tag value', { tags: { ...stored().tags, arrangement: { value: 'hybrid', evidence: 'x' } } }],
+    [
+      'a tag value',
+      { tags: { ...stored().tags, arrangement: { value: 'hybrid', evidence: 'x' } } },
+    ],
     [
       "a tag's quote",
       { tags: { ...stored().tags, role: { ...stored().tags.role, evidence: 'other words' } } },
@@ -116,9 +119,9 @@ describe('sameStoredTags: a row is rewritten only when something in it changes (
 describe('aiPassDone: whether a queued AI-tag job may skip the model', () => {
   it('nothing stored, or only code tags: not done', () => {
     expect(aiPassDone(null, 'v1:aaa', AI)).toBe(false);
-    expect(aiPassDone(stored({ taggerVersion: CODE_TAGGER_VERSION, aiPath: null }), 'v1:aaa', AI)).toBe(
-      false,
-    );
+    expect(
+      aiPassDone(stored({ taggerVersion: CODE_TAGGER_VERSION, aiPath: null }), 'v1:aaa', AI),
+    ).toBe(false);
   });
 
   it('tags from this model and prompt at this content hash: done, the model is not asked again', () => {
