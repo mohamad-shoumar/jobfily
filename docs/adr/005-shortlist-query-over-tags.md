@@ -1,6 +1,6 @@
 # ADR 005: The shortlist is a query over checked tags
 
-**Status:** accepted, 2026-11-29; updated 2026-12-03 (tags come from AI with checked quotes, ADR 012)
+**Status:** accepted, 2026-11-29; updated 2026-12-03 (tags come from AI with checked quotes, ADR 012); updated 2026-12-03 (the query as built: filters, the listing date, ranking, paging)
 
 **Context:** decide which of about 56k open jobs fit a user, fast, with a reason they can read. Open-source job tools either don't measure matching against labelled data, or score every job per user with an LLM and give no reason that can be checked.
 
@@ -15,3 +15,37 @@
 **Rejected:** embeddings for the shortlist. They cost more storage, give no reason to show, and were not more reliable than tags.
 
 **Measured by:** evals 1-4 (`docs/evals.md`).
+
+## The query as built (2026-12-03)
+
+**Filters** (`packages/shared` `ShortlistQuery`, `GET /shortlist`): roles (required), levels, countries, remote, arrangements, your skills, and "listed within N days" (1-365). No role is a 400 before anything is read; no date reads the last 30 days (data rule 8). A skill the registry does not know, or has retired, is a 400 naming it.
+
+**What is in.** Each filter judges a job by one tag, and only a stated tag that contradicts the filter drops it (`domain/judge.ts`, `fits`; the SQL in `infrastructure/kysely-shortlist.ts` applies the same rule, and an integration test compares the two on real tune postings):
+
+| Filter      | In                                                                       | Out                                          | Not stated (stays)          |
+| ----------- | ------------------------------------------------------------------------ | -------------------------------------------- | --------------------------- |
+| role        | the job's role is one of yours                                           | any other role                               | never: every job has a role |
+| level       | its level is one of yours; with no level, its required years' bracket is | another level, or years in another bracket   | no level and no years       |
+| countries   | it names one of your countries, or is open to anywhere (`*`)             | it names only other countries, remote or not | no place                    |
+| remote only | (no countries given) its arrangement is remote                           | on-site or hybrid                            | no arrangement              |
+| arrangement | its arrangement is one of yours                                          | another arrangement                          | no arrangement              |
+
+The level brackets are the tagger's (`levelOfYears`: 0-1 entry, 2-4 mid, 5-7 senior, 8+ staff+). With countries given, `remote` adds nothing: a remote job still has to be open to one of them, because one limited to other countries is evidence against.
+
+**The date: the opening's newest listing.** A job's `posted_at` is the earliest date across its postings, so an opening first posted in 2021 is 2021 however often it is listed again. Three dates could serve "listed within N days":
+
+- `jobs.posted_at` (earliest): hides an opening the company listed again last week because it is still hiring.
+- the day the catalog first saw the job (`jobs.created_at`): a re-post joins the job it already has, so this date never moves either; and on a newly filled catalog every job looks new for its first 30 days, which also undoes rule 8's bound on how many jobs a request scores.
+- the newest listing: each open posting's date as its board gives it (`postings.posted_at`, added by migration 0008 and written by every fetch), or the day the catalog first saw it when the board gives none; the job's date is the newest of its open postings'.
+
+The shortlist uses the newest listing. It is the only one of the three that shows the 2021 opening listed again last week, which is a still-open job a user wants; a closed re-post does not count, and an undated posting is never dropped for having no date. An opening never listed again since 2021 is outside every window (at most 365 days): such long-standing ads are left to a later "no date limit" choice, which rule 8 does not allow today. Migration 0008 copies the job's date onto a posting saved before it when that posting is its job's only one; postings sharing a job count from `first_seen` until their board changes them. The response carries both dates: `listedAt` (what the filter read) and `postedAt` (the earliest).
+
+**Order.** Your skills the posting names (one AND and a bit count on `skill_bits`, data rule 4), then the summed weights of your title words its title holds, then the newest listing, then the newest id. Your title words are each chosen role's words (`ROLE_TITLE_WORDS`: "backend", "server"; "devops", "platform", "sre", ...) and the words of your skills' names; their weights are `ln(open jobs / open jobs whose title has the word)` from `title_word_weights`, refreshed by the worker daily at 06:00 UTC (after the 02:00 fetch) and by `pnpm title-weights`, and sent with the query. `jobs.title_words` is computed by the database from the title (migration 0008), the same way `titleWords()` computes it, so no code path can leave it empty.
+
+**Paging.** Keyset, no OFFSET: the cursor holds the last row's four sort keys (the title score in thousandths and the date in microseconds, both integers, so the comparison is exact), and the next page is one row comparison. Every row comes once however the pages are cut.
+
+**Each row's reasons.** For each filter met, the tag that met it and the posting's words behind it (`jobs.evidence`), the listing date, your skills the posting names with their words, and which of level, years, place and arrangement are not stated. The link is the lead posting's (data rule 2's lead order).
+
+**Users.** The endpoint takes no user yet. `GetShortlist` takes `excludeJobIds`, which the route leaves empty; signing in will pass the user's saved filters and hidden ("not for me") jobs through it.
+
+**Speed.** Measured locally (`pnpm seed-catalog`, then `pnpm bench-shortlist`) on a made-up catalog shaped like the real one: 56,000 open jobs, 10,000 closed, 342,515 postings, about 15,200 jobs listed in the last 30 days. One user, p50 / p95: typical filters 12 / 13 ms; role and level, any place 19 / 20 ms; every role, 30 days 44 / 46 ms; one role over a year 21 / 22 ms. 8 users at once: 48 / 113 ms; 20 users: 104 / 311 ms. Eval 14's target (p95 < 500 ms) is on Neon at 0.25 CU and is not measured yet. `EXPLAIN (ANALYZE, BUFFERS)` showed the existing indexes serve the query: it reads the listings in the window through `postings_job_id_idx`, and a partial index on the listing date made no request faster, so migration 0008 adds none.

@@ -30,6 +30,8 @@ Catalog tagging runs in two steps. The fetch tags each new or changed posting wi
 
 Each developer posting is attached to one job per opening (`application/attach-jobs.ts`) in the same transaction that wrote its tags: the fetch for new, changed and still unattached postings, and the AI tagger when it changes a posting's tags or verdict. Which job is decided by the pair rule (ADR 013) on each posting's stored print: one key and a re-post's text, or one company's requisition number. The job copies its tags and text from one lead posting, and closes when no posting keeps it open. Per-company advisory locks, taken in sorted order, let concurrent fetches of one company take turns. The rules are in [data-model.md](data-model.md); `pnpm attach-backlog` queues fetches for boards whose developer postings have no job yet, or were attached before the pair rule.
 
+The shortlist (`GET /shortlist`, ADR 005) is one SQL query over the open jobs' tags, computed on each visit and never stored. Its rule lives in `modules/shortlist/domain/judge.ts` (`fits`, `explain`): role and level decide what is in, and only a stated tag that contradicts a filter drops a job. The SQL (`infrastructure/kysely-shortlist.ts`) applies that rule over the catalog, and an integration test checks the two agree. Rows are ranked by your skills the posting names, then rarer title words, then the newest listing, and paged by keyset; each carries its reasons with the posting's quoted words. The worker weighs the open titles' words daily at 06:00 UTC. The route takes no user yet; `GetShortlist` already takes the jobs to leave out, for the signed-in user's hidden jobs.
+
 One NestJS codebase runs as two processes: `api` serves HTTP and MCP, `worker` runs the queue (ADR 001). Both use one Postgres, which also holds the queue (ADR 003). Parts marked as planned in the README are not built yet.
 
 ## Code layout
@@ -45,7 +47,7 @@ One NestJS codebase runs as two processes: `api` serves HTTP and MCP, `worker` r
 
 - Domain and application code can't touch the network, the file system, `process`, or the wall clock. Time comes from a `Clock` port.
 - A use case is a plain class that takes its ports in the constructor; the Nest module wires it with `useFactory`.
-- Contexts: `platform` (health, queue), `catalog` (boards, postings, jobs, tagger), and, planned, `identity`, `shortlist`, `tracker`, `profile`, `prepare`, `mcp`.
+- Contexts: `platform` (health, queue), `catalog` (boards, postings, jobs, tagger), `shortlist` (the query over the catalog's tags, `GET /shortlist`, title-word weights), and, planned, `identity`, `tracker`, `profile`, `prepare`, `mcp`.
 
 ## Domain
 
@@ -57,7 +59,7 @@ One NestJS codebase runs as two processes: `api` serves HTTP and MCP, `worker` r
 | Job                  | one opening at one company                   | facts stored once and shared by all users; each fact keeps the words it came from, or "not stated"; the same opening on two boards is one job, its facts from one lead posting; open → closed, and open again when its posting is listed again |
 | User, Filters        | a person, and what they are looking for      | role, level, countries, arrangement, visa, years, stack                                                                                                                                                                                        |
 | Profile              | facts from the user's CV                     | the only source of facts for anything Jobfily writes                                                                                                                                                                                           |
-| Shortlist            | jobs whose facts pass the user's filters     | computed on each visit, never stored; each job carries its reason                                                                                                                                                                              |
+| Shortlist            | jobs whose facts pass the user's filters     | computed on each visit, never stored; missing facts never drop a job, contradicting ones do; dated by the opening's newest listing; each job carries its reasons and quotes                                                                    |
 | Prepared application | tailored CV and answers for one job          | each line points to the profile fact it uses; waiting for input → ready                                                                                                                                                                        |
 | Answer bank          | answers the user approved ("Notice period?") | reused when a later form asks the same thing, even reworded                                                                                                                                                                                    |
 | Application          | where a job stands for the user              | saved → applied → interview → offer, or rejected; no reply in 30 days → rejected; every Applied records how it was confirmed                                                                                                                   |

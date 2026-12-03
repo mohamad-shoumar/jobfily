@@ -2,13 +2,13 @@
 
 Jobfily is an AI-native job-search app for software developers. It reads the public job boards of thousands of companies every day and tags each opening once (role, level, years, place, skills), every tag quoting the posting; today the tags come from code rules, and an AI tagger (Claude Haiku) whose quotes are checked by code is being built. You work with it from your own Claude or ChatGPT: ask for jobs that fit your profile, then ask it to prepare one. Your assistant writes the tailored CV and form answers, and Jobfily's server fact-checks every line against your profile before keeping it, so nothing is invented. **You** press Submit.
 
-> **Status: early development.** The job catalog works end to end. The tagger is being improved against its evals, and the shortlist, the MCP server and Prepare are planned. See the [roadmap](#roadmap).
+> **Status: early development.** The job catalog works end to end. The tagger is being improved against its evals. The shortlist query, its endpoint and its screen work without sign-in; sign-in, the MCP server and Prepare are planned. See the [roadmap](#roadmap).
 
 ## Features
 
 - **One catalog for every user.** It fetches Greenhouse, Ashby, Lever and Workable boards daily, and writes only what changed. The same opening posted twice becomes one job.
 - **Tags you can check.** Each posting is tagged once for everyone (code rules today, plus AI in progress); every tag (role, level, years, remote/hybrid/on-site, countries, skills) must quote the posting, and code checks the quote, or the tag says "not stated". Missing information never hides a job ([ADR 012](docs/adr/012-ai-in-three-places.md)).
-- **A fast shortlist with reasons.** One query over the tags, every job showing why it is there ([ADR 005](docs/adr/005-shortlist-query-over-tags.md)).
+- **A fast shortlist with reasons.** One query over the tags, every job showing why it is there: the filters it met with the posting's own words, your skills it names, and what it does not state. Missing information never drops a job; only evidence against a filter does ([ADR 005](docs/adr/005-shortlist-query-over-tags.md)).
 - **Works inside your own assistant** _(planned)_. Add Jobfily to Claude or ChatGPT as an MCP connector. It runs on the plan you already pay for: no API keys ([ADR 006](docs/adr/006-no-user-api-keys.md)).
 - **Nothing invented** _(planned)_. Whatever model writes your CV and answers, the server checks every number, skill, employer and quote against your profile, sends failing lines back, and asks you for what is missing ([ADR 010](docs/adr/010-prepare-agent.md)).
 - **You press Submit.** Prepared answers come with copy buttons, or your own browser agent can fill the form. Jobfily never submits for you and never gets past bot checks ([ADR 007](docs/adr/007-user-presses-submit.md)).
@@ -38,6 +38,14 @@ pnpm --filter @jobfily/web dev              # web app on :5173
 `GET http://localhost:3000/health` reports the database and the queue.
 
 Each developer posting is attached to one job per opening as it is fetched ([ADR 013](docs/adr/013-one-job-per-opening-by-pair-rule.md)). A catalog filled before that step existed, or before its pair rule, can catch up with `pnpm attach-backlog --dry-run` (counts the developer postings with no job, and those on a job the pair rule has not judged, by board) and `pnpm attach-backlog` (queues a fetch of those boards for the worker).
+
+The shortlist is at `GET http://localhost:3000/shortlist?roles=backend` (at least one role; see `packages/shared/src/shortlist.ts` for the other filters) and on the web app's Shortlist page. To try it, or time it, on a made-up catalog shaped like the real one, use an empty database:
+
+```sh
+pnpm --filter @jobfily/api seed-catalog       # 56k open jobs, made-up companies; --jobs N for fewer
+pnpm --filter @jobfily/api bench-shortlist    # p50 / p95 per filter shape; --users N, --explain
+pnpm title-weights                            # weigh title words now (the worker does it daily)
+```
 
 The AI tagger is off by default, so a fresh clone never calls a model. To try it, sign in to the Claude Code CLI, set `CATALOG_AI_TAGGER=claude-cli` and a daily cap such as `CATALOG_AI_DAILY_USD=0.50` before starting the worker. `pnpm ai-backfill --dry-run` shows how many recent postings the model has not read, what that would cost, and today's spend against the cap; without `--dry-run` it queues them.
 
@@ -93,7 +101,7 @@ pnpm eval tagger                          # or: pnpm eval dedup
 - [x] Eval runner with tune and hidden splits; labelled tagger and dedup sets
 - [ ] AI catalog tagger with checked quotes, meeting its targets on the hidden set (in progress)
 - [ ] One job per opening across boards (pair rule on key, text and requisition meets eval 5's targets on tune; hidden run pending)
-- [ ] Sign-in and a ranked shortlist (p95 < 500 ms)
+- [ ] Sign-in and a ranked shortlist (p95 < 500 ms) (the query, `GET /shortlist` and the screen are built; sign-in, eval 4 and eval 14 on Neon are not)
 - [ ] MCP server with OAuth: search, postings, profile, shortlist
 - [ ] Tracker: saved, applied, stages
 - [ ] Profile and answer bank
