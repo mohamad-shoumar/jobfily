@@ -22,7 +22,7 @@ import type {
  */
 export interface EvalRegistry {
   tagger?: Tagger;
-  /** The AI tagger (ADR 012), built per run: replay or record, tune or hidden replies. */
+  /** The AI tagger (ADR 012), built per run: replay or record, tune or outside (check, hidden) replies. */
   aiTagger?: (options: AiTargetOptions) => TaggerTarget;
   dedupKey?: DedupKeyFn;
 }

@@ -42,7 +42,7 @@ export type Tagger = (input: PostingInput) => TaggerAnswer | Promise<TaggerAnswe
 export interface AiTargetOptions {
   /** "ai": routed, with the code tags as fallback (production). "ai-only": a full read of every posting, no fallback. */
   mode: 'ai' | 'ai-only';
-  /** Folder of the recorded replies files: evals/tagger/replies, or the hidden folder's for --hidden. */
+  /** Folder of the recorded replies files: evals/tagger/replies, or the outside folder's for --hidden and --check. */
   repliesDir: string;
   /** Call the model for replies not recorded yet, and record them. Off: a missing reply stops the run. */
   record: boolean;
@@ -55,7 +55,7 @@ export interface AiTargetOptions {
 export interface TaggerTargetFinish {
   /** Set when the run can't be trusted (replies missing): the runner exits 2 with it. */
   cannotRun: string | null;
-  /** Lines printed after the table (replies recorded, money spent). Totals only: safe on a hidden run. */
+  /** Lines printed after the table (replies recorded, money spent). Totals only: safe on a hidden or check run. */
   notes?: string[];
 }
 

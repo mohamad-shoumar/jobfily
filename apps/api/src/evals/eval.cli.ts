@@ -4,10 +4,10 @@ import { systemClock } from '../shared/clock.js';
 import { registry } from './registry.js';
 import { runEval } from './runner.js';
 
-/** Entry point for `pnpm eval tagger|dedup [--hidden] [--json <file>]` (see runner.ts). */
+/** Entry point for `pnpm eval tagger|dedup [--hidden|--check] [--json <file>]` (see runner.ts). */
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 
-/** The commit the hidden run scored, marked -dirty when other files had uncommitted changes. */
+/** The commit a hidden or check run scored, marked -dirty when other files had uncommitted changes. */
 function gitCommit(): string {
   const git = (...args: string[]) =>
     execFileSync('git', args, {

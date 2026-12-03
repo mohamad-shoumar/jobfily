@@ -12,7 +12,7 @@ import { costLines, droppedDevelopers, keptOut, scoreRouting } from './score-rou
 import { missingSkills, scoreTagger, type TaggerCase } from './score-tagger.js';
 
 /**
- * `pnpm eval tagger|dedup [--hidden] [--json <file>]`. Reads the labels, runs the registered code on
+ * `pnpm eval tagger|dedup [--hidden|--check] [--json <file>]`. Reads the labels, runs the registered code on
  * every item, prints a table of numbers against their targets. Exit 0 = every judged target met,
  * 1 = a target failed, 2 = it could not run (bad arguments, no labels, nothing registered, recorded
  * model replies missing).
@@ -23,7 +23,9 @@ import { missingSkills, scoreTagger, type TaggerCase } from './score-tagger.js';
  *
  * --hidden reads $JOBFILY_HIDDEN_EVALS_DIR/<name>/hidden.json (outside the repo), prints totals only,
  * and appends one line to evals/hidden-runs.log, so every look at the hidden split is on record.
- * A tune run also prints notes drawn from the labels themselves; a hidden run never does.
+ * --check does the same with check.json in that folder: a second outside set, used to measure
+ * changes between hidden runs. A tune run also prints notes drawn from the labels themselves (ids,
+ * skill names); a check or hidden run never does.
  */
 export interface RunDeps {
   registry: EvalRegistry;
@@ -41,8 +43,11 @@ const EVALS = ['tagger', 'dedup'] as const;
 type EvalName = (typeof EVALS)[number];
 
 export const USAGE =
-  'usage: pnpm eval tagger|dedup [--hidden] [--json <file>] [--tagger code|ai|ai-only] [--record] [--max-usd <n>] [--sample <n>]';
+  'usage: pnpm eval tagger|dedup [--hidden|--check] [--json <file>] [--tagger code|ai|ai-only] [--record] [--max-usd <n>] [--sample <n>]';
 const HIDDEN_ENV = 'JOBFILY_HIDDEN_EVALS_DIR';
+
+/** tune is in the repo; check and hidden are read from $JOBFILY_HIDDEN_EVALS_DIR and logged. */
+type Split = 'tune' | 'check' | 'hidden';
 
 const TAGGERS = ['code', 'ai', 'ai-only'] as const;
 type TaggerName = (typeof TAGGERS)[number];
@@ -54,7 +59,7 @@ export const CONCURRENCY = 8;
 
 interface Args {
   name: EvalName;
-  hidden: boolean;
+  split: Split;
   json: string | null;
   tagger: TaggerName | null;
   record: boolean;
@@ -73,7 +78,7 @@ function positive(text: string | undefined): number | null {
 
 function parseArgs(argv: string[]): Args | null {
   const args: Omit<Args, 'name'> = {
-    hidden: false,
+    split: 'tune',
     json: null,
     tagger: null,
     record: false,
@@ -84,8 +89,12 @@ function parseArgs(argv: string[]): Args | null {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]!;
     const value = () => argv[(i += 1)];
-    if (arg === '--hidden') args.hidden = true;
-    else if (arg === '--record') args.record = true;
+    if (arg === '--hidden' || arg === '--check') {
+      const split = arg === '--hidden' ? 'hidden' : 'check';
+      // One outside split per run: --hidden and --check together is a usage error.
+      if (args.split !== 'tune' && args.split !== split) return null;
+      args.split = split;
+    } else if (arg === '--record') args.record = true;
     else if (arg === '--json') {
       const path = value();
       if (path === undefined || path.startsWith('--')) return null;
@@ -318,20 +327,23 @@ function scoreDedupFile(file: string, args: Args, deps: RunDeps): Scored {
   };
 }
 
-/** The folder of this eval's files: evals/<name> in the repo, or $JOBFILY_HIDDEN_EVALS_DIR/<name>. */
+/**
+ * The folder of this eval's files: evals/<name> in the repo for tune, $JOBFILY_HIDDEN_EVALS_DIR/<name>
+ * for check and hidden (their recorded replies too).
+ */
 function evalDir(args: Args, deps: RunDeps): string {
-  if (!args.hidden) return join(deps.root, 'evals', args.name);
+  if (args.split === 'tune') return join(deps.root, 'evals', args.name);
   const dir = deps.env[HIDDEN_ENV];
   if (!dir) {
     throw new CannotRun(
-      `${HIDDEN_ENV} is not set: --hidden reads $${HIDDEN_ENV}/${args.name}/hidden.json, kept outside the repo`,
+      `${HIDDEN_ENV} is not set: --${args.split} reads $${HIDDEN_ENV}/${args.name}/${args.split}.json, kept outside the repo`,
     );
   }
   return join(dir, args.name);
 }
 
 function labelFile(args: Args, deps: RunDeps): string {
-  return join(evalDir(args, deps), args.hidden ? 'hidden.json' : 'tune.json');
+  return join(evalDir(args, deps), `${args.split}.json`);
 }
 
 /** "tagger" for the code tagger (as before the AI tagger), "tagger ai" for the others. */
@@ -348,7 +360,7 @@ export async function runEval(argv: string[], deps: RunDeps): Promise<number> {
     say(USAGE);
     return 2;
   }
-  const split = args.hidden ? 'hidden' : 'tune';
+  const split = args.split;
   let runs: (() => Promise<Scored>)[];
   try {
     const file = labelFile(args, deps);
@@ -379,7 +391,7 @@ export async function runEval(argv: string[], deps: RunDeps): Promise<number> {
     if (several && scored.title !== null) say(`== ${scored.title}`);
     say(renderTable(scored.metrics));
     say('');
-    if (!args.hidden && scored.labelNotes.length > 0) {
+    if (split === 'tune' && scored.labelNotes.length > 0) {
       for (const line of scored.labelNotes) say(line);
       say('');
     }
@@ -398,7 +410,8 @@ export async function runEval(argv: string[], deps: RunDeps): Promise<number> {
   if (summaries.length === 0) return 2;
   const passed = summaries.every((s) => s.passed);
 
-  if (args.hidden) {
+  // Every look at an outside split is on record, one line per tagger.
+  if (split !== 'tune') {
     const log = join(deps.root, 'evals', 'hidden-runs.log');
     mkdirSync(dirname(log), { recursive: true });
     for (const { scored, passed: ok } of summaries) {
