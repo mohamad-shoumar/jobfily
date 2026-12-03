@@ -160,6 +160,8 @@ describe(
             locationText: parsed.locationText,
             descriptionText: parsed.descriptionText,
           },
+          // The posting's date travels too, for a job the worker attaches the posting to.
+          postedAt: parsed.postedAt?.toISOString() ?? null,
         });
       }
     });

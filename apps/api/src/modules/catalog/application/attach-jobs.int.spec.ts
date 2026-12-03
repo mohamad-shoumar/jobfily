@@ -135,12 +135,14 @@ describe('Attach on real Postgres: one job per opening (data rule 2)', { timeout
         .executeTakeFirstOrThrow()
     ).job_id;
 
+  /** The open postings of a job. A closed posting keeps pointing to its job, so it can bring it back. */
   const postingsOfJob = async (jobId: string): Promise<string[]> =>
     (
       await t.db
         .selectFrom('postings')
         .select(['board_id', 'external_id'])
         .where('job_id', '=', jobId)
+        .where('closed_at', 'is', null)
         .orderBy('board_id')
         .execute()
     ).map((p) => `${p.board_id}/${p.external_id}`);
