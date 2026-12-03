@@ -62,7 +62,7 @@ test('sign in by email, onboard, see the shortlist, hide a job, reload: still hi
   expect(await links(page)).not.toContain(hidden);
   // The saved filters fill the form.
   await expect(page.getByRole('checkbox', { name: 'Software engineer' })).toBeChecked();
-  await expect(page.getByLabel('Your skills')).toHaveValue('python, postgresql');
+  await expect(page.getByLabel('Your skills', { exact: true })).toHaveValue('python, postgresql');
 
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
