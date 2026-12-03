@@ -10,6 +10,7 @@ import type {
 import type { TagPath } from '../modules/catalog/domain/tagger/routing.js';
 import type { AiFallback } from '../modules/catalog/domain/tagger/stored-tags.js';
 import type { PostingVerdict } from '../modules/catalog/domain/verdict.js';
+import type { RateLimitScope, SignInProvider } from '../modules/identity/domain/providers.js';
 
 /**
  * The tables Kysely may query, written by hand next to the SQL migrations.
@@ -29,6 +30,12 @@ export interface DB {
   title_word_weights: TitleWordWeightsTable;
   posting_tags: PostingTagsTable;
   catalog_ai_spend: CatalogAiSpendTable;
+  users: UsersTable;
+  user_identities: UserIdentitiesTable;
+  sessions: SessionsTable;
+  email_sign_in_tokens: EmailSignInTokensTable;
+  google_sign_in_attempts: GoogleSignInAttemptsTable;
+  sign_in_rate_limits: SignInRateLimitsTable;
 }
 
 /** `bigint` ids: pg returns them as strings; a number or string may be sent. */
@@ -169,4 +176,63 @@ export interface CatalogAiSpendTable {
   output_tokens: ColumnType<number, number | undefined, number>;
   reserved_at: Timestamp;
   settled_at: Timestamp | null;
+}
+
+/** A uuid the database makes (`gen_random_uuid()`); random, so it tells nothing about counts. */
+type GeneratedUuid = ColumnType<string, never, never>;
+
+/** One person (migration 0007). The email is trimmed and lower case; the database refuses any other. */
+export interface UsersTable {
+  id: GeneratedUuid;
+  email: string;
+  created_at: CreatedAt;
+}
+
+/** How a user signs in: Google's `sub`, or the email for email links. */
+export interface UserIdentitiesTable {
+  id: GeneratedId;
+  user_id: string;
+  provider: SignInProvider;
+  subject: string;
+  created_at: CreatedAt;
+}
+
+/** One signed-in browser. Only the SHA-256 of the cookie's token is stored. */
+export interface SessionsTable {
+  id: GeneratedUuid;
+  user_id: string;
+  token_hash: Buffer;
+  created_at: Timestamp;
+  last_seen_at: Timestamp;
+  expires_at: Timestamp;
+  absolute_expires_at: Timestamp;
+  revoked_at: Timestamp | null;
+}
+
+/** One email link: a selector to look up and the SHA-256 of its secret verifier. Single use, 15 min. */
+export interface EmailSignInTokensTable {
+  id: GeneratedId;
+  selector: string;
+  verifier_hash: Buffer;
+  email: string;
+  created_at: Timestamp;
+  expires_at: Timestamp;
+  used_at: Timestamp | null;
+}
+
+/** One unfinished "Continue with Google": the state's hash, the nonce and the PKCE verifier. */
+export interface GoogleSignInAttemptsTable {
+  state_hash: Buffer;
+  nonce: string;
+  code_verifier: string;
+  created_at: Timestamp;
+  expires_at: Timestamp;
+}
+
+/** Email-link requests in one fixed window, per SHA-256 of an email or an IP. */
+export interface SignInRateLimitsTable {
+  scope: RateLimitScope;
+  key_hash: Buffer;
+  window_start: Timestamp;
+  hits: number;
 }

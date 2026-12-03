@@ -7,6 +7,7 @@ import {
   migrateToLatest,
 } from '../../../database/migrator.js';
 import { createTestDatabase, type TestDatabase } from '../../../testing/test-database.js';
+import { RATE_LIMIT_SCOPES, SIGN_IN_PROVIDERS } from '../domain/providers.js';
 
 // Values the typed schema would never allow go through an untyped handle on the same database.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -308,6 +309,22 @@ describe('identity tables (migration 0007) on real Postgres 16', () => {
         where i.indrelid = ${table}::regclass and a.attname = 'user_id'`.execute(db);
       expect(leading.length, `${table}: an index led by user_id`).toBeGreaterThan(0);
     }
+  });
+
+  it('the CHECK lists equal the TypeScript constants', async () => {
+    const values = async (table: string, constraint: string) => {
+      const { rows } = await sql<{ def: string }>`
+        select pg_get_constraintdef(c.oid) as def from pg_constraint c
+        where c.conname = ${constraint} and c.conrelid = ${table}::regclass`.execute(db);
+      expect(rows, `${table}.${constraint}`).toHaveLength(1);
+      return [...rows[0]!.def.matchAll(/'([^']*)'/g)].map((m) => m[1]!).sort();
+    };
+    expect(await values('user_identities', 'user_identities_provider_check')).toEqual(
+      [...SIGN_IN_PROVIDERS].sort(),
+    );
+    expect(await values('sign_in_rate_limits', 'sign_in_rate_limits_scope_check')).toEqual(
+      [...RATE_LIMIT_SCOPES].sort(),
+    );
   });
 
   it('migration 0007 goes down to 0006 and up again', async () => {
