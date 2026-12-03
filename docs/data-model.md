@@ -16,7 +16,26 @@
 
 `postings` keeps non-developer postings as a small row with no description, so the daily fetch skips the ~270k it has already judged and only re-reads one whose `content_hash` changed.
 
-`posting_tags` holds each posting's tags until the attach step copies them to its job. The fetch writes the code rules' tags for each new or changed posting in its own transaction; the queued AI tagger (ADR 012) then rewrites the row only while the posting's `content_hash` still equals the one it read, and only when something differs (rule 3). `tagger_version` says which rules, model and prompt made the tags (`code-v1`, or `code-v1+claude-haiku-5-5/prompt-v4`), and `ai_fallback` says why the model's tags were not used: `model_error`, `invalid_reply` or `over_cap`, with a short detail that never holds the prompt or the reply. A non-developer posting keeps only its role tag, so its row stays small. When the model's role turns a posting into a developer posting, or out of one, the posting's verdict follows. The posting text the AI tagger reads travels in its queue job, so the catalog still keeps no description on a posting row.
+`posting_tags` holds each posting's tags; the attach step copies them to its job (below). The fetch writes the code rules' tags for each new or changed posting in its own transaction; the queued AI tagger (ADR 012) then rewrites the row only while the posting's `content_hash` still equals the one it read, and only when something differs (rule 3). `tagger_version` says which rules, model and prompt made the tags (`code-v1`, or `code-v1+claude-haiku-5-5/prompt-v4`), and `ai_fallback` says why the model's tags were not used: `model_error`, `invalid_reply` or `over_cap`, with a short detail that never holds the prompt or the reply. A non-developer posting keeps only its role tag, so its row stays small. When the model's role turns a posting into a developer posting, or out of one, the posting's verdict follows. The posting text the AI tagger reads travels in its queue job, so the catalog still keeps no description on a posting row.
+
+**Attach: one job per opening.** Every open developer posting points to one open job (`postings.job_id`), found by its key (data rule 2). The step runs in the same transaction as the fetch that read the posting, and as the AI-tag job that changed its tags or verdict, because both have the posting's text in hand; the catalog keeps no posting text, so nothing else could build the key.
+
+- A posting with no job joins the open job with its key, or a new job is created.
+- A changed posting stays on its job while its key is the same. A new title or place gives a new key: the posting moves to that key's job, and the old job closes if nothing else keeps it open.
+- A posting that is no longer a developer posting (by the code rules at fetch time, or by the model later) leaves its job.
+- A job with no open posting left closes. This is the one code path that closes a job, whether a posting left the board, changed its key or stopped being a developer posting.
+- A closed posting keeps pointing to its job. When the same posting is listed again, that job is reopened, unless another open job holds the key by then. A different posting of the same opening that comes after the job closed starts a new job, so a role posted again months later is not mixed with the old one's tracker history.
+- Developer postings saved without a job (before this step existed) are attached by the next fetch of their board. `pnpm attach-backlog [--dry-run]` counts them by board and queues those fetches now; once they have run, it finds nothing.
+
+**Which posting's tags a job shows.** A job copies all its tags, the words behind them (`evidence`) and `tagger_version` from one posting, its lead, never mixing fields across postings:
+
+1. a posting the model read (a model path and no fallback) beats one with code tags only;
+2. then the posting tagged last (`posting_tags.tagged_at`);
+3. then the lowest posting id.
+
+So a job keeps the model's reading while a second board's copy of the opening has only code tags, and takes the second copy's tags once the model reads that copy too. The title, description and excerpt come from the lead posting when its text is in hand; when it is not (the lead changed because another posting left), the job keeps its text, which describes the same opening. `posted_at` is the earliest date seen among its postings. A job row is written only when one of these values differs (rule 3).
+
+**Concurrent attaches.** Two boards can list one opening at the same moment. Each transaction locks its posting rows, then takes one advisory lock per key, all in one sorted pass, and only then reads and writes jobs, so the transactions of one key take turns and two that meet several keys in opposite orders cannot wait on each other. The unique index on open jobs' `dedup_key`, with insert-on-conflict, stays the backstop. An integration test runs 12 fetches of one opening's boards at once, and a close racing an attach, on real Postgres.
 
 `catalog_ai_spend` is the daily spend cap's ledger. A worker reserves a posting's share before it calls the model and settles the cost the CLI reported afterwards (API list-price equivalent); an unsettled reservation, or a call that failed or reported no cost, counts at its reserved amount. The check against `CATALOG_AI_DAILY_USD` and the reservation happen under one advisory lock per UTC day, so several workers cannot pass the cap together. The cap can be passed only by what the calls in flight cost beyond their reservations. Both tables are shared catalog data with no user in them, so rules 1, 6 and 7 do not apply; rules 3 and 5 do (CHECK lists for `role`, `level`, `arrangement`, `ai_path` and `ai_fallback`, equal to the TypeScript constants and compared by a test; `timestamptz` for every time; non-negative amounts and tokens).
 
@@ -52,7 +71,7 @@ Code and tests cite these as "data rule N".
 
 ## Retention
 
-- **Closed jobs:** the description and excerpt are deleted; the row keeps company, title, link, tags and dates, so trackers and old prepared answers still point to it.
+- **Closed jobs:** the description and excerpt are deleted; the row keeps company, title, link, tags and dates, so trackers and old prepared answers still point to it. A reopened job gets its text back from the posting that reopened it.
 - **Agent checkpoints** (they hold CV text): deleted as soon as the run is ready.
 - **Account deletion:** removes every row of the user. The database's restore window is kept at 1 day.
 

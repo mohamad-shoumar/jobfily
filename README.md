@@ -37,6 +37,8 @@ pnpm --filter @jobfily/web dev              # web app on :5173
 
 `GET http://localhost:3000/health` reports the database and the queue.
 
+Each developer posting is attached to one job per opening as it is fetched. A catalog filled before that step existed can catch up with `pnpm attach-backlog --dry-run` (counts the developer postings with no job, by board) and `pnpm attach-backlog` (queues a fetch of those boards for the worker).
+
 The AI tagger is off by default, so a fresh clone never calls a model. To try it, sign in to the Claude Code CLI, set `CATALOG_AI_TAGGER=claude-cli` and a daily cap such as `CATALOG_AI_DAILY_USD=0.50` before starting the worker. `pnpm ai-backfill --dry-run` shows how many recent postings the model has not read, what that would cost, and today's spend against the cap; without `--dry-run` it queues them.
 
 ## How it's built
@@ -90,7 +92,7 @@ pnpm eval tagger                          # or: pnpm eval dedup
 - [x] Catalog tables, fixed skill positions, daily fetch that writes only changes
 - [x] Eval runner with tune and hidden splits; labelled tagger and dedup sets
 - [ ] AI catalog tagger with checked quotes, meeting its targets on the hidden set (in progress)
-- [ ] One job per opening across boards
+- [ ] One job per opening across boards (attach step built; the dedup key still misses eval 5's targets)
 - [ ] Sign-in and a ranked shortlist (p95 < 500 ms)
 - [ ] MCP server with OAuth: search, postings, profile, shortlist
 - [ ] Tracker: saved, applied, stages

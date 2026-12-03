@@ -12,7 +12,7 @@ Fetcher ──► code tagger, in the fetch's transaction ──────► 
          └─► AI tagger (Claude Haiku, under a daily spend cap): every  │
              tag quotes the posting and code checks each quote;        │
              written only while the posting is unchanged ──────────────┘
-                                     attach to jobs (planned) ──► Postgres: jobs
+      attach to jobs, in the fetch's and the AI tagger's transaction ──► Postgres: jobs
                                                                                  ▲
 Web app (React) ──► API (NestJS) ── shortlist = one query over the tags ─────────┤
                      │              tracker, prepared answers with copy buttons  │
@@ -28,6 +28,8 @@ AI runs in three places (ADR 012): our low-cost model tags each job once for eve
 
 Catalog tagging runs in two steps. The fetch tags each new or changed posting with the code rules in its own transaction, so the fetch is fast and never waits on a model. In that same transaction it queues one AI-tag job per posting, keyed by posting and content hash, so the same content is never queued twice. The worker runs those jobs (`CATALOG_AI_TAGGER`, off by default) a few at a time, reserving each posting's share of the day's spend cap (`CATALOG_AI_DAILY_USD`) before calling the model. Over the cap, the posting keeps its code tags, the reason is stored, and the job waits for 00:00 UTC the next day. `pnpm ai-backfill` queues recent postings the model has not read through the same queue and cap.
 
+Each developer posting is attached to one job per opening (`application/attach-jobs.ts`) in the same transaction that wrote its tags: the fetch for new, changed and still unattached postings, and the AI tagger when it changes a posting's tags or verdict. The job copies its tags and text from one lead posting, and closes when no posting keeps it open. Per-key advisory locks, taken in sorted order, let concurrent fetches of one opening take turns. The rules are in [data-model.md](data-model.md); `pnpm attach-backlog` queues fetches for boards whose developer postings have no job yet.
+
 One NestJS codebase runs as two processes: `api` serves HTTP and MCP, `worker` runs the queue (ADR 001). Both use one Postgres, which also holds the queue (ADR 003). Parts marked as planned in the README are not built yet.
 
 ## Code layout
@@ -36,7 +38,7 @@ One NestJS codebase runs as two processes: `api` serves HTTP and MCP, `worker` r
 
 | Layer             | Holds                                                                                     | May import                             |
 | ----------------- | ----------------------------------------------------------------------------------------- | -------------------------------------- |
-| `domain/`         | pure rules and types: tagger, dedup key, skill bits                                       | only `domain/` and `src/shared/`       |
+| `domain/`         | pure rules and types: tagger, dedup key, job tags and lead posting, skill bits            | only `domain/` and `src/shared/`       |
 | `application/`    | use cases, plus the **ports** (interfaces) they need                                      | `domain/`, `shared/`                   |
 | `infrastructure/` | adapters that fill ports: Kysely repositories, pg-boss, board HTTP clients, LLM providers | `application/`, `domain/`, `database/` |
 | `interface/`      | NestJS controllers, queue handlers, `*.module.ts` wiring                                  | everything                             |
@@ -47,20 +49,20 @@ One NestJS codebase runs as two processes: `api` serves HTTP and MCP, `worker` r
 
 ## Domain
 
-| Thing                | What it is                                   | Rules                                                                                                                                                        |
-| -------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Company              | an employer                                  | can exist before its board is found                                                                                                                          |
-| Board                | one company's page on one job site           | a company can have several; states: candidate → active → dead                                                                                                |
-| Posting              | one listing seen on a board                  | non-developer postings keep only a small row (id, link, hash, verdict) so they are not judged again                                                          |
-| Job                  | one opening at one company                   | facts stored once and shared by all users; each fact keeps the words it came from, or "not stated"; the same opening on two boards is one job; open → closed |
-| User, Filters        | a person, and what they are looking for      | role, level, countries, arrangement, visa, years, stack                                                                                                      |
-| Profile              | facts from the user's CV                     | the only source of facts for anything Jobfily writes                                                                                                         |
-| Shortlist            | jobs whose facts pass the user's filters     | computed on each visit, never stored; each job carries its reason                                                                                            |
-| Prepared application | tailored CV and answers for one job          | each line points to the profile fact it uses; waiting for input → ready                                                                                      |
-| Answer bank          | answers the user approved ("Notice period?") | reused when a later form asks the same thing, even reworded                                                                                                  |
-| Application          | where a job stands for the user              | saved → applied → interview → offer, or rejected; no reply in 30 days → rejected; every Applied records how it was confirmed                                 |
+| Thing                | What it is                                   | Rules                                                                                                                                                                                                                                          |
+| -------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Company              | an employer                                  | can exist before its board is found                                                                                                                                                                                                            |
+| Board                | one company's page on one job site           | a company can have several; states: candidate → active → dead                                                                                                                                                                                  |
+| Posting              | one listing seen on a board                  | non-developer postings keep only a small row (id, link, hash, verdict) so they are not judged again                                                                                                                                            |
+| Job                  | one opening at one company                   | facts stored once and shared by all users; each fact keeps the words it came from, or "not stated"; the same opening on two boards is one job, its facts from one lead posting; open → closed, and open again when its posting is listed again |
+| User, Filters        | a person, and what they are looking for      | role, level, countries, arrangement, visa, years, stack                                                                                                                                                                                        |
+| Profile              | facts from the user's CV                     | the only source of facts for anything Jobfily writes                                                                                                                                                                                           |
+| Shortlist            | jobs whose facts pass the user's filters     | computed on each visit, never stored; each job carries its reason                                                                                                                                                                              |
+| Prepared application | tailored CV and answers for one job          | each line points to the profile fact it uses; waiting for input → ready                                                                                                                                                                        |
+| Answer bank          | answers the user approved ("Notice period?") | reused when a later form asks the same thing, even reworded                                                                                                                                                                                    |
+| Application          | where a job stands for the user              | saved → applied → interview → offer, or rejected; no reply in 30 days → rejected; every Applied records how it was confirmed                                                                                                                   |
 
-A changed posting stays the same job: its facts are read again, and a user who already prepared it sees a "posting changed" flag.
+A changed posting stays the same job while its key (company, cleaned title, place) is the same: its facts are read again, and a user who already prepared it sees a "posting changed" flag. A new title or place is a new key, and the posting moves to that key's job.
 
 ## Product rules
 
