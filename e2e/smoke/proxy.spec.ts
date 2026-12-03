@@ -58,32 +58,45 @@ test.describe('what Caddy forwards to the api (the same Caddyfile, in front of a
 
   test('/api/mcp answers are not held back: the first part arrives while the api is still writing the rest', async () => {
     const { echoUrl } = stack();
-    // Node's https client, to see when each part arrives; the certificate is Caddy's local CA's.
-    const parts = await new Promise<{ at: number; text: string }[]>((resolve, reject) => {
-      const started = Date.now();
-      const seen: { at: number; text: string }[] = [];
-      const req = httpsRequest(
-        `${echoUrl}/api/mcp`,
-        {
-          method: 'POST',
-          rejectUnauthorized: false,
-          headers: { 'accept-encoding': 'gzip, zstd', 'content-type': 'application/json' },
-        },
-        (res) => {
-          expect(res.headers['content-encoding']).toBeUndefined();
-          res.setEncoding('utf8');
-          res.on('data', (chunk: string) => seen.push({ at: Date.now() - started, text: chunk }));
-          res.on('end', () => resolve(seen));
-          res.on('error', reject);
-        },
-      );
-      req.on('error', reject);
-      req.end('{}');
-    });
-
-    const first = parts.find((p) => p.text.includes('first'))!;
-    const second = parts.find((p) => p.text.includes('second'))!;
+    // A connection the local Docker port forwarding drops is tried once more; a held-back answer is
+    // never retried, it fails on the timing below.
+    const parts = await timedPost(`${echoUrl}/api/mcp`).catch(() =>
+      timedPost(`${echoUrl}/api/mcp`),
+    );
+    expect(parts.encoding, 'not compressed').toBeUndefined();
+    const first = parts.chunks.find((p) => p.text.includes('first'))!;
+    const second = parts.chunks.find((p) => p.text.includes('second'))!;
     // The stand-in waits one second between the two parts.
     expect(second.at - first.at).toBeGreaterThan(700);
   });
 });
+
+/**
+ * POSTs with Node's https client on a new connection, noting when each part of the answer arrives.
+ * The certificate is from Caddy's local CA, which this client is not told about.
+ */
+function timedPost(
+  url: string,
+): Promise<{ encoding: string | undefined; chunks: { at: number; text: string }[] }> {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const chunks: { at: number; text: string }[] = [];
+    const req = httpsRequest(
+      url,
+      {
+        method: 'POST',
+        agent: false,
+        rejectUnauthorized: false,
+        headers: { 'accept-encoding': 'gzip, zstd', 'content-type': 'application/json' },
+      },
+      (res) => {
+        res.setEncoding('utf8');
+        res.on('data', (text: string) => chunks.push({ at: Date.now() - started, text }));
+        res.on('end', () => resolve({ encoding: res.headers['content-encoding'], chunks }));
+        res.on('error', reject);
+      },
+    );
+    req.on('error', reject);
+    req.end('{}');
+  });
+}
