@@ -1,13 +1,11 @@
 import 'reflect-metadata';
-import type { INestApplication, INestApplicationContext } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ApiModule } from './api.module.js';
 import { loadConfig } from './config/config.js';
-import { loadCatalogConfig } from './modules/catalog/interface/catalog.config.js';
 import { loadIdentityConfig } from './modules/identity/interface/identity.config.js';
 import type { IdentityOverrides } from './modules/identity/interface/identity.module.js';
 import { loadPlatformConfig } from './modules/platform/interface/platform.config.js';
-import { WorkerModule } from './worker.module.js';
 
 /** Outside services a test may stand in for. Production (main.api.ts) passes none. */
 export interface ApiOverrides {
@@ -50,13 +48,4 @@ function secureHeaders(app: INestApplication): void {
   );
 }
 
-export async function createWorker(
-  env: Record<string, string | undefined>,
-): Promise<INestApplicationContext> {
-  const config = loadConfig(env);
-  const app = await NestFactory.createApplicationContext(
-    WorkerModule.forRoot(config, loadPlatformConfig(env), loadCatalogConfig(env)),
-  );
-  app.enableShutdownHooks();
-  return app;
-}
+export { createWorker } from './bootstrap-worker.js';
