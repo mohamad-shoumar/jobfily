@@ -118,6 +118,22 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     if (migrate.status !== 0)
       throw new Error(`migrations failed:\n${migrate.stdout}\n${migrate.stderr}`);
 
+    // A small made-up catalog for the shortlist screen (apps/api/src/testing/synthetic-catalog.ts).
+    const seed = spawnSync(
+      process.execPath,
+      [
+        '--import',
+        '@swc-node/register/esm-register',
+        'src/testing/seed-catalog.cli.ts',
+        '--jobs=400',
+        '--closed=20',
+        '--other-postings=200',
+        '--description=600',
+      ],
+      { cwd: apiDir, env: { ...process.env, DATABASE_URL: databaseUrl }, encoding: 'utf8' },
+    );
+    if (seed.status !== 0) throw new Error(`seeding failed:\n${seed.stdout}\n${seed.stderr}`);
+
     const apiPort = await freePort();
     const webPort = await freePort();
     const env = {
