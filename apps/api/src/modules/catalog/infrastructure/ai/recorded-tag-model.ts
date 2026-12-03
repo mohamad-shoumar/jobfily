@@ -15,7 +15,7 @@ export class MissingReplyError extends Error {
 
 /** One recorded reply: a JSON line in a replies file. */
 const Line = z.object({
-  key: z.string().regex(/^[0-9a-f]{64}$/),
+  hash: z.string().regex(/^[0-9a-f]{64}$/),
   content: z.string(),
   usage: z.object({
     inputTokens: z.number().int().min(0),
@@ -35,7 +35,7 @@ function parseJson(text: string): unknown {
 export interface RecordedTagModelOptions {
   /** The replies file (JSON lines). Missing is the same as empty. */
   file: string;
-  /** The model the replies came from; part of every key. */
+  /** The model the replies came from; part of every hash. */
   model: string;
   /** Asked on a miss and recorded (`--record`); without it a miss throws MissingReplyError. */
   live?: TagModel;
@@ -67,19 +67,22 @@ export class RecordedTagModel implements TagModel {
       if (raw.trim() === '') continue;
       const parsed = Line.safeParse(parseJson(raw));
       if (!parsed.success) throw new Error(`${options.file}:${i + 1} is not a recorded reply`);
-      this.replies.set(parsed.data.key, { content: parsed.data.content, usage: parsed.data.usage });
+      this.replies.set(parsed.data.hash, {
+        content: parsed.data.content,
+        usage: parsed.data.usage,
+      });
     }
   }
 
-  static key(model: string, prompt: ModelPrompt): string {
+  static hash(model: string, prompt: ModelPrompt): string {
     return createHash('sha256')
       .update(JSON.stringify([model, prompt.system, prompt.user, prompt.maxOutputTokens]))
       .digest('hex');
   }
 
   async complete(prompt: ModelPrompt): Promise<ModelReply> {
-    const key = RecordedTagModel.key(this.name, prompt);
-    const recorded = this.replies.get(key);
+    const hash = RecordedTagModel.hash(this.name, prompt);
+    const recorded = this.replies.get(hash);
     if (recorded !== undefined) {
       this.stats.served += 1;
       return recorded;
@@ -95,9 +98,9 @@ export class RecordedTagModel implements TagModel {
     }
     const reply = await live.complete(prompt);
     if (price !== undefined) this.stats.spentUsd += costUsd(reply.usage, price);
-    this.replies.set(key, reply);
+    this.replies.set(hash, reply);
     mkdirSync(dirname(this.options.file), { recursive: true });
-    appendFileSync(this.options.file, `${JSON.stringify({ key, ...reply })}\n`);
+    appendFileSync(this.options.file, `${JSON.stringify({ hash, ...reply })}\n`);
     this.stats.recorded += 1;
     return reply;
   }

@@ -155,7 +155,7 @@ export class AiTagger {
     return { ok: true, value };
   }
 
-  /** The code tags, each still put through the quote check, when the model gave no reading. */
+  /** The code tags, each still put through the quote check, when the model gave no reading (none at all without the code fallback). */
   private codeOnly(
     input: TaggerInput,
     code: PostingTags,
@@ -164,7 +164,7 @@ export class AiTagger {
     titleVerdict: TitleVerdict | null,
     failed: Failed | null,
   ): AiTagResult {
-    const merged = mergeTags(input, NO_MODEL_TAGS, code);
+    const merged = mergeTags(input, NO_MODEL_TAGS, this.options.fallBackToCode ? code : null);
     return {
       tags: merged.tags,
       path,

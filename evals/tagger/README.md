@@ -26,7 +26,7 @@ tagger's numbers are shown even when the AI tagger can't run.
 | `ai-only`  | a full read of every posting, no title check, no code fallback: the model on its own                                          |
 
 **Recorded replies.** The model is never called by default. Replies are read from
-`replies/<PROMPT_VERSION>-<model>.jsonl` (one JSON line each: `key`, `content` as the model sent
+`replies/<PROMPT_VERSION>-<model>.jsonl` (one JSON line each: `hash`, `content` as the model sent
 it, `usage`), keyed by a SHA-256 of the model name and the exact prompt. A reply that is missing
 stops the run with exit 2, so CI never calls a model and never scores a half-recorded run. Any
 change to the prompt text misses every recorded reply: bump `PROMPT_VERSION` in
