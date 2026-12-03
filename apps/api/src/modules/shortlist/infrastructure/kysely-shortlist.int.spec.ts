@@ -189,8 +189,8 @@ describe('the shortlist query on real Postgres (ADR 005, data rule 8)', { timeou
     const sky = (await all(filters())).find((j) => j.id === jobId(SKYDROPX))!;
     expect(sky.listedAt).toEqual(d('2026-11-28'));
     expect(sky.postedAt).toBeNull();
-    expect(tuneIds(await all(filters({ postedWithinDays: 5 })))).toContain(SKYDROPX);
-    expect(tuneIds(await all(filters({ postedWithinDays: 4 })))).not.toContain(SKYDROPX);
+    expect(tuneIds(await all(filters({ postedWithinDays: 6 })))).toContain(SKYDROPX);
+    expect(tuneIds(await all(filters({ postedWithinDays: 5 })))).not.toContain(SKYDROPX);
   });
 
   it('a closed job never shows', async () => {

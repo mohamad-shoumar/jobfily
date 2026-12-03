@@ -58,8 +58,8 @@ export async function storeTuneJobs(db: Database, jobs: TuneJob[]): Promise<Stor
   const stored: StoredTuneJob[] = [];
   for (const job of jobs) {
     const input = tunePosting(job.id);
-    const stored = codeTags('tune', input);
-    const tags = jobTags(stored);
+    const postingTags = codeTags('tune', input);
+    const tags = jobTags(postingTags);
     if (tags === null) throw new Error(`${job.id} is not a developer posting to the code rules`);
     const companyId =
       (
@@ -128,7 +128,7 @@ export async function storeTuneJobs(db: Database, jobs: TuneJob[]): Promise<Stor
         .returning('id')
         .executeTakeFirstOrThrow();
       // Tagged when first seen: the lead posting (the link a job shows) is the one tagged last.
-      await new KyselyPostingTags(db).save([{ postingId, tags: stored }], listing.firstSeen);
+      await new KyselyPostingTags(db).save([{ postingId, tags: postingTags }], listing.firstSeen);
     }
     if (job.status === 'closed') {
       await db
