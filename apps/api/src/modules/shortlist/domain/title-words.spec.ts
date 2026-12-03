@@ -69,6 +69,7 @@ describe('the title words a shortlist ranks by', () => {
   it("are the chosen roles' words and the words of your skills' names, each once", () => {
     expect(wantedTitleWords(['backend', 'full_stack'], ['go', 'node.js', 'c++'])).toEqual([
       'backend',
+      'server',
       'fullstack',
       'go',
       'node',

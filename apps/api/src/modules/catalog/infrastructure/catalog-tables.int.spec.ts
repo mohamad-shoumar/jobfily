@@ -113,7 +113,6 @@ describe('catalog tables (migration 0002) on real Postgres 16', () => {
       countries: ['US'],
       skill_bits: ZERO_BITS,
       skills: [],
-      title_words: ['associate', 'quality', 'test', 'engineer'],
       excerpt: DESCRIPTION.slice(0, 280),
       description: DESCRIPTION,
       posted_at: new Date('2026-10-08T14:10:24Z'),

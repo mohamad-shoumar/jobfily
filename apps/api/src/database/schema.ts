@@ -85,6 +85,8 @@ export interface PostingsTable {
   dedup_key: string | null;
   text_sketch: ColumnType<number[] | null, number[] | null | undefined, number[] | null>;
   requisitions: ColumnType<string[] | null, string[] | null | undefined, string[] | null>;
+  /** The date the board gives for the posting; null when it gives none (migration 0008). */
+  posted_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
 }
 
 export interface JobsTable {
@@ -100,7 +102,8 @@ export interface JobsTable {
   /** 320 characters of '0'/'1'; position = skills.bit. Any other length is refused. */
   skill_bits: ColumnType<string, string | undefined, string>;
   skills: TextArray;
-  title_words: TextArray;
+  /** Computed by the database from the title (migration 0008); never written. */
+  title_words: ColumnType<string[], never, never>;
   /** At most 280 characters; null once the job is closed. */
   excerpt: string | null;
   /** Null once the job is closed. */
