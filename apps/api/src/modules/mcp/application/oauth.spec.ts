@@ -119,7 +119,7 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
       expect(db.clients.get(CLAUDE)?.name).toBe('Claude');
     });
 
-    it('reads a metadata document again only after the 5 minutes its server allowed, writing nothing when it did not change', async () => {
+    it('reads a metadata document again only after the 5 minutes its server allowed', async () => {
       await authorize();
       await authorize();
       expect(fetcher.fetched).toEqual([CLAUDE]);
