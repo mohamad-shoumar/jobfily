@@ -188,6 +188,11 @@ describe('developer jobs the model drops', () => {
     expect(droppedDevelopers(cases)).toHaveLength(2);
   });
 
+  it('an answer whose role is null is dropped, not a crash', () => {
+    const cases = [routed(label(), { path: 'full_read', role: null })];
+    expect(droppedDevelopers(cases)).toEqual([cases[0]!.label.id]);
+  });
+
   it('passes at 0, and never counts a non-developer posting', () => {
     const cases = [
       routed(label(), { path: 'full_read' }),
@@ -240,6 +245,46 @@ describe('cost per 1,000 postings', () => {
     ];
     const line = costLines(cases, SOURCE).find((l) => l.includes('full_read'))!;
     expect(line).toMatch(/\$0\.400 per 1,000 \(1 call reported no cost\)/);
+  });
+
+  it('a path whose every call reported a cost carries no note, and several uncosted calls are counted', () => {
+    const costed = [
+      routed(label(), {
+        path: 'full_read',
+        calls: [{ kind: 'read', usage: usage(1000, 100, 0, 0.0004) }],
+      }),
+    ];
+    expect(costLines(costed, SOURCE).find((l) => l.includes('full_read'))).toMatch(
+      /\$0\.400 per 1,000$/,
+    );
+    const uncosted = [
+      routed(label(), {
+        path: 'full_read',
+        calls: [
+          { kind: 'read', usage: usage(1000, 100) },
+          { kind: 'read', usage: usage(1000, 100) },
+        ],
+      }),
+    ];
+    expect(costLines(uncosted, SOURCE).find((l) => l.includes('full_read'))).toMatch(
+      /\(2 calls reported no cost\)$/,
+    );
+  });
+
+  it('a cost figure that is not a number makes the usage malformed, so it is ignored', () => {
+    const cases = [
+      routed(label(), {
+        path: 'full_read',
+        calls: [
+          { kind: 'read', usage: usage(1000, 100, 0, 0.0004) },
+          { kind: 'read', usage: { ...usage(5000, 500), costUsd: 'free' } },
+          { kind: 'read', usage: { ...usage(5000, 500), costUsd: Infinity } },
+        ],
+      }),
+    ];
+    expect(costLines(cases, SOURCE).find((l) => l.includes('full_read'))).toMatch(
+      /1000 in \(0 cached\)\s+100 out\s+\$0\.400 per 1,000$/,
+    );
   });
 
   it('a path with no postings says so, and the title check line is left out when it did not run', () => {
