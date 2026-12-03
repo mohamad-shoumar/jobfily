@@ -9,6 +9,7 @@ playwright-report/
 .env
 .env.*
 !.env.example
+!.env.production.example
 evals/**/hidden/
 .DS_Store
 evals/hidden-runs.log
