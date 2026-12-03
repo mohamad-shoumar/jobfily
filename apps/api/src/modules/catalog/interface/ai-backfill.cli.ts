@@ -18,7 +18,13 @@ import { loadCatalogConfig } from './catalog.config.js';
  * last N days that it has not read, through the same queue and daily cap as the daily fetch. It
  * starts no model call itself: the worker does, when CATALOG_AI_TAGGER is on.
  */
-const args = parseBackfillArgs(process.argv.slice(2));
+let args: ReturnType<typeof parseBackfillArgs>;
+try {
+  args = parseBackfillArgs(process.argv.slice(2));
+} catch (error) {
+  console.error((error as Error).message);
+  process.exit(2);
+}
 const config = loadConfig(process.env);
 const catalog = loadCatalogConfig(process.env);
 if (!args.dryRun && catalog.ai.tagger === 'off') {
