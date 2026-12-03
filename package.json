@@ -12,6 +12,7 @@
     "test:unit": "pnpm -r test:unit",
     "test:integration": "pnpm -r test:integration",
     "test:e2e": "pnpm --filter @jobfily/api build && pnpm --filter @jobfily/web build && pnpm --filter @jobfily/e2e test:e2e",
+    "test:smoke": "pnpm --filter @jobfily/e2e test:smoke",
     "test": "pnpm test:unit && pnpm test:integration",
     "eval": "cd apps/api && node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/evals/eval.cli.ts",
     "format": "prettier --write .",

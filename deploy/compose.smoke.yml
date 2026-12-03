@@ -1,0 +1,75 @@
+# The local smoke test's additions to compose.yml (scripts/smoke-deploy.mjs starts both): a throwaway
+# Postgres 16 in place of Neon, a non-production NODE_ENV (production needs a real mail sender, which
+# does not exist yet), and nothing kept on disk: no named volume, data in tmpfs.
+# SMOKE_PORT and PUBLIC_BASE_URL (https://localhost:SMOKE_PORT) come from the smoke script.
+
+x-smoke-env:
+  &smoke-env # The app's other settings come from .env.production.example, so the example is tested too.
+  NODE_ENV: test
+  DATABASE_URL: postgres://jobfily:jobfily@postgres:5432/jobfily
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?}
+  TRUST_PROXY_HOPS: '1'
+  # The round trip the smoke test sends through the queue, answered within a second.
+  PING_ROUTE: 'on'
+  QUEUE_POLLING_SECONDS: '1'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: jobfily
+      POSTGRES_PASSWORD: jobfily
+      POSTGRES_DB: jobfily
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -U, jobfily, -d, jobfily]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    environment: *smoke-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    environment: *smoke-env
+
+  worker:
+    environment:
+      <<: *smoke-env
+      # Refuses to load any of the api's modules, and lists what the worker loaded (ADR 001).
+      NODE_OPTIONS: --import=/smoke/api-modules-guard.mjs
+      MODULE_LIST_DIR: /tmp/loaded-modules
+    volumes:
+      - ../e2e/smoke/api-modules-guard.mjs:/smoke/api-modules-guard.mjs:ro
+
+  caddy:
+    # Its site address is PUBLIC_BASE_URL, https://localhost:<port>: a certificate from Caddy's own
+    # local CA, so the app runs over https with secure cookies, as in production.
+    ports: !override
+      - '127.0.0.1:${SMOKE_PORT:?}:${SMOKE_PORT:?}'
+    volumes: !reset []
+    tmpfs: [/data, /config]
+
+  # A second Caddy, same image and Caddyfile, in front of a stand-in that echoes what Caddy forwards
+  # (e2e/smoke/echo-upstream.mjs): the forwarded path and X-Forwarded-For, and whether a streamed
+  # answer is held back. Test fixtures only; production has neither.
+  echo-upstream:
+    image: jobfily-app:${JOBFILY_TAG:-latest}
+    entrypoint: [node, /smoke/echo-upstream.mjs]
+    read_only: true
+    volumes:
+      - ../e2e/smoke/echo-upstream.mjs:/smoke/echo-upstream.mjs:ro
+
+  caddy-echo:
+    image: jobfily-web:${JOBFILY_TAG:-latest}
+    depends_on: [echo-upstream]
+    environment:
+      SITE_ADDRESS: https://localhost:${SMOKE_ECHO_PORT:?}
+      API_UPSTREAM: echo-upstream:3000
+    ports:
+      - '127.0.0.1:${SMOKE_ECHO_PORT:?}:${SMOKE_ECHO_PORT:?}'
+    tmpfs: [/data, /config]
+
+volumes: !reset {}
