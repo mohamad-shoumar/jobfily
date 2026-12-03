@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { request } from '@playwright/test';
-import { compose, composeOk, health, type Stack, until } from './stack.js';
+import { compose, composeOk, health, root, type Stack, until } from './stack.js';
 
 async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -41,6 +43,13 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   console.log(`smoke: project ${s.project}, app at ${s.baseUrl}`);
 
   const teardown = async () => {
+    // Every container's log, kept with the test results (CI uploads them when a test fails).
+    const results = join(root, 'e2e/test-results');
+    mkdirSync(results, { recursive: true });
+    writeFileSync(
+      join(results, 'smoke-compose.log'),
+      compose(s, ['logs', '--no-color', '--timestamps']).stdout,
+    );
     if (process.env.SMOKE_KEEP === '1') {
       console.log(`smoke: left running; stop it with: docker compose -p ${s.project} down`);
       return;

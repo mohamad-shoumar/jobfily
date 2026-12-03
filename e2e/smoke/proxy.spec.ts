@@ -58,11 +58,13 @@ test.describe('what Caddy forwards to the api (the same Caddyfile, in front of a
 
   test('/api/mcp answers are not held back: the first part arrives while the api is still writing the rest', async () => {
     const { echoUrl } = stack();
-    // A connection the local Docker port forwarding drops is tried once more; a held-back answer is
-    // never retried, it fails on the timing below.
-    const parts = await timedPost(`${echoUrl}/api/mcp`).catch(() =>
-      timedPost(`${echoUrl}/api/mcp`),
-    );
+    // Once, a local run saw this connection end early ("aborted") with no cause found; a dropped
+    // connection is tried once more and logged. A held-back answer is never retried: it fails on the
+    // timing below.
+    const parts = await timedPost(`${echoUrl}/api/mcp`).catch((error: unknown) => {
+      console.warn(`streaming check: connection ended early (${String(error)}), trying once more`);
+      return timedPost(`${echoUrl}/api/mcp`);
+    });
     expect(parts.encoding, 'not compressed').toBeUndefined();
     const first = parts.chunks.find((p) => p.text.includes('first'))!;
     const second = parts.chunks.find((p) => p.text.includes('second'))!;

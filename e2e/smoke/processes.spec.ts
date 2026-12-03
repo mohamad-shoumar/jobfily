@@ -129,7 +129,7 @@ test.describe('the app image: migrate, api and worker', () => {
       'sh',
       image(),
       '-c',
-      'id -u; echo "$NODE_ENV"; ls /app/node_modules/.pnpm | grep -cE "^(vitest|typescript|@swc|@playwright|testcontainers|vite)@" || true; command -v pnpm || echo no-pnpm; command -v claude || echo no-claude',
+      'id -u; echo "$NODE_ENV"; ls /app/node_modules/.pnpm | grep -cE "^(vitest|typescript|@swc\\+core|@playwright\\+test|testcontainers|vite|@stryker-mutator\\+core)@" || true; command -v pnpm || echo no-pnpm; command -v claude || echo no-claude',
     ]);
     expect(result.status).toBe(0);
     expect(result.stdout.trim().split('\n')).toEqual([

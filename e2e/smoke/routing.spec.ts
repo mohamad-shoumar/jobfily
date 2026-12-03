@@ -28,12 +28,6 @@ function expectSecurityHeaders(res: APIResponse): void {
 }
 
 test.describe('Caddy in front of the app', () => {
-  test('the CSP allows only this origin and no inline code, and no page of the app can be framed', () => {
-    expect(CSP).not.toContain('unsafe-inline');
-    expect(CSP).not.toContain('unsafe-eval');
-    expect(CSP).toContain("frame-ancestors 'none'");
-  });
-
   test('every kind of response carries the security headers once: pages, build files, api answers, errors from the api and from Caddy', async ({
     request,
   }) => {
@@ -51,6 +45,10 @@ test.describe('Caddy in front of the app', () => {
       await request.post(`${baseUrl}/api/mcp`, { data: {} }),
     ];
     expect(responses.map((r) => r.status())).toEqual([200, 200, 200, 200, 404, 404, 200, 401]);
+    // The policy as served: this origin only, no inline code or eval, never inside a frame.
+    const served = index.headers()['content-security-policy']!;
+    expect(served).not.toMatch(/unsafe-inline|unsafe-eval|\*/);
+    expect(served).toContain("frame-ancestors 'none'");
     for (const res of responses) expectSecurityHeaders(res);
   });
 
