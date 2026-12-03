@@ -15,6 +15,16 @@ describe('the next-page cursor (keyset pagination: the last row of a page, no OF
     expect(decodeCursor(encodeCursor(big))).toEqual(big);
   });
 
+  it('the edges of each key read back: no skills, every skill, the largest bigint id', () => {
+    for (const cursor of [
+      { ...CURSOR, skills: 0, titleWords: 0 },
+      { ...CURSOR, skills: 320 },
+      { ...CURSOR, id: '9223372036854775807' },
+    ]) {
+      expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
+    }
+  });
+
   it('is URL-safe text', () => {
     expect(encodeCursor(CURSOR)).toMatch(/^[A-Za-z0-9_-]+$/);
   });
@@ -28,6 +38,9 @@ describe('the next-page cursor (keyset pagination: the last row of a page, no OF
       wrap({ skills: 1 }),
       wrap([2, 3, 4512, '1763632800123456', '90210']),
       wrap([1, 3, 4512, '1763632800123456']),
+      wrap([1, 3, 4512, '1763632800123456', '90210', 'extra']),
+      wrap([1, 3, 4512, '1763632800123456', '9223372036854775808']),
+      Buffer.from('not json').toString('base64url'),
       wrap([1, -1, 4512, '1763632800123456', '90210']),
       wrap([1, 1.5, 4512, '1763632800123456', '90210']),
       wrap([1, 321, 4512, '1763632800123456', '90210']),

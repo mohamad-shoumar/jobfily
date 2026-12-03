@@ -103,8 +103,13 @@ describe('GetShortlist', () => {
 
   it('refuses skills the registry does not know, naming them, before reading anything', async () => {
     const { catalog, use } = setUp();
-    const refused = await refusal(use.execute(request({ skills: ['go', 'cobol-on-cogs'] })));
-    expect(refused.problems).toEqual(['skills: not in the skill registry: cobol-on-cogs']);
+    const refused = await refusal(
+      use.execute(request({ skills: ['go', 'cobol-on-cogs', 'basic-plus'] })),
+    );
+    expect(refused.problems).toEqual([
+      'skills: not in the skill registry: cobol-on-cogs, basic-plus',
+    ]);
+    expect(refused.name).toBe('ShortlistRefused');
     expect(catalog.searches).toEqual([]);
   });
 
@@ -121,6 +126,13 @@ describe('GetShortlist', () => {
       const refused = await refusal(use.execute(request({}, { limit })));
       expect(refused.problems).toEqual(['limit: a whole number from 1 to 50']);
     }
+  });
+
+  it('takes a page of 1 or 50 jobs, and a window of 1 or 365 days', async () => {
+    const { catalog, use } = setUp();
+    for (const limit of [1, 50]) await use.execute(request({}, { limit }));
+    for (const postedWithinDays of [1, 365]) await use.execute(request({ postedWithinDays }));
+    expect(catalog.searches).toHaveLength(4);
   });
 
   it('refuses a date window outside 1 to 365 days', async () => {
@@ -175,6 +187,15 @@ describe('GetShortlist', () => {
     expect(catalog.searches[0]!.limit).toBe(3);
     expect(page.jobs.map((j) => j.id)).toEqual(['30', '20']);
     expect(decodeCursor(page.nextCursor!)).toEqual({ ...rows[1]!.rank, id: '20' });
+  });
+
+  it('the next cursor is the last row of the page, however long the page', async () => {
+    const rows = ['40', '30', '20', '10'].map((id, i) =>
+      row(id, { rank: { ...row(id).rank, skills: 4 - i } }),
+    );
+    const { use } = setUp(rows);
+    const page = await use.execute(request({}, { limit: 3 }));
+    expect(decodeCursor(page.nextCursor!)).toEqual({ ...rows[2]!.rank, id: '20' });
   });
 
   it('a page with no row after it has no next cursor', async () => {
