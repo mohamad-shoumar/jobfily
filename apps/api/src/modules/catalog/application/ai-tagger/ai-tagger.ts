@@ -61,7 +61,7 @@ function detail(error: unknown): string {
   return text.slice(0, MAX_DETAIL_CHARS);
 }
 
-interface Failed {
+export interface Failed {
   fallback: Fallback;
   detail: string;
 }
@@ -119,11 +119,19 @@ export class AiTagger {
     };
   }
 
-  /** The title check on its own (also used by the eval to measure it on every posting). */
-  async checkTitle(title: string): Promise<{ verdict: TitleVerdict | null; usage: ModelUsage[] }> {
+  /**
+   * The title check on its own (the eval runs it on every posting to measure the routing's safety
+   * net). No verdict when the call failed or the reply was not one of the three answers; production
+   * then keeps the code tags, so the eval counts that as keeping the job out.
+   */
+  async checkTitle(
+    title: string,
+  ): Promise<{ verdict: TitleVerdict | null; usage: ModelUsage[]; failure: Failed | null }> {
     const calls: AiTagResult['calls'] = [];
     const answer = await this.ask(titlePrompt(title), 'title', calls, parseTitleReply);
-    return { verdict: answer.ok ? answer.value : null, usage: calls.map((c) => c.usage) };
+    const usage = calls.map((c) => c.usage);
+    if (answer.ok) return { verdict: answer.value, usage, failure: null };
+    return { verdict: null, usage, failure: { fallback: answer.fallback, detail: answer.detail } };
   }
 
   private async ask<T>(

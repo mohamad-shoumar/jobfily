@@ -63,6 +63,12 @@ function aiTagger(options: AiTargetOptions): TaggerTarget {
   const tagger = new AiTagger(model, routed ? {} : { routing: 'full_read', fallBackToCode: false });
   // Model calls that failed (not a missing recording): only a --record run can have them.
   const errors = new Map<string, number>();
+  const failedCall = (detail: string | null) => {
+    // A missing recording is counted by the recorded model itself.
+    if (detail?.startsWith('MissingReplyError')) return;
+    const reason = detail ?? 'unknown';
+    errors.set(reason, (errors.get(reason) ?? 0) + 1);
+  };
   return {
     title: routed
       ? `ai tagger: code rules + ${tagger.version}, routed, code tags as fallback`
@@ -70,12 +76,10 @@ function aiTagger(options: AiTargetOptions): TaggerTarget {
     price: DEEPSEEK_FLASH_PEAK,
     tag: async (posting) => {
       const result = await tagger.tag(taggerInput(posting));
-      if (result.fallback === 'model_error' && !result.fallbackDetail?.startsWith('MissingReply')) {
-        const reason = result.fallbackDetail ?? 'unknown';
-        errors.set(reason, (errors.get(reason) ?? 0) + 1);
-      }
+      if (result.fallback === 'model_error') failedCall(result.fallbackDetail);
       // After the routed call, so a title check it already made is served from the recording.
       const audit = routed ? await tagger.checkTitle(posting.title) : null;
+      if (audit?.failure?.fallback === 'model_error') failedCall(audit.failure.detail);
       return {
         ...result.tags,
         path: result.path,
@@ -98,7 +102,7 @@ function aiTagger(options: AiTargetOptions): TaggerTarget {
           `${missing} recorded ${missing === 1 ? 'reply is' : 'replies are'} missing from ${file}: ` +
           'record them with --record (needs DEEPSEEK_API_KEY; see evals/tagger/README.md)';
       } else if (failedCalls > 0) {
-        cannotRun = `${failedCalls} postings got no model reply; the most common error: ${commonest![0]}`;
+        cannotRun = `${failedCalls} model calls failed; the most common error: ${commonest![0]}`;
       }
       return { cannotRun, notes };
     },

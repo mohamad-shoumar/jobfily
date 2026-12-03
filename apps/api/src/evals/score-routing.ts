@@ -90,6 +90,12 @@ function quoteChecks(cases: TaggerCase[]): { failing: number; total: number } {
   return { failing, total };
 }
 
+/**
+ * A title check keeps a job out of the full read on "not developer", and on no valid answer at all
+ * (null), since production then keeps the code tags.
+ */
+const keepsOut = (verdict: unknown) => verdict === 'not_developer' || verdict === null;
+
 export function scoreRouting(cases: TaggerCase[]): Metric[] {
   const all = routed(cases);
   const developers = all.filter(({ c }) => isDeveloper(c));
@@ -109,12 +115,12 @@ export function scoreRouting(cases: TaggerCase[]): Metric[] {
     ),
     reported(
       'title check alone: developer jobs called not developer',
-      count(audited(developers), ({ r }) => r.auditTitle === 'not_developer'),
+      count(audited(developers), ({ r }) => keepsOut(r.auditTitle)),
       audited(developers).length,
     ),
     reported(
       'title check alone: non-developer jobs sent on to a full read',
-      count(audited(others), ({ r }) => r.auditTitle !== 'not_developer'),
+      count(audited(others), ({ r }) => !keepsOut(r.auditTitle)),
       audited(others).length,
     ),
     reported(
