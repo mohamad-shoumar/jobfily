@@ -149,8 +149,9 @@ describe('identity stores on real Postgres 16', () => {
         expiresAt: new Date(createdAt.getTime() + 10 * MINUTE),
       });
     }
-    await store.countRequest('ip', sha256('old'), at(-DAY - 1));
-    await store.countRequest('ip', sha256('new'), at(-DAY + 1));
+    // A day before the prune, give or take a millisecond.
+    await store.countRequest('ip', sha256('old'), at(15 * MINUTE - DAY - 1));
+    await store.countRequest('ip', sha256('new'), at(15 * MINUTE - DAY));
 
     await store.pruneExpired(at(15 * MINUTE));
 
