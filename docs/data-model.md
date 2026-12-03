@@ -67,15 +67,27 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 - Expired links and attempts, and rate-limit windows over a day old, are deleted as new ones are written. A new session deletes its user's sessions that can never sign in again.
 - `provider` and `scope` have CHECK lists equal to the TypeScript constants (`domain/providers.ts`), compared by a test.
 
+**The signed-in shortlist (migration 0009, ADR 005)**
+
+| Table         | One row per                    | Main columns                                                                                                                                          | Indexes                       |
+| ------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| saved_filters | user                           | roles[] (at least one), levels[], countries[], remote, arrangements[], skills[] (the registry's names), posted_within_days, created_at, updated_at    | user_id (primary key)         |
+| hidden_jobs   | job a user marked "not for me" | user, job, reason (`wrong_role` / `wrong_level` / `wrong_place` / `wrong_stack` / `company` / `other`), note (optional, 1-500 characters), created_at | (user_id, job_id) primary key |
+
+- Both are per-user tables (rules 1, 6, 7): `user_id references users on delete cascade`, the primary key leads with it, and both are in `USER_SCOPED_TABLES`.
+- `saved_filters` holds the shortlist's filters (`packages/shared` `SavedFilters`). Its CHECK lists for roles, levels and arrangements equal the catalog's vocabularies, and a test compares them. It refuses an empty role list (rule 8), a country that is not two capital letters, more than 50 skills and a date window outside 1-365 days. No date means the api's default, the last 30 days.
+- Skills are saved under the skill registry's names and turned into bits on each request, so a later registry change needs no rewrite. A saved skill the registry later retires is left out of the ranking and named in the answer (`retiredSkills`), not refused.
+- `hidden_jobs.reason` has a CHECK list equal to `HIDE_REASONS` (`modules/shortlist/domain/hidden-jobs.ts`) and to the list the web app offers. Hiding a job again changes its reason and note only when they differ (rule 3), and keeps the first time it was hidden. Jobs are never deleted, so the job reference is a plain foreign key.
+- `GET /me/shortlist` reads the hidden job ids through `userScoped` and passes them to the query as the jobs to leave out. An anti-join on `hidden_jobs` inside the raw shortlist SQL measured the same (below), but a raw query cannot run on `userScoped`, so it would be a second exception to rule 7.
+
 **Per user, and Prepare (planned)**
 
 | Table                                   | Main columns                                                                 |
 | --------------------------------------- | ---------------------------------------------------------------------------- |
 | mcp_clients, mcp_tokens                 | OAuth for the MCP server                                                     |
-| filters                                 | roles[], levels[], countries[], arrangement, visa, max_years, skill_bits     |
 | profiles                                | the user's facts and CV bullets                                              |
 | answer_bank                             | question, answer, profile facts used                                         |
-| user_jobs                               | seen / saved / not for me + reason                                           |
+| user_jobs                               | seen / saved ("not for me" is `hidden_jobs`, above)                          |
 | applications                            | stage, how Applied was confirmed, dates                                      |
 | form_questions                          | per posting: the application form's questions (json), fetched_at             |
 | prepared_applications, prepared_answers | one per job prepared; per answer: field, kind, answer, source, what it cites |
@@ -86,7 +98,7 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 
 Code and tests cite these as "data rule N".
 
-1. **Account deletion reaches every copy.** Every per-user table has `user_id references users on delete cascade`, and a test checks this for every table with a `user_id` column. Rows keyed by the email instead of the user (unused email links, rate-limit windows) are deleted with the account. Agent checkpoints are deleted by our code when a run is ready, and on account deletion. pg-boss keeps finished jobs for 1 day. The "where user data lives" list is the database catalog itself: the deletion test (`modules/identity/interface/sign-in.int.spec.ts`) searches every column of every table for the user's id, email and the email's hash, so a table added later is covered.
+1. **Account deletion reaches every copy.** Every per-user table has `user_id references users on delete cascade`, and a test checks this for every table with a `user_id` column. Rows keyed by the email instead of the user (unused email links, rate-limit windows) are deleted with the account. Agent checkpoints are deleted by our code when a run is ready, and on account deletion. pg-boss keeps finished jobs for 1 day. The "where user data lives" list is the database catalog itself: the deletion test (`modules/identity/interface/sign-in.int.spec.ts`) searches every column of every table for the user's id, email and the email's hash, so a table added later is covered. Before the deletion it checks that every table in `USER_SCOPED_TABLES` holds a row of that user, so a new per-user table cannot pass by being empty: its test data must be added there first.
 2. **One job per opening.** Two postings are one opening when they share the dedup key (company + cleaned title + place) and a re-post's text, or one company's requisition number (the pair rule, ADR 013); `postings.job_id` points to the opening's job, and `jobs.dedup_key` is the key of the posting that opened it. Too loose merges London and Berlin; too strict shows one job twice. Measured by eval 5 (`docs/evals.md`).
 3. **Write only what changed.** No daily `last_seen` on postings: `boards.last_fetched_at` records the fetch, a posting missing from a successful fetch gets `closed_at`, and a posting is rewritten only when its `content_hash` changes.
 4. **Skill positions are fixed forever.** `skills.bit` never changes. A new skill takes the next free position; a removed skill is retired and its position never reused. The database refuses to delete or truncate skills.
@@ -141,3 +153,15 @@ The shortlist as built (`GET /shortlist`), measured locally with `pnpm seed-cata
 | One role, last 365 days  | 21 / 22 ms |
 
 With the four requests mixed, 8 users at once took 48 / 113 ms and 20 users at once 104 / 311 ms. The existing indexes serve it (`EXPLAIN (ANALYZE, BUFFERS)`); an index on the listing date made no request faster. Eval 14 (p95 < 500 ms on Neon at 0.25 CU) is not measured yet.
+
+A signed-in user's shortlist (`GET /me/shortlist`'s use case: the saved filters, the hidden job ids, then the query), with 500 hidden jobs, the shape's 500 top-ranked ones (`pnpm bench-shortlist --hidden 500 --runs 100`; the typical shape has only 268 jobs, so all of them were hidden), against the shortlist with none hidden in the same run:
+
+| Request (one user)       | None hidden | 500 hidden, ids sent to the query | 500 hidden, anti-join (comparison only) |
+| ------------------------ | ----------- | --------------------------------- | --------------------------------------- |
+| Typical filters          | 12 / 14 ms  | 11 / 16 ms (268 hidden)           | 11 / 14 ms                              |
+| Role + level, any place  | 19 / 28 ms  | 19 / 21 ms                        | 18 / 22 ms                              |
+| Every role, last 30 days | 43 / 58 ms  | 43 / 55 ms                        | 42 / 45 ms                              |
+| One role, last 365 days  | 21 / 24 ms  | 21 / 23 ms                        | 20 / 22 ms                              |
+| All four                 | 20 / 49 ms  | 21 / 44 ms                        | 20 / 42 ms                              |
+
+Leaving out 500 ids costs nothing measurable. The anti-join was no faster; on the first run, before `hidden_jobs` had been analysed, it was slower (36 / 37 ms against 19 / 22 ms for role + level).

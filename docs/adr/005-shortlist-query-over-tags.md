@@ -1,6 +1,6 @@
 # ADR 005: The shortlist is a query over checked tags
 
-**Status:** accepted, 2026-11-29; updated 2026-12-03 (tags come from AI with checked quotes, ADR 012); updated 2026-12-03 (the query as built: filters, the listing date, ranking, paging)
+**Status:** accepted, 2026-11-29; updated 2026-12-03 (tags come from AI with checked quotes, ADR 012); updated 2026-12-03 (the query as built: filters, the listing date, ranking, paging); updated 2026-12-03 (signed-in users: saved filters, "not for me", the public route)
 
 **Context:** decide which of about 56k open jobs fit a user, fast, with a reason they can read. Open-source job tools either don't measure matching against labelled data, or score every job per user with an LLM and give no reason that can be checked.
 
@@ -46,6 +46,12 @@ The shortlist uses the newest listing. It is the only one of the three that show
 
 **Each row's reasons.** For each filter met, the tag that met it and the posting's words behind it (`jobs.evidence`), the listing date, your skills the posting names with their words, and which of level, years, place and arrangement are not stated. The link is the lead posting's (data rule 2's lead order).
 
-**Users.** The endpoint takes no user yet. `GetShortlist` takes `excludeJobIds`, which the route leaves empty; signing in will pass the user's saved filters and hidden ("not for me") jobs through it.
+**Users** (migration 0009, data rules 5-7).
+
+- **Saved filters.** One set per user (`saved_filters`), the same filters as the query (`packages/shared` `SavedFilters`), kept by `PUT /me/filters` and read by `GET /me/filters`, which answers 404 until something is saved. The web app reads that 404 as "ask first": after the first sign-in it shows a short form (roles, levels, countries and remote, arrangement, skills), saves it and lands on the shortlist; a user with saved filters goes straight to the shortlist.
+- **`GET /me/shortlist`** reads the saved filters. A filter the query names (the same parameters as `GET /shortlist`) replaces the saved one for that request only and is never saved. With nothing saved and no role named, it is refused like any request with no role (rule 8). A saved skill the registry has since retired is left out and named (`retiredSkills`), so the list still loads.
+- **"Not for me."** `POST /me/jobs/:id/hide {reason, note?}` (a reason from a short list, an optional note) and `DELETE /me/jobs/:id/hide` to undo; `GET /me/jobs/hidden` lists them. A hidden job never comes back on that user's shortlist. The use case reads the user's hidden job ids through `userScoped` and passes them as `excludeJobIds`. With 500 hidden jobs this measured the same as none hidden, and the same as an anti-join on `hidden_jobs` inside the SQL (docs/data-model.md). The anti-join was not chosen: the shortlist SQL is a raw query, which `userScoped` cannot check, so it would be a second exception to rule 7.
+- **The public route stays.** `GET /shortlist` is a public search of the shared catalog, which holds no user data. It never reads a session, so it can never apply anyone's saved filters or hidden jobs, even when a signed-in browser sends its cookie; a test checks this. Signed out, the web app's Shortlist page uses it.
+- **One user's data stays theirs** (eval 13). The user is always the session's, never an id from the path, query or body. Undoing a job another user hid is 404, the same as for a job never hidden, and their row stays. Account deletion removes both tables' rows (on delete cascade), and the deletion test requires a row in every per-user table before it deletes.
 
 **Speed.** Measured locally (`pnpm seed-catalog`, then `pnpm bench-shortlist`) on a made-up catalog shaped like the real one: 56,000 open jobs, 10,000 closed, 342,515 postings, about 15,200 jobs listed in the last 30 days. One user, p50 / p95: typical filters 12 / 13 ms; role and level, any place 19 / 20 ms; every role, 30 days 44 / 46 ms; one role over a year 21 / 22 ms. 8 users at once: 48 / 113 ms; 20 users: 104 / 311 ms. Eval 14's target (p95 < 500 ms) is on Neon at 0.25 CU and is not measured yet. `EXPLAIN (ANALYZE, BUFFERS)` showed the existing indexes serve the query: it reads the listings in the window through `postings_job_id_idx`, and a partial index on the listing date made no request faster, so migration 0008 adds none.

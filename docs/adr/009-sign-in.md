@@ -1,6 +1,6 @@
 # ADR 009: Sign-in
 
-**Status:** accepted, 2026-11-29; updated 2026-12-03 (no extension); updated 2026-12-03 (how the web sign-in is built)
+**Status:** accepted, 2026-11-29; updated 2026-12-03 (no extension); updated 2026-12-03 (how the web sign-in is built); updated 2026-12-03 (the deletion test needs a row in every per-user table)
 
 **Decision:** users sign in to the web app with Google or with email. The MCP server uses OAuth with the same accounts, so adding Jobfily to Claude or ChatGPT is one sign-in, and it works in claude.ai and ChatGPT, not only in local clients.
 
@@ -85,6 +85,7 @@ The code is the `identity` module (`apps/api/src/modules/identity/`); the tables
 
 - `DELETE /me` deletes the user. Identities and sessions go with it (on delete cascade), and so do the rows keyed by the email: unused links, which could otherwise sign the address up again, and its rate-limit windows.
 - The test searches every column of every table in the catalog, so a table added later is searched too: the user's id, the email, and the email's SHA-256.
+- Before it deletes, the test checks that every per-user table (`USER_SCOPED_TABLES`, kept equal to the tables with a `user_id` column) holds a row of that user, so a table added later cannot pass by being empty. Saved filters and hidden jobs (migration 0009) are covered this way.
 
 **Client IP.**
 
