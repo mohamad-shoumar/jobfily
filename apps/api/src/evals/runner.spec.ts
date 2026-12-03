@@ -445,6 +445,8 @@ describe('pnpm eval tagger with the AI tagger', () => {
     ).toBe(2);
     expect(output()).toContain('3 recorded replies are missing');
     expect(output()).not.toContain('tagger ai (tune, 15 items): PASS');
+    // The code tagger's numbers are still shown: CI's report keeps them when replies are missing.
+    expect(output()).toContain('tagger (tune, 15 items): PASS');
   });
 
   it('--record and --max-usd reach the AI tagger; a hidden run keeps its replies in the hidden folder', async () => {
