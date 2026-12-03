@@ -113,12 +113,9 @@ export class GetMyShortlist {
   async execute(userId: string, request: MyShortlistRequest): Promise<MyShortlistPage> {
     const saved = await this.store.find(userId);
     const { filters, retiredSkills } = filtersFor(saved?.filters ?? null, request.overrides);
-    // Checked before the hidden jobs are read: a refused request reads nothing more.
-    if (filters.roles.length === 0)
-      throw new ShortlistRefused(['roles: pick at least one role (data rule 8)']);
     const page = await this.shortlist.execute({
       filters,
-      cursor: request.cursor ?? null,
+      cursor: request.cursor,
       limit: request.limit,
       excludeJobIds: await this.hidden.jobIds(userId),
     });
