@@ -42,18 +42,36 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 
 `catalog_ai_spend` is the daily spend cap's ledger. A worker reserves a posting's share before it calls the model and settles the cost the CLI reported afterwards (API list-price equivalent); an unsettled reservation, or a call that failed or reported no cost, counts at its reserved amount. The check against `CATALOG_AI_DAILY_USD` and the reservation happen under one advisory lock per UTC day, so several workers cannot pass the cap together. The cap can be passed only by what the calls in flight cost beyond their reservations. Both tables are shared catalog data with no user in them, so rules 1, 6 and 7 do not apply; rules 3 and 5 do (CHECK lists for `role`, `level`, `arrangement`, `ai_path` and `ai_fallback`, equal to the TypeScript constants and compared by a test; `timestamptz` for every time; non-negative amounts and tokens).
 
+**Sign-in (migration 0007, ADR 009)**
+
+| Table                   | One row per                         | Main columns                                                                                                | Indexes                                       |
+| ----------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| users                   | person                              | id (random uuid), email (trimmed, lower case), created_at                                                   | email unique                                  |
+| user_identities         | way a user signs in                 | user, provider (`google` / `email`), subject (Google's `sub`, or the email)                                 | (provider, subject) unique; user_id           |
+| sessions                | signed-in browser                   | user, token_hash (SHA-256, 32 bytes), created_at, last_seen_at, expires_at, absolute_expires_at, revoked_at | token_hash unique; (user_id, created_at)      |
+| email_sign_in_tokens    | email link sent                     | selector, verifier_hash (SHA-256), email, created_at, expires_at (15 min at most), used_at                  | selector unique; email; expires_at            |
+| google_sign_in_attempts | "Continue with Google" not finished | state_hash (SHA-256), nonce, code_verifier (PKCE), created_at, expires_at (10 min at most)                  | state_hash (primary key); expires_at          |
+| sign_in_rate_limits     | email-link requests in one window   | scope (`email` / `ip`), key_hash (SHA-256 of the email or IP), window_start, hits                           | (scope, key_hash, window_start); window_start |
+
+- No secret is stored as itself: a session token, the secret half of an email link and a Google state are kept only as SHA-256 hashes, and the database refuses any other length.
+- `user_identities` and `sessions` are per-user tables (rules 1, 6, 7).
+- An email link may name an address no user has yet, since a link signs up as well as in. So `email_sign_in_tokens` has no `user_id`, and account deletion removes its rows by email, along with the email's rate-limit windows.
+- A session's `expires_at` slides forward at most once an hour (rule 3) and never passes `absolute_expires_at`, which is at most 30 days after sign-in (a CHECK).
+- Expired links and attempts, and rate-limit windows over a day old, are deleted as new ones are written. A new session deletes its user's sessions that can never sign in again.
+- `provider` and `scope` have CHECK lists equal to the TypeScript constants (`domain/providers.ts`), compared by a test.
+
 **Per user, and Prepare (planned)**
 
-| Table                                    | Main columns                                                                 |
-| ---------------------------------------- | ---------------------------------------------------------------------------- |
-| users, sessions; mcp_clients, mcp_tokens | sign-in; OAuth for the MCP server                                            |
-| filters                                  | roles[], levels[], countries[], arrangement, visa, max_years, skill_bits     |
-| profiles                                 | the user's facts and CV bullets                                              |
-| answer_bank                              | question, answer, profile facts used                                         |
-| user_jobs                                | seen / saved / not for me + reason                                           |
-| applications                             | stage, how Applied was confirmed, dates                                      |
-| form_questions                           | per posting: the application form's questions (json), fetched_at             |
-| prepared_applications, prepared_answers  | one per job prepared; per answer: field, kind, answer, source, what it cites |
+| Table                                   | Main columns                                                                 |
+| --------------------------------------- | ---------------------------------------------------------------------------- |
+| mcp_clients, mcp_tokens                 | OAuth for the MCP server                                                     |
+| filters                                 | roles[], levels[], countries[], arrangement, visa, max_years, skill_bits     |
+| profiles                                | the user's facts and CV bullets                                              |
+| answer_bank                             | question, answer, profile facts used                                         |
+| user_jobs                               | seen / saved / not for me + reason                                           |
+| applications                            | stage, how Applied was confirmed, dates                                      |
+| form_questions                          | per posting: the application form's questions (json), fetched_at             |
+| prepared_applications, prepared_answers | one per job prepared; per answer: field, kind, answer, source, what it cites |
 
 **Machinery:** pg-boss's own tables (schema `pgboss`; an AI-tag job carries one posting's text and is deleted a day after it finishes) and, later, LangGraph's checkpoint tables for the built-in quota (ADR 010).
 
@@ -61,13 +79,18 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 
 Code and tests cite these as "data rule N".
 
-1. **Account deletion reaches every copy.** Every per-user table has `user_id references users on delete cascade`. Agent checkpoints are deleted by our code when a run is ready, and on account deletion. pg-boss keeps finished jobs for 1 day. A "where user data lives" list is kept, and deletion is tested against it.
+1. **Account deletion reaches every copy.** Every per-user table has `user_id references users on delete cascade`, and a test checks this for every table with a `user_id` column. Rows keyed by the email instead of the user (unused email links, rate-limit windows) are deleted with the account. Agent checkpoints are deleted by our code when a run is ready, and on account deletion. pg-boss keeps finished jobs for 1 day. The "where user data lives" list is the database catalog itself: the deletion test (`modules/identity/interface/sign-in.int.spec.ts`) searches every column of every table for the user's id, email and the email's hash, so a table added later is covered.
 2. **One job per opening.** Two postings are one opening when they share the dedup key (company + cleaned title + place) and a re-post's text, or one company's requisition number (the pair rule, ADR 013); `postings.job_id` points to the opening's job, and `jobs.dedup_key` is the key of the posting that opened it. Too loose merges London and Berlin; too strict shows one job twice. Measured by eval 5 (`docs/evals.md`).
 3. **Write only what changed.** No daily `last_seen` on postings: `boards.last_fetched_at` records the fetch, a posting missing from a successful fetch gets `closed_at`, and a posting is rewritten only when its `content_hash` changes.
 4. **Skill positions are fixed forever.** `skills.bit` never changes. A new skill takes the next free position; a removed skill is retired and its position never reused. The database refuses to delete or truncate skills.
 5. **The database refuses bad data.** Primary keys everywhere; unique keys on natural identities; `CHECK` lists for `status`, `stage`, `level`, `role` and `verdict`; `NOT NULL` where a value is required; `timestamptz` for every time.
 6. **Per-user indexes lead with `user_id`.**
-7. **No user sees another's data.** Every per-user query goes through a repository method that requires a `userId`; a test signs in as user B and asks for user A's data. Postgres row-level security is the upgrade if this layer is ever bypassed.
+7. **No user sees another's data.** Every per-user query goes through a repository method that takes the `userId` first and runs on `userScoped(db)` (`apps/api/src/database/user-scope.ts`).
+   - That handle refuses, before the query is sent, a query on a per-user table without `<user column> = <value>` joined by AND, a raw query, an insert with no user, and an update that moves rows to another user.
+   - `USER_SCOPED_TABLES` lists the per-user tables. A test keeps it equal to the tables with a `user_id` column.
+   - The one exception is identity's sign-in store, which finds who a user is before there is an id to filter on (ADR 009).
+   - A test signs in as user B and asks for user A's data. The answer is 404, the same as for a row that does not exist, never 403 (eval 13).
+   - Postgres row-level security is the upgrade if this layer is ever bypassed.
 8. **The API refuses a shortlist with no filters.** No role gives a 400; no date adds "last 30 days".
 9. **"Why us" reads only the company's open postings.**
 10. **A restore is rehearsed before launch:** a point-in-time restore to a branch, with row counts compared.

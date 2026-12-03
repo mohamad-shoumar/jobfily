@@ -45,7 +45,34 @@ One NestJS codebase runs as two processes: `api` serves HTTP and MCP, `worker` r
 
 - Domain and application code can't touch the network, the file system, `process`, or the wall clock. Time comes from a `Clock` port.
 - A use case is a plain class that takes its ports in the constructor; the Nest module wires it with `useFactory`.
-- Contexts: `platform` (health, queue), `catalog` (boards, postings, jobs, tagger), and, planned, `identity`, `shortlist`, `tracker`, `profile`, `prepare`, `mcp`.
+- Contexts: `platform` (health, queue), `catalog` (boards, postings, jobs, tagger), `identity` (sign-in, sessions, the account), and, planned, `shortlist`, `tracker`, `profile`, `prepare`, `mcp`.
+- Per-user repositories take `userId` first and run on `userScoped(db)` (`src/database/user-scope.ts`), which refuses a query on a per-user table that does not filter on its user (data rule 7).
+
+## Sign-in (`identity`)
+
+Users sign in with an email link or with Google; there are no passwords (ADR 009).
+
+```
+Web: email field ─► POST /api/auth/email/start ─► MailSender: link to /sign-in/email#token=…
+Web: /sign-in/email reads the fragment ─► POST /api/auth/email/verify ─► session cookie
+Web: "Continue with Google" ─► GET /api/auth/google/start ─► Google ─► GET /api/auth/google/callback
+                               (state cookie, nonce, PKCE)            (code traded server-side,
+                                                                       ID token verified by our code)
+Every request: session cookie ─► SessionGuard: Origin check on state changes, session hash lookup ─► user id
+```
+
+- `domain/`: email normalization, secrets and their hashes, session lifetime, ID token verification (RS256 with Node's `crypto`), PKCE, the Origin check, rate-limit windows, cookie attributes.
+- `application/`: the use cases (request and use an email link, start and finish Google sign-in, resolve, list and revoke sessions, get and delete the account). Their ports: `SignInStore`, the per-user `Accounts` and `Sessions`, `MailSender`, `OidcProvider`.
+- `infrastructure/`:
+  - Kysely stores;
+  - the development `LogMailSender`;
+  - `GoogleOidcProvider` with a cached key set, on identity's own `IdentityHttpClient`. It asks only Google's token and key hosts and is separate from the catalog's board client.
+- `interface/`:
+  - `AuthController` (`/auth/...`), `MeController` (`/me`, `/me/sessions`) and `GoogleController` (mounted only when Google is configured);
+  - `SessionGuard` and `OriginGuard`;
+  - `loadIdentityConfig`: `PUBLIC_BASE_URL`, `MAIL_SENDER`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
+
+The web app reaches the api through its own origin's `/api` path, so the session cookie is first-party. `PUBLIC_BASE_URL` is that origin. Email links and Google's redirect point there, and it is the only `Origin` a state-changing request may come from.
 
 ## Domain
 

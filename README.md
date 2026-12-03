@@ -37,6 +37,8 @@ pnpm --filter @jobfily/web dev              # web app on :5173
 
 `GET http://localhost:3000/health` reports the database and the queue.
 
+Open http://localhost:5173 and sign in with your email: outside production the link is written to the api's log (`Sign-in link for ...`), not emailed. To try "Continue with Google", set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a Google OAuth client whose redirect URI is `http://localhost:5173/api/auth/google/callback` ([ADR 009](docs/adr/009-sign-in.md)).
+
 Each developer posting is attached to one job per opening as it is fetched ([ADR 013](docs/adr/013-one-job-per-opening-by-pair-rule.md)). A catalog filled before that step existed, or before its pair rule, can catch up with `pnpm attach-backlog --dry-run` (counts the developer postings with no job, and those on a job the pair rule has not judged, by board) and `pnpm attach-backlog` (queues a fetch of those boards for the worker).
 
 The AI tagger is off by default, so a fresh clone never calls a model. To try it, sign in to the Claude Code CLI, set `CATALOG_AI_TAGGER=claude-cli` and a daily cap such as `CATALOG_AI_DAILY_USD=0.50` before starting the worker. `pnpm ai-backfill --dry-run` shows how many recent postings the model has not read, what that would cost, and today's spend against the cap; without `--dry-run` it queues them.
@@ -61,6 +63,7 @@ The AI tagger is off by default, so a fresh clone never calls a model. To try it
   - The HTTP client talks only to allow-listed job board hosts; the catalog model runs as a `claude -p` child process with no tools, no shell, no settings files and an empty working folder, and a model tag is stored only after code finds its quote in the posting.
   - Parsing runs in linear time with size caps on untrusted text.
   - Config errors name the variable, never its value.
+  - Sign-in without passwords: single-use email links and Google OpenID Connect with PKCE, the ID token verified by our own code. Only hashes of tokens are stored, sessions live in httpOnly SameSite cookies, and state changes need the app's `Origin`. Every per-user query must filter on its user, or it is refused before it reaches the database ([ADR 009](docs/adr/009-sign-in.md)).
   - CI runs gitleaks, with pinned actions and read-only permissions.
 
 ## Project layout
