@@ -93,7 +93,8 @@ describe('shortlist filters (data rule 8)', () => {
       limit: '10',
     });
     const search = shortlistSearch({ ...filters, cursor: 'abc' });
-    const back = ShortlistQuery.parse(Object.fromEntries(new URLSearchParams(search)));
+    const params = search.split('&').map((pair) => pair.split('=').map(decodeURIComponent));
+    const back = ShortlistQuery.parse(Object.fromEntries(params));
     expect(back).toEqual({ ...filters, cursor: 'abc' });
   });
 
