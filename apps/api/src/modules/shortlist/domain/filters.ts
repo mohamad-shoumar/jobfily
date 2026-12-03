@@ -22,3 +22,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function sinceOf(now: Date, days: number): Date {
   return new Date(now.getTime() - days * DAY_MS);
 }
+
+/** Data rule 8: with no date given, the shortlist reads the last 30 days. */
+export const DEFAULT_POSTED_WITHIN_DAYS = 30;
+export const MAX_POSTED_WITHIN_DAYS = 365;
+export const MAX_PAGE_SIZE = 50;

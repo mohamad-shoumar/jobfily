@@ -123,6 +123,23 @@ describe('GetShortlist', () => {
     }
   });
 
+  it('refuses a date window outside 1 to 365 days', async () => {
+    const { use } = setUp();
+    for (const postedWithinDays of [0, 366, 1.5]) {
+      const refused = await refusal(use.execute(request({ postedWithinDays })));
+      expect(refused.problems).toEqual(['postedWithinDays: a whole number from 1 to 365']);
+    }
+  });
+
+  it('names every problem of a request at once', async () => {
+    const { use } = setUp();
+    const refused = await refusal(
+      use.execute(request({ roles: [], skills: ['nope'] }, { limit: 0 })),
+    );
+    expect(refused.problems).toHaveLength(3);
+    expect(refused.message).toBe(refused.problems.join('; '));
+  });
+
   it('with no date, searches the last 30 days; with one, that many days', async () => {
     const { catalog, use } = setUp();
     const first = await use.execute(request());
