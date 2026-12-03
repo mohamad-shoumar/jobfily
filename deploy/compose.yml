@@ -2,7 +2,12 @@
 # a one-shot migrate that must finish before either starts. Postgres is Neon, not a service here.
 #
 #   cd deploy
-#   docker compose --env-file .env.production up -d --build
+#   docker compose --env-file .env.production up -d --build     # first deploy
+#
+# Updates build and migrate before touching the running api and worker (docs/deploy.md):
+#   docker compose --env-file .env.production build
+#   docker compose --env-file .env.production run --rm migrate
+#   docker compose --env-file .env.production up -d
 #
 # .env.production (copy .env.production.example) is read twice: as the app's environment (env_file),
 # and for PUBLIC_BASE_URL below (--env-file), which becomes Caddy's site address.

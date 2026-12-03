@@ -95,7 +95,24 @@ Assistant ─► POST /api/oauth/token (code + PKCE verifier) ─► access toke
 - `infrastructure/`: Kysely stores; `HttpsMetadataFetcher`, which fetches metadata documents from public https addresses only (checked at DNS lookup), with no redirects, in 5 s and 64 KB.
 - `interface/`: `WellKnownController`, `OAuthController` (`/oauth/...`), `ConnectionsController` (`/me/connections`), `McpController` (`/mcp`: Origin, bearer, limit, scope, then the SDK's Streamable HTTP transport, stateless), and `mcp-tools.ts`, the six tools over the shortlist's use cases. Each tool call is logged with user, client, tool, time and outcome.
 
-The web server routes `/api/*` to the api without its prefix and the two `/.well-known/oauth-*` paths to the api as they are (`apps/web/vite.config.ts`; production must do the same). The consent page is the web app's `/oauth/consent`.
+The web server routes `/api/*` to the api without its prefix and the two `/.well-known/oauth-*` paths to the api as they are (`apps/web/vite.config.ts` in development, `deploy/Caddyfile` in production). The consent page is the web app's `/oauth/consent`.
+
+## Production
+
+One server runs four containers with Docker Compose (`deploy/compose.yml`, ADR 015); Postgres is Neon (ADR 002). Steps: [deploy.md](deploy.md).
+
+```
+Browser, MCP client ─► Caddy :443 (web image: deploy/Caddyfile + the built web app)
+                         ├─ /api/* (prefix removed), /.well-known/oauth-* ─► api :3000 ─┐
+                         └─ everything else: the web app (index.html for client routes)  │
+                       worker (same app image, no port) ─────────────────────────────────┼─► Neon
+                       migrate (same app image, once per deploy, before api and worker) ─┘
+```
+
+- **Two images from one `Dockerfile`:** `app` (the api's build, the SQL migrations, production dependencies; non-root; `api`, `worker`, `migrate`, `api-health`, `worker-health`) and `web` (Caddy with the built web app).
+- **Caddy** terminates HTTPS (automatic certificates), sets `X-Forwarded-For` (the api runs with `TRUST_PROXY_HOPS=1`), writes api answers through without holding them, and adds the security headers to every response: HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy` and a CSP with no inline code and `frame-ancestors 'none'`. `index.html` is never cached without a check; hashed files under `/assets/` are cached for a year.
+- **Health:** the api's container checks `/health` with the database up; the worker's checks that the newest worker on its host is live in pg-boss's instance registry and running its job loops (`modules/platform/application/worker-health.ts`).
+- **Proof:** `pnpm test:smoke` (`e2e/smoke/`) runs the same images and compose file with a local Postgres and checks all of this through Caddy, a browser included.
 
 ## Domain
 

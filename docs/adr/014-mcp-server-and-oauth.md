@@ -1,6 +1,6 @@
 # ADR 014: The MCP server and its OAuth
 
-**Status:** accepted, 2026-12-03
+**Status:** accepted, 2026-12-03; updated 2026-12-04 (the production web server, ADR 015)
 
 **Context:** users work with Jobfily from their own Claude or ChatGPT (ADR 012), so Jobfily is a remote MCP server, and adding it to an assistant must be one sign-in with the existing account (ADR 009). The assistant is someone else's software acting for the user, so it must get only what the user agreed to, for as long as the user wants, and never another user's data (data rule 7, eval 13).
 
@@ -23,7 +23,7 @@ The api is reached under the app's `/api` path (the web server's proxy, `apps/we
 | Authorization, token, registration, revocation | `<origin>/api/oauth/authorize`, `/token`, `/register`, `/revoke` |
 | Consent page (web app)                         | `<origin>/oauth/consent`                                         |
 
-The web server must route the two `/.well-known/oauth-*` paths to the api as they are, next to `/api`. The issuer has no path, so clients find its metadata at the origin's root (RFC 8414 section 3.1) without depending on OpenID Connect discovery.
+The web server must route the two `/.well-known/oauth-*` paths to the api as they are, next to `/api`; in production that is `deploy/Caddyfile` (ADR 015). The issuer has no path, so clients find its metadata at the origin's root (RFC 8414 section 3.1) without depending on OpenID Connect discovery.
 
 ## Client registration
 
@@ -38,7 +38,7 @@ The web server must route the two `/.well-known/oauth-*` paths to the api as the
 2. The client reads both metadata documents and registers (or names its metadata document).
 3. `/oauth/authorize` checks the client and its redirect URI first; until both are trusted nothing goes to the redirect URI, and the browser lands on the consent page with a fixed reason (`?error=client` or `?error=redirect_uri`, never text from the request). Then: `response_type=code`, PKCE with S256 only, scopes this server has, and a `resource` that is this server's MCP endpoint (another is `invalid_target`; none binds the token to this server anyway). Those errors go back to the client with its `state` and `iss`.
 4. The accepted request is kept for 10 minutes by the SHA-256 of its id, and the browser goes to the web app's consent page. Signed out, the page asks to sign in first and comes back afterwards (an email link opens a new page, so the page is remembered in localStorage for those 10 minutes, and only a consent page of this site is ever returned to).
-5. The consent page names the client, and how sure Jobfily is of that name (a metadata document's domain, or "a name the app gave itself"), the host the browser goes back to, each scope in plain words, and a warning when the client's only redirect URIs are this computer. Allow and Deny need the session and the app's `Origin` (SessionGuard). Inside another site's frame the page offers no Allow.
+5. The consent page names the client, and how sure Jobfily is of that name (a metadata document's domain, or "a name the app gave itself"), the host the browser goes back to, each scope in plain words, and a warning when the client's only redirect URIs are this computer. Allow and Deny need the session and the app's `Origin` (SessionGuard). Inside another site's frame the page offers no Allow, and in production the browser does not frame it at all: Caddy sends `Content-Security-Policy: frame-ancestors 'none'` with every page (ADR 015; the deploy smoke test checks it in Chrome).
 6. Approving makes a code bound to the user, client, redirect URI, PKCE challenge, scopes and resource, for one minute; the client gets `code`, `state` and `iss`. Denying sends `access_denied`.
 7. `/oauth/token` (form-encoded, `Cache-Control: no-store`) trades the code: same client, same redirect URI, the PKCE verifier, the same resource. The code is single use; a second use revokes the connection the first one made (OAuth 2.1 section 4.1.3).
 
@@ -81,7 +81,7 @@ Migration 0010: `mcp_clients`, `mcp_authorization_requests`, `mcp_authorization_
 ## Not settled
 
 - **The 2026-07-28 transport,** for clients that speak only it: needs the SDK's v2 server package or our own implementation of the new transport.
-- **Eval 11** (scripted tasks in real Claude and ChatGPT) needs a public https deployment: a host for the api and web app behind one origin with the two well-known paths routed, a real mail sender (production refuses to start without one), and, for ChatGPT's Free, Plus and Pro plans, OpenAI's app review (ADR 012).
+- **Eval 11** (scripted tasks in real Claude and ChatGPT) needs a public https deployment. The images, Caddy routing and compose file exist and are tested locally (ADR 015); what remains is a server and domain, a real mail sender (production refuses to start without one), and, for ChatGPT's Free, Plus and Pro plans, OpenAI's app review (ADR 012).
 - **Claude Code's loopback redirect** matches on any port; the rest is exact. Whether to also accept a registered loopback URI with a fixed port only on that port is open.
 - **Strict reuse detection** revokes a connection when two refreshes race; if an assistant is found to refresh in parallel, a short grace period could be added.
 - **Rows kept longer than needed:** revoked connections are never deleted, and a connection's expired tokens are deleted only when it next rotates, so an abandoned connection keeps its last tokens' rows. A periodic clean-up (the worker's daily jobs) would remove both.

@@ -60,9 +60,15 @@ Steps as the assistants' own documentation gave them on 2026-12-03; they change 
 - **ChatGPT**: at [chatgpt.com/plugins](https://chatgpt.com/plugins), select the plus button, then **Add custom MCP server**, enter a name, the URL above and OAuth as the authentication, and **Create as a plugin**; account and workspace policies decide who may add one. For users on ChatGPT's Free, Plus and Pro plans, Jobfily has to be published through OpenAI's app review first ([ADR 012](docs/adr/012-ai-in-three-places.md)).
 - **Other MCP clients** work the same way, by a client ID metadata document or by registering themselves (dynamic client registration); for the latter the consent page says the name is the app's own.
 
-Your account page lists the assistants you connected; "Disconnect" ends one at once, and "Log out everywhere" ends every session and every assistant. The web server in front of the app must send `/api/*` to the api without its prefix and `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource/...` to the api as they are, as `apps/web/vite.config.ts` does locally, and should send `Content-Security-Policy: frame-ancestors 'none'` with the web app's pages.
+Your account page lists the assistants you connected; "Disconnect" ends one at once, and "Log out everywhere" ends every session and every assistant. The web server in front of the app must send `/api/*` to the api without its prefix and `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource/...` to the api as they are, as `apps/web/vite.config.ts` does locally and `deploy/Caddyfile` does in production, which also sends `Content-Security-Policy: frame-ancestors 'none'` with every page.
 
 The AI tagger is off by default, so a fresh clone never calls a model. To try it, sign in to the Claude Code CLI, set `CATALOG_AI_TAGGER=claude-cli` and a daily cap such as `CATALOG_AI_DAILY_USD=0.50` before starting the worker. `pnpm ai-backfill --dry-run` shows how many recent postings the model has not read, what that would cost, and today's spend against the cap; without `--dry-run` it queues them.
+
+## Self-hosting
+
+Jobfily runs on one server with Docker Compose: Caddy (HTTPS, security headers, the web app), the api and the worker from one image, and a migration step before each start, with the database on Neon ([ADR 015](docs/adr/015-images-caddy-compose.md)). [docs/deploy.md](docs/deploy.md) walks through the server, Neon, DNS, the env file, the first deploy, updates, rollbacks, backups and logs. `pnpm test:smoke` runs the same images and compose file locally with Postgres in Docker.
+
+Production needs a real mail sender for sign-in links, which does not exist yet: with `NODE_ENV=production` the api refuses to start without one.
 
 ## How it's built
 
@@ -106,6 +112,7 @@ pnpm lint && pnpm typecheck
 pnpm test:unit
 pnpm test:integration                     # needs Docker
 pnpm test:e2e
+pnpm test:smoke                           # the deploy images and compose file; needs Docker
 pnpm --filter @jobfily/api test:mutation  # Stryker, break threshold 80%
 pnpm eval tagger                          # or: pnpm eval dedup
 ```
@@ -124,7 +131,7 @@ pnpm eval tagger                          # or: pnpm eval dedup
 - [ ] Profile and answer bank
 - [ ] Prepare through MCP, with the server-side fact check
 - [ ] Built-in AI quota for users without a Claude or ChatGPT plan
-- [ ] Load tests, deletion tests, deploy
+- [ ] Load tests, deletion tests, deploy (the images, Caddy and compose file are built and tested locally; a production start waits on a mail sender)
 
 ## Contributing
 
