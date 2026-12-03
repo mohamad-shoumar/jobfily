@@ -68,6 +68,20 @@ describe('routing numbers', () => {
     ).toEqual([1, 2, 'REPORTED']);
   });
 
+  it('a title check with no valid answer counts as keeping the job out, as production would', () => {
+    const cases = [
+      routed(label(), { path: 'full_read', auditTitle: null }),
+      routed(vet(), { path: 'title_check_only', auditTitle: null }),
+    ];
+    const metrics = scoreRouting(cases);
+    expect(
+      counts(metric(metrics, 'title check alone: developer jobs called not developer')),
+    ).toEqual([1, 1, 'REPORTED']);
+    expect(
+      counts(metric(metrics, 'title check alone: non-developer jobs sent on to a full read')),
+    ).toEqual([0, 1, 'REPORTED']);
+  });
+
   it('counts postings that fell back to the code tags', () => {
     const cases = [
       routed(label(), { path: 'full_read', fallback: 'model_error' }),

@@ -191,6 +191,35 @@ describe('AiTagger: a model failure never throws, and keeps the code tags', () =
   });
 });
 
+describe('AiTagger.checkTitle: the title check on its own', () => {
+  it('returns the verdict and the tokens of a real reply', async () => {
+    const result = await new AiTagger(model(recorded.replies['sales-title'])).checkTitle(
+      sales.title,
+    );
+    expect(result).toEqual({
+      verdict: 'not_developer',
+      usage: [recorded.replies['sales-title'].usage],
+      failure: null,
+    });
+  });
+
+  it('a failed call gives no verdict, no tokens, and the reason', async () => {
+    const result = await new AiTagger(model(new Error('HTTP 402 from api'))).checkTitle(
+      sales.title,
+    );
+    expect(result.verdict).toBeNull();
+    expect(result.usage).toEqual([]);
+    expect(result.failure).toEqual({ fallback: 'model_error', detail: 'Error: HTTP 402 from api' });
+  });
+
+  it('a reply that is not a valid answer gives no verdict, with its tokens', async () => {
+    const result = await new AiTagger(model('{"developer":"maybe"}')).checkTitle(sales.title);
+    expect(result.verdict).toBeNull();
+    expect(result.usage).toHaveLength(1);
+    expect(result.failure?.fallback).toBe('invalid_reply');
+  });
+});
+
 describe('AiTagger: a posting that gives the model instructions (prompt injection)', () => {
   it('the real reply to an injected posting stores only fixed values and checked quotes', async () => {
     const m = model(recorded.replies['injection-read']);
