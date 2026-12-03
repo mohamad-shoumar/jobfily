@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import posting from './__fixtures__/ios-developer-proto-town.json' with { type: 'json' };
-import { checkSkill, checkTag, quotedIn } from './quote-check.js';
+import { backsLevel, backsYears, checkSkill, checkTag, quotedIn } from './quote-check.js';
 import type { TaggerInput } from './types.js';
 
 // A real Ashby posting (proto-town, iOS Developer), so every quote is checked against real text.
@@ -114,5 +114,61 @@ describe('checkSkill: a skill is accepted only when its quote names it', () => {
 
   it('a skill with no quote is refused', () => {
     expect(checkSkill('swift', null, input)).toBe(false);
+  });
+});
+
+describe('quote check word lists (mutation guards)', () => {
+  it('a quote with spaces around it still counts', () => {
+    expect(quotedIn('  iOS Developer ', input)).toBe(true);
+  });
+
+  it('a quote that starts one letter into a word is refused', () => {
+    expect(quotedIn('OS Developer', input)).toBe(false);
+  });
+
+  it('every level word of LABELLING.md backs a level', () => {
+    const words = [
+      ...['intern', 'internship', 'co-op', 'trainee', 'apprentice', 'apprenticeship'],
+      ...['working student', 'graduate', 'new grad', 'entry level', 'junior', 'jr', 'associate'],
+      ...['externship', 'engineer i', 'developer i'],
+      ...['mid', 'intermediate', 'medior', 'pleno', 'ii', 'iii'],
+      ...['senior', 'sênior', 'sr', 'lead', 'architect', 'iv', 'v'],
+      ...['staff', 'principal', 'distinguished', 'fellow', 'head of', 'director'],
+      ...['vp', 'svp', 'evp', 'vice president'],
+    ];
+    for (const word of words) expect(backsLevel(`the ${word} role`), word).toBe(true);
+    expect(backsLevel('the engineer is great')).toBe(false);
+  });
+
+  it('every number from zero to thirty, in words, backs its years', () => {
+    const ones = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+    const teens = ['ten', 'eleven', 'twelve', 'thirteen', 'fourteen'];
+    const moreTeens = ['fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+    const words = [
+      ...ones,
+      ...teens,
+      ...moreTeens,
+      'twenty',
+      ...ones.slice(1).map((one) => `twenty-${one}`),
+      'thirty',
+    ];
+    words.forEach((word, n) => {
+      expect(backsYears(n, `${word} years of experience`), word).toBe(true);
+      expect(backsLevel(`${word} years of experience`), word).toBe(true);
+    });
+  });
+
+  it('a number past thirty in words is not read, and does not throw', () => {
+    expect(backsYears(31, 'thirty-one years')).toBe(false);
+  });
+
+  it('months count only for zero years', () => {
+    expect(backsYears(0, 'six months of experience')).toBe(true);
+    expect(backsYears(2, 'six months of experience')).toBe(false);
+  });
+
+  it('digits inside a longer number are not the years', () => {
+    expect(backsYears(5, 'since 2015')).toBe(false);
+    expect(backsYears(5, '5+ years')).toBe(true);
   });
 });

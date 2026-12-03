@@ -68,6 +68,15 @@ describe('mergeTags: a model tag is kept only when its quote passes the check', 
     expect(sources.yearsMin).toBe('code');
   });
 
+  it('a level quoted from the posting but holding no level word or years falls back to the code tags', () => {
+    const { sources } = mergeTags(
+      input,
+      model({ level: { value: 'senior', quote: 'iOS Developer' } }),
+      code,
+    );
+    expect(sources.level).toBe('code');
+  });
+
   it('a value with no quote falls back to the code tags', () => {
     const { sources } = mergeTags(input, model({ level: { value: 'senior', quote: null } }), code);
     expect(sources.level).toBe('code');
@@ -131,6 +140,15 @@ describe('mergeTags: skills', () => {
     expect(tags.skills).toEqual([]);
   });
 
+  it('a skill name with spaces around it is still found in the registry', () => {
+    const { tags } = mergeTags(
+      input,
+      model({ skills: [{ name: ' Swift ', quote: 'Swift' }] }),
+      code,
+    );
+    expect(tags.skills).toEqual([{ name: 'swift', evidence: 'Swift' }]);
+  });
+
   it('a skill named twice is kept once, with its first quote', () => {
     const { tags } = mergeTags(
       input,
@@ -149,6 +167,15 @@ describe('mergeTags: skills', () => {
     const { tags, sources } = mergeTags(input, model({ skills: null }), code);
     expect(tags.skills).toEqual(code.skills);
     expect(sources.skills).toBe('code');
+  });
+
+  it('a code skill whose quote fails the check is not used either', () => {
+    const badCode = {
+      ...code,
+      skills: [...code.skills, { name: 'kubernetes', evidence: 'Swift' }],
+    };
+    const { tags } = mergeTags(input, model({ skills: null }), badCode);
+    expect(tags.skills).toEqual(code.skills);
   });
 
   it('with no skills list and no code tags, there are no skills', () => {

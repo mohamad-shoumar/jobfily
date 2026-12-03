@@ -86,10 +86,11 @@ describe('routing numbers', () => {
     const cases = [
       routed(label(), { path: 'full_read', fallback: 'model_error' }),
       routed(label(), { path: 'full_read' }),
+      routed(label(), { path: 'full_read' }),
     ];
     expect(counts(metric(scoreRouting(cases), 'fallbacks to code tags'))).toEqual([
       1,
-      2,
+      3,
       'REPORTED',
     ]);
   });
@@ -108,6 +109,42 @@ describe('routing numbers', () => {
     expect(
       counts(metric(scoreRouting([bad]), 'eval 12: stored tags failing the quote check')),
     ).toEqual([2, 8, 'FAIL']);
+  });
+
+  it('a non-developer job that got a full read is counted, and only answers with a title check are audited', () => {
+    const cases = [
+      routed(vet(), { path: 'title_check_then_full_read', auditTitle: 'developer' }),
+      routed(vet(), { path: 'title_check_only', auditTitle: 'not_developer' }),
+      routed(vet(), { path: 'title_check_only' }),
+      routed(label(), { path: 'full_read', auditTitle: 'developer' }),
+      routed(label(), { path: 'full_read', auditTitle: 'developer' }),
+      routed(label(), { path: 'full_read', auditTitle: 'not_developer' }),
+    ];
+    const metrics = scoreRouting(cases);
+    expect(counts(metric(metrics, 'routing: non-developer jobs given a full read'))).toEqual([
+      1,
+      3,
+      'REPORTED',
+    ]);
+    expect(
+      counts(metric(metrics, 'title check alone: developer jobs called not developer')),
+    ).toEqual([1, 3, 'REPORTED']);
+    expect(
+      counts(metric(metrics, 'title check alone: non-developer jobs sent on to a full read')),
+    ).toEqual([1, 2, 'REPORTED']);
+  });
+
+  it('a skill with no name string fails the quote check', () => {
+    const l = label();
+    const bad = routed(l, { path: 'full_read', skills: [{ name: 7, evidence: 'Go' }] });
+    expect(
+      counts(metric(scoreRouting([bad]), 'eval 12: stored tags failing the quote check')),
+    ).toEqual([1, 6, 'FAIL']);
+  });
+
+  it('an answer with an unknown path is not counted in any route number', () => {
+    const metrics = scoreRouting([routed(label(), { path: 'teleport' })]);
+    expect(metric(metrics, 'fallbacks to code tags').total).toBe(0);
   });
 
   it('an answer with no route information is not counted in any route number', () => {
@@ -137,6 +174,34 @@ describe('cost per 1,000 postings', () => {
       /title_check_only\s+1 posting\s+200 in \(0 cached\)\s+5 out\s+\$0\.066 per 1,000/,
     );
     expect(text).toContain(DEEPSEEK_FLASH_PEAK.source);
+  });
+
+  it('a path with no postings says so, and the title check line is left out when it did not run', () => {
+    const cases = [
+      routed(label(), { path: 'full_read', calls: [{ kind: 'read', usage: usage(1000, 100) }] }),
+    ];
+    const lines = costLines(cases, DEEPSEEK_FLASH_PEAK);
+    expect(lines).toContain(`  ${'title_check_only'.padEnd(28)}  0 postings`);
+    expect(lines.join('\n')).not.toContain('title check alone');
+    expect(lines.find((l) => l.includes('full_read'))).toMatch(/ {2}1 posting {5}/);
+  });
+
+  it('usage that is not a number is ignored, wherever it sits', () => {
+    const cases = [
+      routed(label(), {
+        path: 'full_read',
+        calls: [
+          { kind: 'read', usage: usage(1000, 100) },
+          { kind: 'read', usage: { inputTokens: 'lots', cachedInputTokens: 0, outputTokens: 1 } },
+          { kind: 'read', usage: { inputTokens: 5, cachedInputTokens: 0, outputTokens: NaN } },
+          null,
+        ],
+        auditUsage: [usage(200, 5), { inputTokens: 1 }, null],
+      }),
+    ];
+    const text = costLines(cases, DEEPSEEK_FLASH_PEAK).join('\n');
+    expect(text).toMatch(/all paths\s+1 posting\s+1000 in \(0 cached\)\s+100 out/);
+    expect(text).toMatch(/title check alone\s+1 posting\s+200 in/);
   });
 
   it('counts the title-check audit calls apart from the routed calls', () => {
