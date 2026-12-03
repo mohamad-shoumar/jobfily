@@ -149,7 +149,7 @@ function toRow(r: Row): ShortlistRow {
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
 /** `jobs.evidence` as stored by the attach step; anything not a string reads as no quote. */
-function evidenceOf(value: unknown): ShortlistEvidence {
+export function evidenceOf(value: unknown): ShortlistEvidence {
   const e = (value !== null && typeof value === 'object' ? value : {}) as Record<string, unknown>;
   const skills = (e.skills !== null && typeof e.skills === 'object' ? e.skills : {}) as Record<
     string,
