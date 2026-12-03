@@ -1,0 +1,34 @@
+# What the image build may read. Secrets, test data, build output and local installs stay out.
+.git
+.github
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+evals
+reports
+coverage
+docs
+**/*.md
+.stryker-tmp
+**/.stryker-tmp
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+
+# Tests and their recorded data: the build compiles neither.
+**/*.spec.ts
+**/*.spec.tsx
+**/__fixtures__
+apps/api/src/testing
+apps/api/stryker.config.json
+apps/api/vitest*.config.ts
+
+# Of the end-to-end project only its manifest, which the lockfile lists.
+e2e
+!e2e/package.json
+
+# The deploy folder: only what the images copy.
+deploy
+!deploy/Caddyfile
+!deploy/entrypoint.sh
