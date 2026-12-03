@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ConsentResponse } from '@jobfily/shared';
-import { clientLine, consentError } from './consent-text';
+import { clientLine, consentError, framed } from './consent-text';
 
 const claude: ConsentResponse = {
   client: {
@@ -40,5 +40,12 @@ describe('the consent page text', () => {
     expect(consentError('client')).toMatch(/app asking is unknown/);
     expect(consentError('redirect_uri')).toMatch(/address it did not register/);
     expect(consentError('<script>alert(1)</script>')).toBe(consentError('anything else'));
+  });
+
+  it('the page knows when another site shows it in a frame, so it never offers Allow there (clickjacking)', () => {
+    const top = {} as Window;
+    expect(framed({ top, self: top } as unknown as Window)).toBe(false);
+    expect(framed({ top, self: {} } as unknown as Window)).toBe(true);
+    expect(framed({ top: null, self: top } as unknown as Window)).toBe(true);
   });
 });
