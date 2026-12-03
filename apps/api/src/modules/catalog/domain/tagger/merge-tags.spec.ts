@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import posting from './__fixtures__/ios-developer-proto-town.json' with { type: 'json' };
+import wayve from './__fixtures__/ml-engineer-hybrid-benefit-wayve.json' with { type: 'json' };
 import { mergeTags, type ModelTags } from './merge-tags.js';
 import { tagPosting } from './tag-posting.js';
 import type { TaggerInput } from './types.js';
@@ -182,5 +183,65 @@ describe('mergeTags: skills', () => {
     const { tags, sources } = mergeTags(input, model({ skills: null }), null);
     expect(tags.skills).toEqual([]);
     expect(sources.skills).toBe('not_stated');
+  });
+});
+
+describe('mergeTags: arrangement, where a model is often silent and the code rules are not', () => {
+  // A real Ashby posting (wayve): the only arrangement words are "We operate a hybrid working model"
+  // under "How we work". The code rules tag it hybrid from those words; a model that reads the line
+  // as a company perk answers not_stated.
+  const hybrid: TaggerInput = {
+    title: wayve.title,
+    locationText: wayve.locationText,
+    descriptionText: wayve.descriptionText,
+  };
+  const hybridCode = tagPosting(hybrid);
+  const silent = { value: 'not_stated' as const, quote: null };
+
+  it("the model's not_stated gives way to a code arrangement whose quote passes the check", () => {
+    expect(hybridCode.arrangement).toEqual({ value: 'hybrid', evidence: 'hybrid working model' });
+    const { tags, sources } = mergeTags(hybrid, model({ arrangement: silent }), hybridCode);
+    expect(tags.arrangement).toEqual(hybridCode.arrangement);
+    expect(sources.arrangement).toBe('code');
+  });
+
+  it("the model's quoted arrangement still wins over a different code arrangement", () => {
+    const { tags, sources } = mergeTags(
+      hybrid,
+      model({ arrangement: { value: 'onsite', quote: 'in our dedicated office spaces' } }),
+      hybridCode,
+    );
+    expect(tags.arrangement).toEqual({
+      value: 'onsite',
+      evidence: 'in our dedicated office spaces',
+    });
+    expect(sources.arrangement).toBe('model');
+  });
+
+  it("a code arrangement whose quote fails the check never replaces the model's not_stated", () => {
+    const badCode = {
+      ...hybridCode,
+      arrangement: { value: 'remote' as const, evidence: 'fully remote' },
+    };
+    const { tags, sources } = mergeTags(hybrid, model({ arrangement: silent }), badCode);
+    expect(tags.arrangement).toEqual({ value: 'not_stated', evidence: null });
+    expect(sources.arrangement).toBe('model');
+  });
+
+  it("with no code tags (the ai-only eval), the model's not_stated stays", () => {
+    const { tags, sources } = mergeTags(hybrid, model({ arrangement: silent }), null);
+    expect(tags.arrangement).toEqual({ value: 'not_stated', evidence: null });
+    expect(sources.arrangement).toBe('model');
+  });
+
+  it("only arrangement works this way: the model's not_stated years stay even when the code found years", () => {
+    const { tags, sources } = mergeTags(
+      input,
+      model({ yearsMin: { value: 'not_stated', quote: null } }),
+      code,
+    );
+    expect(code.yearsMin.value).toBe(3);
+    expect(tags.yearsMin).toEqual({ value: 'not_stated', evidence: null });
+    expect(sources.yearsMin).toBe('model');
   });
 });
