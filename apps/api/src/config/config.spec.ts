@@ -45,4 +45,11 @@ describe('loadConfig', () => {
     expect(loadConfig(valid).port).toBe(3000);
     expect(loadConfig({ ...valid, PORT: '8080' }).port).toBe(8080);
   });
+
+  it('trusts no proxy by default, and reads how many proxies stand before the api', () => {
+    expect(loadConfig(valid).trustProxyHops).toBe(0);
+    expect(loadConfig({ ...valid, TRUST_PROXY_HOPS: '1' }).trustProxyHops).toBe(1);
+    expect(() => loadConfig({ ...valid, TRUST_PROXY_HOPS: '-1' })).toThrow(/TRUST_PROXY_HOPS/);
+    expect(() => loadConfig({ ...valid, TRUST_PROXY_HOPS: 'all' })).toThrow(/TRUST_PROXY_HOPS/);
+  });
 });
