@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { AiTagger } from '../modules/catalog/application/ai-tagger/ai-tagger.js';
 import { PROMPT_VERSION } from '../modules/catalog/application/ai-tagger/prompts.js';
-import { dedupKey } from '../modules/catalog/domain/dedup/dedup-key.js';
+import { openingPrint, sameOpening } from '../modules/catalog/domain/dedup/same-opening.js';
 import { tagPosting } from '../modules/catalog/domain/tagger/tag-posting.js';
 import {
   CLAUDE_TAG_MODEL,
@@ -10,8 +10,8 @@ import {
 import { RecordedTagModel } from '../modules/catalog/infrastructure/ai/recorded-tag-model.js';
 import type {
   AiTargetOptions,
-  DedupKeyFn,
   PostingInput,
+  SameOpeningFn,
   Tagger,
   TaggerTarget,
 } from './contracts.js';
@@ -24,7 +24,8 @@ export interface EvalRegistry {
   tagger?: Tagger;
   /** The AI tagger (ADR 012), built per run: replay or record, tune or outside (check, hidden) replies. */
   aiTagger?: (options: AiTargetOptions) => TaggerTarget;
-  dedupKey?: DedupKeyFn;
+  /** The pair rule attach runs (domain/dedup/same-opening.ts). */
+  sameOpening?: SameOpeningFn;
 }
 
 /** The recorded replies of the current prompts: one file per prompt version and model. */
@@ -105,9 +106,19 @@ function aiTagger(options: AiTargetOptions): TaggerTarget {
   };
 }
 
+const evalPrint = (p: PostingInput) =>
+  openingPrint({
+    company: p.board,
+    board: `${p.ats}/${p.board}`,
+    title: p.title,
+    locationText: p.locationText,
+    descriptionText: p.descriptionText,
+  });
+
 export const registry: EvalRegistry = {
   tagger: (p) => tagPosting(taggerInput(p)),
   aiTagger,
-  // Eval postings carry the board slug, not a display name; the slug stands in for the company.
-  dedupKey: (p) => dedupKey({ company: p.board, title: p.title, locationText: p.locationText }),
+  // Each posting's print as attach stores it, compared by the same rule. Eval postings carry the
+  // board slug, not a display name: the slug stands in for the company, and ats/slug names the board.
+  sameOpening: (a, b) => sameOpening(evalPrint(a), evalPrint(b)),
 };

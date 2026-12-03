@@ -75,5 +75,8 @@ export interface TaggerTarget {
 /** Thrown when a tagger can't start: the eval exits 2 with this message. */
 export class EvalSetupError extends Error {}
 
-/** Two postings of the same opening get the same key; different openings never do (data rule 2). */
-export type DedupKeyFn = (posting: PostingInput) => string;
+/**
+ * The pair rule (data rule 2): true when the two postings are one opening, false when they are two.
+ * Any other answer, or a throw, is never right (see score-dedup.ts).
+ */
+export type SameOpeningFn = (a: PostingInput, b: PostingInput) => boolean;

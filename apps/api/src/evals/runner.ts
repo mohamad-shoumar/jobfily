@@ -300,20 +300,19 @@ function taggerRuns(file: string, args: Args, deps: RunDeps): (() => Promise<Sco
 }
 
 function scoreDedupFile(file: string, args: Args, deps: RunDeps): Scored {
-  const dedupKey = deps.registry.dedupKey;
-  if (!dedupKey)
-    throw new CannotRun('no dedup key registered yet: add it to apps/api/src/evals/registry.ts');
+  const sameOpening = deps.registry.sameOpening;
+  if (!sameOpening)
+    throw new CannotRun(
+      'no dedup pair function registered yet: add it to apps/api/src/evals/registry.ts',
+    );
   const labels = spread(loadLabels(file, DedupLabelFile), args.sample);
   let threw = 0;
-  const key = (posting: DedupCase['label']['a']) =>
-    attempt(
-      () => dedupKey(structuredClone(posting)),
-      () => (threw += 1),
-    );
   const cases = labels.map((label): DedupCase => ({
     label,
-    keyA: key(label.a),
-    keyB: key(label.b),
+    answer: attempt(
+      () => sameOpening(structuredClone(label.a), structuredClone(label.b)),
+      () => (threw += 1),
+    ),
   }));
   return {
     tagger: null,
