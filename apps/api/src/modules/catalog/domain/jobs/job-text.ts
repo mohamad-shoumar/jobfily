@@ -20,7 +20,7 @@ export function excerptOf(description: string): string | null {
   // A space right after the room means the last word in it is whole.
   const space = chars[room.length] === ' ' ? room.length : room.lastIndexOf(' ');
   const kept = space >= MIN_WORD_CUT ? room.slice(0, space) : room;
-  return `${kept.join('').trimEnd()}…`;
+  return `${kept.join('')}…`;
 }
 
 /** What a job keeps of the posting text in hand: the title as posted, the description and its excerpt. */
