@@ -11,6 +11,7 @@ import type { TagPath } from '../modules/catalog/domain/tagger/routing.js';
 import type { AiFallback } from '../modules/catalog/domain/tagger/stored-tags.js';
 import type { PostingVerdict } from '../modules/catalog/domain/verdict.js';
 import type { RateLimitScope, SignInProvider } from '../modules/identity/domain/providers.js';
+import type { HideReason } from '../modules/shortlist/domain/hidden-jobs.js';
 
 /**
  * The tables Kysely may query, written by hand next to the SQL migrations.
@@ -36,6 +37,8 @@ export interface DB {
   email_sign_in_tokens: EmailSignInTokensTable;
   google_sign_in_attempts: GoogleSignInAttemptsTable;
   sign_in_rate_limits: SignInRateLimitsTable;
+  saved_filters: SavedFiltersTable;
+  hidden_jobs: HiddenJobsTable;
 }
 
 /** `bigint` ids: pg returns them as strings; a number or string may be sent. */
@@ -238,4 +241,28 @@ export interface SignInRateLimitsTable {
   key_hash: Buffer;
   window_start: Timestamp;
   hits: number;
+}
+
+/** One user's saved shortlist filters (migration 0009). Skills are the registry's names. */
+export interface SavedFiltersTable {
+  user_id: string;
+  roles: Role[];
+  levels: ColumnType<Level[], Level[] | undefined, Level[]>;
+  countries: TextArray;
+  remote: ColumnType<boolean, boolean | undefined, boolean>;
+  arrangements: ColumnType<Arrangement[], Arrangement[] | undefined, Arrangement[]>;
+  skills: TextArray;
+  /** Null: the api's default window (data rule 8). */
+  posted_within_days: number | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+/** A job one user marked "not for me" (migration 0009): never on their shortlist again. */
+export interface HiddenJobsTable {
+  user_id: string;
+  job_id: Id;
+  reason: HideReason;
+  note: string | null;
+  created_at: Timestamp;
 }
