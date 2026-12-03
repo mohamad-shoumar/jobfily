@@ -69,7 +69,7 @@ Every request: session cookie ─► SessionGuard: Origin check on state changes
   - `GoogleOidcProvider` with a cached key set, on identity's own `IdentityHttpClient`. It asks only Google's token and key hosts and is separate from the catalog's board client.
 - `interface/`:
   - `AuthController` (`/auth/...`), `MeController` (`/me`, `/me/sessions`) and `GoogleController` (mounted only when Google is configured);
-  - `SessionGuard` and `OriginGuard`;
+  - `SessionGuard` and `OriginGuard`. The module is global, so a controller in any context can use `@UseGuards(SessionGuard)` and `@SignedIn()` to get the user id;
   - `loadIdentityConfig`: `PUBLIC_BASE_URL`, `MAIL_SENDER`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 
 The web app reaches the api through its own origin's `/api` path, so the session cookie is first-party. `PUBLIC_BASE_URL` is that origin. Email links and Google's redirect point there, and it is the only `Origin` a state-changing request may come from.

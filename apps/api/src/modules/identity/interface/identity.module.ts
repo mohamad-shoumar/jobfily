@@ -130,6 +130,8 @@ export class IdentityModule {
     }
     return {
       module: IdentityModule,
+      // Global, so any context's controller can use @UseGuards(SessionGuard) and @SignedIn().
+      global: true,
       controllers,
       providers,
       exports: [SessionGuard, ResolveSession, IDENTITY_SETTINGS],
