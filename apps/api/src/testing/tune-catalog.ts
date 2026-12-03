@@ -8,6 +8,7 @@ import { type JobTags, jobTags } from '../modules/catalog/domain/jobs/job-tags.j
 import { jobText } from '../modules/catalog/domain/jobs/job-text.js';
 import { codeTags } from '../modules/catalog/domain/tagger/stored-tags.js';
 import { KyselyJobs } from '../modules/catalog/infrastructure/kysely-jobs.js';
+import { KyselyPostingTags } from '../modules/catalog/infrastructure/kysely-posting-tags.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
@@ -36,8 +37,8 @@ export interface TuneJob {
   postedAt: Date | null;
   /** When the catalog first saw the posting. */
   firstSeen: Date;
-  /** More open postings of the same opening (re-posts), each with its own dates. */
-  reposts?: { postedAt: Date | null; firstSeen: Date }[];
+  /** More postings of the same opening on its board (re-posts), each with its own dates. */
+  reposts?: { postedAt: Date | null; firstSeen: Date; closed?: boolean }[];
   status?: 'open' | 'closed';
 }
 
@@ -57,7 +58,8 @@ export async function storeTuneJobs(db: Database, jobs: TuneJob[]): Promise<Stor
   const stored: StoredTuneJob[] = [];
   for (const job of jobs) {
     const input = tunePosting(job.id);
-    const tags = jobTags(codeTags('tune', input));
+    const stored = codeTags('tune', input);
+    const tags = jobTags(stored);
     if (tags === null) throw new Error(`${job.id} is not a developer posting to the code rules`);
     const companyId =
       (
@@ -108,7 +110,8 @@ export async function storeTuneJobs(db: Database, jobs: TuneJob[]): Promise<Stor
     );
     const listings = [{ postedAt: job.postedAt, firstSeen: job.firstSeen }, ...(job.reposts ?? [])];
     for (const [i, listing] of listings.entries()) {
-      await db
+      const closed = job.status === 'closed' || ('closed' in listing && listing.closed === true);
+      const { id: postingId } = await db
         .insertInto('postings')
         .values({
           board_id: boardId,
@@ -120,9 +123,12 @@ export async function storeTuneJobs(db: Database, jobs: TuneJob[]): Promise<Stor
           job_id: jobId!,
           first_seen: listing.firstSeen,
           posted_at: listing.postedAt,
-          closed_at: job.status === 'closed' ? listing.firstSeen : null,
+          closed_at: closed ? listing.firstSeen : null,
         })
-        .execute();
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      // Tagged when first seen: the lead posting (the link a job shows) is the one tagged last.
+      await new KyselyPostingTags(db).save([{ postingId, tags: stored }], listing.firstSeen);
     }
     if (job.status === 'closed') {
       await db
