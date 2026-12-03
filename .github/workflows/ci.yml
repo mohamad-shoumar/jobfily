@@ -43,7 +43,7 @@ jobs:
       - run: pnpm test:unit
 
   evals:
-    name: Code evals on the tune set (dedup, tagger)
+    name: Evals on the tune set (dedup; tagger, code and AI from recorded replies)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # report-only until the taggers meet their targets; then it becomes a gate
@@ -57,6 +57,7 @@ jobs:
       - id: install
         run: pnpm install --frozen-lockfile
       # Tune set only. The hidden split is never run in CI (no --hidden, no JOBFILY_HIDDEN_EVALS_DIR).
+      # The AI tagger replays evals/tagger/replies; a missing reply exits 2, and no model is ever called.
       # shell: bash runs with pipefail, so the eval's exit code survives the pipe through tee.
       - name: pnpm eval dedup (tune set)
         shell: bash

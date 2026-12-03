@@ -35,4 +35,4 @@ Evals 1-3 judge the whole tagger: code rules plus the catalog model (ADR 012). E
 
 Eval 3's recall counts only labelled skills that resolve to a registry skill (aliases included), since a tagger can only answer with those; registry coverage (those / all labelled skills) is reported with no target, with the most frequent missing names.
 
-Run one: `pnpm eval tagger` or `pnpm eval dedup`. Current results are in the README.
+Run one: `pnpm eval tagger` or `pnpm eval dedup`. The tagger eval scores the code tagger and the AI tagger (from recorded model replies; see [`evals/tagger/README.md`](../evals/tagger/README.md)), and reports eval 12's quote check and cost per 1,000 postings with the AI tagger. Current results are in the README.

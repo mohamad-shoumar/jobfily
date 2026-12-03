@@ -54,7 +54,7 @@ pnpm --filter @jobfily/web dev              # web app on :5173
 - **Evals before code.** Every quality target is written down and labelled before the code exists. The labels are split into a tune set and a hidden set kept outside the repo. See [docs/evals.md](docs/evals.md).
 - **Security.**
   - The database refuses bad data: `CHECK` lists, partial unique indexes, triggers.
-  - The HTTP client talks only to allow-listed job board hosts.
+  - The HTTP client talks only to allow-listed job board hosts; the model adapter only to `api.deepseek.com`, and a model tag is stored only after code finds its quote in the posting.
   - Parsing runs in linear time with size caps on untrusted text.
   - Config errors name the variable, never its value.
   - CI runs gitleaks, with pinned actions and read-only permissions.
