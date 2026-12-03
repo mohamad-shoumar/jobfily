@@ -44,6 +44,12 @@ describe('the worker process never loads the api (ADR 001)', () => {
     expect([...packages].filter((p) => p.startsWith('@modelcontextprotocol/'))).toEqual([]);
   });
 
+  it('nothing the worker imports is an HTTP controller, not even one it would never mount', () => {
+    const { files } = importGraph(join(src, 'bootstrap-worker.ts'));
+    const reached = [...files].map((f) => relative(src, f));
+    expect(reached.filter((f) => f.endsWith('.controller.ts'))).toEqual([]);
+  });
+
   it('the api does load the MCP module, so the check above looks at a real import path', () => {
     const { files } = importGraph(join(src, 'bootstrap.ts'));
     expect([...files].map((f) => relative(src, f))).toContain(
