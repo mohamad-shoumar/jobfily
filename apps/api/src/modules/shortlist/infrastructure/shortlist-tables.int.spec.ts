@@ -115,4 +115,58 @@ describe('migration 0008: what the shortlist reads', () => {
       .executeTakeFirstOrThrow();
     expect(title_words).toEqual(['fullstack', 'engineer', 'react']);
   });
+
+  it("going up, a posting saved before 0008 that is its job's only posting takes the job's date; a job's other postings keep none", async () => {
+    const migrator = new Migrator({ db, provider: new SqlFileMigrationProvider(MIGRATIONS_DIR) });
+    expect((await migrator.migrateTo('0006_posting_prints')).error).toBeUndefined();
+    const { id: boardId } = await db
+      .insertInto('boards')
+      .values({ company_id: companyId, ats: 'greenhouse', slug: 'tune', state: 'active' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    const job = async (key: string, postedAt: string | null) =>
+      (
+        await db
+          .insertInto('jobs')
+          .values({
+            company_id: companyId,
+            title: 'Backend Engineer',
+            role: 'backend',
+            posted_at: postedAt,
+            tagger_version: 'code-v1',
+            dedup_key: key,
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow()
+      ).id as string;
+    const posting = (externalId: string, jobId: string | null) =>
+      db
+        .insertInto('postings')
+        .values({
+          board_id: boardId,
+          external_id: externalId,
+          url: `https://boards.greenhouse.io/tune/jobs/${externalId}`,
+          content_hash: 'v1:x',
+          verdict: jobId === null ? 'not_developer' : 'developer',
+          verdict_reason: 'tune',
+          job_id: jobId,
+        })
+        .execute();
+    const alone = await job('backfill|alone', '2021-03-01T00:00:00Z');
+    const shared = await job('backfill|shared', '2021-03-01T00:00:00Z');
+    await posting('alone', alone);
+    await posting('first', shared);
+    await posting('repost', shared);
+    await posting('not-a-job', null);
+
+    await migrateToLatest(db);
+    const { rows } = await sql<{ external_id: string; posted_at: Date | null }>`
+      select external_id, posted_at from postings where board_id = ${boardId}`.execute(db);
+    expect(Object.fromEntries(rows.map((r) => [r.external_id, r.posted_at]))).toEqual({
+      alone: new Date('2021-03-01T00:00:00Z'),
+      first: null,
+      repost: null,
+      'not-a-job': null,
+    });
+  });
 });
