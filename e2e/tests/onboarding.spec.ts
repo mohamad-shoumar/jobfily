@@ -82,3 +82,16 @@ test('Undo shows a hidden job again, and onboarding asks for a role first', asyn
   await expect(page.getByRole('status', { name: 'Hidden' })).toHaveCount(0);
   await expect.poll(async () => (await links(page))[0]).toBe(hidden);
 });
+
+test('when the api cannot answer for the saved filters, it says so and never shows onboarding over them', async ({
+  page,
+}) => {
+  await signIn(page, `e2e-down-${Date.now()}@example.com`);
+  await onboard(page);
+  await page.route('**/api/me/filters', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ status: 500 }) : route.continue(),
+  );
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('Could not load your saved filters');
+  await expect(page.getByRole('region', { name: 'Onboarding' })).toHaveCount(0);
+});
