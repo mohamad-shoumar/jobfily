@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import type { Database } from '../../../database/database.js';
 import type { PostingVerdict } from '../domain/verdict.js';
 import type {
+  BoardAwaitingAiRead,
   PostingRepository,
   PostingToSave,
   StoredPosting,
@@ -99,5 +100,36 @@ export class KyselyPostings implements PostingRepository {
       .where('id', '=', postingId)
       .execute();
     return verdict === 'developer' ? null : (before?.job_id ?? null);
+  }
+
+  async awaitingAiRead(since: Date, aiVersion: string): Promise<BoardAwaitingAiRead[]> {
+    // The SQL form of aiPassDone (domain/tagger/stored-tags.ts): read means tags from this version
+    // at the posting's current content_hash, with no fallback or only 'invalid_reply'.
+    const { rows } = await sql<{
+      board_id: string;
+      newest: Date;
+      developer: string;
+      not_developer: string;
+    }>`
+      select p.board_id::text as board_id, max(p.first_seen) as newest,
+             count(*) filter (where p.verdict = 'developer') as developer,
+             count(*) filter (where p.verdict = 'not_developer') as not_developer
+      from postings p
+      left join posting_tags t on t.posting_id = p.id
+      where p.closed_at is null
+        and p.first_seen >= ${since}
+        and not coalesce(
+          t.content_hash = p.content_hash
+            and t.tagger_version = ${aiVersion}
+            and (t.ai_fallback is null or t.ai_fallback = 'invalid_reply'),
+          false)
+      group by p.board_id
+      order by newest desc, p.board_id`.execute(this.db);
+    return rows.map((r) => ({
+      boardId: r.board_id,
+      newest: r.newest,
+      developer: Number(r.developer),
+      notDeveloper: Number(r.not_developer),
+    }));
   }
 }

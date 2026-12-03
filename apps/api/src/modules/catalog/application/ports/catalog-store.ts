@@ -59,6 +59,19 @@ export interface PostingRepository {
    * database refuses a job on a not_developer posting); returns that job's id, or null.
    */
   setVerdict(postingId: string, verdict: PostingVerdict, reason: string): Promise<string | null>;
+  /**
+   * Per board, the open postings first seen since `since` that the model `aiVersion` has not read
+   * at their current content (no tags from it, or its call failed or waited on the cap), counted by
+   * verdict; the board with the newest such posting first.
+   */
+  awaitingAiRead(since: Date, aiVersion: string): Promise<BoardAwaitingAiRead[]>;
+}
+
+export interface BoardAwaitingAiRead {
+  boardId: string;
+  newest: Date;
+  developer: number;
+  notDeveloper: number;
 }
 
 /** A posting as the AI tagger needs it: is it still the content it read, and what is stored. */

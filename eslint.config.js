@@ -245,6 +245,11 @@ export default tseslint.config(
     },
   },
   {
+    // Command-line scripts print their report to stdout.
+    files: ['apps/api/src/**/*.cli.ts'],
+    rules: { 'no-console': 'off' },
+  },
+  {
     files: ['apps/web/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser } },
     plugins: { 'react-hooks': reactHooks },

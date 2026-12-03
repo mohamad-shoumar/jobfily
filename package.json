@@ -15,7 +15,8 @@
     "test": "pnpm test:unit && pnpm test:integration",
     "eval": "cd apps/api && node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/evals/eval.cli.ts",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "ai-backfill": "pnpm --filter @jobfily/api ai-backfill"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

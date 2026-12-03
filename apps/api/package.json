@@ -10,7 +10,8 @@
     "migrate": "node --import @swc-node/register/esm-register src/database/migrate.cli.ts",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
-    "test:mutation": "stryker run"
+    "test:mutation": "stryker run",
+    "ai-backfill": "node --import @swc-node/register/esm-register src/modules/catalog/interface/ai-backfill.cli.ts"
   },
   "devDependencies": {
     "@nestjs/testing": "11",
