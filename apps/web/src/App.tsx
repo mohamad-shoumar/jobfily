@@ -1,5 +1,5 @@
-import type { HealthResponse, MeResponse } from '@jobfily/shared';
-import { useCallback, useEffect, useState } from 'react';
+import type { HealthResponse, MeResponse, SavedFiltersResponse } from '@jobfily/shared';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { getHealth, pingWorker } from './health/api';
 import { pollUntil } from './health/poll';
 import { answerFor, describeAnswer } from './health/round-trip';
@@ -7,7 +7,9 @@ import { Account } from './identity/Account';
 import { getMe } from './identity/api';
 import { EmailLanding } from './identity/EmailLanding';
 import { SignIn } from './identity/SignIn';
-import { Shortlist } from './shortlist/Shortlist';
+import { getSavedFilters } from './me/api';
+import { Onboarding } from './me/Onboarding';
+import { MyShortlist, Shortlist } from './shortlist/Shortlist';
 
 /** The email link's page (EMAIL_LINK_PATH in the api). */
 const EMAIL_LANDING = '/sign-in/email';
@@ -22,23 +24,62 @@ function useMe() {
   return [me, setMe] as const;
 }
 
-const page = (): 'health' | 'shortlist' =>
-  window.location.hash === '#/shortlist' ? 'shortlist' : 'health';
+/**
+ * The page the address's # names: the health check (#/), the shortlist (#/shortlist), or none (the
+ * home page: your shortlist when signed in, the health check when not).
+ */
+const page = (): 'home' | 'health' | 'shortlist' =>
+  window.location.hash === '#/shortlist'
+    ? 'shortlist'
+    : window.location.hash === '' || window.location.hash === '#'
+      ? 'home'
+      : 'health';
+
+/** The signed-in user's saved filters: undefined while asking, null when none are saved yet. */
+function useSavedFilters(me: MeResponse | null | undefined) {
+  const [state, setState] = useState<{ email: string; saved: SavedFiltersResponse | null } | null>(
+    null,
+  );
+  const email = me?.email;
+  useEffect(() => {
+    if (email === undefined) return;
+    getSavedFilters().then(
+      (saved) => setState({ email, saved }),
+      () => setState({ email, saved: null }),
+    );
+  }, [email]);
+  const saved = email !== undefined && state?.email === email ? state.saved : undefined;
+  const setSaved = useCallback(
+    (saved: SavedFiltersResponse) => email !== undefined && setState({ email, saved }),
+    [email],
+  );
+  return [saved, setSaved] as const;
+}
 
 /**
- * Sign-in, or the signed-in shell; then two pages, chosen by the address's #: the health check (#/)
- * and the shortlist (#/shortlist).
+ * Sign-in, or the signed-in shell; then the page. A signed-in user who has saved no filters yet is
+ * asked for them first (onboarding); one who has goes straight to their shortlist. Signed out, the
+ * shortlist page is the public catalog search.
  */
 export function App() {
   const [me, setMe] = useMe();
   const signedIn = useCallback((who: MeResponse) => setMe(who), [setMe]);
   const [landing, setLanding] = useState(() => window.location.pathname === EMAIL_LANDING);
   const [current, setCurrent] = useState(page);
+  const [saved, setSaved] = useSavedFilters(landing ? undefined : me);
   useEffect(() => {
     const onHash = () => setCurrent(page());
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  let content: ReactNode;
+  if (landing || current === 'health' || (current === 'home' && !me)) content = <Health />;
+  else if (!me) content = me === null ? <Shortlist /> : null;
+  else if (saved === undefined) content = <p>Loading your shortlist…</p>;
+  else if (saved === null) content = <Onboarding onSaved={setSaved} />;
+  else content = <MyShortlist saved={saved} onSaved={setSaved} />;
+
   return (
     <main>
       <h1>Jobfily</h1>
@@ -57,7 +98,7 @@ export function App() {
       <nav>
         <a href="#/">Health</a> <a href="#/shortlist">Shortlist</a>
       </nav>
-      {current === 'shortlist' ? <Shortlist /> : <Health />}
+      {content}
     </main>
   );
 }

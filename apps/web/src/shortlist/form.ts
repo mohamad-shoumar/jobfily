@@ -1,4 +1,6 @@
 import type {
+  HideReason,
+  SavedFilters,
   ShortlistArrangement,
   ShortlistLevel,
   ShortlistQuery,
@@ -51,6 +53,32 @@ export function toQuery(form: ShortlistForm): ShortlistQueryInput {
   return query;
 }
 
+/** The form filled from saved filters: lists joined for typing, no date as the default window. */
+export function fromSaved(saved: SavedFilters): ShortlistForm {
+  return {
+    roles: saved.roles,
+    levels: saved.levels,
+    arrangements: saved.arrangements,
+    remote: saved.remote,
+    countries: saved.countries.join(', '),
+    skills: saved.skills.join(', '),
+    postedWithinDays: saved.postedWithinDays === null ? '' : String(saved.postedWithinDays),
+  };
+}
+
+/** The filters to save (PUT /me/filters): every filter as typed, so emptying one saves it empty. */
+export function toSaved(form: ShortlistForm): SavedFilters {
+  return {
+    roles: form.roles,
+    levels: form.levels,
+    countries: split(form.countries, /[\s,]+/).map((c) => c.toUpperCase()),
+    remote: form.remote,
+    arrangements: form.arrangements,
+    skills: split(form.skills, /,/),
+    postedWithinDays: form.postedWithinDays === '' ? null : Number(form.postedWithinDays),
+  };
+}
+
 export const ROLE_NAMES: Record<ShortlistRole, string> = {
   software_engineer: 'Software engineer',
   backend: 'Backend',
@@ -79,4 +107,14 @@ export const ARRANGEMENT_NAMES: Record<ShortlistArrangement, string> = {
   remote: 'Remote',
   hybrid: 'Hybrid',
   onsite: 'On-site',
+};
+
+/** Why a job is "not for me", as the shortlist's menu says it. */
+export const HIDE_REASON_NAMES: Record<HideReason, string> = {
+  wrong_role: 'Not my role',
+  wrong_level: 'Wrong level',
+  wrong_place: 'Wrong place',
+  wrong_stack: 'Not my stack',
+  company: 'Not this company',
+  other: 'Other',
 };
