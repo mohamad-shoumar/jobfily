@@ -35,6 +35,8 @@ describe('userScoped: every per-user query filters on its user (data rule 7)', (
       users: 'id',
       user_identities: 'user_id',
       sessions: 'user_id',
+      saved_filters: 'user_id',
+      hidden_jobs: 'user_id',
     });
   });
 
