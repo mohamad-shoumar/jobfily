@@ -19,6 +19,14 @@ tagger's numbers are shown even when the AI tagger can't run.
 
 ## The AI tagger (ADR 012)
 
+The catalog model is Claude Haiku, run through the Claude Code CLI
+(`apps/api/src/modules/catalog/infrastructure/ai/claude-cli-tag-model.ts`). Each call is a fresh
+`claude -p --model haiku` process with no tools, no MCP servers, no settings files, no skills and no
+saved session, started from an argument list (no shell) in a new empty folder, with the instructions
+as `--system-prompt` and the posting on stdin; it is stopped after 2 minutes or 1 MB of output. A
+reply from any model but `claude-haiku-5-5` is refused. The adapter fills the `TagModel` port, so
+another model can take its place.
+
 | `--tagger` | What runs                                                                                                                     |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `code`     | the code rules alone (`tagPosting`)                                                                                           |
@@ -27,40 +35,78 @@ tagger's numbers are shown even when the AI tagger can't run.
 
 **Recorded replies.** The model is never called by default. Replies are read from
 `replies/<PROMPT_VERSION>-<model>.jsonl` (one JSON line each: `hash`, `content` as the model sent
-it, `usage`), keyed by a SHA-256 of the model name and the exact prompt. A reply that is missing
+it, `usage` with the call's tokens and cost), keyed by a SHA-256 of the model name and the exact
+prompt. A reply that is missing
 stops the run with exit 2, so CI never calls a model and never scores a half-recorded run. Any
 change to the prompt text misses every recorded reply: bump `PROMPT_VERSION` in
 `apps/api/src/modules/catalog/application/ai-tagger/prompts.ts` and record again. Replies go
-through the same zod parse and quote check as production; only the HTTP call is replayed.
+through the same zod parse and quote check as production; only the model call is replayed. The CLI
+has no temperature setting, so recording the same prompts again gives slightly different replies
+(a point or two on some numbers); compare prompt versions with that in mind.
 
-**Recording** needs `DEEPSEEK_API_KEY` in the environment and calls the model only for replies
-that are not recorded yet, appending each one as it arrives (a stopped run keeps what it paid for):
+**Recording** needs the Claude Code CLI on `PATH`, signed in. It calls the model only for replies
+that are not recorded yet, eight at a time, appending each one as it arrives (a stopped run keeps
+what it paid for):
 
 ```
-DEEPSEEK_API_KEY=... pnpm eval tagger --tagger ai --record --sample 30 --max-usd 0.25
-DEEPSEEK_API_KEY=... pnpm eval tagger --tagger ai --record --max-usd 1
-DEEPSEEK_API_KEY=... pnpm eval tagger --tagger ai-only --record --max-usd 1
+pnpm eval tagger --tagger ai --record --sample 30 --max-usd 0.5
+pnpm eval tagger --tagger ai --record --max-usd 1
+pnpm eval tagger --tagger ai-only --record --max-usd 1
 ```
 
-`--max-usd` (default 1) stops live calls once the run's recorded spend reaches it; a failed model
-call stops the run too. A hidden run reads and writes its replies in
+`--max-usd` (default 1) stops live calls once the cost the CLI reported for this run's calls
+(`total_cost_usd`, the API list-price equivalent) reaches it; a reply with no cost figure, or a
+failed model call, stops the run too. A hidden run reads and writes its replies in
 `$JOBFILY_HIDDEN_EVALS_DIR/tagger/replies/`, never in the repo.
 
 **Extra numbers for the AI tagger:**
 
-| Number                                                       | Target   | Counted over                                                                 |
-| ------------------------------------------------------------ | -------- | ---------------------------------------------------------------------------- |
-| routing: developer jobs kept out of the full read            | reported | developer postings that stopped after the title check (listed by id on tune) |
-| routing: non-developer jobs given a full read                | reported | non-developer postings that got a full read                                  |
-| title check alone: developer jobs called not developer       | reported | the title check run on every posting; no valid answer counts as kept out     |
-| title check alone: non-developer jobs sent on to a full read | reported | the same, for non-developer postings                                         |
-| fallbacks to code tags                                       | reported | postings where the model gave nothing usable                                 |
-| eval 12: stored tags failing the quote check                 | <= 0%    | every stored tag (five fields and each skill)                                |
+| Number                                                           | Target   | Counted over                                                                                          |
+| ---------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| developer jobs the model drops (final role not a developer role) | 0        | developer postings whose final role is `not_developer` or missing, on any path (listed by id on tune) |
+| routing: developer jobs kept out of the full read                | reported | developer postings that stopped after the title check (listed by id on tune)                          |
+| routing: non-developer jobs given a full read                    | reported | non-developer postings that got a full read                                                           |
+| title check alone: developer jobs called not developer           | reported | the title check run on every posting; no valid answer counts as kept out                              |
+| title check alone: non-developer jobs sent on to a full read     | reported | the same, for non-developer postings                                                                  |
+| fallbacks to code tags                                           | reported | postings where the model gave nothing usable                                                          |
+| eval 12: stored tags failing the quote check                     | <= 0%    | every stored tag (five fields and each skill)                                                         |
 
-Then tokens per posting and cost per 1,000 postings for each routing path, at the price in
-`apps/api/src/modules/catalog/infrastructure/ai/price.ts` (DeepSeek's listed peak price; off-peak
-is half). The prompts were written against the tune split only; numbers on tune may not hold on
-unseen postings, which is what the hidden split is for.
+Then tokens per posting and cost per 1,000 postings for each routing path, summed from the cost the
+CLI reported for each recorded call: the API list-price equivalent, prompt-cache reads and writes
+included, so it depends on how warm the cache was while recording. The prompts were written against
+the tune split only; numbers on tune may not hold on unseen postings, which is what the hidden split
+is for.
+
+### Prompt versions
+
+Each version has its own replies file. Every change was made from a category of errors on the tune
+split, so the tune numbers of later versions are optimistic.
+
+| Version | Change                                                                                                                                                                                   |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1      | first version, a short form of `evals/LABELLING.md`                                                                                                                                      |
+| v2      | arrangement: in-person work implied by the duties (hospital, store, shop floor) is onsite; office perks, relocation and a bare list of cities say nothing; under 5 office days is hybrid |
+| v3      | years: years under a "Desired" heading, softened by "typically acquired through", or one way in next to a way with no years (a PhD, a vocational degree) are not required                |
+
+### Results on tune (prompt v3)
+
+| Number                                | code  | ai     | ai-only |
+| ------------------------------------- | ----- | ------ | ------- |
+| role: overall                         | 98.0% | 93.5%  | 92.3%   |
+| role: non-developer kept (<= 2%)      | 0/62  | 2/62   | 5/62    |
+| level                                 | 99.2% | 94.0%  | 94.0%   |
+| years: exact when stated              | 98.0% | 98.0%  | 98.6%   |
+| years: made up (<= 0%)                | 0/101 | 0/101  | 0/101   |
+| place (countries)                     | 96.4% | 94.8%  | 93.1%   |
+| arrangement (>= 90%)                  | 92.3% | 89.5%  | 93.5%   |
+| skills: precision                     | 95.0% | 96.5%  | 96.5%   |
+| skills: recall                        | 98.4% | 95.6%  | 95.6%   |
+| developer jobs the model drops        | -     | 0/186  | 0/186   |
+| eval 12: tags failing the quote check | -     | 0/2742 | 0/2742  |
+| cost per 1,000 postings (API list)    | -     | $0.97  | $1.08   |
+
+The code rules were also written against this split, which is why they lead here; the hidden split
+decides between them.
 
 ## How each number is counted
 

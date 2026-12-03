@@ -1,6 +1,6 @@
 # Jobfily
 
-Jobfily is an AI-native job-search app for software developers. It reads the public job boards of thousands of companies every day and tags each opening once (role, level, years, place, skills), every tag quoting the posting; today the tags come from code rules, and an AI tagger whose quotes are checked by code is being built. You work with it from your own Claude or ChatGPT: ask for jobs that fit your profile, then ask it to prepare one. Your assistant writes the tailored CV and form answers, and Jobfily's server fact-checks every line against your profile before keeping it, so nothing is invented. **You** press Submit.
+Jobfily is an AI-native job-search app for software developers. It reads the public job boards of thousands of companies every day and tags each opening once (role, level, years, place, skills), every tag quoting the posting; today the tags come from code rules, and an AI tagger (Claude Haiku) whose quotes are checked by code is being built. You work with it from your own Claude or ChatGPT: ask for jobs that fit your profile, then ask it to prepare one. Your assistant writes the tailored CV and form answers, and Jobfily's server fact-checks every line against your profile before keeping it, so nothing is invented. **You** press Submit.
 
 > **Status: early development.** The job catalog works end to end. The tagger is being improved against its evals, and the shortlist, the MCP server and Prepare are planned. See the [roadmap](#roadmap).
 
@@ -39,14 +39,14 @@ pnpm --filter @jobfily/web dev              # web app on :5173
 
 ## How it's built
 
-| Part     | Stack                                                                               |
-| -------- | ----------------------------------------------------------------------------------- |
-| API      | NestJS 11, TypeScript (strict), zod                                                 |
-| Worker   | the same codebase as a second process, pg-boss queue in Postgres                    |
-| Database | Postgres 16, Kysely with plain SQL migrations                                       |
-| Web      | React 19, Vite                                                                      |
-| AI       | MCP server for Claude and ChatGPT; a low-cost model for catalog tagging _(planned)_ |
-| Tests    | Vitest, Testcontainers, Playwright, Stryker                                         |
+| Part     | Stack                                                                                                            |
+| -------- | ---------------------------------------------------------------------------------------------------------------- |
+| API      | NestJS 11, TypeScript (strict), zod                                                                              |
+| Worker   | the same codebase as a second process, pg-boss queue in Postgres                                                 |
+| Database | Postgres 16, Kysely with plain SQL migrations                                                                    |
+| Web      | React 19, Vite                                                                                                   |
+| AI       | MCP server for Claude and ChatGPT; Claude Haiku for catalog tagging, through the Claude Code CLI _(in progress)_ |
+| Tests    | Vitest, Testcontainers, Playwright, Stryker                                                                      |
 
 - **Clean architecture.** Each module has `domain → application (ports) → infrastructure (adapters) → interface` layers. The layer rules are lint errors, and a test proves they catch violations. See [docs/architecture.md](docs/architecture.md).
 - **Test-driven.** A failing test lands before the code, and every bug fix comes with a test that failed first.
@@ -54,7 +54,7 @@ pnpm --filter @jobfily/web dev              # web app on :5173
 - **Evals before code.** Every quality target is written down and labelled before the code exists. The labels are split into a tune set and a hidden set kept outside the repo. See [docs/evals.md](docs/evals.md).
 - **Security.**
   - The database refuses bad data: `CHECK` lists, partial unique indexes, triggers.
-  - The HTTP client talks only to allow-listed job board hosts; the model adapter only to `api.deepseek.com`, and a model tag is stored only after code finds its quote in the posting.
+  - The HTTP client talks only to allow-listed job board hosts; the catalog model runs as a `claude -p` child process with no tools, no shell, no settings files and an empty working folder, and a model tag is stored only after code finds its quote in the posting.
   - Parsing runs in linear time with size caps on untrusted text.
   - Config errors name the variable, never its value.
   - CI runs gitleaks, with pinned actions and read-only permissions.
