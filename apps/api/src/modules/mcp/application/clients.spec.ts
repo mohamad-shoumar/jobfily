@@ -128,4 +128,25 @@ describe('which client a request names', () => {
     await new RegisterClient(db, db, clock).execute({ body: {}, ip: '198.51.100.9' });
     expect([...db.hits.keys()][0]).toMatch(/^registration\|/);
   });
+
+  it("reading a new metadata document deletes other documents' copies no one connected, a day past their refresh", async () => {
+    const resolve = new ResolveClient(db, new RecordedMetadataFetcher(), clock);
+    await db.saveDocument(
+      'https://tool.example/old.json',
+      { name: 'Old', uri: null, redirectUris: ['https://tool.example/cb'] },
+      T0,
+      T0,
+    );
+    await db.saveDocument(
+      'https://tool.example/recent.json',
+      { name: 'Recent', uri: null, redirectUris: ['https://tool.example/cb'] },
+      new Date(T0.getTime() + DAY),
+      T0,
+    );
+    now = new Date(T0.getTime() + DAY + 1);
+    await resolve.execute(CLAUDE);
+    expect(db.clients.has('https://tool.example/old.json')).toBe(false);
+    expect(db.clients.has('https://tool.example/recent.json')).toBe(true);
+    expect(db.clients.has(CLAUDE)).toBe(true);
+  });
 });

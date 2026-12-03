@@ -108,6 +108,29 @@ describe('the MCP stores on real Postgres 16', () => {
       });
     });
 
+    it("deletes metadata documents' copies no user connected once stale past the cut; a connected one stays", async () => {
+      const stale = 'https://tool.example/stale.json';
+      const fresh = 'https://tool.example/fresh.json';
+      await clients.saveDocument(
+        stale,
+        { name: 'Stale', uri: null, redirectUris: [CALLBACK] },
+        at(300),
+        T0,
+      );
+      await clients.saveDocument(
+        fresh,
+        { name: 'Fresh', uri: null, redirectUris: [CALLBACK] },
+        at(5000),
+        T0,
+      );
+      // CLAUDE (refresh_after at(300)) has a connection.
+      await connect(await user());
+      expect(await clients.pruneUnused(T0, at(1000))).toBe(1);
+      expect(await clients.find(stale)).toBeNull();
+      expect(await clients.find(fresh)).not.toBeNull();
+      expect(await clients.find(CLAUDE)).not.toBeNull();
+    });
+
     it('deletes registered clients older than the cut that no user connected; keeps connected and newer ones', async () => {
       const unused = 'jfm_0123456789abcdefghijkl';
       const connected = 'jfm_0123456789abcdefghijkm';
@@ -126,7 +149,7 @@ describe('the MCP stores on real Postgres 16', () => {
           created_at: T0,
         })
         .execute();
-      expect(await clients.pruneRegistered(at(50))).toBe(1);
+      expect(await clients.pruneUnused(at(50), T0)).toBe(1);
       expect(await clients.find(unused)).toBeNull();
       expect(await clients.find(connected)).not.toBeNull();
       expect(await clients.find(recent)).not.toBeNull();
@@ -291,8 +314,13 @@ describe('the MCP stores on real Postgres 16', () => {
       expect((await store.findAccessToken(a1.access))?.grant.revokedAt).toBeNull();
       expect(await connections.revoke(ada, a1.grantId, 'user', at(3))).toBe(true);
       expect(await connections.revoke(ada, a1.grantId, 'user', at(3))).toBe(false);
+      const untraded = await newCode(ada);
+      const graceCode = await newCode(grace);
       expect(await connections.revokeAll(ada, 'logout_everywhere', at(4))).toBe(1);
       expect(await connections.list(ada)).toEqual([]);
+      // A code approved but not yet traded is gone too, so it cannot become a new connection.
+      expect(await store.findCode(untraded)).toBeNull();
+      expect(await store.findCode(graceCode)).not.toBeNull();
       expect((await store.findAccessToken(g.access))?.grant.revokedAt).toBeNull();
     });
   });

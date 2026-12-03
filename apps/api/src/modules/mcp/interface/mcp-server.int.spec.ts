@@ -530,6 +530,12 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
   });
 
   it('every tool call is logged with the user, the client, the tool, its time and outcome, never its arguments or posting text', async () => {
+    const readOnly = await connectRaw(graceCookie, 'shortlist:read');
+    const rawCall = (token: string, name: string, args: Record<string, unknown>) =>
+      post(
+        { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } },
+        bearer(token),
+      );
     const lines: string[] = [];
     const spy = vi.spyOn(Logger.prototype, 'log').mockImplementation((message: unknown) => {
       lines.push(String(message));
@@ -539,6 +545,25 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       data(await call(ada, 'get_job', { jobId: calder }));
       data(await call(ada, 'unhide_job', { jobId: calder }));
       expect(await call(ada, 'get_job', { jobId: '999999999' })).toMatchObject({ isError: true });
+      // Calls that never reach a tool are logged too: arguments the schema refuses, a tool that does
+      // not exist (named "unknown": the name is the client's text), and a scope the token lacks.
+      const token = adaProvider.saved!.access_token;
+      expect(
+        (
+          await rawCall(token, 'hide_job', {
+            jobId: calder,
+            reason: 'bogus',
+            note: 'another private note',
+          })
+        ).status,
+      ).toBe(200);
+      expect((await rawCall(token, 'drop_tables', { note: 'a third private note' })).status).toBe(
+        200,
+      );
+      expect(
+        (await rawCall(readOnly.access_token, 'hide_job', { jobId: calder, reason: 'other' }))
+          .status,
+      ).toBe(403);
     } finally {
       spy.mockRestore();
     }
@@ -557,22 +582,45 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       ['get_job', 'ok'],
       ['unhide_job', 'ok'],
       ['get_job', 'error'],
+      ['hide_job', 'error'],
+      ['unknown', 'error'],
+      ['hide_job', 'refused'],
     ]);
     for (const c of calls) {
       expect(Object.keys(c).sort()).toEqual(['client', 'ms', 'outcome', 'tool', 'user']);
-      expect(c.user).toBe(userId);
-      expect(c.client).toBe(adaProvider.info!.client_id);
       expect(c.ms).toEqual(expect.any(Number));
     }
+    for (const c of calls.slice(0, 6)) {
+      expect(c.user).toBe(userId);
+      expect(c.client).toBe(adaProvider.info!.client_id);
+    }
+    expect(calls[6].client).toBe(readOnly.client_id);
     const all = lines.join('\n');
-    expect(all).not.toContain('a private note');
+    expect(all).not.toContain('private note');
+    expect(all).not.toContain('drop_tables');
     expect(all).not.toContain(tunePosting(CALDER).descriptionText.slice(0, 40));
   });
 
-  it("logging out everywhere ends the user's sessions and every assistant connection", async () => {
+  it("logging out everywhere ends the user's sessions and every assistant connection, and no code approved before it can be traded after", async () => {
     const cookie = await signIn(origin, mail, 'leaving.mcp@example.com');
     const { access_token } = await connectRaw(cookie);
     expect((await post(toolsList, bearer(access_token))).status).toBe(200);
+    // Approved on the consent page, not yet traded by the client.
+    const register = await fetch(`${origin}/api/oauth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ redirect_uris: ['http://127.0.0.1:9/cb'] }),
+    });
+    const { client_id } = (await register.json()) as { client_id: string };
+    const url = new URL(`${origin}/api/oauth/authorize`);
+    url.search = new URLSearchParams({
+      response_type: 'code',
+      client_id,
+      redirect_uri: 'http://127.0.0.1:9/cb',
+      code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+      code_challenge_method: 'S256',
+    }).toString();
+    const { code } = await approveInBrowser(origin, cookie, url);
     const res = await fetch(`${origin}/api/auth/logout-everywhere`, {
       method: 'POST',
       headers: { cookie, origin },
@@ -580,6 +628,18 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
     expect(res.status).toBe(204);
     expect((await post(toolsList, bearer(access_token))).status).toBe(401);
     expect((await fetch(`${origin}/api/me`, { headers: { cookie } })).status).toBe(401);
+    const traded = await fetch(`${origin}/api/oauth/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        code_verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
+        client_id,
+        redirect_uri: 'http://127.0.0.1:9/cb',
+      }),
+    });
+    expect(traded.status).toBe(400);
   });
 
   it("deleting the account ends every connection and deletes the user's codes, connections and tokens", async () => {
