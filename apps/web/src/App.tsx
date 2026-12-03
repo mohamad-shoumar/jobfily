@@ -36,17 +36,22 @@ const page = (): 'home' | 'health' | 'shortlist' =>
       ? 'health'
       : 'home';
 
-/** The signed-in user's saved filters: undefined while asking, null when none are saved yet. */
+/**
+ * The signed-in user's saved filters: undefined while asking, null when none are saved yet (the api
+ * answered 404), 'failed' when the api could not be asked, which must never read as "none saved":
+ * onboarding would then overwrite the filters the user has.
+ */
 function useSavedFilters(me: MeResponse | null | undefined) {
-  const [state, setState] = useState<{ email: string; saved: SavedFiltersResponse | null } | null>(
-    null,
-  );
+  const [state, setState] = useState<{
+    email: string;
+    saved: SavedFiltersResponse | null | 'failed';
+  } | null>(null);
   const email = me?.email;
   useEffect(() => {
     if (email === undefined) return;
     getSavedFilters().then(
       (saved) => setState({ email, saved }),
-      () => setState({ email, saved: null }),
+      () => setState({ email, saved: 'failed' }),
     );
   }, [email]);
   const saved = email !== undefined && state?.email === email ? state.saved : undefined;
@@ -78,6 +83,8 @@ export function App() {
   if (landing || current === 'health' || (current === 'home' && !me)) content = <Health />;
   else if (!me) content = me === null ? <Shortlist /> : null;
   else if (saved === undefined) content = <p>Loading your shortlist…</p>;
+  else if (saved === 'failed')
+    content = <p role="alert">Could not load your saved filters. Please reload the page.</p>;
   else if (saved === null) content = <Onboarding onSaved={setSaved} />;
   else content = <MyShortlist saved={saved} onSaved={setSaved} />;
 
