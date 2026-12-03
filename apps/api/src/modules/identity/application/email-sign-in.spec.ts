@@ -69,9 +69,10 @@ describe('email sign-in by magic link', () => {
       expect(store.hits.size).toBe(0);
     });
 
-    it('prunes expired rows as it goes', async () => {
+    it('a new request clears expired links, so the table does not grow', async () => {
       await request('ada@example.com');
-      expect(store.prunedAt).toEqual([NOW]);
+      await request('grace@example.com', '203.0.113.7', later(15 * MINUTE));
+      expect(store.emailLinks.map((l) => l.email)).toEqual(['grace@example.com']);
     });
 
     it('sends 5 links per address in 15 minutes, refuses the 6th, and tells when to try again', async () => {

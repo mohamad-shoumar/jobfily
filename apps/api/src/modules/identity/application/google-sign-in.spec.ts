@@ -84,9 +84,10 @@ describe('Google sign-in: authorization code flow with PKCE, state and nonce', (
         expect(a.get(name)).not.toBe(b.get(name));
     });
 
-    it('prunes expired attempts as it goes', async () => {
+    it('a new start clears expired attempts, so the table does not grow', async () => {
       await start();
-      expect(store.prunedAt).toEqual([NOW]);
+      await start(later(10 * MINUTE));
+      expect(store.googleAttempts.map((a) => a.createdAt)).toEqual([later(10 * MINUTE)]);
     });
   });
 

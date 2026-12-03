@@ -31,7 +31,6 @@ export class MemoryIdentity implements SignInStore, Accounts, Sessions {
   emailLinks: (StoredEmailLink & { selector: string; createdAt: Date })[] = [];
   googleAttempts: GoogleAttempt[] = [];
   hits = new Map<string, number>();
-  prunedAt: Date[] = [];
   touches: { sessionId: string; lastSeenAt: Date; expiresAt: Date }[] = [];
   /** Session id by the hex of its token hash: the only form of the token kept. */
   tokenHashes = new Map<string, string>();
@@ -126,7 +125,8 @@ export class MemoryIdentity implements SignInStore, Accounts, Sessions {
   }
 
   async pruneExpired(now: Date): Promise<void> {
-    this.prunedAt.push(now);
+    this.emailLinks = this.emailLinks.filter((l) => now < l.expiresAt);
+    this.googleAttempts = this.googleAttempts.filter((a) => now < a.expiresAt);
   }
 
   async find(userId: string): Promise<Account | null> {
