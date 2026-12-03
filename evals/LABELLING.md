@@ -17,21 +17,30 @@ You are the labeller. Read each posting and record what it **states**, never wha
 
 Brackets have fixed edges: entry 0-1, mid 2-4, senior 5-7, staff_plus 8+ years.
 
-- **Title words:**
+Work through these steps in order.
 
-  | Words                                                                                                                   | Level      |
-  | ----------------------------------------------------------------------------------------------------------------------- | ---------- |
-  | intern, co-op, trainee, apprentice, working student, graduate, new grad, entry level, junior, jr, associate, Engineer I | entry      |
-  | mid, intermediate, medior, Engineer II/III                                                                              | mid        |
-  | senior, sr, lead, tech lead, architect, Engineer IV+                                                                    | senior     |
-  | staff, principal, distinguished, fellow, head of, director, VP                                                          | staff_plus |
+1. **Look for level words in the title:**
 
-  Manager, founding and forward deployed say nothing about level.
+   | Words                                                                                                                   | Level      |
+   | ----------------------------------------------------------------------------------------------------------------------- | ---------- |
+   | intern, co-op, trainee, apprentice, working student, graduate, new grad, entry level, junior, jr, associate, Engineer I | entry      |
+   | mid, intermediate, medior, Engineer II/III                                                                              | mid        |
+   | senior, sr, lead, tech lead, architect, Engineer IV+                                                                    | senior     |
+   | staff, principal, distinguished, fellow, head of, director, VP                                                          | staff_plus |
 
-- With no level word: use the **required** years ("5+ years" → senior). Still nothing → `not_stated`.
-- Two level words ("Junior/Mid"): take the lower. "Senior Software Engineer I" is senior.
-- **Title vs years disagree by one bracket: years win.** A "Senior" job asking 3+ years is mid. By two or more brackets: the title wins.
-- Evidence: the title word, or the years sentence when the years decided it.
+   Decision 9 adds a few more. Manager, founding and forward deployed say nothing about level. "Senior Software Engineer I" is senior: the number is not a second level word.
+
+2. **Look for an explicit ask in the description.** It counts like a title word (decision 7).
+3. **Two or more different levels** ("Junior/Mid", or several levels in one posting): take the lowest (decision 8).
+4. **Find the required years.** This is the `yearsMin` value (next section): preferred or softened years don't count. Turn it into its bracket: 3 → mid, 6 → senior.
+5. **Decide:**
+   - A level word and no required years → the word's level.
+   - No level word but required years → the years' bracket. "Software Engineer" asking "5+ years" is senior, not `not_stated`.
+   - No level word and no required years → `not_stated`.
+   - A level word and required years in the same bracket → that level.
+   - One bracket apart → **the years win**. A "Senior" job asking 3+ years is mid.
+   - Two or more brackets apart → **the word wins**. A "Junior" job asking 5+ years is entry.
+6. **Evidence:** the level word, or the years sentence when the years decided it.
 
 ## yearsMin (integer | not_stated)
 
@@ -63,7 +72,7 @@ Where the person may be. "London, UK" → ["GB"]. "Remote - EMEA" with no list �
 Technologies, languages, frameworks, databases, clouds and tools the posting names as used or wanted ("Python", "Kubernetes", "PostgreSQL", "React", "AWS", "GraphQL", "Terraform", "LLMs").
 
 - Use canonical lower-case names: `postgresql` (for Postgres/PostgreSQL), `javascript`, `typescript`, `node.js`, `react`, `react native`, `go` (Go/Golang), `c++`, `c#`, `.net`, `aws`, `gcp`, `azure`, `kubernetes`, `docker`, `ci/cd`, `llm`.
-- **Not skills:** soft skills, methods ("agile", "TDD", "microservices" is OK as a skill), degrees, the company's own product names.
+- **Not skills:** soft skills, methods ("agile", "TDD", "microservices" is OK as a skill), degrees, the company's own product names. Methods and protocols that are registry skills do count (decision 17).
 - Include each skill once, with one quote.
 - Don't infer: "Django" doesn't add "python" unless Python is written.
 
@@ -79,7 +88,7 @@ Write a JSON array of `TaggerLabel` objects (schema: `apps/api/src/evals/labels.
 - **Save every 10 postings**, so nothing is lost if you stop.
 - Then run the label validator (it checks every quote against the posting) and fix every line it reports.
 
-## Decisions after the first pass (2026-12-01)
+## Decisions after the first pass (2026-12-01; 15-17 added 2026-12-03)
 
 1. **Pre-sales solutions jobs** (Solutions Engineer/Architect, Sales Engineer, Customer Engineer):
    - `solutions_fde` only when the description says the person **builds or writes code**: integrations, prototypes for customers, production code, FDE work.
@@ -117,3 +126,15 @@ Write a JSON array of `TaggerLabel` objects (schema: `apps/api/src/evals/labels.
     - (c) both copies carry the same requisition number.
 
     One city written two ways ("New York Office" / "New York, New York, United States"; "SF" / "San Francisco") is one place. A remote copy and an office copy of the same text with nothing tying them are **two** unless (a)-(c) applies. Same place and title but clearly different duties, team or contract type are still two openings.
+
+15. **An office named only as a perk says nothing about the arrangement.** A nice office, free snacks, a parking spot, an on-site gym or catered lunches, listed as a benefit or a selling point: `arrangement` stays `not_stated`. Use `onsite` (or `hybrid`) only when the posting also says where or how the work is done ("This role is on-site", "based in our Berlin office", "in the office 3 days a week").
+16. **"The ideal candidate has N+ years" is softened**, like "ideally" (decision 5): `yearsMin` is `not_stated`.
+    - The same holds when those words head a list and the years sit in it ("Our ideal candidate:", "What makes you ideal:", "Ideally, you bring:"), and for a level word under them ("Ideal background: final-year student").
+    - Level then follows the steps without those years: the title word, else an explicit ask (decision 7), else `not_stated`.
+    - A plain ask elsewhere in the posting ("What we're looking for: 2+ years of ...") still counts.
+    - So does a line that says it is required, even under such a heading ("Minimum of 3 years ...", "3+ years required").
+17. **Skills: a registry skill the posting asks you to use counts, protocols and methods included.** The registry is `apps/api/src/modules/catalog/domain/skills/skills.json`; it has, for example, REST, GraphQL, gRPC, WebSockets, OAuth, JWT, TCP/IP, RAG, MCP, microservices, CI/CD, serverless, NLP and computer vision. This wins over "Not skills: methods" above; methods the registry doesn't have ("agile", "TDD") stay out.
+    - List it when the duties or requirements ask for it (nice-to-haves too), with a quote that names it as whole words: "RESTful APIs", "serverless back ends", "a strong foundation in NLP".
+    - Leave it out when it is only mentioned in passing: the company's description, product or history ("our platform runs 250+ microservices" in the About section), or a degree's field.
+    - A tool whose name contains the word ("Serverless Framework") is that tool, not the method.
+    - Names the registry doesn't have may be listed or left out: skills recall counts registry skills only.
