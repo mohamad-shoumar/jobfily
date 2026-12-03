@@ -311,26 +311,9 @@ describe('catalog tables (migration 0002) on real Postgres 16', () => {
         'boards_ats_slug_key',
       );
     });
-    it('two open jobs with one dedup_key are refused', async () => {
-      await insertJob();
-      await expectRefused(insertJob(), '23505', 'jobs_dedup_key_open_key');
-    });
     it('a closed job and an open job may share a dedup_key (the opening came back)', async () => {
       await insertJob({ status: 'closed', description: null, excerpt: null });
       await expect(insertJob()).resolves.toHaveProperty('id');
-    });
-    it('reopening a closed job while another open one holds its key is refused', async () => {
-      const closed = await insertJob({ status: 'closed', description: null, excerpt: null });
-      await insertJob();
-      await expectRefused(
-        db
-          .updateTable('jobs')
-          .set({ status: 'open', description: DESCRIPTION })
-          .where('id', '=', closed.id)
-          .execute(),
-        '23505',
-        'jobs_dedup_key_open_key',
-      );
     });
     it('deleting a board that has postings is refused (restrict): retire it as dead instead', async () => {
       await insertPosting();
@@ -409,8 +392,8 @@ describe('catalog tables (migration 0002) on real Postgres 16', () => {
     const { rows } = await sql<{ indexname: string; indexdef: string }>`
       select indexname, indexdef from pg_indexes where tablename = 'jobs'`.execute(db);
     const byName = new Map(rows.map((r) => [r.indexname, r.indexdef]));
+    // jobs_dedup_key_open_key is gone since migration 0006: one key may hold two open jobs.
     for (const name of [
-      'jobs_dedup_key_open_key',
       'jobs_role_level_open_idx',
       'jobs_countries_open_idx',
       'jobs_posted_at_open_idx',
