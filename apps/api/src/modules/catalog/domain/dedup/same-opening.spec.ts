@@ -6,6 +6,7 @@ import {
   ONE_BOARD_MIN_SIMILARITY,
   TWO_BOARDS_MIN_SIMILARITY,
   companyOf,
+  companyOfKey,
   openingPrint,
   openingSimilarity,
   sameOpening,
@@ -47,6 +48,12 @@ describe('openingPrint: what the pair rule compares, stored per posting', () => 
       requisitions: ['digitalocean98|2026-8145'],
     });
     expect(companyOf(openingPrint(input(p)))).toBe('digitalocean98');
+  });
+
+  it('the company part of a key is what comes before its first bar, the whole of a key with none', () => {
+    expect(companyOfKey('acme|backend engineer|london')).toBe('acme');
+    expect(companyOfKey('|backend engineer|')).toBe('');
+    expect(companyOfKey('acme')).toBe('acme');
   });
 
   it('a company with no name gets no requisitions: an id alone names no opening', () => {

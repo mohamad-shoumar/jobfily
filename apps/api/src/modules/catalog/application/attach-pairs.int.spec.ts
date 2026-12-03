@@ -5,6 +5,7 @@ import fixture from '../domain/dedup/__fixtures__/tune-pairs.json' with { type: 
 import { openingPrint } from '../domain/dedup/same-opening.js';
 import { jobTags } from '../domain/jobs/job-tags.js';
 import { codeTags } from '../domain/tagger/stored-tags.js';
+import type { Ats } from '../domain/taxonomy.js';
 import { KyselyCatalogStore } from '../infrastructure/kysely-catalog-store.js';
 import { KyselyPostingTags } from '../infrastructure/kysely-posting-tags.js';
 import { type AttachResult, attachToJobs, type PostingInHand } from './attach-jobs.js';
@@ -43,11 +44,11 @@ describe(
           .returning('id')
           .executeTakeFirstOrThrow()
       ).id;
-    const board = async (companyId: string, ats: Side['ats'], slug: string) =>
+    const board = async (companyId: string, ats: string, slug: string) =>
       (
         await t.db
           .insertInto('boards')
-          .values({ company_id: companyId, ats, slug, state: 'active' })
+          .values({ company_id: companyId, ats: ats as Ats, slug, state: 'active' })
           .returning('id')
           .executeTakeFirstOrThrow()
       ).id;
@@ -143,8 +144,8 @@ describe(
       });
     });
 
-    it("MongoDB's two openings in Paris, one board, one key, 94% alike: two open jobs with one key, in one batch", async () => {
-      const { a, b } = await oneBoard('pair-011', 'MongoDB');
+    it("Faculty's two Machine Learning Engineer openings in London, one board, one key, 76% alike: two open jobs with one key, in one batch", async () => {
+      const { a, b } = await oneBoard('pair-047', 'Faculty');
       expect(await attach([a, b])).toMatchObject({ attached: 2, created: 2 });
       const jobs = await openJobs();
       expect(jobs).toHaveLength(2);
@@ -152,7 +153,7 @@ describe(
     });
 
     it('...and one fetch after the other', async () => {
-      const { a, b } = await oneBoard('pair-011', 'MongoDB');
+      const { a, b } = await oneBoard('pair-047', 'Faculty');
       await attach([a]);
       expect(await attach([b], LATER)).toMatchObject({ attached: 1, created: 1 });
       expect(await openJobs()).toHaveLength(2);
@@ -207,7 +208,7 @@ describe(
     });
 
     it('attaching the same postings again writes nothing (data rule 3)', async () => {
-      const { a, b } = await oneBoard('pair-011', 'MongoDB');
+      const { a, b } = await oneBoard('pair-047', 'Faculty');
       await attach([a, b]);
       const before = await versions();
       expect(await attach([a, b], LATER)).toEqual(NOTHING);
@@ -233,8 +234,8 @@ describe(
         where not exists (select 1 from postings p where p.job_id = jobs.id)`.execute(t.db);
       };
 
-      it("MongoDB's two openings on one job are split, and a second run changes nothing", async () => {
-        const { a, b } = await oneBoard('pair-011', 'MongoDB');
+      it("Faculty's two openings on one job are split, and a second run changes nothing", async () => {
+        const { a, b } = await oneBoard('pair-047', 'Faculty');
         await attach([a, b]);
         const first = (await jobOf(a))!;
         await asOldRuleLeftIt(new Map([[b.postingId, first]]));
