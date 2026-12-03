@@ -9,11 +9,7 @@ import type {
 } from '../application/ports/catalog-store.js';
 import { fromRow, type TagsRow } from './kysely-posting-tags.js';
 
-/**
- * Any fixed number: the first half of the advisory lock key, so a company lock is ours alone. Not
- * the number the per-key locks used before migration 0006, so a worker still running the old code
- * during a deploy cannot be mistaken for one taking a company's turn.
- */
+/** Any fixed number: the first half of the advisory lock key, so a company lock is ours alone. */
 const COMPANY_LOCK = 52_018;
 
 /** Rows per insert: 16 values each keeps one statement far under Postgres's 65,535 parameters. */

@@ -11,7 +11,7 @@ Every eval has a labelled set, a target, and a time it runs. Targets are set bef
 - **Two models label independently.** One model drafts each label with its quote; a second model from a different provider labels the same items without seeing the first. Items they disagree on go to a third pass that must quote the posting to settle them, and items still in dispute are dropped. If the two first passes disagree on more than 1 in 10 items, the instructions are fixed and the set is relabelled. Agreement rates are published with each set.
 - **Made-up profiles only.** Prepare is evaluated with invented profiles, never a real person's CV.
 - **Cheap to run.** Evals run in CI from recorded model replies (a missing reply fails the run instead of calling a model). Fresh model runs happen on demand, with a cost cap per run.
-- **Eval 5 scores the pair rule attach runs** (ADR 013): each posting's stored print, compared by `sameOpening`. On tune it meets both targets (1 wrong merge and 5 missed duplicates in 108 pairs); its CI job stays report-only until the hidden split is run on a frozen commit.
+- **Eval 5 scores the pair rule attach runs** (ADR 013): each posting's stored print, compared by `sameOpening`. On tune it meets both targets (1 wrong merge and 5 missed duplicates in 108 pairs), with no slack: one more error of either kind fails. The hidden split is judged on a frozen commit.
 
 ## The evals
 

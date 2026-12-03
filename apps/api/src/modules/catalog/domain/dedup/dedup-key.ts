@@ -9,9 +9,10 @@ export interface DedupInput {
 }
 
 /**
- * One job per opening (data rule 2): `company|title|place`, each part cleaned so the postings
- * of one opening on different boards, or re-posted, get the same key, compared by equality (a
- * unique index on open jobs). See `companyKey`, `titleKey` and `placeKey` for each part's rules.
+ * The first test of one job per opening (data rule 2): `company|title|place`, each part cleaned so
+ * the postings of one opening on different boards, or re-posted, get the same key. Two openings may
+ * share a key too, so the pair rule (same-opening.ts, ADR 013) also compares their text and
+ * requisitions. See `companyKey`, `titleKey` and `placeKey` for each part's rules.
  * "Senior Backend Engineer (m/w/d)" in "Berlin, Germany" at "CarOnSale" ->
  * "caronsale|senior backend engineer|berlin".
  */
