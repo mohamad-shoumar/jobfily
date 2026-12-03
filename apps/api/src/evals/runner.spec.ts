@@ -5,7 +5,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fixedClock } from '../shared/clock.js';
-import { DEEPSEEK_FLASH_PEAK } from '../modules/catalog/infrastructure/ai/price.js';
 import {
   EvalSetupError,
   type AiTargetOptions,
@@ -369,14 +368,18 @@ describe('the real CLI process', { timeout: 60_000 }, () => {
 
 describe('pnpm eval tagger with the AI tagger', () => {
   /** A stand-in AI target: the label's answer plus how a routed AI tagger would have got it. */
-  function aiTarget(labels: TaggerLabel[], finish: TaggerTargetFinish = { cannotRun: null }) {
+  function aiTarget(
+    labels: TaggerLabel[],
+    finish: TaggerTargetFinish = { cannotRun: null },
+    change: (l: TaggerLabel) => Record<string, unknown> = () => ({}),
+  ) {
     const byId = new Map(labels.map((l) => [l.input.externalId, l]));
     const seen: AiTargetOptions[] = [];
     const factory = (options: AiTargetOptions): TaggerTarget => {
       seen.push(options);
       return {
         title: 'ai tagger (stand-in)',
-        price: DEEPSEEK_FLASH_PEAK,
+        costSource: 'API list-price equivalent (stand-in)',
         tag: async (input) => {
           const l = byId.get(input.externalId)!;
           const developer = l.role.value !== 'not_developer';
@@ -387,9 +390,15 @@ describe('pnpm eval tagger with the AI tagger', () => {
             calls: [
               {
                 kind: 'read',
-                usage: { inputTokens: 2000, cachedInputTokens: 0, outputTokens: 100 },
+                usage: {
+                  inputTokens: 2000,
+                  cachedInputTokens: 0,
+                  outputTokens: 100,
+                  costUsd: 0.001,
+                },
               },
             ],
+            ...change(l),
           };
         },
         finish: () => finish,
@@ -419,6 +428,27 @@ describe('pnpm eval tagger with the AI tagger', () => {
       record: false,
       repliesDir: join(root, 'evals', 'tagger', 'replies'),
     });
+  });
+
+  it('lists the developer postings the model drops by id on tune, and fails the run on any', async () => {
+    const labels = tuneSet();
+    writeJson(tune('tagger'), labels);
+    writeJson(join(hiddenDir, 'tagger', 'hidden.json'), labels);
+    const developer = labels.find((l) => l.role.value !== 'not_developer')!;
+    const ai = aiTarget(labels, { cannotRun: null }, (l) =>
+      l.id === developer.id
+        ? { role: { value: 'not_developer', evidence: developer.role.evidence } }
+        : {},
+    );
+    const registry = { tagger: taggerFor(labels), aiTagger: ai.factory };
+    expect(await runEval(['tagger', '--tagger', 'ai'], deps(registry))).toBe(1);
+    expect(output()).toMatch(
+      /developer jobs the model drops \(final role not a developer role\)\s+10\.0%\s+<= 0%\s+FAIL\s+1\/10/,
+    );
+    expect(output()).toContain(`developer postings the model drops: ${developer.id}`);
+    out = [];
+    await runEval(['tagger', '--tagger', 'ai', '--hidden'], deps(registry));
+    expect(output()).not.toContain(developer.id);
   });
 
   it('--tagger picks one tagger', async () => {
@@ -479,12 +509,12 @@ describe('pnpm eval tagger with the AI tagger', () => {
     const labels = tuneSet();
     writeJson(tune('tagger'), labels);
     const aiTagger = () => {
-      throw new EvalSetupError('DEEPSEEK_API_KEY is not set: --record calls the model');
+      throw new EvalSetupError('the model cannot be recorded here');
     };
     expect(
       await runEval(['tagger', '--record'], deps({ tagger: taggerFor(labels), aiTagger })),
     ).toBe(2);
-    expect(output()).toContain('DEEPSEEK_API_KEY is not set');
+    expect(output()).toContain('the model cannot be recorded here');
   });
 
   it('asks for the AI tagger by name when it is not registered', async () => {

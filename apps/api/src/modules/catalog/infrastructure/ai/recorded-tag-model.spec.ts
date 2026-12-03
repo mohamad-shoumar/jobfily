@@ -4,11 +4,13 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ModelPrompt, ModelReply, TagModel } from '../../application/ports/tag-model.js';
 import recorded from '../../application/ai-tagger/__fixtures__/deepseek-replies-2026-12-03.json' with { type: 'json' };
-import { DEEPSEEK_FLASH_PEAK } from './price.js';
 import { MissingReplyError, RecordedTagModel } from './recorded-tag-model.js';
 
-// The live model is the outside service; it is stood in for by recorded real DeepSeek replies.
+// The live model is the outside service; it is stood in for by a recorded real model reply (from an
+// earlier provider; the recorder treats every model alike). COSTED adds the cost figure a provider
+// such as the Claude Code CLI reports with each reply.
 const REAL: ModelReply = recorded.replies['ios-read'];
+const COSTED: ModelReply = { ...REAL, usage: { ...REAL.usage, costUsd: 0.0002 } };
 const PROMPT: ModelPrompt = {
   system: 'Tag the posting.',
   user: '<posting>iOS Developer</posting>',
@@ -78,22 +80,46 @@ describe('RecordedTagModel', () => {
     expect(line.content).toBe(REAL.content);
   });
 
-  it('stops calling the live model once the spend cap is reached', async () => {
-    const model = live();
+  it('stops calling the live model once the cost it reported reaches the spend cap', async () => {
+    const model = live(COSTED);
     const recorder = new RecordedTagModel({
       file,
       model: 'deepseek-flash',
       live: model,
-      price: DEEPSEEK_FLASH_PEAK,
-      maxUsd: 0.0001,
+      maxUsd: 0.0003,
     });
     await recorder.complete(PROMPT);
-    await expect(recorder.complete({ ...PROMPT, user: 'another posting' })).rejects.toThrow(
+    await recorder.complete({ ...PROMPT, user: 'a second posting' });
+    await expect(recorder.complete({ ...PROMPT, user: 'a third posting' })).rejects.toThrow(
       /spend cap/,
     );
+    expect(model.calls).toBe(2);
+    expect(recorder.stats.spentUsd).toBeCloseTo(0.0004, 10);
+  });
+
+  it('keeps the reported cost in the recorded line', async () => {
+    await new RecordedTagModel({ file, model: 'deepseek-flash', live: live(COSTED) }).complete(
+      PROMPT,
+    );
+    const line = JSON.parse(readFileSync(file, 'utf8'));
+    expect(line.usage.costUsd).toBe(0.0002);
+    const replay = new RecordedTagModel({ file, model: 'deepseek-flash' });
+    expect((await replay.complete(PROMPT)).usage.costUsd).toBe(0.0002);
+  });
+
+  it('a live reply with no cost figure stops further live calls, since the cap could not be kept', async () => {
+    const model = live(REAL);
+    const recorder = new RecordedTagModel({
+      file,
+      model: 'deepseek-flash',
+      live: model,
+      maxUsd: 1,
+    });
+    expect(await recorder.complete(PROMPT)).toEqual(REAL);
+    await expect(recorder.complete({ ...PROMPT, user: 'another posting' })).rejects.toThrow(
+      /reported no cost/,
+    );
     expect(model.calls).toBe(1);
-    // 2460 input and 135 output tokens at the peak price.
-    expect(recorder.stats.spentUsd).toBeCloseTo((2460 * 0.3 + 135 * 1.2) / 1e6, 10);
   });
 
   it('refuses a replies file with a line that is not a recorded reply', () => {

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEEPSEEK_FLASH_PEAK } from '../modules/catalog/infrastructure/ai/price.js';
 import type { TaggerLabel } from './labels.js';
 import type { Metric } from './score-metric.js';
-import { costLines, keptOut, scoreRouting } from './score-routing.js';
+import { costLines, droppedDevelopers, keptOut, scoreRouting } from './score-routing.js';
 import type { TaggerCase } from './score-tagger.js';
 import { label, posting, rightAnswer } from './test-labels.js';
 
@@ -13,11 +12,19 @@ function metric(metrics: Metric[], name: string): Metric {
 }
 const counts = (m: Metric) => [m.hits, m.total, m.status];
 
-const usage = (inputTokens: number, outputTokens: number, cachedInputTokens = 0) => ({
+const usage = (
+  inputTokens: number,
+  outputTokens: number,
+  cachedInputTokens = 0,
+  costUsd: number | undefined = undefined,
+) => ({
   inputTokens,
   cachedInputTokens,
   outputTokens,
+  ...(costUsd === undefined ? {} : { costUsd }),
 });
+
+const SOURCE = 'API list-price equivalent, as the CLI reports it';
 
 const vet = () =>
   label({
@@ -153,34 +160,93 @@ describe('routing numbers', () => {
   });
 });
 
+describe('developer jobs the model drops', () => {
+  const NAME = 'developer jobs the model drops (final role not a developer role)';
+  const dropped = (l: TaggerLabel, route: Record<string, unknown>) =>
+    routed(l, { ...route, role: { value: 'not_developer', evidence: 'Engineer' } });
+
+  it('counts developer postings whose final role says not developer, on any path, and lists them', () => {
+    const cases = [
+      routed(label(), { path: 'full_read' }),
+      dropped(label(), { path: 'full_read' }),
+      dropped(label(), { path: 'title_check_only', titleVerdict: 'not_developer' }),
+      dropped(label(), { path: 'title_check_then_full_read', titleVerdict: 'unsure' }),
+      routed(vet(), { path: 'title_check_only', titleVerdict: 'not_developer' }),
+    ];
+    const metrics = scoreRouting(cases);
+    expect(counts(metric(metrics, NAME))).toEqual([3, 4, 'FAIL']);
+    expect(metric(metrics, NAME).target).toEqual({ op: '<=', percent: 0 });
+    expect(droppedDevelopers(cases)).toEqual([1, 2, 3].map((i) => cases[i]!.label.id));
+  });
+
+  it('a developer posting left with no role, or no answer at all, is dropped too: no shortlist finds it', () => {
+    const cases = [
+      routed(label(), { path: 'full_read', role: { value: 'not_stated', evidence: null } }),
+      { label: label(), answer: undefined },
+    ];
+    expect(counts(metric(scoreRouting(cases), NAME))).toEqual([2, 2, 'FAIL']);
+    expect(droppedDevelopers(cases)).toHaveLength(2);
+  });
+
+  it('passes at 0, and never counts a non-developer posting', () => {
+    const cases = [
+      routed(label(), { path: 'full_read' }),
+      routed(label({ role: { value: 'frontend', evidence: 'Engineer' } }), { path: 'full_read' }),
+      routed(vet(), { path: 'title_check_only' }),
+      routed(vet(), { path: 'full_read', role: { value: 'backend', evidence: 'Mobile' } }),
+    ];
+    expect(counts(metric(scoreRouting(cases), NAME))).toEqual([0, 2, 'PASS']);
+    expect(droppedDevelopers(cases)).toEqual([]);
+  });
+});
+
 describe('cost per 1,000 postings', () => {
-  it('reports tokens and cost for each path at the given price', () => {
+  it('reports tokens per path, and cost per 1,000 from the cost the model reported for each call', () => {
     const cases = [
       routed(label(), {
         path: 'full_read',
-        calls: [{ kind: 'read', usage: usage(3000, 200, 2000) }],
+        calls: [{ kind: 'read', usage: usage(3000, 200, 2000, 0.0006) }],
       }),
-      routed(label(), { path: 'full_read', calls: [{ kind: 'read', usage: usage(1000, 100) }] }),
-      routed(vet(), { path: 'title_check_only', calls: [{ kind: 'title', usage: usage(200, 5) }] }),
+      routed(label(), {
+        path: 'full_read',
+        calls: [{ kind: 'read', usage: usage(1000, 100, 0, 0.0004) }],
+      }),
+      routed(vet(), {
+        path: 'title_check_only',
+        calls: [{ kind: 'title', usage: usage(200, 5, 0, 0.00005) }],
+      }),
     ];
-    const text = costLines(cases, DEEPSEEK_FLASH_PEAK).join('\n');
-    // full read: mean 2000 in (1000 cached), 150 out per posting:
-    // (1000 * 0.3 + 1000 * 0.006 + 150 * 1.2) / 1e6 = $0.000486 per posting = $0.486 per 1,000.
+    const text = costLines(cases, SOURCE).join('\n');
+    // full read: $0.001 over 2 postings = $0.0005 per posting = $0.500 per 1,000.
     expect(text).toMatch(
-      /full_read\s+2 postings\s+2000 in \(1000 cached\)\s+150 out\s+\$0\.486 per 1,000/,
+      /full_read\s+2 postings\s+2000 in \(1000 cached\)\s+150 out\s+\$0\.500 per 1,000/,
     );
-    // title check only: (200 * 0.3 + 5 * 1.2) / 1e6 = $0.000066 = $0.066 per 1,000.
     expect(text).toMatch(
-      /title_check_only\s+1 posting\s+200 in \(0 cached\)\s+5 out\s+\$0\.066 per 1,000/,
+      /title_check_only\s+1 posting\s+200 in \(0 cached\)\s+5 out\s+\$0\.050 per 1,000/,
     );
-    expect(text).toContain(DEEPSEEK_FLASH_PEAK.source);
+    expect(text).toMatch(/all paths\s+3 postings.*\$0\.350 per 1,000/);
+    expect(text).toContain(SOURCE);
+  });
+
+  it('says how many calls reported no cost, so a cost per 1,000 is never quietly too low', () => {
+    const cases = [
+      routed(label(), {
+        path: 'full_read',
+        calls: [
+          { kind: 'read', usage: usage(1000, 100, 0, 0.0004) },
+          { kind: 'read', usage: usage(1000, 100) },
+        ],
+      }),
+    ];
+    const line = costLines(cases, SOURCE).find((l) => l.includes('full_read'))!;
+    expect(line).toMatch(/\$0\.400 per 1,000 \(1 call reported no cost\)/);
   });
 
   it('a path with no postings says so, and the title check line is left out when it did not run', () => {
     const cases = [
       routed(label(), { path: 'full_read', calls: [{ kind: 'read', usage: usage(1000, 100) }] }),
     ];
-    const lines = costLines(cases, DEEPSEEK_FLASH_PEAK);
+    const lines = costLines(cases, SOURCE);
     expect(lines).toContain(`  ${'title_check_only'.padEnd(28)}  0 postings`);
     expect(lines.join('\n')).not.toContain('title check alone');
     expect(lines.find((l) => l.includes('full_read'))).toMatch(/ {2}1 posting {5}/);
@@ -199,7 +265,7 @@ describe('cost per 1,000 postings', () => {
         auditUsage: [usage(200, 5), { inputTokens: 1 }, null],
       }),
     ];
-    const text = costLines(cases, DEEPSEEK_FLASH_PEAK).join('\n');
+    const text = costLines(cases, SOURCE).join('\n');
     expect(text).toMatch(/all paths\s+1 posting\s+1000 in \(0 cached\)\s+100 out/);
     expect(text).toMatch(/title check alone\s+1 posting\s+200 in/);
   });
@@ -212,7 +278,7 @@ describe('cost per 1,000 postings', () => {
         auditUsage: [usage(200, 5)],
       }),
     ];
-    const text = costLines(cases, DEEPSEEK_FLASH_PEAK).join('\n');
+    const text = costLines(cases, SOURCE).join('\n');
     expect(text).toMatch(/title check alone\s+1 posting\s+200 in \(0 cached\)\s+5 out/);
     expect(text).toMatch(/all paths\s+1 posting\s+1000 in/);
   });

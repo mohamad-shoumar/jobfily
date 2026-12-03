@@ -5,13 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import recorded from '../modules/catalog/application/ai-tagger/__fixtures__/deepseek-replies-2026-12-03.json' with { type: 'json' };
 import { readPrompt, titlePrompt } from '../modules/catalog/application/ai-tagger/prompts.js';
 import iosPosting from '../modules/catalog/domain/tagger/__fixtures__/ios-developer-proto-town.json' with { type: 'json' };
-import { DEEPSEEK_MODEL } from '../modules/catalog/infrastructure/ai/deepseek-tag-model.js';
+import { CLAUDE_TAG_MODEL } from '../modules/catalog/infrastructure/ai/claude-cli-tag-model.js';
 import { RecordedTagModel } from '../modules/catalog/infrastructure/ai/recorded-tag-model.js';
-import { EvalSetupError, type AiTargetOptions, type PostingInput } from './contracts.js';
+import type { AiTargetOptions, PostingInput } from './contracts.js';
 import { AI_REPLIES_FILE, registry } from './registry.js';
 
-// The real eval wiring of the AI tagger, over a replies file written here from recorded real
-// DeepSeek replies (application/ai-tagger/__fixtures__). No network.
+// The real eval wiring of the AI tagger, over a replies file written here from recorded real model
+// replies (application/ai-tagger/__fixtures__). No network, and no model is started.
 
 const ios: PostingInput = {
   ats: 'ashby',
@@ -42,8 +42,8 @@ const options = (overrides: Partial<AiTargetOptions> = {}): AiTargetOptions => (
 async function recordIos() {
   const file = join(dir, AI_REPLIES_FILE);
   const replies = [recorded.replies['ios-read'], recorded.replies['yes-title']];
-  const live = { name: DEEPSEEK_MODEL, complete: async () => replies.shift()! };
-  const recorder = new RecordedTagModel({ file, model: DEEPSEEK_MODEL, live });
+  const live = { name: CLAUDE_TAG_MODEL, complete: async () => replies.shift()! };
+  const recorder = new RecordedTagModel({ file, model: CLAUDE_TAG_MODEL, live });
   await recorder.complete(readPrompt(ios));
   await recorder.complete(titlePrompt(ios.title));
 }
@@ -67,8 +67,21 @@ describe('the AI tagger in pnpm eval tagger', () => {
     expect(cannotRun).toContain('--record');
   });
 
-  it('--record without DEEPSEEK_API_KEY refuses to start', () => {
-    expect(() => registry.aiTagger!(options({ record: true }))).toThrow(EvalSetupError);
+  it('replies are recorded per prompt version and model, and the model is Claude Haiku', () => {
+    expect(AI_REPLIES_FILE).toMatch(/^v\d+-claude-haiku-5-5\.jsonl$/);
+    expect(registry.aiTagger!(options()).title).toContain('claude-haiku-5-5');
+  });
+
+  it('--record needs no key in the environment: it records through the Claude Code CLI', () => {
+    const target = registry.aiTagger!(options({ record: true, env: {} }));
+    expect(target.costSource).toMatch(/API list-price equivalent/);
+    expect(target.finish().cannotRun).toBeNull();
+  });
+
+  it('a missing reply says how to record it with the CLI', async () => {
+    const target = registry.aiTagger!(options());
+    await target.tag(ios);
+    expect(target.finish().cannotRun).toContain('Claude Code CLI');
   });
 
   it('ai-only gives the posting a full read with no title check', async () => {
