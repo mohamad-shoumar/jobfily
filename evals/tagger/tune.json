@@ -99,6 +99,14 @@
    {
     "name": "docker",
     "evidence": "Docker"
+   },
+   {
+    "name": "nlp",
+    "evidence": "natural language processing"
+   },
+   {
+    "name": "computer vision",
+    "evidence": "computer vision, or related disciplines"
    }
   ],
   "note": "8 yrs with Bachelor, 7 with Master, 6 with Doctorate; took the Bachelor figure"
@@ -428,6 +436,10 @@
    {
     "name": "nosql",
     "evidence": "relational and NoSQL databases"
+   },
+   {
+    "name": "serverless",
+    "evidence": "AWS serverless architectures"
    }
   ],
   "note": "4+ years only as 'typically acquired through' (softened, decision 5): years not_stated; level from the title (II); team says remote first but lists two cities"
@@ -1222,6 +1234,10 @@
    {
     "name": "mongodb",
     "evidence": "MongoDB"
+   },
+   {
+    "name": "rag",
+    "evidence": "RAG-based developer tooling"
    }
   ]
  },
@@ -1629,6 +1645,10 @@
    {
     "name": "confluence",
     "evidence": "Confluence"
+   },
+   {
+    "name": "rest",
+    "evidence": "server side RESTful APIs"
    }
   ],
   "note": "location text only \"Hybrid\"; Japan from the working conditions"
@@ -2172,6 +2192,10 @@
    {
     "name": "kubernetes",
     "evidence": "Kubernetes"
+   },
+   {
+    "name": "serverless",
+    "evidence": "lambda/serverless applications"
    }
   ],
   "note": "generic Senior Software Engineer title; trading services work read as backend; hybrid from the #LI-Hybrid tag, as in other batches"
@@ -2747,6 +2771,10 @@
    {
     "name": "salesforce",
     "evidence": "Salesforce"
+   },
+   {
+    "name": "microservices",
+    "evidence": "Best practices in microservices"
    }
   ],
   "note": "pre-sales partner solutions architect (demos, workshops, discovery, sales partnership), no customer code: not_developer (decision 1). 'Ideally 8 to 11 years' is preferred only; the one required figure is 3 years of scripting, so mid by years despite Senior title"
@@ -2849,6 +2877,10 @@
    {
     "name": "scipy",
     "evidence": "SciPy"
+   },
+   {
+    "name": "computer vision",
+    "evidence": "Strong grounding in 3D computer vision"
    }
   ]
  },
@@ -3429,6 +3461,10 @@
    {
     "name": "ci/cd",
     "evidence": "CI/CD"
+   },
+   {
+    "name": "nlp",
+    "evidence": "A strong foundation in NLP"
    }
   ],
   "note": "title Senior asks 2-4 years (mid): one bracket apart, years win"
@@ -5296,8 +5332,8 @@
     "evidence": "React application builder"
    },
    {
-    "name": "microservices",
-    "evidence": "250+ microservices"
+    "name": "serverless",
+    "evidence": "edge/serverless services"
    }
   ],
   "note": "generic 'Lead Engineer' title on the AI Studio team: LLM pipelines, RAG and agents; backend-heavy requirements, could be read as backend"
@@ -5529,6 +5565,10 @@
    {
     "name": "microservices",
     "evidence": "microservices, API gateways"
+   },
+   {
+    "name": "rest",
+    "evidence": "RESTful API design"
    }
   ]
  },
@@ -5714,6 +5754,10 @@
    {
     "name": "github actions",
     "evidence": "GitHub Actions"
+   },
+   {
+    "name": "rest",
+    "evidence": "Experience with REST APIs"
    }
   ],
   "note": "'within the last 2 years' is recency of Databricks work, not a years minimum"
@@ -5799,6 +5843,14 @@
    {
     "name": "python",
     "evidence": "programming languages such as Python"
+   },
+   {
+    "name": "nlp",
+    "evidence": "Natural Language Processing (NLP)"
+   },
+   {
+    "name": "computer vision",
+    "evidence": "Computer Vision (CV)"
    }
   ]
  },
@@ -6731,6 +6783,10 @@
    {
     "name": "redis",
     "evidence": "Redis server"
+   },
+   {
+    "name": "rest",
+    "evidence": "Rest and restful APIs"
    }
   ],
   "note": "location field says Cairo, Egypt but the body says 'join our tech hub in Berlin' (posting's words used, as for #2 and #76); body says 'senior iOS developer', title has no level word, 2 years decides"
@@ -7146,6 +7202,14 @@
    {
     "name": "ci/cd",
     "evidence": "DevOps, CI/CD"
+   },
+   {
+    "name": "rest",
+    "evidence": "REST/SOAP APIs"
+   },
+   {
+    "name": "nlp",
+    "evidence": "NLP, and semantic search"
    }
   ],
   "note": "customer-facing solution architect who implements and integrates (not pre-sales only): solutions_fde; title Architect vs 12+ years: years win; '(Remote/Hybrid)': remote (decision 10)"
@@ -7498,6 +7562,10 @@
    {
     "name": "grafana",
     "evidence": "(Prometheus, Grafana)"
+   },
+   {
+    "name": "rest",
+    "evidence": "REST APIs, web frameworks"
    }
   ],
   "note": "trap: 'work remotely alongside our team in Italy' means a distributed team; the job is from the Beirut office. Mix of full-stack dev and LLM integration"
@@ -7587,6 +7655,10 @@
    {
     "name": "spring security",
     "evidence": "Spring Data and Spring Security"
+   },
+   {
+    "name": "rest",
+    "evidence": "REST APIs using Java and Spring Boot"
    }
   ],
   "note": "trap: title says AI (title-first rule), but AI is only the coding tools; body is a Java/Spring + TypeScript/React full-stack rebuild"
@@ -8007,6 +8079,10 @@
    {
     "name": "llm",
     "evidence": "integrate LLMs and Generative AI"
+   },
+   {
+    "name": "rest",
+    "evidence": "RESTful services"
    }
   ],
   "note": "7+ years is under 'Desired Experience' (preferred), so not a requirement; 'Eastern Time' is working hours, not an arrangement"
@@ -8806,6 +8882,26 @@
    {
     "name": "kotlin",
     "evidence": "Android (Kotlin)"
+   },
+   {
+    "name": "rest",
+    "evidence": "debugging RESTful APIs"
+   },
+   {
+    "name": "websockets",
+    "evidence": "WebSocket-based integrations"
+   },
+   {
+    "name": "oauth",
+    "evidence": "JWT/OAuth 2.0"
+   },
+   {
+    "name": "jwt",
+    "evidence": "JWT/OAuth 2.0"
+   },
+   {
+    "name": "microservices",
+    "evidence": "back-end microservices"
    }
   ]
  },
@@ -9171,6 +9267,10 @@
    {
     "name": "postman",
     "evidence": "Postman"
+   },
+   {
+    "name": "serverless",
+    "evidence": "both serverless and server-based code"
    }
   ],
   "note": "generic title; body is backend on AWS; title Intermediate vs 7+ years: years win (one bracket)"
@@ -9256,6 +9356,10 @@
    {
     "name": "microservices",
     "evidence": "microservice architecture"
+   },
+   {
+    "name": "rest",
+    "evidence": "REST API design"
    }
   ],
   "note": "generic title; body says 'Intermediate Senior Developer' and full-stack Vue + .NET Core"
@@ -10126,6 +10230,10 @@
    {
     "name": "azure",
     "evidence": "AWS e Azure"
+   },
+   {
+    "name": "tcp/ip",
+    "evidence": "TCP/IP"
    }
   ],
   "note": "'Pleno' is the Brazilian mid-level word"
@@ -10225,8 +10333,8 @@
    "evidence": "Senior AI Engineer"
   },
   "yearsMin": {
-   "value": 5,
-   "evidence": "5+ years of software engineering experience"
+   "value": "not_stated",
+   "evidence": null
   },
   "arrangement": {
    "value": "remote",
@@ -10335,7 +10443,8 @@
     "name": "temporal",
     "evidence": "Temporal"
    }
-  ]
+  ],
+  "note": "the only years figure is under \"Our ideal candidate possesses the following skills\": softened (decision 16), so yearsMin not_stated; level from the title"
  },
  {
   "id": "lever:finch:d7f9be31-6420-4b25-b565-db103be26afc",
@@ -12719,8 +12828,8 @@
    "evidence": "6+ years of DevOps/SRE/Platform engineering experience"
   },
   "arrangement": {
-   "value": "onsite",
-   "evidence": "Attractive office location and facilities"
+   "value": "not_stated",
+   "evidence": null
   },
   "countries": {
    "value": [
@@ -12830,7 +12939,7 @@
     "evidence": "or Go"
    }
   ],
-  "note": "no remote/hybrid words; office location plus relocation package read as onsite"
+  "note": "only the benefits name an office (\"Attractive office location and facilities\") and a relocation package: perks, so arrangement not_stated (decision 15)"
  },
  {
   "id": "ashby:duna:4a3863cd-c777-40b8-8294-361987285825",
@@ -13025,6 +13134,10 @@
    {
     "name": "pytest",
     "evidence": "PyTest"
+   },
+   {
+    "name": "microservices",
+    "evidence": "microservice data models"
    }
   ],
   "note": "trap: ground-segment systems engineer (requirements, SysML, interfaces), not writing code; title Senior vs 15+ years: one bracket, years win; Bachelor figure (decision 4)"
@@ -15189,6 +15302,10 @@
    {
     "name": "aws",
     "evidence": "AWS experience"
+   },
+   {
+    "name": "ci/cd",
+    "evidence": "continuous integration"
    }
   ],
   "note": "generic title, product and infrastructure work with no specialty; title Senior vs 1+ years (entry): two brackets, title wins; only figure is language years; office 4-5 days read as hybrid"
@@ -15549,6 +15666,10 @@
    {
     "name": "react native",
     "evidence": "react-native/mobile"
+   },
+   {
+    "name": "rest",
+    "evidence": "REST, GraphQL"
    }
   ],
   "note": "tech lead who also manages ~8 developers; title says Frontend: frontend (as v2 team leads); title Tech Lead (senior) vs 8+ years: one bracket, years win"
@@ -15715,6 +15836,10 @@
    {
     "name": "llm",
     "evidence": "LLM-backed features"
+   },
+   {
+    "name": "serverless",
+    "evidence": "Serverless or edge function work"
    }
   ],
   "note": "level from the explicit \"mid-level\" in the text (decision 7); only year figure is React/TypeScript years"
@@ -16290,6 +16415,10 @@
    {
     "name": "llm",
     "evidence": "LLM evaluation"
+   },
+   {
+    "name": "nlp",
+    "evidence": "NLP or a related field"
    }
   ],
   "note": "LLM benchmark and evaluation research (publishes); close to go-to-market"
