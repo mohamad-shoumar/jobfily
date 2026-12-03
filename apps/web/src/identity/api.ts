@@ -1,4 +1,4 @@
-import { AuthOptions, ErrorResponse, MeResponse } from '@jobfily/shared';
+import { AuthOptions, ConnectionsResponse, ErrorResponse, MeResponse } from '@jobfily/shared';
 
 /** The api sits behind the web server's /api proxy (vite.config.ts), on the app's own origin. */
 const API = '/api';
@@ -53,6 +53,25 @@ export async function redeemSignInLink(token: string): Promise<MeResponse> {
 
 export async function logOut(): Promise<void> {
   await check(await fetch(`${API}/auth/logout`, { method: 'POST' }));
+}
+
+/** Logs out every browser and disconnects every assistant. */
+export async function logOutEverywhere(): Promise<void> {
+  await check(await fetch(`${API}/auth/logout-everywhere`, { method: 'POST' }));
+}
+
+/** The assistants you connected over MCP, newest first. */
+export async function getConnections(): Promise<ConnectionsResponse> {
+  return ConnectionsResponse.parse(
+    await (await check(await fetch(`${API}/me/connections`))).json(),
+  );
+}
+
+/** Disconnects one assistant: its access stops at once. */
+export async function disconnect(connectionId: string): Promise<void> {
+  await check(
+    await fetch(`${API}/me/connections/${encodeURIComponent(connectionId)}`, { method: 'DELETE' }),
+  );
 }
 
 /** Where "Continue with Google" goes: a top-level navigation, so the api can redirect to Google. */

@@ -9,6 +9,8 @@ import { EmailLanding } from './identity/EmailLanding';
 import { SignIn } from './identity/SignIn';
 import { getSavedFilters } from './me/api';
 import { Onboarding } from './me/Onboarding';
+import { Consent, CONSENT_PATH } from './oauth/Consent';
+import { takeReturnTo } from './oauth/return-to';
 import { MyShortlist, Shortlist } from './shortlist/Shortlist';
 
 /** The email link's page (EMAIL_LINK_PATH in the api). */
@@ -71,6 +73,13 @@ export function App() {
   const [me, setMe] = useMe();
   const signedIn = useCallback((who: MeResponse) => setMe(who), [setMe]);
   const [landing, setLanding] = useState(() => window.location.pathname === EMAIL_LANDING);
+  const consent = window.location.pathname === CONSENT_PATH;
+  // Signed in after an assistant sent you to the consent page: back to it (oauth/return-to.ts).
+  useEffect(() => {
+    if (!me || landing || consent) return;
+    const back = takeReturnTo(window.localStorage, new Date());
+    if (back) window.location.assign(back);
+  }, [me, landing, consent]);
   const [current, setCurrent] = useState(page);
   const [saved, setSaved] = useSavedFilters(landing ? undefined : me);
   useEffect(() => {
@@ -80,7 +89,8 @@ export function App() {
   }, []);
 
   let content: ReactNode;
-  if (landing || current === 'health' || (current === 'home' && !me)) content = <Health />;
+  if (consent && !landing) content = <Consent me={me} />;
+  else if (landing || current === 'health' || (current === 'home' && !me)) content = <Health />;
   else if (!me) content = me === null ? <Shortlist /> : null;
   else if (saved === undefined) content = <p>Loading your shortlist…</p>;
   else if (saved === 'failed')
@@ -100,7 +110,7 @@ export function App() {
         />
       ) : me ? (
         <Account me={me} onSignedOut={() => setMe(null)} />
-      ) : me === null ? (
+      ) : me === null && !consent ? (
         <SignIn />
       ) : null}
       <nav>
