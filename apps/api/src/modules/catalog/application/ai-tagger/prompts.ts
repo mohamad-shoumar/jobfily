@@ -13,7 +13,7 @@ import type { ModelPrompt } from '../ports/tag-model.js';
  * The rules are a short form of evals/LABELLING.md. Fixed text comes first and the posting last, so
  * the provider's prompt cache serves the fixed part of every call.
  */
-export const PROMPT_VERSION = 'v1';
+export const PROMPT_VERSION = 'v2';
 
 /** Longer descriptions are cut before the model sees them (cost cap); quotes are still checked against the whole posting. */
 export const MAX_DESCRIPTION_CHARS = 24_000;
@@ -53,9 +53,11 @@ yearsMin: the required minimum years of professional experience as an integer, o
 - quote: the words holding the number.
 
 arrangement: one of ${ARRANGEMENTS.join(', ')}, or not_stated.
-- remote: the work is done from home ("remote within the UK" too); a choice of remote or office is remote.
-- hybrid: some office days. onsite: office or in-person work stated or clearly implied ("in our Berlin office", "on-site", a clinic, shop or field). A city with no other words: not_stated.
-- quote: the words that say it ("Remote", "hybrid, 3 days in office").
+- remote: the work is done from home ("remote within the UK" too). A choice that includes remote is remote ("hybrid in Prague or remote in CZ", "Remote Accepted", "remote or office").
+- hybrid: some office days. Office days per week below 5, or a range that goes below 5 ("3-4 days", "4-5 days a week"), is hybrid.
+- onsite: in-person work stated ("on-site", "in our Berlin office", "5 days a week in the office"), or duties that can only be done in person: a hospital, clinic, store, shop floor, production line or warehouse, shifts, visiting sites, homes or facilities.
+- not_stated: a city or a list of cities with no other words. These alone say nothing about this job's arrangement: office perks or amenities ("our vibrant office", "wellness activities in our Paris office"), a relocation package, travel to customers, words about the whole company ("a remote-first organization", "remote work flexibility" listed as a benefit).
+- quote: the words that say it ("Remote", "hybrid, 3 days in office", "shop floor").
 
 countries: where the person may be, as ISO 3166-1 alpha-2 codes (["GB"], ["US", "CA"]), ["*"] for anywhere, worldwide or global, or not_stated.
 - "London, UK" is ["GB"]; several places give all their countries; "Remote - US" is ["US"].
