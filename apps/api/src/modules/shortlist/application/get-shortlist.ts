@@ -31,7 +31,7 @@ export interface ShortlistRequest {
   /** The `nextCursor` of the page before. */
   cursor?: string | null;
   limit: number;
-  /** Jobs never to show. The route sends none yet; a later step sends the user's hidden jobs. */
+  /** Jobs never to show: GET /me/shortlist sends the user's hidden jobs; GET /shortlist none. */
   excludeJobIds?: string[];
 }
 

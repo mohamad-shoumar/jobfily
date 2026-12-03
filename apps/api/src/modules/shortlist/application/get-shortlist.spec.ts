@@ -210,7 +210,7 @@ describe('GetShortlist', () => {
     expect(catalog.searches[0]!.after).toEqual(cursor);
   });
 
-  it('jobs to leave out (a later step: hidden jobs) reach the search; none by default', async () => {
+  it("jobs to leave out (a signed-in user's hidden jobs) reach the search; none by default", async () => {
     const { catalog, use } = setUp();
     await use.execute(request());
     await use.execute(request({}, { excludeJobIds: ['7', '9'] }));

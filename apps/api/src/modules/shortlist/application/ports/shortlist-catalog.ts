@@ -16,7 +16,7 @@ export interface ShortlistSearch {
   after: ShortlistCursor | null;
   /** Rows to return at most. */
   limit: number;
-  /** Jobs never to return (a later step fills these with the user's hidden jobs). */
+  /** Jobs never to return: a signed-in user's hidden ("not for me") jobs, read through userScoped. */
   excludeJobIds: string[];
 }
 
