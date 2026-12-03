@@ -35,12 +35,21 @@ describe('excerptOf: the 280-character excerpt a job list shows', () => {
     expect(excerptOf(text)).toBe(text);
   });
 
-  it('281 characters is cut', () => {
+  it('281 characters is cut after the last whole word that fits', () => {
     const text = `${'word '.repeat(56)}x`; // 281 characters
     expect(text.length).toBe(EXCERPT_MAX_CHARS + 1);
-    const excerpt = excerptOf(text)!;
-    expect(excerpt.endsWith('…')).toBe(true);
-    expect(chars(excerpt)).toBeLessThanOrEqual(EXCERPT_MAX_CHARS);
+    // 279 characters of whole words, then the ellipsis.
+    expect(excerptOf(text)).toBe(`${'word '.repeat(55)}word…`);
+  });
+
+  it('a word cut in the middle is dropped whole', () => {
+    const text = `${'word '.repeat(55)}wordy and more`; // the 280th character is inside "wordy"
+    expect(excerptOf(text)).toBe(`${'word '.repeat(54)}word…`);
+  });
+
+  it('a space too early to cut at is not used: the cut then goes inside the long word', () => {
+    const text = `short ${'x'.repeat(400)}`;
+    expect(excerptOf(text)).toBe(`short ${'x'.repeat(EXCERPT_MAX_CHARS - 7)}…`);
   });
 
   it('one long word with no space to cut at is cut inside the word, still within 280 characters', () => {
