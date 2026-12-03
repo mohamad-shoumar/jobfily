@@ -3,9 +3,32 @@ import { useEffect, useState } from 'react';
 import { getHealth, pingWorker } from './health/api';
 import { pollUntil } from './health/poll';
 import { answerFor, describeAnswer } from './health/round-trip';
+import { Shortlist } from './shortlist/Shortlist';
+
+const page = (): 'health' | 'shortlist' =>
+  window.location.hash === '#/shortlist' ? 'shortlist' : 'health';
+
+/** Two pages, chosen by the address's #: the health check (#/) and the shortlist (#/shortlist). */
+export function App() {
+  const [current, setCurrent] = useState(page);
+  useEffect(() => {
+    const onHash = () => setCurrent(page());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  return (
+    <main>
+      <h1>Jobfily</h1>
+      <nav>
+        <a href="#/">Health</a> <a href="#/shortlist">Shortlist</a>
+      </nav>
+      {current === 'shortlist' ? <Shortlist /> : <Health />}
+    </main>
+  );
+}
 
 /** Shows GET /health and proves the api → queue → worker round trip with one button. */
-export function App() {
+function Health() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [pingResult, setPingResult] = useState('');
@@ -35,8 +58,7 @@ export function App() {
 
   const last = health?.queueRoundTrip;
   return (
-    <main>
-      <h1>Jobfily</h1>
+    <>
       <section aria-label="Health">
         {healthError && <p>Could not reach the api: {healthError}</p>}
         {health && (
@@ -56,6 +78,6 @@ export function App() {
       <p role="status" aria-label="Ping result">
         {pingResult}
       </p>
-    </main>
+    </>
   );
 }
