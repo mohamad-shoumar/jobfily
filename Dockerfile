@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-#
 # Two images from one build (ADR 015):
 #   app (the default, last stage)  the api, the worker and the migrations: one image, started with
 #                                  `api`, `worker` or `migrate` (deploy/entrypoint.sh).
