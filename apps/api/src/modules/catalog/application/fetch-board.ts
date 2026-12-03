@@ -158,9 +158,6 @@ export class FetchBoard {
         else added++;
         const tags = codeTags(hash, posting);
         const verdict = verdictFor(tags.tags.role);
-        // A posting that is no longer a developer posting leaves its job (the database refuses a
-        // job on a not_developer posting); the job closes below if nothing else keeps it open.
-        if (stored?.jobId && verdict.verdict !== 'developer') touched.add(stored.jobId);
         toSave.push({
           externalId,
           url: posting.url,
@@ -174,6 +171,15 @@ export class FetchBoard {
       const missing = [...open.values()].filter(
         (p) => !listed.has(p.externalId) && !unreadIds.has(p.externalId),
       );
+      // A posting that is no longer a developer posting leaves its job (the database refuses a job
+      // on a not_developer posting); the job closes below if nothing else keeps it open. Its job is
+      // read under the row lock: the AI worker may have attached it since the board was read.
+      const changedRows = toSave.flatMap((p) => open.get(p.externalId) ?? []);
+      const jobsNow = await repos.postings.lockForAttach(changedRows.map((p) => p.id));
+      for (const p of toSave) {
+        const jobId = jobsNow.get(open.get(p.externalId)?.id ?? '') ?? null;
+        if (jobId !== null && p.verdict !== 'developer') touched.add(jobId);
+      }
       const saved = await repos.postings.save(board.id, toSave, fetchedAt);
       const idOf = (externalId: string): string => saved.get(externalId)!.id;
       // A waiting posting keeps the tags it has at its content; one with none is tagged now.

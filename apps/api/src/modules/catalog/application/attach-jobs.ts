@@ -83,7 +83,8 @@ export async function attachToJobs(
   const items: Item[] = [];
   for (const posting of work.inHand) {
     const tags = jobTags(posting.tags);
-    if (tags === null) continue; // no role to give a job: it waits, counted by the catch-up
+    // No role to give a job (not stated): the posting stays without one; the catch-up leaves it out.
+    if (tags === null) continue;
     const key = dedupKey({
       company: posting.companyName,
       title: posting.input.title,
