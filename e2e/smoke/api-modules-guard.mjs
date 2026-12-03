@@ -6,16 +6,12 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { basename } from 'node:path';
 
-/**
- * The api's modules and the packages only the api uses (HTTP server, MCP SDK). Platform's two
- * controllers are not listed: platform.module.ts holds the api's and the worker's wiring in one file,
- * so the worker imports health.controller.js and queue.controller.js but never mounts them.
- */
+/** The api's modules and the packages only the api uses (HTTP server, MCP SDK). */
 export const API_ONLY = [
   /\/dist\/main\.api\.js$/,
   /\/dist\/bootstrap\.js$/,
   /\/dist\/api\.module\.js$/,
-  /\/dist\/modules\/(?!platform\/)[^/]+\/interface\/[^/]+\.controller\.js$/,
+  /\/dist\/modules\/[^/]+\/interface\/[^/]+\.controller\.js$/,
   /\/dist\/modules\/mcp\//,
   /\/dist\/modules\/identity\//,
   /\/node_modules\/@modelcontextprotocol\//,

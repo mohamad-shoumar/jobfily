@@ -53,7 +53,6 @@
 **Not settled:**
 
 - **A production mail sender** (ADR 009). Until it exists the api does not start with `NODE_ENV=production`.
-- **The worker imports two api controllers' files.** `modules/platform/interface/platform.module.ts` holds the api's and the worker's wiring in one file, so the worker loads `health.controller.js` and `queue.controller.js` (never mounts them). The smoke test's import guard allows exactly these two; splitting the file would remove the exception.
 - **Caddy runs as root** inside its container (the official image's default), with every capability dropped but binding ports. Running it as an unprivileged user needs the volumes' ownership set up.
 - **HSTS preload** is not requested; it is hard to undo, so it waits until the domain is settled.
 - **Zero-downtime deploys** (above).
