@@ -25,15 +25,16 @@ function useMe() {
 }
 
 /**
- * The page the address's # names: the health check (#/), the shortlist (#/shortlist), or none (the
- * home page: your shortlist when signed in, the health check when not).
+ * The page the address's # names: the health check (#/), the shortlist (#/shortlist), or any other
+ * (the home page: your shortlist when signed in, the health check when not). An email link's
+ * "#token=..." is the home page, so signing in lands on your shortlist, or onboarding.
  */
 const page = (): 'home' | 'health' | 'shortlist' =>
   window.location.hash === '#/shortlist'
     ? 'shortlist'
-    : window.location.hash === '' || window.location.hash === '#'
-      ? 'home'
-      : 'health';
+    : window.location.hash === '#/'
+      ? 'health'
+      : 'home';
 
 /** The signed-in user's saved filters: undefined while asking, null when none are saved yet. */
 function useSavedFilters(me: MeResponse | null | undefined) {
