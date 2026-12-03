@@ -1,4 +1,4 @@
-import { sql } from 'kysely';
+import { type CompiledQuery, sql } from 'kysely';
 import type { Database } from '../../../database/database.js';
 import type { Arrangement, Level, Role } from '../../catalog/domain/taxonomy.js';
 import type {
@@ -31,39 +31,53 @@ interface Row {
 /**
  * The shortlist as one SQL query (ADR 005). It applies the rule of `fits` (domain/judge.ts) to the
  * open catalog, and an integration test compares the two on real tune postings:
+ * - the date comes first: the open listings in the window, grouped by job, give each job its newest
+ *   listing (a posting's board date, or the day the catalog first saw it when the board gives
+ *   none). A job's newest listing is in the window exactly when one of its listings is, so only
+ *   those postings are read;
  * - role and level decide what is in; a level that is not stated falls back to the required years,
  *   by the brackets of `levelOfYears` (0-1, 2-4, 5-7, 8+), and with neither the job stays;
- * - place, arrangement and date drop a job only on a stated tag that contradicts them;
- * - the date is the newest of the job's open listings: each posting's board date, or the day the
- *   catalog first saw it when the board gives none.
+ * - place and arrangement drop a job only on a stated tag that contradicts them.
  * Rows are ranked by your skills the posting names (one AND and a bit count on `skill_bits`, data
- * rule 4), then the weights of your title words its title holds (in thousandths, an integer, so the
- * cursor compares exactly), then the newest listing (in microseconds), then the newest id; every key
- * descends, so the page after a cursor is one row comparison. The link shown is the lead posting's,
- * chosen in the order of `leadPosting` (catalog/domain/jobs/lead-posting.ts).
+ * rule 4), then the summed weights of your title words its title holds (in thousandths, an integer,
+ * so the cursor compares exactly), then the newest listing (in microseconds), then the newest id.
+ * Every key descends, so the page after a cursor is one row comparison. Only the page's rows read
+ * the wide columns, and their link is the lead posting's, chosen in the order of `leadPosting`
+ * (catalog/domain/jobs/lead-posting.ts).
+ *
+ * Measured with `pnpm bench-shortlist` on a seeded catalog of 56k open jobs (docs/data-model.md):
+ * the existing indexes serve it; an index on the listing date did not make it faster.
  */
 export class KyselyShortlist implements ShortlistCatalog {
   constructor(private readonly db: Database) {}
 
   async search(search: ShortlistSearch): Promise<ShortlistRow[]> {
+    const { rows } = await this.db.executeQuery<Row>(this.compile(search));
+    return rows.map(toRow);
+  }
+
+  /** The query for one search, as sent: also what `pnpm bench-shortlist --explain` explains. */
+  compile(search: ShortlistSearch): CompiledQuery<unknown> {
     const { filters, after } = search;
-    const words = search.titleWords.map((w) => w.word);
-    const weights = search.titleWords.map((w) => w.weight);
-    const { rows } = await sql<Row>`
-      with ranked as (
-        select j.id, j.company_id, j.title, j.role, j.level, j.years_min, j.arrangement,
-               j.countries, j.skills, j.evidence, j.excerpt, j.posted_at, l.listed_at,
+    const weightsByWord = JSON.stringify(
+      Object.fromEntries(search.titleWords.map((w) => [w.word, w.weight])),
+    );
+    return sql<Row>`
+      with listed as (
+        select p.job_id, max(coalesce(p.posted_at, p.first_seen)) as listed_at
+        from postings p
+        where p.closed_at is null and p.job_id is not null
+          and coalesce(p.posted_at, p.first_seen) >= ${search.since}::timestamptz
+        group by p.job_id
+      ), ranked as (
+        select j.id, l.listed_at,
                bit_count(j.skill_bits & ${search.skillBits}::bit(320))::int as skill_score,
                coalesce((
-                 select round(sum(w.weight) * 1000)::int
-                 from unnest(${words}::text[], ${weights}::real[]) as w(word, weight)
-                 where w.word = any(j.title_words)), 0) as title_score,
+                 select round(sum((${weightsByWord}::jsonb ->> t.word)::real) * 1000)::int
+                 from (select distinct unnest(j.title_words) as word) as t), 0) as title_score,
                (extract(epoch from l.listed_at) * 1000000)::bigint as listed_us
-        from jobs j
-        cross join lateral (
-          select max(coalesce(p.posted_at, p.first_seen)) as listed_at
-          from postings p
-          where p.job_id = j.id and p.closed_at is null) as l
+        from listed l
+        join jobs j on j.id = l.job_id
         where j.status = 'open'
           and j.role = any(${filters.roles}::text[])
           and (cardinality(${filters.levels}::text[]) = 0
@@ -81,7 +95,6 @@ export class KyselyShortlist implements ShortlistCatalog {
             end)
           and (cardinality(${filters.arrangements}::text[]) = 0 or j.arrangement is null
             or j.arrangement = any(${filters.arrangements}::text[]))
-          and l.listed_at >= ${search.since}::timestamptz
           and j.id <> all(${search.excludeJobIds}::bigint[])
       ), page as (
         select * from ranked
@@ -92,12 +105,13 @@ export class KyselyShortlist implements ShortlistCatalog {
         order by skill_score desc, title_score desc, listed_us desc, id desc
         limit ${search.limit}
       )
-      select page.id::text, page.title, c.name as company, lead.url, page.role, page.level,
-             page.years_min, page.arrangement, page.countries, page.skills, page.evidence,
-             page.excerpt, page.posted_at, page.listed_at, page.skill_score, page.title_score,
+      select page.id::text, j.title, c.name as company, lead.url, j.role, j.level,
+             j.years_min, j.arrangement, j.countries, j.skills, j.evidence, j.excerpt,
+             j.posted_at, page.listed_at, page.skill_score, page.title_score,
              page.listed_us::text
       from page
-      join companies c on c.id = page.company_id
+      join jobs j on j.id = page.id
+      join companies c on c.id = j.company_id
       left join lateral (
         select p.url
         from postings p
@@ -106,10 +120,9 @@ export class KyselyShortlist implements ShortlistCatalog {
         order by coalesce(t.ai_path is not null and t.ai_fallback is null, false) desc,
                  t.tagged_at desc nulls last, p.id
         limit 1) as lead on true
-      order by page.skill_score desc, page.title_score desc, page.listed_us desc, page.id desc`.execute(
+      order by page.skill_score desc, page.title_score desc, page.listed_us desc, page.id desc`.compile(
       this.db,
     );
-    return rows.map(toRow);
   }
 }
 
