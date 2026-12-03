@@ -1,16 +1,23 @@
 # Tagger evals (evals 1, 2, 3)
 
-`tune.json` here holds the tune split of the 300 labelled postings: an array of `TaggerLabel`
-(`apps/api/src/evals/labels.ts`). The hidden split is never in this repo: it is
-`$JOBFILY_HIDDEN_EVALS_DIR/tagger/hidden.json`, and is never read by whoever writes the tagger.
+`tune.json` here holds the tune split: an array of `TaggerLabel` (`apps/api/src/evals/labels.ts`).
+Two more splits are never in this repo, and are never read by whoever writes the tagger: the check
+split, `$JOBFILY_HIDDEN_EVALS_DIR/tagger/check.json`, and the hidden split,
+`$JOBFILY_HIDDEN_EVALS_DIR/tagger/hidden.json`.
 
 ```
 pnpm eval tagger                        # score the code tagger, then the AI tagger, on tune.json
 pnpm eval tagger --tagger code          # one tagger: code, ai (production) or ai-only
 pnpm eval tagger --sample 30            # 30 items spread over the set (cheap iterations)
 pnpm eval tagger --json results.json    # also write the numbers for CI
-pnpm eval tagger --hidden               # judge on the hidden split (logged locally in evals/hidden-runs.log)
+pnpm eval tagger --check                # measure a change on the check split (logged locally in evals/hidden-runs.log)
+pnpm eval tagger --hidden               # judge on the hidden split (logged the same way)
 ```
+
+Tune is for tuning. Check is a second outside set, used to measure a change between hidden runs.
+Hidden is looked at rarely, once per frozen commit. A check or hidden run prints totals only (no
+posting ids, no skill names) and appends one line naming its split to `evals/hidden-runs.log`;
+`--check` and `--hidden` together are refused.
 
 The taggers are registered in `apps/api/src/evals/registry.ts`. Exit code: 0 every judged target
 met, 1 a target failed, 2 could not run (bad arguments, no labels, nothing registered, recorded
@@ -56,7 +63,7 @@ pnpm eval tagger --tagger ai-only --record --max-usd 1
 
 `--max-usd` (default 1) stops live calls once the cost the CLI reported for this run's calls
 (`total_cost_usd`, the API list-price equivalent) reaches it; a reply with no cost figure, or a
-failed model call, stops the run too. A hidden run reads and writes its replies in
+failed model call, stops the run too. A check or hidden run reads and writes its replies in
 `$JOBFILY_HIDDEN_EVALS_DIR/tagger/replies/`, never in the repo.
 
 **Extra numbers for the AI tagger:**
@@ -88,7 +95,7 @@ split, so the tune numbers of later versions are optimistic.
 | v2      | arrangement: in-person work implied by the duties (hospital, store, shop floor) is onsite; office perks, relocation and a bare list of cities say nothing; under 5 office days is hybrid |
 | v3      | years: years under a "Desired" heading, softened by "typically acquired through", or one way in next to a way with no years (a PhD, a vocational degree) are not required                |
 
-### Results on tune (prompt v3)
+### Results on tune (prompt v3, the first 248 tune postings)
 
 | Number                                | code  | ai     | ai-only |
 | ------------------------------------- | ----- | ------ | ------- |
