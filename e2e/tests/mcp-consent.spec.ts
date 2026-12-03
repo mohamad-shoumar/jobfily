@@ -26,20 +26,22 @@ test('an assistant asks, the user signs in on the consent page and allows it, th
   page,
 }) => {
   const origin = webUrl();
-  const discovery = await (await fetch(`${origin}/.well-known/oauth-authorization-server`)).json();
+  const discovery = (await (
+    await fetch(`${origin}/.well-known/oauth-authorization-server`)
+  ).json()) as Record<string, string>;
   expect(discovery.issuer).toBe(origin);
 
-  const registered = await fetch(discovery.registration_endpoint, {
+  const registered = await fetch(discovery.registration_endpoint!, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ client_name: 'E2E Assistant', redirect_uris: [CALLBACK] }),
   });
   expect(registered.status).toBe(201);
-  const { client_id } = await registered.json();
+  const { client_id } = (await registered.json()) as { client_id: string };
 
   const verifier = randomBytes(32).toString('base64url');
   const state = randomBytes(8).toString('hex');
-  const authorize = new URL(discovery.authorization_endpoint);
+  const authorize = new URL(discovery.authorization_endpoint!);
   for (const [k, v] of Object.entries({
     response_type: 'code',
     client_id,
@@ -85,7 +87,7 @@ test('an assistant asks, the user signs in on the consent page and allows it, th
   expect(callback!.searchParams.get('state')).toBe(state);
   expect(callback!.searchParams.get('iss')).toBe(origin);
 
-  const token = await fetch(discovery.token_endpoint, {
+  const token = await fetch(discovery.token_endpoint!, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -98,7 +100,7 @@ test('an assistant asks, the user signs in on the consent page and allows it, th
     }),
   });
   expect(token.status).toBe(200);
-  const { access_token } = await token.json();
+  const { access_token } = (await token.json()) as { access_token: string };
 
   const listed = await mcp(access_token, {
     jsonrpc: '2.0',
@@ -107,7 +109,9 @@ test('an assistant asks, the user signs in on the consent page and allows it, th
     params: {},
   });
   expect(listed.status).toBe(200);
-  const names = ((await listed.json()).result.tools as { name: string }[]).map((t) => t.name);
+  const names = (
+    (await listed.json()) as { result: { tools: { name: string }[] } }
+  ).result.tools.map((t) => t.name);
   expect(names).toContain('search_jobs');
 
   // The account lists the assistant; disconnecting it stops its token at once.

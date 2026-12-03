@@ -114,7 +114,7 @@ export class MemoryMcp implements McpClients, AuthorizationStore, Connections {
     return c ? { ...c } : null;
   }
 
-  async redeemCode(codeHash: Buffer, tokens: NewTokens, now: Date) {
+  async redeemCode(codeHash: Buffer, tokens: NewTokens, now: Date): Promise<string | null> {
     const code = this.codes.get(hex(codeHash));
     if (!code || code.usedAt !== null || code.expiresAt <= now) return null;
     const grantId = randomUUID();
