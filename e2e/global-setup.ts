@@ -120,15 +120,21 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 
     const apiPort = await freePort();
     const webPort = await freePort();
+    const webUrl = `http://127.0.0.1:${webPort}`;
     const env = {
       DATABASE_URL: databaseUrl,
       PORT: String(apiPort),
       NODE_ENV: 'test',
+      // The web app's address: sign-in links point here, and the api checks Origin against it.
+      PUBLIC_BASE_URL: webUrl,
       // The ping demo route is off unless asked for; the worker looks for jobs every second, not 30.
       PING_ROUTE: 'on',
       QUEUE_POLLING_SECONDS: '1',
     };
-    started.push(start('api', ['dist/main.api.js'], apiDir, env, logDir));
+    const api = start('api', ['dist/main.api.js'], apiDir, env, logDir);
+    started.push(api);
+    // The sign-in test reads the email link from here (MAIL_SENDER=log outside production).
+    process.env.E2E_API_LOG = api.log;
     started.push(start('worker', ['dist/main.worker.js'], apiDir, env, logDir));
     started.push(
       start(
@@ -148,7 +154,6 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       ),
     );
 
-    const webUrl = `http://127.0.0.1:${webPort}`;
     // Through the web server's proxy, so this also proves the page can reach the api.
     await waitForHttp(`${webUrl}/api/health`, (body) => body.includes('"status":"ok"'), 60_000);
     process.env.E2E_WEB_URL = webUrl;
