@@ -1,0 +1,88 @@
+# ADR 014: The MCP server and its OAuth
+
+**Status:** accepted, 2026-12-03
+
+**Context:** users work with Jobfily from their own Claude or ChatGPT (ADR 012), so Jobfily is a remote MCP server, and adding it to an assistant must be one sign-in with the existing account (ADR 009). The assistant is someone else's software acting for the user, so it must get only what the user agreed to, for as long as the user wants, and never another user's data (data rule 7, eval 13).
+
+**Decision:** Jobfily is both the OAuth authorization server and the MCP resource server, built on the existing accounts and sessions. The code is the `mcp` module (`apps/api/src/modules/mcp/`), in the api process only; the worker never loads it (a test follows the worker's imports).
+
+## Which specification
+
+- **Authorization:** the MCP authorization specification, revision **2026-07-28** (the latest): OAuth 2.1 with PKCE, Protected Resource Metadata (RFC 9728), Authorization Server Metadata (RFC 8414), resource indicators (RFC 8707), the `iss` parameter (RFC 9207), client ID metadata documents (preferred) and dynamic client registration (RFC 7591, deprecated in 2026-07-28 but kept for clients that need it).
+- **Transport:** Streamable HTTP as in revision **2025-11-25**, through the official TypeScript SDK (`@modelcontextprotocol/sdk` 1.32.2, the v1 line). Revision 2026-07-28 changed the transport (no `initialize`, no sessions, per-request metadata); the v1 SDK does not implement it, and its v2 packages (`@modelcontextprotocol/server`, `/client`) are separate packages this project has not added. A 2026-07-28 client that also speaks the older revisions (dual-era) sends a modern request first, gets a 400 whose body is not a modern error, and falls back to `initialize`; a test pins that answer. A client that speaks only 2026-07-28 cannot connect yet.
+
+## The URLs
+
+The api is reached under the app's `/api` path (the web server's proxy, `apps/web/vite.config.ts`), so everything comes from `PUBLIC_BASE_URL`, and no new setting is needed:
+
+| What                                           | URL                                                              |
+| ---------------------------------------------- | ---------------------------------------------------------------- |
+| MCP endpoint, the resource                     | `<origin>/api/mcp`                                               |
+| Protected resource metadata                    | `<origin>/.well-known/oauth-protected-resource/api/mcp`          |
+| Issuer, and its metadata                       | `<origin>`, `<origin>/.well-known/oauth-authorization-server`    |
+| Authorization, token, registration, revocation | `<origin>/api/oauth/authorize`, `/token`, `/register`, `/revoke` |
+| Consent page (web app)                         | `<origin>/oauth/consent`                                         |
+
+The web server must route the two `/.well-known/oauth-*` paths to the api as they are, next to `/api`. The issuer has no path, so clients find its metadata at the origin's root (RFC 8414 section 3.1) without depending on OpenID Connect discovery.
+
+## Client registration
+
+- **Client ID metadata documents** (what the 2026-07-28 revision prefers): a `client_id` that is an https URL with a path is fetched, checked (its `client_id` equals the URL exactly, it names the client and its redirect URIs, it holds no secret, and it can use the token endpoint as a public client) and kept for its `Cache-Control` max-age, between 5 minutes and a day. Claude and ChatGPT both use this when the metadata advertises `client_id_metadata_document_supported` and `none` among the token endpoint auth methods; the integration tests use Claude's real document (fetched 2026-12-03), and the unit tests also Claude Code's and ChatGPT's.
+- **The fetch is guarded** (SSRF): https on the default port only; the name is resolved in the request's own lookup and refused if any address is private, loopback, link-local, shared, reserved, multicast or an IPv4 address in IPv6 form; no redirects; 5 seconds and 64 KB.
+- **Dynamic client registration** (RFC 7591) at `/oauth/register`, for clients that do not use metadata documents (both Claude and ChatGPT fall back to it). Every client is registered as public (`token_endpoint_auth_method: none`); no client secret is ever issued. Limited to 20 registrations an hour per IP, and a registered client no user connected is deleted after 30 days.
+- **Redirect URIs** are https, or http on a loopback address. A request's redirect URI must equal a registered one exactly, with one exception: a registered loopback URI matches on any port (RFC 8252 section 7.3), which native clients such as Claude Code need.
+
+## The flow
+
+1. `/api/mcp` without a token answers 401 with `WWW-Authenticate: Bearer resource_metadata="…", scope="shortlist:read shortlist:write"`.
+2. The client reads both metadata documents and registers (or names its metadata document).
+3. `/oauth/authorize` checks the client and its redirect URI first; until both are trusted nothing goes to the redirect URI, and the browser lands on the consent page with a fixed reason (`?error=client` or `?error=redirect_uri`, never text from the request). Then: `response_type=code`, PKCE with S256 only, scopes this server has, and a `resource` that is this server's MCP endpoint (another is `invalid_target`; none binds the token to this server anyway). Those errors go back to the client with its `state` and `iss`.
+4. The accepted request is kept for 10 minutes by the SHA-256 of its id, and the browser goes to the web app's consent page. Signed out, the page asks to sign in first and comes back afterwards (an email link opens a new page, so the page is remembered in localStorage for those 10 minutes, and only a consent page of this site is ever returned to).
+5. The consent page names the client, and how sure Jobfily is of that name (a metadata document's domain, or "a name the app gave itself"), the host the browser goes back to, each scope in plain words, and a warning when the client's only redirect URIs are this computer. Allow and Deny need the session and the app's `Origin` (SessionGuard). Inside another site's frame the page offers no Allow.
+6. Approving makes a code bound to the user, client, redirect URI, PKCE challenge, scopes and resource, for one minute; the client gets `code`, `state` and `iss`. Denying sends `access_denied`.
+7. `/oauth/token` (form-encoded, `Cache-Control: no-store`) trades the code: same client, same redirect URI, the PKCE verifier, the same resource. The code is single use; a second use revokes the connection the first one made (OAuth 2.1 section 4.1.3).
+
+## Tokens
+
+- **Opaque**, with a prefix per kind (`jfa_` access, `jfr_` refresh, `jfc_` code, `jfq_` consent request, `jfm_` registered client id) so a leaked one is easy to recognise and a value of one kind is never looked up as another. Only SHA-256 hashes are stored; the database refuses any other length.
+- **A connection** (`mcp_grants`) is one user's approval of one client: its scopes, its resource, and the family of tokens issued under it. Revoking it ends every token at once.
+- **Access tokens** live one hour. `/api/mcp` accepts one only while unexpired, its connection live, and issued for this server's resource; a token issued under another `PUBLIC_BASE_URL` is refused (RFC 8707).
+- **Refresh tokens** live 30 days and rotate: each is used once and the answer carries a new one. A used one coming back (or two refreshes racing for one) revokes the whole connection. Used refresh tokens are kept until they expire, for that check.
+- **Revocation:** `/oauth/revoke` (RFC 7009) revokes the token's connection when it was issued to the client that asks; the account page lists the user's connected assistants and disconnects one (`GET`, `DELETE /me/connections/:id`; another user's is 404); "Log out everywhere" (`POST /auth/logout-everywhere`) revokes every session and every connection; deleting the account deletes the codes, connections and tokens (on delete cascade).
+
+## The tools
+
+`search_jobs` (the shortlist: saved filters, overrides for this call only, hidden jobs left out, paged, each row with its reasons), `get_job` (one job: tags with the ad's words, the link, the ad's text), `get_filters`, `set_filters`, `hide_job`, `unhide_job`. They call the shortlist's own use cases, the same ones `/me/...` uses, with the token's user; no tool takes a user id. Input schemas are zod; descriptions are written for an assistant.
+
+- **Scopes:** `shortlist:read` for the first three, `shortlist:write` for the rest. A call that needs a scope the token lacks is 403 with `error="insufficient_scope"`.
+- **Employer text is untrusted.** Titles, excerpts, quotes and the posting's text are copied from job ads; they are returned in their own fields (the text in `posting.text`, with a notice), never inside the server's instructions, capped (text 20,000 characters, titles 300, quotes 500, excerpts 1,000) and stripped of control characters, and every description says they are data, not instructions.
+- **No `search`/`fetch` pair.** ChatGPT asks for read-only `search(query)` and `fetch(id)` tools only for deep research and company knowledge; its apps and connectors do not need them. Jobfily's search is by filters, not free text, so a `search` that ignored its query would mislead; they can be added as thin wrappers if those uses are wanted.
+
+## Limits and logs
+
+- 120 requests a minute per connection (counted per grant in Postgres, so rotating tokens does not reset it): then 429 with `Retry-After`.
+- A request whose `Origin` is not the app's is 403 (DNS rebinding); servers such as Claude's and ChatGPT's send none.
+- Stateless: a server is built per request; `GET` and `DELETE` on `/api/mcp` are 405.
+- Every tool call is logged as `mcp tool call {"user","client","tool","ms","outcome"}`, never its arguments or what it returned.
+
+## Data
+
+Migration 0010: `mcp_clients`, `mcp_authorization_requests`, `mcp_authorization_codes`, `mcp_grants`, `mcp_tokens`, `mcp_rate_limits` ([data-model.md](../data-model.md)). Connections and codes are per-user tables in `USER_SCOPED_TABLES`, and the deletion test makes a connection and an untraded code for the user before it deletes. The authorization store finds who holds a code or token by its hash before any user id is known, so, like identity's sign-in store, it runs on the plain database handle: the second documented exception to data rule 7. The user's own reads and changes (the account's list, disconnecting, logging out everywhere) go through `userScoped`.
+
+## Rejected
+
+- **A JWT access token.** It cannot be revoked before it expires without a lookup anyway, and an opaque token with a hash lookup is one indexed read.
+- **The SDK's own authorization server router** (`mcpAuthRouter`): it brings Express middleware, an in-memory rate limiter and its own storage shape; the rules here (consent with our session, hashes only, rotation with reuse detection, per-user scoping) are a few hundred lines of our own code, tested like the sign-in.
+- **Confidential clients and client secrets:** Claude's and ChatGPT's flows work as public clients with PKCE, and a secret would be one more thing to store and leak. ChatGPT's `private_key_jwt` is not offered.
+- **`offline_access`:** refresh tokens are always issued with the code; listing the scope would only make some clients ask for it.
+- **The issuer under `/api`:** clients would look for its metadata at `<origin>/.well-known/oauth-authorization-server/api`, which the web server does not send to the api, or fall back to OpenID Connect discovery, which this server is not.
+- **CORS:** no browser-based MCP client is supported; the assistants call from their servers.
+
+## Not settled
+
+- **The 2026-07-28 transport,** for clients that speak only it: needs the SDK's v2 server package or our own implementation of the new transport.
+- **Eval 11** (scripted tasks in real Claude and ChatGPT) needs a public https deployment: a host for the api and web app behind one origin with the two well-known paths routed, a real mail sender (production refuses to start without one), and, for ChatGPT's Free, Plus and Pro plans, OpenAI's app review (ADR 012).
+- **Claude Code's loopback redirect** matches on any port; the rest is exact. Whether to also accept a registered loopback URI with a fixed port only on that port is open.
+- **Strict reuse detection** revokes a connection when two refreshes race; if an assistant is found to refresh in parallel, a short grace period could be added.
+
+**Measured by:** evals 11 and 13 (`docs/evals.md`); the integration tests in `modules/mcp/` and the deletion test in `modules/identity/interface/sign-in.int.spec.ts`; the e2e test `e2e/tests/mcp-consent.spec.ts`.

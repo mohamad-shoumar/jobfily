@@ -80,11 +80,27 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 - `hidden_jobs.reason` has a CHECK list equal to `HIDE_REASONS` (`modules/shortlist/domain/hidden-jobs.ts`) and to the list the web app offers. Hiding a job again changes its reason and note only when they differ (rule 3), and keeps the first time it was hidden. Jobs are never deleted, so the job reference is a plain foreign key.
 - `GET /me/shortlist` reads the hidden job ids through `userScoped` and passes them to the query as the jobs to leave out. An anti-join on `hidden_jobs` inside the raw shortlist SQL measured the same (below), but a raw query cannot run on `userScoped`, so it would be a second exception to rule 7.
 
+**The MCP server's OAuth (migration 0010, ADR 014)**
+
+| Table                      | One row per                                       | Main columns                                                                                                                                               | Indexes                                          |
+| -------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| mcp_clients                | client: registered here, or a metadata document   | id (`jfm_…`, or the document's https URL), kind (`registered` / `metadata_document`), name, uri, redirect_uris[], created_at, refresh_after                | id (primary key); created_at of registered       |
+| mcp_authorization_requests | request waiting on the consent page (no user yet) | id_hash (SHA-256), client, redirect_uri, code_challenge, scopes[], resource, state, created_at, expires_at (10 min at most)                                | id_hash (primary key); expires_at                |
+| mcp_grants                 | connection: one user's approval of one client     | user, client, scopes[], resource, created_at, revoked_at, revoked_reason                                                                                   | id (primary key); (user_id, created_at)          |
+| mcp_authorization_codes    | code (single use)                                 | code_hash (SHA-256), user, client, redirect_uri, code_challenge, scopes[], resource, created_at, expires_at (10 min at most, issued for 1), used_at, grant | code_hash (primary key); (user_id, created_at)   |
+| mcp_tokens                 | access or refresh token                           | token_hash (SHA-256), grant, kind (`access` / `refresh`), created_at, expires_at (1 hour / 30 days at most), used_at (refresh only)                        | token_hash (primary key); (grant_id, expires_at) |
+| mcp_rate_limits            | requests in one window                            | scope (`connection` / `registration`), key_hash (SHA-256 of the grant id or the IP), window_start, hits                                                    | (scope, key_hash, window_start); window_start    |
+
+- No secret is stored as itself: a consent request id, a code and each token are kept only as SHA-256 hashes, and the database refuses any other length.
+- `mcp_grants` and `mcp_authorization_codes` are per-user tables (rules 1, 6, 7). Tokens belong to a grant and go with it (on delete cascade); they hold no user id of their own. Consent requests have no user yet. Clients are shared, with no user in them.
+- The authorization store finds who holds a code or token by its hash, before any user id is known, so it runs on the plain handle like identity's sign-in store (rule 7's exceptions). The user's own list of connections, disconnecting one and logging out everywhere run on `userScoped`.
+- A code is used once and kept, used, until it expires, so a second use is recognised (and revokes the grant it made). A refresh token is used once and kept, used, until it expires, so its reuse is recognised (and revokes its grant). Expired tokens of a grant are deleted when it rotates; expired consent requests and codes when new ones are written; rate-limit windows over a day old when a new window starts.
+- CHECK lists for `kind`, `revoked_reason`, the token `kind`, the limit `scope` and every `scopes` list equal the TypeScript constants (`modules/mcp/domain/vocabulary.ts`, `scopes.ts`), compared by a test.
+
 **Per user, and Prepare (planned)**
 
 | Table                                   | Main columns                                                                 |
 | --------------------------------------- | ---------------------------------------------------------------------------- |
-| mcp_clients, mcp_tokens                 | OAuth for the MCP server                                                     |
 | profiles                                | the user's facts and CV bullets                                              |
 | answer_bank                             | question, answer, profile facts used                                         |
 | user_jobs                               | seen / saved ("not for me" is `hidden_jobs`, above)                          |
@@ -107,8 +123,8 @@ Code and tests cite these as "data rule N".
 7. **No user sees another's data.** Every per-user query goes through a repository method that takes the `userId` first and runs on `userScoped(db)` (`apps/api/src/database/user-scope.ts`).
    - That handle refuses, before the query is sent, a query on a per-user table without `<user column> = <value>` joined by AND, a raw query, an insert with no user, and an update that moves rows to another user.
    - `USER_SCOPED_TABLES` lists the per-user tables. A test keeps it equal to the tables with a `user_id` column.
-   - The one exception is identity's sign-in store, which finds who a user is before there is an id to filter on (ADR 009).
-   - A test signs in as user B and asks for user A's data. The answer is 404, the same as for a row that does not exist, never 403 (eval 13).
+   - The exceptions are the stores that find who a user is before there is an id to filter on: identity's sign-in store (by email link, Google subject or session token, ADR 009) and the MCP authorization store (by code or token hash, ADR 014).
+   - A test signs in as user B and asks for user A's data. The answer is 404, the same as for a row that does not exist, never 403 (eval 13). Over MCP, user B's token likewise never reads or changes A's filters, hidden jobs or connections.
    - Postgres row-level security is the upgrade if this layer is ever bypassed.
 8. **The API refuses a shortlist with no filters.** No role gives a 400, before any query; no date adds "last 30 days" of listing dates (ADR 005).
 9. **"Why us" reads only the company's open postings.**

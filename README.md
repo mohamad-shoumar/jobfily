@@ -2,14 +2,14 @@
 
 Jobfily is an AI-native job-search app for software developers. It reads the public job boards of thousands of companies every day and tags each opening once (role, level, years, place, skills), every tag quoting the posting; today the tags come from code rules, and an AI tagger (Claude Haiku) whose quotes are checked by code is being built. You work with it from your own Claude or ChatGPT: ask for jobs that fit your profile, then ask it to prepare one. Your assistant writes the tailored CV and form answers, and Jobfily's server fact-checks every line against your profile before keeping it, so nothing is invented. **You** press Submit.
 
-> **Status: early development.** The job catalog works end to end. The tagger is being improved against its evals. Sign-in (email link or Google), onboarding, saved filters, the shortlist and "not for me" work in the web app; the MCP server and Prepare are planned. See the [roadmap](#roadmap).
+> **Status: early development.** The job catalog works end to end. The tagger is being improved against its evals. Sign-in (email link or Google), onboarding, saved filters, the shortlist and "not for me" work in the web app, and from Claude or ChatGPT through the MCP server (with OAuth); Prepare is planned. See the [roadmap](#roadmap).
 
 ## Features
 
 - **One catalog for every user.** It fetches Greenhouse, Ashby, Lever and Workable boards daily, and writes only what changed. The same opening posted twice becomes one job.
 - **Tags you can check.** Each posting is tagged once for everyone (code rules today, plus AI in progress); every tag (role, level, years, remote/hybrid/on-site, countries, skills) must quote the posting, and code checks the quote, or the tag says "not stated". Missing information never hides a job ([ADR 012](docs/adr/012-ai-in-three-places.md)).
 - **A fast shortlist with reasons.** One query over the tags, every job showing why it is there: the filters it met with the posting's own words, your skills it names, and what it does not state. Missing information never drops a job; only evidence against a filter does ([ADR 005](docs/adr/005-shortlist-query-over-tags.md)). Signed in, your filters are saved, and a job you mark "not for me" never comes back.
-- **Works inside your own assistant** _(planned)_. Add Jobfily to Claude or ChatGPT as an MCP connector. It runs on the plan you already pay for: no API keys ([ADR 006](docs/adr/006-no-user-api-keys.md)).
+- **Works inside your own assistant.** Add Jobfily to Claude or ChatGPT as an MCP connector and sign in once: your assistant can search your shortlist, read a job's ad, change your filters and hide jobs. It runs on the plan you already pay for: no API keys ([ADR 006](docs/adr/006-no-user-api-keys.md), [ADR 014](docs/adr/014-mcp-server-and-oauth.md)).
 - **Nothing invented** _(planned)_. Whatever model writes your CV and answers, the server checks every number, skill, employer and quote against your profile, sends failing lines back, and asks you for what is missing ([ADR 010](docs/adr/010-prepare-agent.md)).
 - **You press Submit.** Prepared answers come with copy buttons, or your own browser agent can fill the form. Jobfily never submits for you and never gets past bot checks ([ADR 007](docs/adr/007-user-presses-submit.md)).
 
@@ -49,6 +49,16 @@ pnpm --filter @jobfily/api bench-shortlist    # p50 / p95 per filter shape; --us
 pnpm title-weights                            # weigh title words now (the worker does it daily)
 ```
 
+## Add Jobfily to Claude or ChatGPT
+
+Jobfily is a remote MCP server at `<your Jobfily address>/api/mcp`, with its own OAuth sign-in ([ADR 014](docs/adr/014-mcp-server-and-oauth.md)). It needs a public https address: assistants connect from their own servers.
+
+- **Claude** (claude.ai, Claude Desktop): Settings → Connectors → Add custom connector, and paste `https://<your Jobfily address>/api/mcp`. Leave the OAuth client ID and secret empty: Claude identifies itself with its client ID metadata document. Claude opens Jobfily's consent page; sign in, check that it names Claude (checked at claude.ai) and that you go back to claude.ai, and allow it.
+- **ChatGPT**: in a workspace that allows custom connectors (developer mode), add a connector with the same URL and OAuth as its authentication; ChatGPT also uses its client ID metadata document. On ChatGPT's Free, Plus and Pro plans Jobfily must first be published in ChatGPT's app directory.
+- **Claude Code and other clients** that register themselves (dynamic client registration) work the same way; the consent page then says the app named itself.
+
+Your account page lists the assistants you connected; "Disconnect" ends one at once, and "Log out everywhere" ends every session and every assistant. The web server in front of the app must send `/api/*` to the api without its prefix and `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource/...` to the api as they are, as `apps/web/vite.config.ts` does locally, and should send `Content-Security-Policy: frame-ancestors 'none'` with the web app's pages.
+
 The AI tagger is off by default, so a fresh clone never calls a model. To try it, sign in to the Claude Code CLI, set `CATALOG_AI_TAGGER=claude-cli` and a daily cap such as `CATALOG_AI_DAILY_USD=0.50` before starting the worker. `pnpm ai-backfill --dry-run` shows how many recent postings the model has not read, what that would cost, and today's spend against the cap; without `--dry-run` it queues them.
 
 ## How it's built
@@ -72,6 +82,7 @@ The AI tagger is off by default, so a fresh clone never calls a model. To try it
   - Parsing runs in linear time with size caps on untrusted text.
   - Config errors name the variable, never its value.
   - Sign-in without passwords: single-use email links and Google OpenID Connect with PKCE, the ID token verified by our own code. Only hashes of tokens are stored, sessions live in httpOnly SameSite cookies, and state changes need the app's `Origin`. Every per-user query must filter on its user, or it is refused before it reaches the database ([ADR 009](docs/adr/009-sign-in.md)).
+  - The MCP server's OAuth: PKCE (S256 only), exact redirect URIs, tokens bound to the server (RFC 8707), short-lived opaque access tokens and rotating refresh tokens stored as hashes, a reused refresh token revoking the whole connection, client metadata documents fetched from public addresses only, and job ads returned as data marked as the employer's, never as instructions ([ADR 014](docs/adr/014-mcp-server-and-oauth.md)).
   - CI runs gitleaks, with pinned actions and read-only permissions.
 
 ## Project layout
@@ -105,7 +116,7 @@ pnpm eval tagger                          # or: pnpm eval dedup
 - [ ] AI catalog tagger with checked quotes, meeting its targets on the hidden set (in progress)
 - [ ] One job per opening across boards (pair rule on key, text and requisition meets eval 5's targets on tune; hidden run pending)
 - [ ] Sign-in and a ranked shortlist (p95 < 500 ms) (sign-in, onboarding, saved filters, "not for me", `GET /me/shortlist` and the screen are built and tested, eval 13 included; what remains: eval 4's labels, and eval 14 on hosted Postgres)
-- [ ] MCP server with OAuth: search, postings, profile, shortlist
+- [ ] MCP server with OAuth: search, postings, profile, shortlist (the OAuth server, the consent page, and tools for the shortlist, filters, hidden jobs and postings are built and tested, eval 13 included; what remains: profile tools, the 2026-07-28 transport, and eval 11 in real Claude and ChatGPT once deployed)
 - [ ] Tracker: saved, applied, stages
 - [ ] Profile and answer bank
 - [ ] Prepare through MCP, with the server-side fact check

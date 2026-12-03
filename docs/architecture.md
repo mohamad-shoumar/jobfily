@@ -47,8 +47,8 @@ One NestJS codebase runs as two processes: `api` serves HTTP and MCP, `worker` r
 
 - Domain and application code can't touch the network, the file system, `process`, or the wall clock. Time comes from a `Clock` port.
 - A use case is a plain class that takes its ports in the constructor; the Nest module wires it with `useFactory`.
-- Contexts: `platform` (health, queue), `catalog` (boards, postings, jobs, tagger), `identity` (sign-in, sessions, the account), `shortlist` (the query over the catalog's tags, `GET /shortlist`, title-word weights; per user: saved filters, hidden jobs, `GET /me/shortlist`), and, planned, `tracker`, `profile`, `prepare`, `mcp`.
-- Per-user repositories take `userId` first and run on `userScoped(db)` (`src/database/user-scope.ts`), which refuses a query on a per-user table that does not filter on its user (data rule 7).
+- Contexts: `platform` (health, queue), `catalog` (boards, postings, jobs, tagger), `identity` (sign-in, sessions, the account), `shortlist` (the query over the catalog's tags, `GET /shortlist`, title-word weights; per user: saved filters, hidden jobs, `GET /me/shortlist`), `mcp` (the MCP server and its authorization server), and, planned, `tracker`, `profile`, `prepare`.
+- Per-user repositories take `userId` first and run on `userScoped(db)` (`src/database/user-scope.ts`), which refuses a query on a per-user table that does not filter on its user (data rule 7). Two stores find who a user is before there is an id to filter on, and run on the plain handle: identity's sign-in store and the MCP authorization store.
 
 ## Sign-in (`identity`)
 
@@ -75,6 +75,27 @@ Every request: session cookie ─► SessionGuard: Origin check on state changes
   - `loadIdentityConfig`: `PUBLIC_BASE_URL`, `MAIL_SENDER`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 
 The web app reaches the api through its own origin's `/api` path, so the session cookie is first-party. `PUBLIC_BASE_URL` is that origin. Email links and Google's redirect point there, and it is the only `Origin` a state-changing request may come from.
+
+## The MCP server (`mcp`)
+
+Users add Jobfily to Claude or ChatGPT as a remote MCP server; Jobfily is also the OAuth authorization server, on the same accounts (ADR 014). Everything is in the api process; the worker never loads it.
+
+```
+Assistant ─► POST <origin>/api/mcp (no token) ─► 401, WWW-Authenticate: resource_metadata=…
+          ─► GET /.well-known/oauth-protected-resource/api/mcp, /.well-known/oauth-authorization-server
+          ─► client_id = its metadata document URL (fetched, checked, kept), or POST /api/oauth/register
+Browser   ─► GET /api/oauth/authorize ─► /oauth/consent (web app: sign in first, then Allow or Deny)
+          ─► POST /api/oauth/requests/:id/approve (session + Origin) ─► redirect_uri?code&state&iss
+Assistant ─► POST /api/oauth/token (code + PKCE verifier) ─► access token (1 h) + refresh token (rotates)
+          ─► POST /api/mcp, Bearer ─► token by hash ─► connection limit ─► scope ─► tools ─► shortlist use cases
+```
+
+- `domain/`: the public URLs from the app's origin, scopes and which tool needs which, redirect URI matching, client metadata (registration and metadata documents), authorization requests, token judgments (access, refresh rotation and reuse), the bearer challenge, limits, caps on employer text.
+- `application/`: resolve and register clients, start an authorization, the consent view and answer, the token endpoint, revocation, the bearer check, the per-connection limit, the user's connections. Ports: `McpClients`, `ClientMetadataFetcher`, `AuthorizationStore` (by hash, the plain handle), `Connections` (per user, `userScoped`).
+- `infrastructure/`: Kysely stores; `HttpsMetadataFetcher`, which fetches metadata documents from public https addresses only (checked at DNS lookup), with no redirects, in 5 s and 64 KB.
+- `interface/`: `WellKnownController`, `OAuthController` (`/oauth/...`), `ConnectionsController` (`/me/connections`), `McpController` (`/mcp`: Origin, bearer, limit, scope, then the SDK's Streamable HTTP transport, stateless), and `mcp-tools.ts`, the six tools over the shortlist's use cases. Each tool call is logged with user, client, tool, time and outcome.
+
+The web server routes `/api/*` to the api without its prefix and the two `/.well-known/oauth-*` paths to the api as they are (`apps/web/vite.config.ts`; production must do the same). The consent page is the web app's `/oauth/consent`.
 
 ## Domain
 

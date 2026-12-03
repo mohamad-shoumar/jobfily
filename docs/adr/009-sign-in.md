@@ -1,8 +1,8 @@
 # ADR 009: Sign-in
 
-**Status:** accepted, 2026-11-29; updated 2026-12-03 (no extension); updated 2026-12-03 (how the web sign-in is built); updated 2026-12-03 (the deletion test needs a row in every per-user table)
+**Status:** accepted, 2026-11-29; updated 2026-12-03 (no extension); updated 2026-12-03 (how the web sign-in is built); updated 2026-12-03 (the deletion test needs a row in every per-user table); updated 2026-12-03 (the MCP server's OAuth is built, ADR 014; log out everywhere)
 
-**Decision:** users sign in to the web app with Google or with email. The MCP server uses OAuth with the same accounts, so adding Jobfily to Claude or ChatGPT is one sign-in, and it works in claude.ai and ChatGPT, not only in local clients.
+**Decision:** users sign in to the web app with Google or with email. The MCP server uses OAuth with the same accounts, so adding Jobfily to Claude or ChatGPT is one sign-in, and it works in claude.ai and ChatGPT, not only in local clients. How that OAuth is built is ADR 014: its consent page needs this sign-in's session.
 
 **Consequences:** the MCP server is a first-class way in (ADR 012), so its OAuth flow, token storage and per-user isolation are tested like the web app's (data rule 7).
 
@@ -61,7 +61,7 @@ The code is the `identity` module (`apps/api/src/modules/identity/`); the tables
 - The database keeps only the token's SHA-256. A session is found by that hash; the attacker controls the token, not its hash, so the lookup leaks nothing useful through timing.
 - A session ends after 14 days unused (sliding), and 30 days after sign-in at the latest (the database refuses a longer cap).
 - The row is written at most once an hour, not on every request (data rule 3).
-- Logout revokes the session.
+- Logout revokes the session. "Log out everywhere" (`POST /auth/logout-everywhere`) revokes all the user's sessions and every assistant they connected over MCP (ADR 014).
 - An expired or revoked session gets 401, and its cookie is cleared.
 - A new sign-in deletes the user's sessions that can never sign in again.
 
@@ -69,7 +69,7 @@ The code is the `identity` module (`apps/api/src/modules/identity/`); the tables
 
 - SameSite=Lax keeps the session cookie off cross-site POST, PUT, PATCH and DELETE requests.
 - On top of that, every state-changing request that uses the session (through `SessionGuard`), and the email routes that change state without one (`OriginGuard`), must carry an `Origin` header equal to `PUBLIC_BASE_URL`'s origin. Any other value, or none, gets 403.
-- Browsers always send `Origin` on such requests. A future route with a bearer token (the MCP server) does not use the cookie and so does not need this check.
+- Browsers always send `Origin` on such requests. The MCP server's bearer-token routes do not use the cookie and so do not need this check (ADR 014); `/mcp` refuses a browser `Origin` other than the app's all the same.
 - The Google callback is a GET, guarded by the state cookie instead.
 
 **One user's data stays theirs (data rule 7, eval 13).**
@@ -78,14 +78,14 @@ The code is the `identity` module (`apps/api/src/modules/identity/`); the tables
 - `userScoped(db)` is a Kysely plugin. It refuses, before the query is sent, any query on a per-user table that does not filter on that table's user column with `=` and a value, joined to the rest of the where by AND. Under an OR does not count.
 - It also refuses a raw query, an insert with no user, and an update that would move rows to another user.
 - An integration test keeps its table list equal to the tables that have a `user_id` column.
-- The sign-in store is the one exception: it finds who a user is (by link, Google subject or session token), so it cannot filter on an id it does not have yet.
+- The sign-in store is an exception: it finds who a user is (by link, Google subject or session token), so it cannot filter on an id it does not have yet. The MCP authorization store, which finds who holds a code or token by its hash, is the other (ADR 014).
 - A row that is another user's answers 404, exactly like one that does not exist, never 403.
 
 **Account deletion.**
 
 - `DELETE /me` deletes the user. Identities and sessions go with it (on delete cascade), and so do the rows keyed by the email: unused links, which could otherwise sign the address up again, and its rate-limit windows.
 - The test searches every column of every table in the catalog, so a table added later is searched too: the user's id, the email, and the email's SHA-256.
-- Before it deletes, the test checks that every per-user table (`USER_SCOPED_TABLES`, kept equal to the tables with a `user_id` column) holds a row of that user, so a table added later cannot pass by being empty. Saved filters and hidden jobs (migration 0009) are covered this way.
+- Before it deletes, the test checks that every per-user table (`USER_SCOPED_TABLES`, kept equal to the tables with a `user_id` column) holds a row of that user, so a table added later cannot pass by being empty. Saved filters and hidden jobs (migration 0009), and MCP connections and codes (migration 0010, made through the OAuth routes) are covered this way.
 
 **Client IP.**
 
