@@ -24,6 +24,10 @@ import type { ModelUsage } from './ports/tag-model.js';
  */
 export const RESERVE_USD_PER_POSTING = 0.005;
 
+/** Why a posting kept its code tags over the cap. When it runs again is the queued job's start time. */
+export const OVER_CAP_DETAIL =
+  'the daily spend cap was reached; the job waits for the next UTC day';
+
 /** The AI tagger as the job needs it (AiTagger fills it). */
 export interface PostingTagger {
   readonly version: string;
@@ -164,7 +168,8 @@ export class AiTagPosting {
       {
         ...base,
         aiFallback: 'over_cap',
-        aiFallbackDetail: `the daily spend cap was reached; the model is asked again after ${until.toISOString()}`,
+        // No date in it: a posting held back for days is then written once, not once a day.
+        aiFallbackDetail: OVER_CAP_DETAIL,
       },
       now,
     );
