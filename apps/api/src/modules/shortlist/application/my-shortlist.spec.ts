@@ -48,7 +48,14 @@ class MemoryHidden implements HiddenJobs {
     const before = this.rows.find((r) => r.userId === userId && r.jobId === jobId);
     if (before) Object.assign(before, hide);
     else
-      this.rows.push({ userId, jobId, title: `Job ${jobId}`, company: 'Example', ...hide, hiddenAt: at });
+      this.rows.push({
+        userId,
+        jobId,
+        title: `Job ${jobId}`,
+        company: 'Example',
+        ...hide,
+        hiddenAt: at,
+      });
     return true;
   }
   async unhide(userId: string, jobId: string) {
@@ -57,9 +64,7 @@ class MemoryHidden implements HiddenJobs {
     return this.rows.length < before;
   }
   async list(userId: string) {
-    return this.rows
-      .filter((r) => r.userId === userId)
-      .map(({ userId: _userId, ...job }) => job);
+    return this.rows.filter((r) => r.userId === userId).map(({ userId: _userId, ...job }) => job);
   }
   async jobIds(userId: string) {
     return this.rows.filter((r) => r.userId === userId).map((r) => r.jobId);
@@ -80,7 +85,14 @@ function row(id: string): ShortlistRow {
     arrangement: null,
     countries: [],
     skills: [],
-    evidence: { role: 'Backend Engineer', level: null, yearsMin: null, arrangement: null, countries: null, skills: {} },
+    evidence: {
+      role: 'Backend Engineer',
+      level: null,
+      yearsMin: null,
+      arrangement: null,
+      countries: null,
+      skills: {},
+    },
     listedAt: T0,
     rank: { skills: 0, titleWords: 0, listedUs: '1' },
   };
@@ -229,7 +241,11 @@ describe("the signed-in user's shortlist", () => {
     await s.hide.execute(ADA, '12', { reason: 'wrong_stack', note: null });
     const mine = await s.mine.execute(ADA, { overrides: {}, limit: 20 });
     expect(mine.page.jobs.map((j) => j.id)).toEqual(['11', '13']);
-    expect(mine.filters).toEqual({ ...FILTERS, skills: ['go', 'postgresql'], postedWithinDays: 30 });
+    expect(mine.filters).toEqual({
+      ...FILTERS,
+      skills: ['go', 'postgresql'],
+      postedWithinDays: 30,
+    });
     expect(mine.retiredSkills).toEqual([]);
     const search = s.catalog.searches.at(-1)!;
     expect(search.excludeJobIds).toEqual(['12']);

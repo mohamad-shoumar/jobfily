@@ -77,7 +77,13 @@ describe('saved filters and hidden jobs (migration 0009) on real Postgres 16', (
   const hide = (userId: string, overrides: Row = {}) =>
     db
       .insertInto('hidden_jobs')
-      .values({ user_id: userId, job_id: jobId, reason: 'wrong_level', created_at: T0, ...overrides })
+      .values({
+        user_id: userId,
+        job_id: jobId,
+        reason: 'wrong_level',
+        created_at: T0,
+        ...overrides,
+      })
       .execute();
 
   it('both tables are per-user tables, guarded by userScoped (data rule 7)', () => {
@@ -108,7 +114,11 @@ describe('saved filters and hidden jobs (migration 0009) on real Postgres 16', (
     it('refuses no role (data rule 8), a role, level or arrangement outside the lists, or a null in a list', async () => {
       const { id } = await insertUser();
       await expectRefused(insertFilters(id, { roles: [] }), CHECK, 'saved_filters_roles_check');
-      await expectRefused(insertFilters(id, { roles: ['cook'] }), CHECK, 'saved_filters_roles_check');
+      await expectRefused(
+        insertFilters(id, { roles: ['cook'] }),
+        CHECK,
+        'saved_filters_roles_check',
+      );
       await expectRefused(
         insertFilters(id, { roles: sql`array['backend', null]::text[]` }),
         CHECK,
@@ -218,8 +228,11 @@ describe('saved filters and hidden jobs (migration 0009) on real Postgres 16', (
     const { error } = await migrator.migrateTo('0008_shortlist');
     expect(error).toBeUndefined();
     const exists = async (table: string) =>
-      (await sql<{ exists: boolean }>`select to_regclass(${table}) is not null as exists`.execute(db))
-        .rows[0]!.exists;
+      (
+        await sql<{ exists: boolean }>`select to_regclass(${table}) is not null as exists`.execute(
+          db,
+        )
+      ).rows[0]!.exists;
     for (const table of TABLES) expect(await exists(table), table).toBe(false);
     await migrateToLatest(db);
     for (const table of TABLES) expect(await exists(table), table).toBe(true);

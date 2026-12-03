@@ -7,14 +7,13 @@ import {
   ShortlistOverrides,
 } from './me.js';
 
-const pathsOf = (schema: { safeParse(input: unknown): { success: boolean; error?: unknown } }) => (
-  input: unknown,
-): string[] => {
-  const parsed = schema.safeParse(input) as
-    | { success: true }
-    | { success: false; error: { issues: { path: PropertyKey[] }[] } };
-  return parsed.success ? [] : parsed.error.issues.map((i) => i.path.join('.'));
-};
+const pathsOf =
+  (schema: { safeParse(input: unknown): { success: boolean; error?: unknown } }) =>
+  (input: unknown): string[] => {
+    const parsed = schema.safeParse(input) as
+      { success: true } | { success: false; error: { issues: { path: PropertyKey[] }[] } };
+    return parsed.success ? [] : parsed.error.issues.map((i) => i.path.join('.'));
+  };
 
 describe('saved filters (PUT /me/filters), a JSON body', () => {
   const problems = pathsOf(SavedFilters);
@@ -56,7 +55,9 @@ describe('saved filters (PUT /me/filters), a JSON body', () => {
   });
 
   it('a date window is a whole number of days from 1 to 365', () => {
-    expect(SavedFilters.parse({ roles: ['backend'], postedWithinDays: 7 }).postedWithinDays).toBe(7);
+    expect(SavedFilters.parse({ roles: ['backend'], postedWithinDays: 7 }).postedWithinDays).toBe(
+      7,
+    );
     expect(problems({ roles: ['backend'], postedWithinDays: 0 })).toEqual(['postedWithinDays']);
     expect(problems({ roles: ['backend'], postedWithinDays: 366 })).toEqual(['postedWithinDays']);
     expect(problems({ roles: ['backend'], postedWithinDays: 1.5 })).toEqual(['postedWithinDays']);
