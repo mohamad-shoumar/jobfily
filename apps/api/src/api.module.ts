@@ -9,6 +9,7 @@ import {
 } from './modules/identity/interface/identity.module.js';
 import type { PlatformConfig } from './modules/platform/interface/platform.config.js';
 import { PlatformModule } from './modules/platform/interface/platform.module.js';
+import { ShortlistModule } from './modules/shortlist/interface/shortlist.module.js';
 
 /** The HTTP process. */
 @Module({})
@@ -26,6 +27,7 @@ export class ApiModule {
         DatabaseModule,
         PlatformModule.forRoot(platform),
         IdentityModule.forRoot(identity, identityOverrides),
+        ShortlistModule,
       ],
     };
   }

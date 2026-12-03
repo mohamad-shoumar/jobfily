@@ -17,7 +17,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "ai-backfill": "pnpm --filter @jobfily/api ai-backfill",
-    "attach-backlog": "pnpm --filter @jobfily/api attach-backlog"
+    "attach-backlog": "pnpm --filter @jobfily/api attach-backlog",
+    "title-weights": "pnpm --filter @jobfily/api title-weights"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

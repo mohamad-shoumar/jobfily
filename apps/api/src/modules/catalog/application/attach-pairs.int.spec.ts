@@ -254,10 +254,10 @@ describe(
         // An older rule gave Seattle a job of its own: its key differs from Denver's.
         const { rows } = await sql<{ id: string }>`
         insert into jobs (company_id, title, role, level, years_min, arrangement, countries,
-          skill_bits, skills, title_words, excerpt, description, posted_at, evidence,
+          skill_bits, skills, excerpt, description, posted_at, evidence,
           tagger_version, dedup_key)
         select company_id, title, role, level, years_min, arrangement, countries, skill_bits,
-          skills, title_words, excerpt, description, posted_at, evidence, tagger_version, dedup_key
+          skills, excerpt, description, posted_at, evidence, tagger_version, dedup_key
         from jobs returning id::text`.execute(t.db);
         await asOldRuleLeftIt(new Map([[b.postingId, rows[0]!.id]]));
         expect(await openJobs()).toHaveLength(2);

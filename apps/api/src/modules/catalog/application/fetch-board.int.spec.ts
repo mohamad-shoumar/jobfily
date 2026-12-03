@@ -162,6 +162,32 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
     expect(await lastFetchedAt(metabaseBoard)).toEqual(T1);
   });
 
+  it("each posting keeps the date its board gives (the shortlist's listing date), and a re-dated posting the new one", async () => {
+    await fetchBoard(gitlabBoard);
+    const postedAt = async (externalId: string) =>
+      (
+        await t.db
+          .selectFrom('postings')
+          .select('posted_at')
+          .where('board_id', '=', gitlabBoard)
+          .where('external_id', '=', externalId)
+          .executeTakeFirstOrThrow()
+      ).posted_at;
+    for (const raw of gitlab().jobs) {
+      const parsed = greenhouseSource.parse(raw, 'gitlab');
+      expect(parsed.postedAt, parsed.title).not.toBeNull();
+      expect(await postedAt(parsed.externalId)).toEqual(parsed.postedAt);
+    }
+
+    const reply = gitlab();
+    const reposted = reply.jobs.find((j) => String(j.id) === AI_ENGINEER)!;
+    reposted.first_published = '2026-11-30T09:00:00-05:00';
+    boards.answer(GITLAB_URL, reply);
+    now = T2;
+    await fetchBoard(gitlabBoard);
+    expect(await postedAt(AI_ENGINEER)).toEqual(new Date('2026-11-30T14:00:00Z'));
+  });
+
   it("an unchanged posting's row is not rewritten: same xmin, no daily last_seen", async () => {
     await fetchBoard(metabaseBoard);
     await markStale();
