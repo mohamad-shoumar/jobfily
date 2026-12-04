@@ -33,9 +33,12 @@ export interface OpeningPlaces {
 
 /** A sentence ends at a newline, or at ". ", "! " or "? " after a word of 3+ letters ("St. Louis" does not end one). */
 const SENTENCE_END = /\n|(?<=\p{L}{3}[.!?])\s+/u;
-/** Where one place of a list ends and the next begins. */
-const LIST_MARK = /[,;/|()[\]:]|\s(?:or|and|&)\s/i;
-const OR = /(?:^|\s)or\s/i;
+/**
+ * Where one place of a list ends and the next begins. "or" and "and" only in lower case: "Portland,
+ * OR and Seattle, WA" names Oregon, not a choice.
+ */
+const LIST_MARK = /[,;/|()[\]:]|\s(?:or|and|&)\s/;
+const OR = /(?:^|\s)or\s/;
 const NOT_WORD = /[^\p{L}\p{N}]+/u;
 
 /** A word as written, and as a place name is spelled. */
@@ -46,8 +49,8 @@ interface Word {
 }
 
 /**
- * A text's words, each as place names are spelled (place.ts `spelled`). A word of one or two letters
- * is a place only in capitals: "US" is the United States, "us" is not.
+ * A text's words, each as place names are spelled (place.ts `spelled`). A word of three letters or
+ * fewer is a place only in capitals: "US" and "CAN" are countries, "us" and "can" are words.
  */
 function placeWords(text: string): Word[] {
   return text
@@ -57,7 +60,7 @@ function placeWords(text: string): Word[] {
       const word = plain(token);
       const upper = token === token.toUpperCase();
       return {
-        name: word.length > 2 || upper ? spelled(word) : word,
+        name: word.length > 3 || upper ? spelled(word) : word,
         capital: upper || token[0] !== token[0]!.toLowerCase(),
       };
     });
@@ -89,7 +92,7 @@ function listed(sentence: string): string[] {
     const list = placeWords(item);
     return [1, 2, 3, 4]
       .flatMap((n) => [list.slice(0, n), list.slice(-n)])
-      .filter((run) => run.every((word) => word.capital))
+      .filter((run) => run.length > 0 && run.every((word) => word.capital))
       .map(nameOf);
   });
 }

@@ -104,8 +104,9 @@ export function onePlace(a: OpeningPrint, b: OpeningPrint): boolean {
 /**
  * The pair rule (data rule 2, eval 5): two postings are one opening when
  * - they are weighed as one place (onePlace: one dedup key, or one title in places one of them
- *   names as alternatives) and have a re-post's text: near-identical on one board
- *   (ONE_BOARD_MIN_SIMILARITY), some of it shared across two boards (TWO_BOARDS_MIN_SIMILARITY); or
+ *   names as alternatives) and have a re-post's text: near-identical on one board, or in two
+ *   places on any board (ONE_BOARD_MIN_SIMILARITY); some of it shared across two boards with one
+ *   key (TWO_BOARDS_MIN_SIMILARITY); or
  * - one company states one requisition number in both, whatever their titles or places say.
  * Not transitive: A and B, and B and C, may each be one opening while A and C are not. The attach
  * step says which job such a posting joins (attach-jobs.ts, ADR 013).
@@ -113,6 +114,8 @@ export function onePlace(a: OpeningPrint, b: OpeningPrint): boolean {
 export function sameOpening(a: OpeningPrint, b: OpeningPrint): boolean {
   if (a.requisitions.some((id) => b.requisitions.includes(id))) return true;
   if (!onePlace(a, b)) return false;
-  const min = a.board === b.board ? ONE_BOARD_MIN_SIMILARITY : TWO_BOARDS_MIN_SIMILARITY;
-  return openingSimilarity(a, b) >= min;
+  // Tied places need a copy on any board: no tune pair shows one opening in two places on two
+  // boards, and Filevine's two openings, tied by an "or" list, share 0.19 of their text.
+  const copy = a.board === b.board || a.key !== b.key;
+  return openingSimilarity(a, b) >= (copy ? ONE_BOARD_MIN_SIMILARITY : TWO_BOARDS_MIN_SIMILARITY);
 }
