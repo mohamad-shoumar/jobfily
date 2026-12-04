@@ -66,8 +66,23 @@ name on two job sites ("range", "focused", "harmony"): two openings, kept as a t
 
 ## Results on tune (258 pairs)
 
-| Rule                                | Wrong merges  | Missed duplicates |
-| ----------------------------------- | ------------- | ----------------- |
-| pair rule: key + text + requisition | 1 (0.4 / 100) | 19 (7.4 / 100)    |
+| Rule                                                         | Wrong merges  | Missed duplicates |
+| ------------------------------------------------------------ | ------------- | ----------------- |
+| pair rule: key + text + requisition                          | 1 (0.4 / 100) | 19 (7.4 / 100)    |
+| + places the text ties, two requisition formats (ADR 013, 9) | 1 (0.4 / 100) | 11 (4.3 / 100)    |
 
-The 108-pair table above is the first set alone.
+By kind of pair (two job sites when the ATSs differ, else by the cleaned titles and places):
+
+| Kind of pair           | Pairs (one / two openings) | Wrong merges before / after | Missed before / after |
+| ---------------------- | -------------------------- | --------------------------- | --------------------- |
+| same title, same place | 15 (4 / 11)                | 0 / 0                       | 0 / 0                 |
+| same title, two places | 167 (25 / 142)             | 0 / 0                       | 15 / 7                |
+| similar title          | 50 (2 / 48)                | 0 / 0                       | 1 / 1                 |
+| two job sites          | 26 (12 / 14)               | 1 / 1                       | 3 / 3                 |
+
+The eight duplicates found are one title in places the text names as alternatives (Interstates,
+SentinelLabs, New Leaf Energy, OpenAI, Cin7), a location list naming the other posting's place
+(LS3P), and two requisition formats ("Job ID: TW9319", Twitch; "(#21013-18-1)", Encora). The 11 left,
+and what the rule cannot see in each, are listed in ADR 013, item 10; most need a region to cover a
+place (decision 14 (b)), which the rule does not read. The 108-pair table above is the first set
+alone.
