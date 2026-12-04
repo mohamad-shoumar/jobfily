@@ -1,5 +1,6 @@
 import { companyKey } from './company.js';
 import { dedupKey } from './dedup-key.js';
+import { openingPlaces, placesTied } from './place-ties.js';
 import { requisitionIds } from './requisition.js';
 import { sketchSimilarity, textSketch } from './text-sketch.js';
 
@@ -24,6 +25,10 @@ export interface OpeningPrint {
   sketch: number[];
   /** The posting's requisition numbers, each as "company|id", so only one company's ids can meet. */
   requisitions: string[];
+  /** Its own places, one bare name each (place-ties.ts). */
+  places: string[];
+  /** Every place it names for itself: its places, its location text's towns, alternatives in its text. */
+  namedPlaces: string[];
 }
 
 /**
@@ -58,12 +63,19 @@ export function openingPrint(input: OpeningInput): OpeningPrint {
       company === ''
         ? []
         : requisitionIds(input.title, input.descriptionText).map((id) => `${company}|${id}`),
+    ...openingPlaces(input.locationText, input.descriptionText),
   };
 }
 
 /** The company part of a dedup key: everything before the first "|" (a company key has none). */
 export function companyOfKey(key: string): string {
   const bar = key.indexOf('|');
+  return bar === -1 ? key : key.slice(0, bar);
+}
+
+/** The company and title parts of a dedup key: everything before its last "|" ("acme|backend engineer"). */
+export function openingTitleOfKey(key: string): string {
+  const bar = key.lastIndexOf('|');
   return bar === -1 ? key : key.slice(0, bar);
 }
 
@@ -78,8 +90,21 @@ export function openingSimilarity(a: OpeningPrint, b: OpeningPrint): number {
 }
 
 /**
+ * The two postings are weighed as one place: they have one dedup key, or one named company and
+ * title in two places that one of them names as its own (decision 14 (a), place-ties.ts). Two
+ * places with nothing tying them stay two openings, even with identical text.
+ */
+export function onePlace(a: OpeningPrint, b: OpeningPrint): boolean {
+  if (a.key === b.key) return true;
+  return (
+    companyOf(a) !== '' && openingTitleOfKey(a.key) === openingTitleOfKey(b.key) && placesTied(a, b)
+  );
+}
+
+/**
  * The pair rule (data rule 2, eval 5): two postings are one opening when
- * - they have one dedup key and a re-post's text: near-identical on one board
+ * - they are weighed as one place (onePlace: one dedup key, or one title in places one of them
+ *   names as alternatives) and have a re-post's text: near-identical on one board
  *   (ONE_BOARD_MIN_SIMILARITY), some of it shared across two boards (TWO_BOARDS_MIN_SIMILARITY); or
  * - one company states one requisition number in both, whatever their titles or places say.
  * Not transitive: A and B, and B and C, may each be one opening while A and C are not. The attach
@@ -87,7 +112,7 @@ export function openingSimilarity(a: OpeningPrint, b: OpeningPrint): number {
  */
 export function sameOpening(a: OpeningPrint, b: OpeningPrint): boolean {
   if (a.requisitions.some((id) => b.requisitions.includes(id))) return true;
-  if (a.key !== b.key) return false;
+  if (!onePlace(a, b)) return false;
   const min = a.board === b.board ? ONE_BOARD_MIN_SIMILARITY : TWO_BOARDS_MIN_SIMILARITY;
   return openingSimilarity(a, b) >= min;
 }

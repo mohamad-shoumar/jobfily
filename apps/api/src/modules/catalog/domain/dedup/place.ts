@@ -188,7 +188,8 @@ const MODES = pairs(
     'onsite,site,office=onsite',
 );
 
-function spelled(name: string): string {
+/** One spelling of a place name: "nyc" and "new york city" are "new york", "uk" is "united kingdom". */
+export function spelled(name: string): string {
   return ALIASES.get(name) ?? name;
 }
 
@@ -264,20 +265,28 @@ function branch(segment: Segment): string {
 
 const BRACKETED = /\(([^()]*)\)/g;
 
-/** The town (with its state) a location's segments name, or undefined when they name only countries. */
-function placeOf(segments: Segment[]): string | undefined {
-  // A country name followed by a state is a town: "Peru, Indiana".
+/**
+ * Which segment is a location's town, -1 when it names none. A country name followed by a state is
+ * a town ("Peru, Indiana"), and a town with a state next to it beats a name in front of it ("Action
+ * Garage Doors - McCall, ID").
+ */
+function townAt(segments: Segment[]): number {
   const towns = segments.flatMap((segment, i) =>
     isLocal(segment) ||
     (!segment.stateOnly && !US_CANADA.has(segment.name) && segments[i + 1]?.stateOnly)
       ? [i]
       : [],
   );
-  // A town with a state next to it beats a name in front of it: "Action Garage Doors - McCall, ID".
-  const at =
+  return (
     towns.find((i) => segments[i]?.state !== undefined || segments[i + 1]?.stateOnly) ??
     towns[0] ??
-    -1;
+    -1
+  );
+}
+
+/** The town (with its state) a location's segments name, or undefined when they name only countries. */
+function placeOf(segments: Segment[]): string | undefined {
+  const at = townAt(segments);
   const town = segments[at];
   if (town !== undefined) {
     // A state right after the town, or before it across a dash ("WA - Tacoma").
@@ -350,4 +359,47 @@ export function placeKey(locationText: string | null): string {
   const places = locationsOf(locationText).flatMap(placesOf);
   const modes = words(read(locationText)).flatMap((word) => MODES.get(word) ?? []);
   return [...new Set(places.length > 0 ? places : modes)].sort().join(';');
+}
+
+/**
+ * One location's own place, as a bare name with no state or branch, so it can be looked for in
+ * text: its town ("Sioux Center, IA" -> "sioux center"), else its state ("New York, NY" -> "new
+ * york"), else its countries ("Remote - US" -> "united states"). Read as placesOf reads it.
+ */
+function townsOf(location: string): string[] {
+  const outside = segmentsOf(location.replace(BRACKETED, ','));
+  const all = [
+    ...outside,
+    ...[...location.matchAll(BRACKETED)].flatMap((match) => segmentsOf(match[1] ?? '')),
+  ];
+  for (const segments of [outside, all]) {
+    const town = segments[townAt(segments)];
+    if (town !== undefined) return [town.name];
+  }
+  const state = all.find((segment) => segment.stateOnly);
+  return state === undefined ? all.map((segment) => segment.name) : [state.name];
+}
+
+/**
+ * Where a posting is listed, one bare name per place its key holds (see townsOf), sorted: "Sioux
+ * Falls, SD" -> ["sioux falls"]; "Remote - US" -> ["united states"]; "Remote" -> [].
+ */
+export function placeTowns(locationText: string | null): string[] {
+  return [...new Set(locationsOf(locationText).flatMap(townsOf))].sort();
+}
+
+/**
+ * Every place a location text names as a place to work, sorted: each location's towns, streets
+ * and branches, or its own place when it names none of those. A comma list of towns is all of
+ * them ("Asheville, Charlotte, Raleigh" -> all three, though its key reads only the first); a
+ * country after a town is where the town is, not another place ("Cambridge, UK" -> ["cambridge"]).
+ */
+export function placeMentions(locationText: string | null): string[] {
+  const named = locationsOf(locationText).flatMap((location) => {
+    const local = segmentsOf(location)
+      .filter(isLocal)
+      .map((segment) => segment.name);
+    return local.length > 0 ? local : townsOf(location);
+  });
+  return [...new Set(named)].sort();
 }

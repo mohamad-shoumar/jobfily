@@ -94,39 +94,47 @@ export class KyselyPostings implements PostingRepository {
 
   async savePrints(rows: { postingId: string; print: OpeningPrint }[]): Promise<void> {
     if (rows.length === 0) return;
-    // One row per posting: its sketch and requisitions travel as JSON, since Postgres has no
-    // array of arrays of uneven length.
+    // One row per posting: its arrays travel as JSON, since Postgres has no array of arrays of
+    // uneven length.
     const prints = JSON.stringify(
       rows.map((r) => ({
         id: r.postingId,
         key: r.print.key,
         sketch: r.print.sketch,
         requisitions: r.print.requisitions,
+        places: r.print.places,
+        named: r.print.namedPlaces,
       })),
     );
     await sql`
-      update postings p set dedup_key = n.key, text_sketch = n.sketch, requisitions = n.requisitions
+      update postings p set dedup_key = n.key, text_sketch = n.sketch, requisitions = n.requisitions,
+                            places = n.places, named_places = n.named
       from (
         select (e->>'id')::bigint as id, e->>'key' as key,
                array(select v::integer from jsonb_array_elements_text(e->'sketch')
                      with ordinality as s(v, i) order by i) as sketch,
                array(select v from jsonb_array_elements_text(e->'requisitions')
-                     with ordinality as r(v, i) order by i) as requisitions
+                     with ordinality as r(v, i) order by i) as requisitions,
+               array(select v from jsonb_array_elements_text(e->'places')
+                     with ordinality as l(v, i) order by i) as places,
+               array(select v from jsonb_array_elements_text(e->'named')
+                     with ordinality as m(v, i) order by i) as named
         from jsonb_array_elements(${prints}::jsonb) as e) as n
       where p.id = n.id
-        and (p.dedup_key, p.text_sketch, p.requisitions)
-          is distinct from (n.key, n.sketch, n.requisitions)`.execute(this.db);
+        and (p.dedup_key, p.text_sketch, p.requisitions, p.places, p.named_places)
+          is distinct from (n.key, n.sketch, n.requisitions, n.places, n.named)`.execute(this.db);
   }
 
   async openingsNear(near: {
     jobIds: string[];
-    keys: string[];
+    titles: string[];
     requisitions: string[];
   }): Promise<NearPosting[]> {
-    const { jobIds, keys, requisitions } = near;
-    if (jobIds.length === 0 && keys.length === 0 && requisitions.length === 0) return [];
-    // The three lookups each match one index (postings_job_id_idx, postings_dedup_key_open_idx,
-    // postings_requisitions_open_idx); "job_id is not null" lets the partial ones be used.
+    const { jobIds, titles, requisitions } = near;
+    if (jobIds.length === 0 && titles.length === 0 && requisitions.length === 0) return [];
+    // The three lookups each match one index (postings_job_id_idx, postings_opening_title_open_idx,
+    // postings_requisitions_open_idx); "job_id is not null" lets the partial ones be used. A title
+    // is the dedup key without its place, written as the index is (migration 0011).
     const { rows } = await sql<{
       id: string;
       job_id: string;
@@ -135,14 +143,17 @@ export class KyselyPostings implements PostingRepository {
       dedup_key: string | null;
       text_sketch: number[] | null;
       requisitions: string[] | null;
+      places: string[] | null;
+      named_places: string[] | null;
     }>`
       select p.id::text, p.job_id::text, j.dedup_key as job_key, p.board_id::text, p.dedup_key,
-             p.text_sketch, p.requisitions
+             p.text_sketch, p.requisitions, p.places, p.named_places
       from postings p
       join jobs j on j.id = p.job_id and j.status = 'open'
       where p.closed_at is null and p.job_id is not null and p.verdict = 'developer'
         and (p.job_id = any(${jobIds}::bigint[])
-             or p.dedup_key = any(${keys}::text[])
+             or split_part(p.dedup_key, '|', 1) || '|' || split_part(p.dedup_key, '|', 2)
+               = any(${titles}::text[])
              or p.requisitions && ${requisitions}::text[])
       order by p.id`.execute(this.db);
     return rows.map((r) => ({
@@ -157,6 +168,8 @@ export class KyselyPostings implements PostingRepository {
               board: r.board_id,
               sketch: r.text_sketch!,
               requisitions: r.requisitions!,
+              places: r.places!,
+              namedPlaces: r.named_places!,
             },
     }));
   }

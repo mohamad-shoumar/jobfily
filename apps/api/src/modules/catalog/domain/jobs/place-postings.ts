@@ -1,4 +1,9 @@
-import { type OpeningPrint, openingSimilarity, sameOpening } from '../dedup/same-opening.js';
+import {
+  type OpeningPrint,
+  onePlace,
+  openingSimilarity,
+  sameOpening,
+} from '../dedup/same-opening.js';
 
 /** A posting the attach step has in hand, with its print just made. */
 export interface PostingToPlace {
@@ -10,7 +15,7 @@ export interface PostingToPlace {
   storedKey: string | null;
 }
 
-/** A job the placement may use: a posting's own job, or a candidate found by key or requisition. */
+/** A job the placement may use: a posting's own job, or a candidate found by title or requisition. */
 export interface JobToPlaceIn {
   /** The key of the posting that opened the job. */
   key: string;
@@ -39,7 +44,7 @@ const byId = (a: string, b: string) => (BigInt(a) < BigInt(b) ? -1 : 1);
 interface Reading {
   /** The most text shared with one of its postings of the same opening; -1 when none is. */
   best: number;
-  /** One of its postings is on the same board, with the same key, and not a copy: another opening. */
+  /** One of its postings is on the same board, weighed as one place, and not a copy: another opening. */
   conflict: boolean;
   /** One of its postings has no print yet: it can't be told apart. */
   unknown: boolean;
@@ -53,8 +58,8 @@ interface Reading {
  *
  * 1. A posting stays on its open job while another posting of it is the same opening, or has no
  *    print yet (not judged since prints were kept: unknown, never "different"), and no posting of it
- *    conflicts: one on the same board with the same key that is not a copy is another opening, so
- *    the job is that opening's.
+ *    conflicts: one on the same board, weighed as one place (one key, or one title in places the
+ *    text ties: onePlace), that is not a copy is another opening, so the job is that opening's.
  * 2. Else it joins the open job holding a posting of its opening with no conflict, sharing the most
  *    text; on a tie, the oldest job.
  * 3. Else, alone on its job, it stays while its own key stays (its title and place): edited text is
@@ -97,7 +102,7 @@ export function placePostings(
       if (q === null) reading.unknown = true;
       else if (sameOpening(p.print, q))
         reading.best = Math.max(reading.best, openingSimilarity(p.print, q));
-      else if (q.board === p.print.board && q.key === p.print.key) reading.conflict = true;
+      else if (q.board === p.print.board && onePlace(p.print, q)) reading.conflict = true;
     }
     return reading;
   };

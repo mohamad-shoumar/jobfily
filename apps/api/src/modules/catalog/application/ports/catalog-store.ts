@@ -74,12 +74,12 @@ export interface PostingRepository {
   savePrints(rows: { postingId: string; print: OpeningPrint }[]): Promise<void>;
   /**
    * The open developer postings on open jobs that the attach step weighs: those of these jobs, and
-   * those with one of these keys or requisitions. Each with its stored print (null when it has none
-   * yet) and its job's key.
+   * those with one of these titles (a dedup key without its place: `openingTitleOfKey`, in any
+   * place) or requisitions. Each with its stored print (null when it has none yet) and its job's key.
    */
   openingsNear(near: {
     jobIds: string[];
-    keys: string[];
+    titles: string[];
     requisitions: string[];
   }): Promise<NearPosting[]>;
   /**
