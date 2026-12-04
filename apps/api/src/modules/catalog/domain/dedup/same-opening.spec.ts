@@ -186,6 +186,15 @@ describe('sameOpening: the pair rule (eval 5, data rule 2)', () => {
     expect(sameOpening(a!, b!)).toBe(false);
   });
 
+  it('tied places on two boards need a copy too: no tune pair shows one opening in two places on two boards (Filevine)', () => {
+    const p = pair('pair-416');
+    const sf = openingPrint(input(p.a, { ats: 'ashby' }));
+    const slc = openingPrint(input(p.b));
+    expect(sf.board).not.toBe(slc.board);
+    expect(onePlace(sf, slc)).toBe(true);
+    expect(sameOpening(sf, slc)).toBe(false);
+  });
+
   it('two levels in one place are two openings, though the text is alike (hyperexponential)', () => {
     const [a, b] = prints('pair-206');
     expect(onePlace(a!, b!)).toBe(false);
@@ -250,12 +259,14 @@ describe('the two similarity thresholds, at both sides', () => {
       namedPlaces: ['berlin'],
     };
     expect(sameOpening(a, b)).toBe(false);
-    // Tied by a list of places, the same two are weighed as one place, at the same thresholds.
+    // Tied by a list of places, the same two are weighed as one place, and need a copy of the
+    // text on any board.
     const lists = { ...b, namedPlaces: ['berlin', 'london'] };
     expect(sameOpening(a, lists)).toBe(true);
+    expect(sameOpening(a, { ...lists, sketch: range(0, 98) })).toBe(true);
     expect(sameOpening(a, { ...lists, sketch: range(0, 97) })).toBe(false);
-    expect(sameOpening(a, { ...lists, board: 'ashby/acme', sketch: range(0, 10) })).toBe(true);
-    expect(sameOpening(a, { ...lists, board: 'ashby/acme', sketch: range(0, 9) })).toBe(false);
+    expect(sameOpening(a, { ...lists, board: 'ashby/acme', sketch: range(0, 98) })).toBe(true);
+    expect(sameOpening(a, { ...lists, board: 'ashby/acme', sketch: range(0, 97) })).toBe(false);
   });
 
   it('a shared requisition joins with no text at all', () => {

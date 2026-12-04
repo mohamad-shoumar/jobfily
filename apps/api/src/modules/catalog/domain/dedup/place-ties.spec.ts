@@ -103,6 +103,27 @@ describe('openingPlaces: where a posting is, and the places it names for itself'
     );
   });
 
+  it('"or" and "and" are list words only in lower case: "OR" is Oregon', () => {
+    // Made up: no tune posting lists offices by state code.
+    expect(
+      openingPlaces('Portland, OR', 'Offices in Portland, OR and Seattle, WA.').namedPlaces,
+    ).toEqual(['portland']);
+    expect(openingPlaces('Portland, OR', 'Portland, OR or Seattle, WA.').namedPlaces).toContain(
+      'seattle',
+    );
+  });
+
+  it('a word of three letters or fewer is a place only in capitals: "can" is not Canada', () => {
+    // Samsara's "Remote - Canada" posting (tune pair-331) says "all members of our team can
+    // contribute effectively, whether they are working on-site, in a hybrid model, or fully remotely".
+    const text =
+      'All members of our team can contribute, whether on-site, hybrid, or fully remotely.';
+    expect(openingPlaces('Remote - Canada', text).namedPlaces).toEqual(['canada']);
+    expect(openingPlaces('Remote - Canada', 'Based in CAN or the USA.').namedPlaces).toContain(
+      'united states',
+    );
+  });
+
   it('a place in the text is spelled as in a location ("NYC", "Bengaluru")', () => {
     expect(openingPlaces('New York City', 'In NYC or Austin.').namedPlaces).toContain('austin');
     expect(openingPlaces('Pune', 'In Bengaluru or Pune.').namedPlaces).toContain('bangalore');
