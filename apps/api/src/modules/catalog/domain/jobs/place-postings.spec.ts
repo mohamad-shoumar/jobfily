@@ -145,6 +145,59 @@ describe('placePostings: which job each posting in hand belongs to', () => {
     }
   });
 
+  it('one title in two places the text names as alternatives gets one job, in a batch or one by one, in either order (Interstates)', () => {
+    const center = printOn(pair('pair-126').a, '1');
+    const falls = printOn(pair('pair-126').b, '1');
+    expect(center.key).not.toBe(falls.key);
+    expect(
+      grouped(placePostings([posting('10', center), posting('11', falls)], new Map())),
+    ).toEqual({ 'new(10)': ['10', '11'] });
+    for (const [first, second] of [
+      [center, falls],
+      [falls, center],
+    ] as const) {
+      const jobs = new Map([['7', open(first.key, [['1', first]])]]);
+      expect(grouped(placePostings([posting('2', second)], jobs))).toEqual({ '7': ['2'] });
+    }
+  });
+
+  it('two places with identical text and nothing tying them get two jobs, in either order (Vynyl)', () => {
+    const seattle = printOn(pair('pair-387').a, '1');
+    const dallas = printOn(pair('pair-387').b, '1');
+    expect(seattle.sketch).toEqual(dallas.sketch);
+    expect(
+      grouped(placePostings([posting('10', seattle), posting('11', dallas)], new Map())),
+    ).toEqual({ 'new(10)': ['10'], 'new(11)': ['11'] });
+    for (const [first, second] of [
+      [seattle, dallas],
+      [dallas, seattle],
+    ] as const) {
+      const jobs = new Map([['7', open(first.key, [['1', first]])]]);
+      expect(grouped(placePostings([posting('2', second)], jobs))).toEqual({ 'new(2)': ['2'] });
+    }
+  });
+
+  it("a job holding a posting on the newcomer's board in a place they tie, not a copy of it, is another opening's job (Filevine)", () => {
+    // San Francisco and Salt Lake City are tied by a sentence that lists both with "or", but share
+    // 0.19 of their text: across two boards that is one opening, on one board another one.
+    const sf = printOn(pair('pair-416').a, '1');
+    const sf2 = printOn(pair('pair-416').a, '2');
+    const slc = printOn(pair('pair-416').b, '1');
+    expect(
+      grouped(placePostings([posting('11', slc)], new Map([['7', open(sf2.key, [['3', sf2]])]]))),
+    ).toEqual({ '7': ['11'] });
+    const jobs = new Map([
+      [
+        '7',
+        open(sf.key, [
+          ['1', sf],
+          ['3', sf2],
+        ]),
+      ],
+    ]);
+    expect(grouped(placePostings([posting('11', slc)], jobs))).toEqual({ 'new(11)': ['11'] });
+  });
+
   it('judged again, two openings an old rule put on one job are split, a copy staying with its own (MongoDB on two boards)', () => {
     const jobs = new Map([
       [

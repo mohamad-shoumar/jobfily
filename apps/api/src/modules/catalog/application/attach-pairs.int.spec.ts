@@ -128,12 +128,12 @@ describe(
       return { a: await stored(where, pair(id).a), b: await stored(where, pair(id).b), where };
     };
 
-    it("stores each attached posting's print: its key, text sketch and requisitions", async () => {
+    it("stores each attached posting's print: its key, text sketch, requisitions and places", async () => {
       const { a } = await oneBoard('pair2-063', 'DigitalOcean');
       await attach([a]);
       const row = await t.db
         .selectFrom('postings')
-        .select(['dedup_key', 'text_sketch', 'requisitions'])
+        .select(['dedup_key', 'text_sketch', 'requisitions', 'places', 'named_places'])
         .where('id', '=', a.postingId)
         .executeTakeFirstOrThrow();
       const print = openingPrint({ company: 'DigitalOcean', board: a.boardId, ...a.input });
@@ -141,6 +141,84 @@ describe(
         dedup_key: print.key,
         text_sketch: print.sketch,
         requisitions: ['digitalocean|2026-8145'],
+        places: ['denver'],
+        named_places: ['denver'],
+      });
+    });
+
+    it("stores the places a posting's text gives as alternatives (Interstates)", async () => {
+      const { a } = await oneBoard('pair-126', 'Interstates');
+      await attach([a]);
+      const row = await t.db
+        .selectFrom('postings')
+        .select(['places', 'named_places'])
+        .where('id', '=', a.postingId)
+        .executeTakeFirstOrThrow();
+      expect(row.places).toEqual(['sioux center']);
+      expect(row.named_places).toEqual(
+        expect.arrayContaining(['omaha', 'sioux center', 'sioux falls']),
+      );
+    });
+
+    describe('one title in two places (decision 14)', () => {
+      const orders = [['a first'], ['b first']] as const;
+      const inOrder = (order: string, a: PostingInHand, b: PostingInHand) =>
+        order === 'a first' ? [a, b] : [b, a];
+
+      it.each(orders)(
+        'Interstates in Sioux Center and Sioux Falls, which its text names as alternatives: one job (%s)',
+        async (order) => {
+          const { a, b } = await oneBoard('pair-126', 'Interstates');
+          const [first, second] = inOrder(order, a, b);
+          expect(await attach([first!])).toMatchObject({ created: 1 });
+          expect(await attach([second!], LATER)).toMatchObject({ attached: 1, created: 0 });
+          expect(await openJobs()).toEqual([
+            expect.objectContaining({ postings: [a.postingId, b.postingId] }),
+          ]);
+        },
+      );
+
+      it.each(orders)(
+        'OpenAI in Seattle and New York, "based in San Francisco, Seattle or New York City": one job (%s)',
+        async (order) => {
+          const { a, b } = await oneBoard('pair-427', 'OpenAI');
+          const [first, second] = inOrder(order, a, b);
+          await attach([first!]);
+          expect(await attach([second!], LATER)).toMatchObject({ attached: 1, created: 0 });
+          expect(await openJobs()).toHaveLength(1);
+        },
+      );
+
+      it.each(orders)(
+        'Vynyl in Seattle and Dallas, identical text and nothing tying the places: two jobs (%s)',
+        async (order) => {
+          const { a, b } = await oneBoard('pair-387', 'Vynyl');
+          const [first, second] = inOrder(order, a, b);
+          await attach([first!]);
+          expect(await attach([second!], LATER)).toMatchObject({ attached: 1, created: 1 });
+          expect(await openJobs()).toHaveLength(2);
+        },
+      );
+
+      it('in one batch, the tied pair is one job and the untied pair two', async () => {
+        const interstates = await oneBoard('pair-126', 'Interstates');
+        const vynyl = await oneBoard('pair-387', 'Vynyl');
+        await attach([vynyl.b, interstates.b, vynyl.a, interstates.a]);
+        const jobs = await openJobs();
+        expect(jobs.map((j) => j.postings)).toEqual(
+          [
+            [interstates.a.postingId, interstates.b.postingId].sort(),
+            [vynyl.a.postingId],
+            [vynyl.b.postingId],
+          ].sort(),
+        );
+      });
+
+      it('Twitch in Irvine and Seattle, one "Job ID: TW9319": one job', async () => {
+        const { a, b } = await oneBoard('pair-378', 'Twitch');
+        await attach([b]);
+        expect(await attach([a], LATER)).toMatchObject({ attached: 1, created: 0 });
+        expect(await openJobs()).toHaveLength(1);
       });
     });
 
@@ -220,7 +298,13 @@ describe(
       const asOldRuleLeftIt = async (jobFor: Map<string, string>) => {
         await t.db
           .updateTable('postings')
-          .set({ dedup_key: null, text_sketch: null, requisitions: null })
+          .set({
+            dedup_key: null,
+            text_sketch: null,
+            requisitions: null,
+            places: null,
+            named_places: null,
+          })
           .execute();
         for (const [postingId, jobId] of jobFor) {
           await t.db

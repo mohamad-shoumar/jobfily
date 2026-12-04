@@ -1,5 +1,11 @@
 import { sql } from 'kysely';
+import { Migrator } from 'kysely/migration';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  MIGRATIONS_DIR,
+  SqlFileMigrationProvider,
+  migrateToLatest,
+} from '../../../database/migrator.js';
 import type { Clock } from '../../../shared/clock.js';
 import { boardFixture, RecordedBoards } from '../../../testing/recorded-boards.js';
 import { createTestDatabase, type TestDatabase } from '../../../testing/test-database.js';
@@ -138,7 +144,13 @@ describe(
       for (const board of [metabase, gitlab]) await fetch.execute(board);
       await t.db
         .updateTable('postings')
-        .set({ dedup_key: null, text_sketch: null, requisitions: null })
+        .set({
+          dedup_key: null,
+          text_sketch: null,
+          requisitions: null,
+          places: null,
+          named_places: null,
+        })
         .execute();
     };
 
@@ -153,6 +165,30 @@ describe(
       expect(await fetchJobs()).toEqual([]);
       expect(await catchUp().execute({ dryRun: false })).toMatchObject({ boards: 2, queued: 2 });
       expect((await fetchJobs()).map((j) => j.boardId).sort()).toEqual([metabase, gitlab].sort());
+    });
+
+    it('migration 0011 (new print formats) clears every print: the postings it judged are counted again, keep their jobs meanwhile, and are judged by the next fetch', async () => {
+      for (const board of [metabase, gitlab]) await fetch.execute(board);
+      expect(await catchUp().execute({ dryRun: true })).toMatchObject({ unjudged: 0 });
+      const jobs = await t.db.selectFrom('jobs').selectAll().orderBy('id').execute();
+      const migrator = new Migrator({
+        db: t.db,
+        provider: new SqlFileMigrationProvider(MIGRATIONS_DIR),
+      });
+      expect((await migrator.migrateTo('0010_mcp_oauth')).error).toBeUndefined();
+      await migrateToLatest(t.db);
+
+      expect(await catchUp().execute({ dryRun: false })).toEqual({
+        boards: 2,
+        postings: 0,
+        unjudged: 3,
+        queued: 2,
+      });
+      expect(await t.db.selectFrom('jobs').selectAll().orderBy('id').execute()).toEqual(jobs);
+      for (const job of await fetchJobs()) await fetch.execute(job.boardId);
+      await sql`delete from pgboss.job where name = ${FETCH_BOARD_QUEUE}`.execute(t.db);
+      expect(await catchUp().execute({ dryRun: true })).toMatchObject({ unjudged: 0 });
+      expect(await t.db.selectFrom('jobs').selectAll().orderBy('id').execute()).toEqual(jobs);
     });
 
     it('once those fetches have run, a second run finds nothing, and the jobs are as they were', async () => {

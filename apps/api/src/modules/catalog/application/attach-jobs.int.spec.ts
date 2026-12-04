@@ -445,7 +445,13 @@ describe('Attach on real Postgres: one job per opening (data rule 2)', { timeout
     const before = await jobs();
     await t.db
       .updateTable('postings')
-      .set({ dedup_key: null, text_sketch: null, requisitions: null })
+      .set({
+        dedup_key: null,
+        text_sketch: null,
+        requisitions: null,
+        places: null,
+        named_places: null,
+      })
       .execute();
 
     now = T2;
