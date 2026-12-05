@@ -20,7 +20,7 @@ describe('loadIdentityConfig', () => {
     expect(loadIdentityConfig({ NODE_ENV: 'development' })).toEqual({
       appOrigin: 'http://localhost:5173',
       secureCookies: false,
-      mailSender: 'log',
+      mailSender: { kind: 'log' },
       google: null,
     });
     expect(loadIdentityConfig({}).appOrigin).toBe('http://localhost:5173');
@@ -54,9 +54,37 @@ describe('loadIdentityConfig', () => {
   });
 
   describe('in production', () => {
-    it('refuses to start with no mail sender, naming MAIL_SENDER (links are only logged in development)', () => {
+    it('refuses to start with no mail sender, or the log sender, naming MAIL_SENDER (links are only logged in development)', () => {
       expect(variablesOf(PRODUCTION)).toEqual(['MAIL_SENDER']);
       expect(variablesOf({ ...PRODUCTION, MAIL_SENDER: 'log' })).toEqual(['MAIL_SENDER']);
+    });
+
+    it('starts with Resend, its key and the from address', () => {
+      expect(
+        loadIdentityConfig({
+          ...PRODUCTION,
+          MAIL_SENDER: 'resend',
+          RESEND_API_KEY: 're_test_key',
+          MAIL_FROM: 'Jobfily <sign-in@jobfily.example>',
+        }).mailSender,
+      ).toEqual({
+        kind: 'resend',
+        apiKey: 're_test_key',
+        from: 'Jobfily <sign-in@jobfily.example>',
+      });
+    });
+
+    it('with Resend, refuses to start naming whichever of its settings is missing', () => {
+      const resend = { ...PRODUCTION, MAIL_SENDER: 'resend' };
+      expect(variablesOf(resend)).toEqual(['MAIL_FROM', 'RESEND_API_KEY']);
+      expect(variablesOf({ ...resend, MAIL_FROM: 'sign-in@jobfily.example' })).toEqual([
+        'RESEND_API_KEY',
+      ]);
+      expect(variablesOf({ ...resend, RESEND_API_KEY: 're_test_key' })).toEqual(['MAIL_FROM']);
+      expect(variablesOf({ ...resend, RESEND_API_KEY: '', MAIL_FROM: '' })).toEqual([
+        'MAIL_FROM',
+        'RESEND_API_KEY',
+      ]);
     });
 
     it('needs PUBLIC_BASE_URL, over https', () => {
@@ -65,6 +93,52 @@ describe('loadIdentityConfig', () => {
         variablesOf({ NODE_ENV: 'production', PUBLIC_BASE_URL: 'http://localhost:5173' }),
       ).toContain('PUBLIC_BASE_URL');
     });
+  });
+
+  it('MAIL_FROM is an address, with or without a display name', () => {
+    const resend = { NODE_ENV: 'test', MAIL_SENDER: 'resend', RESEND_API_KEY: 're_test_key' };
+    for (const from of [
+      'sign-in@jobfily.example',
+      'Jobfily <sign-in@jobfily.example>',
+      '"Jobfily sign-in" <sign-in@mail.jobfily.example>',
+    ])
+      expect(loadIdentityConfig({ ...resend, MAIL_FROM: from }).mailSender).toMatchObject({ from });
+    for (const from of [
+      'jobfily',
+      'Jobfily <>',
+      'Jobfily sign-in@jobfily.example',
+      '<sign-in@jobfily>',
+      'a@b@jobfily.example',
+      'Jobfily <sign-in@jobfily.example> extra',
+      'sign-in@jobfily.example\nBcc: x@example.com',
+    ])
+      expect(variablesOf({ ...resend, MAIL_FROM: from }), from).toEqual(['MAIL_FROM']);
+  });
+
+  it('Resend works outside production too, when asked for; without MAIL_SENDER the link is logged', () => {
+    expect(
+      loadIdentityConfig({
+        NODE_ENV: 'development',
+        MAIL_SENDER: 'resend',
+        RESEND_API_KEY: 're_test_key',
+        MAIL_FROM: 'sign-in@jobfily.example',
+      }).mailSender.kind,
+    ).toBe('resend');
+    expect(loadIdentityConfig({ NODE_ENV: 'test' }).mailSender).toEqual({ kind: 'log' });
+    expect(loadIdentityConfig({ NODE_ENV: 'test', MAIL_SENDER: 'log' }).mailSender).toEqual({
+      kind: 'log',
+    });
+  });
+
+  it('never puts the Resend key in the error', () => {
+    try {
+      loadIdentityConfig({ ...PRODUCTION, MAIL_SENDER: 'resend', RESEND_API_KEY: 're_hunter2' });
+      expect.unreachable();
+    } catch (error) {
+      const printed = `${inspect(error, { depth: null })} ${String(error)}`;
+      expect(printed).toContain('MAIL_FROM');
+      expect(printed).not.toContain('re_hunter2');
+    }
   });
 
   it('refuses an unknown mail sender', () => {
