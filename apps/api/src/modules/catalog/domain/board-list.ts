@@ -1,4 +1,4 @@
-import { ATS, type Ats } from './taxonomy.js';
+import { ATS, type Ats, type BoardRegion } from './taxonomy.js';
 
 /** One board to load: a company's page on one job site. */
 export interface BoardListRow {
@@ -7,6 +7,8 @@ export interface BoardListRow {
   ats: Ats;
   slug: string;
   company: string;
+  /** Where the board is hosted: `global` unless the line says `eu` (a Lever board on api.eu.lever.co). */
+  region: BoardRegion;
 }
 
 /** A line the file could not load, and why. */
@@ -18,8 +20,12 @@ export interface RejectedRow {
 export type BoardList =
   { ok: true; rows: BoardListRow[]; rejected: RejectedRow[] } | { ok: false; reason: string };
 
-/** The file's first line, exactly. */
+/** The file's first line: these three columns, or these and `region`. */
 export const BOARD_LIST_HEADER = 'ats,slug,company';
+export const BOARD_LIST_HEADER_WITH_REGION = 'ats,slug,company,region';
+
+/** The job sites with a board host in the EU, which a line may name with region `eu`. */
+const EU_HOSTED: readonly Ats[] = ['lever'];
 
 /** The longest company name a board list may give. */
 export const MAX_COMPANY_LENGTH = 200;
@@ -80,9 +86,21 @@ export function csvFields(line: string): string[] | null {
 
 const isAts = (value: string): value is Ats => (ATS as readonly string[]).includes(value);
 
+/** The region field: empty is `global`; `eu` only for a job site with an EU host. */
+function readRegion(ats: Ats, field: string): BoardRegion | string {
+  const region = field.trim().toLowerCase();
+  if (region === '') return 'global';
+  if (region !== 'eu')
+    return `unknown region "${field.trim()}" (leave it empty, or eu for a Lever board in the EU)`;
+  if (!EU_HOSTED.includes(ats)) return 'region "eu" is only for Lever boards (api.eu.lever.co)';
+  return 'eu';
+}
+
 /** One data line as a board, or why it is refused. */
-function readRow(fields: string[]): Omit<BoardListRow, 'line'> | string {
-  if (fields.length !== 3) return `expected 3 fields (ats,slug,company), got ${fields.length}`;
+function readRow(fields: string[], header: string): Omit<BoardListRow, 'line'> | string {
+  const columns = header.split(',').length;
+  if (fields.length !== columns)
+    return `expected ${columns} fields (${header}), got ${fields.length}`;
   const [atsField, slugField, companyField] = fields.map((f) => f.trim()) as [
     string,
     string,
@@ -94,14 +112,17 @@ function readRow(fields: string[]): Omit<BoardListRow, 'line'> | string {
   if (companyField === '') return 'the company is empty';
   if (companyField.length > MAX_COMPANY_LENGTH)
     return `the company is longer than ${MAX_COMPANY_LENGTH} characters`;
-  return { ats, slug: slugField, company: companyField };
+  const region = readRegion(ats, fields[3] ?? '');
+  if (region !== 'global' && region !== 'eu') return region;
+  return { ats, slug: slugField, company: companyField, region };
 }
 
 /**
- * Reads a board list: a CSV file whose first line is `ats,slug,company`. Every bad line is refused
- * with its line number and reason (an unknown ats, a slug that is not that site's shape, an empty
- * company, a board listed twice), and the rest are read. Blank lines are skipped. A file with another
- * header reads nothing.
+ * Reads a board list: a CSV file whose first line is `ats,slug,company` or
+ * `ats,slug,company,region`. Every bad line is refused with its line number and reason (an unknown
+ * ats, a slug that is not that site's shape, an empty company, a region the site has no host for, a
+ * board listed twice), and the rest are read. Blank lines are skipped. A file with another header
+ * reads nothing. A board is its job site and slug: the same board in two regions is listed twice.
  */
 export function parseBoardList(text: string): BoardList {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
@@ -109,8 +130,11 @@ export function parseBoardList(text: string): BoardList {
     .trim()
     .toLowerCase()
     .replace(/\s*,\s*/g, ',');
-  if (header !== BOARD_LIST_HEADER)
-    return { ok: false, reason: `the first line must be "${BOARD_LIST_HEADER}"` };
+  if (header !== BOARD_LIST_HEADER && header !== BOARD_LIST_HEADER_WITH_REGION)
+    return {
+      ok: false,
+      reason: `the first line must be "${BOARD_LIST_HEADER}" or "${BOARD_LIST_HEADER_WITH_REGION}"`,
+    };
 
   const rows: BoardListRow[] = [];
   const rejected: RejectedRow[] = [];
@@ -123,7 +147,7 @@ export function parseBoardList(text: string): BoardList {
       rejected.push({ line, reason: 'a quoted field is not closed properly' });
       return;
     }
-    const row = readRow(fields);
+    const row = readRow(fields, header);
     if (typeof row === 'string') {
       rejected.push({ line, reason: row });
       return;

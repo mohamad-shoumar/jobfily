@@ -17,7 +17,7 @@ export type BoardImport =
   | { ok: false; reason: string };
 
 /**
- * Loads a list of real boards (`ats,slug,company`) into the catalog. Bad lines are refused with their
+ * Loads a list of real boards (`ats,slug,company`, and optionally `region`) into the catalog. Bad lines are refused with their
  * line number and reason, and the rest load. Safe to run again: a board already stored is never
  * added twice, changed, deactivated or deleted.
  */
@@ -28,7 +28,7 @@ export class ImportBoards {
     const list = parseBoardList(text);
     if (!list.ok) return list;
     const added = await this.store.addMissing(
-      list.rows.map(({ ats, slug, company }) => ({ ats, slug, company })),
+      list.rows.map(({ ats, slug, company, region }) => ({ ats, slug, company, region })),
     );
     return {
       ok: true,

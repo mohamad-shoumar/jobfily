@@ -69,7 +69,7 @@ The AI tagger is off by default, so a fresh clone never calls a model. To try it
 
 Jobfily runs on one server with Docker Compose: Caddy (HTTPS, security headers, the web app), the api and the worker from one image, and a migration step before each start, with the database on Neon ([ADR 015](docs/adr/015-images-caddy-compose.md)). [docs/deploy.md](docs/deploy.md) walks through the server, Neon, DNS, the env file, the first deploy, updates, rollbacks, backups and logs. `pnpm test:smoke` runs the same images and compose file locally with Postgres in Docker.
 
-Sign-in emails go out through Resend's HTTP API (`MAIL_SENDER=resend`, `RESEND_API_KEY`, `MAIL_FROM`); with `NODE_ENV=production` the api refuses to start without them. Boards are loaded from a CSV list (`ats,slug,company`) with `boards import` in the app image, or `pnpm boards-import <file>` in development.
+Sign-in emails go out through Resend's HTTP API (`MAIL_SENDER=resend`, `RESEND_API_KEY`, `MAIL_FROM`); with `NODE_ENV=production` the api refuses to start without them. Boards are loaded from a CSV list (`ats,slug,company`, optionally `region` for Lever boards hosted in the EU) with `boards import` in the app image, or `pnpm boards-import <file>` in development.
 
 ## How it's built
 

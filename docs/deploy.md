@@ -112,7 +112,14 @@ The worker's health check passes from its first heartbeat, about 30 seconds afte
 
 ### Load the boards
 
-A new database has no boards, so the daily fetch (02:00 UTC) reads nothing until you load a list. The list is a CSV file whose first line is `ats,slug,company`, one board per line: `ats` is `greenhouse`, `ashby`, `lever` or `workable`, `slug` is the board's name on that site (the part of its URL after the site, such as `examplerobotics` in `boards.greenhouse.io/examplerobotics`), and `company` the employer's name, in double quotes if it has a comma. `apps/api/src/testing/boards-example.csv` shows the shape (made-up boards, for tests only).
+A new database has no boards, so the daily fetch (02:00 UTC) reads nothing until you load a list. The list is a CSV file whose first line is `ats,slug,company` or `ats,slug,company,region`, one board per line:
+
+- `ats` is `greenhouse`, `ashby`, `lever` or `workable`.
+- `slug` is the board's name on that site, the part of its URL after the site, such as `examplerobotics` in `boards.greenhouse.io/examplerobotics`. Every site takes letters (either case), digits and hyphens; Lever and Ashby also take dots (`jobs.lever.co/example.io`). A slug starts with a letter or digit, holds no `..`, and is at most 100 characters.
+- `company` is the employer's name, in double quotes if it has a comma.
+- `region`, when the header has it, is empty for most boards, or `eu` for a Lever board hosted in the EU: one whose page is on `jobs.eu.lever.co`, which is read from `api.eu.lever.co`. Lever's main host does not know those boards. `eu` on another site is refused.
+
+`apps/api/src/testing/boards-example.csv` shows the shape (made-up boards, for tests only).
 
 Pipe the file into the app image, from `deploy/`:
 
@@ -120,7 +127,7 @@ Pipe the file into the app image, from `deploy/`:
 docker compose run --rm -T migrate boards import - < /path/to/boards.csv
 ```
 
-(`-T` gives the container your file as its standard input; the `migrate` service is used only because it is the app image with the env file, and it runs `boards`, not a migration.) It prints each refused line with its number and reason (an unknown ats, a slug that is not that site's shape, an empty company, a board listed twice), loads the rest, and ends with a count: `boards import: 12000 boards read, 11990 added, 0 already there, 10 lines refused`. The exit status is 0 when every line loaded, 1 when some were refused, 2 when nothing was read. New boards are `active`, so the next daily fetch reads them; a company already stored under the exact same name is reused. Running it again adds nothing, and it never changes, deactivates or deletes a board already stored, so loading a longer list later is safe. Lever boards hosted in the EU (`api.eu.lever.co`) cannot be marked as such by this file yet.
+(`-T` gives the container your file as its standard input; the `migrate` service is used only because it is the app image with the env file, and it runs `boards`, not a migration.) It prints each refused line with its number and reason (an unknown ats, a slug that is not that site's shape, an empty company, a region the site has no host for, a board listed twice), loads the rest, and ends with a count: `boards import: 12000 boards read, 11990 added, 0 already there, 10 lines refused`. The exit status is 0 when every line loaded, 1 when some were refused, 2 when nothing was read. New boards are `active`, so the next daily fetch reads them; a company already stored under the exact same name is reused. Running it again adds nothing, and it never changes, deactivates or deletes a board already stored, so loading a longer list later is safe. That includes its region: a Lever board first loaded without `eu` stays on the main host when a later list says `eu`; change that one row in the database (`update boards set region = 'eu' where ats = 'lever' and slug = '…'`).
 
 In development the same command is `pnpm boards-import <file>`.
 
