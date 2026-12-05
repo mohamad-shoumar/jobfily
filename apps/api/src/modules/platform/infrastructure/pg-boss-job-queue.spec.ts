@@ -31,6 +31,15 @@ describe('pg-boss settings per process', () => {
     expect(options.monitorIntervalSeconds).toBe(7);
   });
 
+  it("the worker reads its queues' waiting counts at the maintenance interval, which draining needs", () => {
+    const options = pgBossOptions({
+      ...base,
+      role: 'worker',
+      queue: { ...queue, superviseSeconds: 7 },
+    });
+    expect(options.queueCacheIntervalSeconds).toBe(7);
+  });
+
   it('the worker registers in pg-boss under the name "worker", which its container health check looks for', () => {
     const options = pgBossOptions({ ...base, role: 'worker', queue });
     expect(options.registerInstance).toBe(true);
@@ -59,5 +68,23 @@ describe('how many jobs of one queue a worker runs at once', () => {
     const options = workOptions({ pollingSeconds: 30, superviseSeconds: 60 }, 3);
     expect(options.localConcurrency).toBe(3);
     expect(options.batchSize).toBe(1);
+  });
+});
+
+describe('a queue that drains its backlog', () => {
+  it('takes its next job at once while more than one job waits, instead of after a polling interval', () => {
+    const options = workOptions({ pollingSeconds: 30, superviseSeconds: 60 }, 1, true);
+    expect(options.burstWhenReadyExceeds).toBe(1);
+    expect(options.pollingIntervalSeconds).toBe(30);
+    expect(options.batchSize).toBe(1);
+  });
+
+  it('a queue that does not ask to drain waits the polling interval after each job', () => {
+    expect(workOptions({ pollingSeconds: 30, superviseSeconds: 60 })).not.toHaveProperty(
+      'burstWhenReadyExceeds',
+    );
+    expect(workOptions({ pollingSeconds: 30, superviseSeconds: 60 }, 2, false)).not.toHaveProperty(
+      'burstWhenReadyExceeds',
+    );
   });
 });

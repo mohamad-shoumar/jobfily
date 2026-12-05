@@ -100,5 +100,63 @@ describe(
       expect(postings.filter((p) => p.board_id === candidate)).toHaveLength(0);
       expect(boards.requests.sort()).toEqual([GITLAB_URL, METABASE_URL].sort());
     });
+
+    it('with the default 30 s polling, 30 boards are fetched in seconds: the fetch queue drains its backlog instead of waiting 30 s after each board', async () => {
+      const db = await createTestDatabase();
+      let drainer: TestingModule | undefined;
+      try {
+        const { id: companyId } = await db.db
+          .insertInto('companies')
+          .values({ name: 'GitLab' })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        await db.db
+          .insertInto('boards')
+          .values(
+            Array.from({ length: 30 }, (_, i) => ({
+              company_id: companyId,
+              ats: 'greenhouse' as const,
+              slug: `gitlab${i}`,
+              state: 'active' as const,
+            })),
+          )
+          .execute();
+        const many = new RecordedBoards();
+        for (let i = 0; i < 30; i++)
+          many.answer(
+            `https://boards-api.greenhouse.io/v1/boards/gitlab${i}/jobs?content=true`,
+            boardFixture('greenhouse-gitlab-2026-09.json'),
+          );
+
+        drainer = await Test.createTestingModule({
+          imports: [
+            WorkerModule.forRoot(
+              loadConfig({ DATABASE_URL: db.url, NODE_ENV: 'test' }),
+              // The production polling; maintenance every second, so the waiting count is read soon.
+              loadPlatformConfig({ QUEUE_POLLING_SECONDS: '30', QUEUE_SUPERVISE_SECONDS: '1' }),
+            ),
+          ],
+        })
+          .overrideProvider(CATALOG_HTTP_CLIENT)
+          .useValue(many)
+          .compile();
+        await drainer.init();
+        await drainer.get<JobQueue>(JOB_QUEUE).send(DAILY_FETCH_QUEUE, {});
+
+        // Without draining: one board every 30 s, 15 minutes in all.
+        const fetched = await waitFor(async () => {
+          const rows = await db.db
+            .selectFrom('boards')
+            .select('id')
+            .where('last_fetched_at', 'is not', null)
+            .execute();
+          return rows.length === 30 ? rows : undefined;
+        }, 75_000);
+        expect(fetched).toHaveLength(30);
+      } finally {
+        await drainer?.close();
+        await db.destroy();
+      }
+    });
   },
 );
