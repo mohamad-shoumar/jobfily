@@ -1,4 +1,4 @@
-import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MailSendError } from '../application/ports/mail-sender.js';
@@ -25,7 +25,7 @@ interface Seen {
 describe("ResendMailSender: sign-in links through Resend's HTTP API", () => {
   let server: Server;
   let seen: Seen[];
-  let answer: (res: import('node:http').ServerResponse) => void;
+  let answer: (res: ServerResponse) => void;
   let endpoint: string;
   let lines: { level: 'log' | 'warn'; text: string }[];
 
