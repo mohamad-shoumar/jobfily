@@ -101,14 +101,12 @@ describe("ResendMailSender: sign-in links through Resend's HTTP API", () => {
 
   it("a refused send (non-2xx) is a MailSendError that carries none of Resend's text, the address or the link", async () => {
     answer = (res) =>
-      res
-        .writeHead(422, { 'content-type': 'application/json' })
-        .end(
-          JSON.stringify({
-            name: 'validation_error',
-            message: `Invalid to field: ${TO} secret-detail`,
-          }),
-        );
+      res.writeHead(422, { 'content-type': 'application/json' }).end(
+        JSON.stringify({
+          name: 'validation_error',
+          message: `Invalid to field: ${TO} secret-detail`,
+        }),
+      );
     const error = await sender()
       .sendSignInLink(TO, LINK, EXPIRES)
       .then(

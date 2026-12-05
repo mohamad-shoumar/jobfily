@@ -4,14 +4,21 @@ import { ConfigError } from '../../../config/config.js';
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const DEV_APP_ORIGIN = 'http://localhost:5173';
 
+/** "sign-in@jobfily.example", or a display name and the address in angle brackets; one line. */
+const ADDRESS = '[^\\s@<>"]+@[^\\s@<>"]+\\.[^\\s@<>"]+';
+const MAIL_FROM = new RegExp(`^(?:${ADDRESS}|(?:"[^"\\r\\n]+"|[^"<>\\r\\n]+) <${ADDRESS}>)$`);
+
 const Schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     // The web app's address, where users browse. Email links and Google's redirect point here, and
     // a state-changing request must come from this origin (the CSRF check).
     PUBLIC_BASE_URL: z.string().optional(),
-    // How sign-in emails are sent. 'log' writes the link to the api log, outside production only.
-    MAIL_SENDER: z.enum(['log']).optional(),
+    // How sign-in emails are sent. 'log' writes the link to the api log, outside production only;
+    // 'resend' sends it through Resend's HTTP API, with RESEND_API_KEY from MAIL_FROM.
+    MAIL_SENDER: z.enum(['log', 'resend']).optional(),
+    RESEND_API_KEY: z.string().optional(),
+    MAIL_FROM: z.string().optional(),
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   })
@@ -28,13 +35,19 @@ const Schema = z
         'must be an https origin (http only on localhost, outside production)',
       );
     }
-    // No mail service is built yet, and the log sender is for development: production cannot send
-    // sign-in links, so it refuses to start until a real sender exists.
-    if (production)
+    // The log sender is for development: production must send real emails, so it refuses to start
+    // without a real sender.
+    if (production && env.MAIL_SENDER !== 'resend')
       issue(
         'MAIL_SENDER',
         env.MAIL_SENDER === undefined ? 'required in production' : 'not for production',
       );
+    if (env.MAIL_SENDER === 'resend') {
+      if (!env.RESEND_API_KEY) issue('RESEND_API_KEY', 'required with MAIL_SENDER=resend');
+      if (!env.MAIL_FROM) issue('MAIL_FROM', 'required with MAIL_SENDER=resend');
+      else if (!MAIL_FROM.test(env.MAIL_FROM))
+        issue('MAIL_FROM', 'must be an address, or a name and <address>');
+    }
 
     if (env.GOOGLE_CLIENT_ID !== undefined && env.GOOGLE_CLIENT_SECRET === undefined)
       issue('GOOGLE_CLIENT_SECRET', 'required with GOOGLE_CLIENT_ID');
@@ -61,7 +74,8 @@ export interface IdentityConfig {
   appOrigin: string;
   /** Secure cookies (and the __Host- prefix) whenever the app is served over https. */
   secureCookies: boolean;
-  mailSender: 'log';
+  /** How sign-in links are sent: logged (development), or through Resend with its key and sender. */
+  mailSender: { kind: 'log' } | { kind: 'resend'; apiKey: string; from: string };
   /** Google sign-in is on when both its settings are given. */
   google: { clientId: string; clientSecret: string } | null;
 }
@@ -81,7 +95,10 @@ export function loadIdentityConfig(env: Record<string, string | undefined>): Ide
   return {
     appOrigin: origin,
     secureCookies: origin.startsWith('https:'),
-    mailSender: 'log',
+    mailSender:
+      data.MAIL_SENDER === 'resend'
+        ? { kind: 'resend', apiKey: data.RESEND_API_KEY!, from: data.MAIL_FROM! }
+        : { kind: 'log' },
     google:
       data.GOOGLE_CLIENT_ID && data.GOOGLE_CLIENT_SECRET
         ? { clientId: data.GOOGLE_CLIENT_ID, clientSecret: data.GOOGLE_CLIENT_SECRET }

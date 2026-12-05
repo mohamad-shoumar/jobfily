@@ -68,6 +68,8 @@ export class AuthController {
       res.setHeader('Retry-After', String(result.retryAfterSeconds));
       throw new HttpException({ error: 'rate_limited' }, 429);
     }
+    // A generic failure: the mail service's own text never reaches the browser.
+    if (result.kind === 'send_failed') throw new HttpException({ error: 'send_failed' }, 502);
     return { sent: true };
   }
 

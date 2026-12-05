@@ -16,7 +16,9 @@ export const EMAIL_LINK_PATH = '/sign-in/email';
 export type EmailLinkRequestResult =
   | { kind: 'sent' }
   | { kind: 'invalid_email' }
-  | { kind: 'rate_limited'; retryAfterSeconds: number };
+  | { kind: 'rate_limited'; retryAfterSeconds: number }
+  /** The mail service did not take the email; the answer says only that, never its words. */
+  | { kind: 'send_failed' };
 
 /**
  * Sends a sign-in link. An email link signs in, or signs up an address that has no account yet, so
@@ -61,11 +63,16 @@ export class RequestEmailLink {
       createdAt: now,
       expiresAt,
     });
-    await this.mail.sendSignInLink(
-      email,
-      `${this.appOrigin}${EMAIL_LINK_PATH}#token=${link.token}`,
-      expiresAt,
-    );
+    try {
+      await this.mail.sendSignInLink(
+        email,
+        `${this.appOrigin}${EMAIL_LINK_PATH}#token=${link.token}`,
+        expiresAt,
+      );
+    } catch {
+      // The adapter logged what it may; the unsent link expires unused.
+      return { kind: 'send_failed' };
+    }
     return { kind: 'sent' };
   }
 }
