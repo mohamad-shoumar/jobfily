@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { header } from './app.js';
 import { linkFromApiLog } from './mail.js';
 
 test('sign in by email link, stay signed in after a reload, log out', async ({ page }) => {
@@ -20,19 +21,19 @@ test('sign in by email link, stay signed in after a reload, log out', async ({ p
   expect(link.startsWith(`${webUrl}/sign-in/email#token=`)).toBe(true);
   await page.goto(link);
 
-  const shell = page.getByRole('region', { name: 'Account' });
-  await expect(shell).toContainText(`Signed in as ${email}`);
-  // The token left the address bar once it was used.
-  await expect(page).toHaveURL(`${webUrl}/`);
+  // The token left the address bar once it was used; a new account lands on onboarding.
+  await expect(page).toHaveURL(`${webUrl}/shortlist`);
+  await expect(page.getByRole('region', { name: 'Onboarding' })).toBeVisible();
 
   await page.reload();
-  await expect(shell).toContainText(`Signed in as ${email}`);
+  await header(page).getByRole('link', { name: 'Account' }).click();
+  await expect(page.getByRole('main')).toContainText(`Signed in as ${email}`);
 
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Account' })).toHaveCount(0);
+  await expect(header(page).getByRole('link', { name: 'Account' })).toHaveCount(0);
 });
 
 test('an email link works once: opened again, it says so and signs no one in', async ({ page }) => {
@@ -45,7 +46,8 @@ test('an email link works once: opened again, it says so and signs no one in', a
   const link = await linkFromApiLog(email);
 
   await page.goto(link);
-  await expect(page.getByRole('region', { name: 'Account' })).toContainText(email);
+  await header(page).getByRole('link', { name: 'Account' }).click();
+  await expect(page.getByRole('main')).toContainText(email);
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 
