@@ -61,6 +61,9 @@ describe('the slug shape of each job site, checked against real boards', () => {
         'nova-cat-clinic',
         'tubescience-labs',
         'BOWA',
+        // Real boards with an underscore in their name.
+        'tutor_com',
+        'edged_global',
       ],
     ],
     [
@@ -75,6 +78,7 @@ describe('the slug shape of each job site, checked against real boards', () => {
         'metaprise.ai',
         'qwello.eu',
         'kira-learning.com',
+        'aisle_and_abroad',
       ],
     ],
     [
@@ -94,10 +98,10 @@ describe('the slug shape of each job site, checked against real boards', () => {
   });
 
   it.each([
-    ['greenhouse', ['-gitlab', 'git_lab', 'git.lab', 'a b', '', 'x'.repeat(101)]],
-    ['lever', ['-metabase', '.metabase', 'meta_base', 'meta base', '', 'x'.repeat(101)]],
-    ['ashby', ['.openai', '-openai', 'open ai', 'open_ai', 'open/ai', '', 'x'.repeat(101)]],
-    ['workable', ['-centrapay', 'centra.pay', 'centra pay', 'centra_pay', '', 'x'.repeat(101)]],
+    ['greenhouse', ['-gitlab', '_gitlab', 'git.lab', 'a b', '', 'x'.repeat(101)]],
+    ['lever', ['-metabase', '.metabase', '_metabase', 'meta base', '', 'x'.repeat(101)]],
+    ['ashby', ['.openai', '-openai', '_openai', 'open ai', 'open/ai', '', 'x'.repeat(101)]],
+    ['workable', ['-centrapay', 'centra.pay', 'centra pay', '_centrapay', '', 'x'.repeat(101)]],
   ] as const)('%s refuses what is not its shape', (ats, slugs) => {
     for (const slug of slugs) expect(SLUG_SHAPES[ats].test(slug), slug).toBe(false);
   });
