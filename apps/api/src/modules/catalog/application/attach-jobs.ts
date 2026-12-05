@@ -3,6 +3,7 @@ import {
   companyOfKey,
   type OpeningPrint,
   openingPrint,
+  openingTitleOfKey,
 } from '../domain/dedup/same-opening.js';
 import { type JobTags, jobTags } from '../domain/jobs/job-tags.js';
 import { jobText } from '../domain/jobs/job-text.js';
@@ -70,10 +71,11 @@ const earliest = (dates: (Date | null)[]): Date | null =>
  * the same rules:
  *
  * - Each posting in hand gets its print (domain/dedup/same-opening.ts: its key, a sketch of its
- *   text, its requisitions), stored on its row. Its job is then chosen by placePostings
- *   (domain/jobs/place-postings.ts) among its own job and the open jobs holding a posting with its
- *   key or one of its requisitions, judged against every open posting of each, by their stored
- *   prints: no full text is compared, and no job is read beyond those.
+ *   text, its requisitions, its places and the places it names), stored on its row. Its job is then
+ *   chosen by placePostings (domain/jobs/place-postings.ts) among its own job and the open jobs
+ *   holding a posting of its company and title in any place, or one of its requisitions, judged
+ *   against every open posting of each, by their stored prints: no full text is compared, and no
+ *   job is read beyond those.
  * - A posting that leaves a job, or a job that lost a posting, may leave it with no open posting:
  *   it is closed. A closed posting listed again brings back its own job when nothing open holds its
  *   opening and its key is still its own.
@@ -86,9 +88,10 @@ const earliest = (dates: (Date | null)[]): Date | null =>
  * Concurrency, in this lock order: the posting rows in hand first (by id), then one lock per
  * company key in a single sorted pass (KyselyJobs.lockCompanies), then the jobs and their postings
  * are read and written. The pair rule only ever joins postings of one company key (one dedup key,
- * or one company's requisition), so two transactions that could give one opening two jobs take
- * turns on its company, and two that meet several companies in opposite orders cannot wait on each
- * other. Per company, not per key: one requisition joins postings of two keys. Nothing else in the
+ * one company's title in places its text ties, or one company's requisition), so two transactions
+ * that could give one opening two jobs take turns on its company, and two that meet several
+ * companies in opposite orders cannot wait on each other. Per company, not per key: one
+ * requisition, or one title in two tied places, joins postings of two keys. Nothing else in the
  * database stops two open jobs for one opening, since one key may hold two openings.
  */
 export async function attachToJobs(
@@ -126,7 +129,7 @@ export async function attachToJobs(
   await repos.postings.savePrints(items.map((i) => ({ postingId: i.postingId, print: i.print })));
   const near = await repos.postings.openingsNear({
     jobIds: known.filter((id) => jobs.get(id)?.status === 'open'),
-    keys: [...new Set(items.map((i) => i.print.key))],
+    titles: [...new Set(items.map((i) => openingTitleOfKey(i.print.key)))],
     requisitions: [...new Set(items.flatMap((i) => i.print.requisitions))],
   });
 

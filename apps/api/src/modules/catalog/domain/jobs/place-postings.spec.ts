@@ -145,6 +145,109 @@ describe('placePostings: which job each posting in hand belongs to', () => {
     }
   });
 
+  it('one title in two places the text names as alternatives gets one job, in a batch or one by one, in either order (Interstates)', () => {
+    const center = printOn(pair('pair-126').a, '1');
+    const falls = printOn(pair('pair-126').b, '1');
+    expect(center.key).not.toBe(falls.key);
+    expect(
+      grouped(placePostings([posting('10', center), posting('11', falls)], new Map())),
+    ).toEqual({ 'new(10)': ['10', '11'] });
+    for (const [first, second] of [
+      [center, falls],
+      [falls, center],
+    ] as const) {
+      const jobs = new Map([['7', open(first.key, [['1', first]])]]);
+      expect(grouped(placePostings([posting('2', second)], jobs))).toEqual({ '7': ['2'] });
+    }
+  });
+
+  it('two places with identical text and nothing tying them get two jobs, in either order (Vynyl)', () => {
+    const seattle = printOn(pair('pair-387').a, '1');
+    const dallas = printOn(pair('pair-387').b, '1');
+    expect(seattle.sketch).toEqual(dallas.sketch);
+    expect(
+      grouped(placePostings([posting('10', seattle), posting('11', dallas)], new Map())),
+    ).toEqual({ 'new(10)': ['10'], 'new(11)': ['11'] });
+    for (const [first, second] of [
+      [seattle, dallas],
+      [dallas, seattle],
+    ] as const) {
+      const jobs = new Map([['7', open(first.key, [['1', first]])]]);
+      expect(grouped(placePostings([posting('2', second)], jobs))).toEqual({ 'new(2)': ['2'] });
+    }
+  });
+
+  it("Filevine's Salt Lake City posting joins no job holding San Francisco, on either board: tied places need a copy", () => {
+    // A sentence lists both cities with "or", but they share 0.19 of their text.
+    const sf = printOn(pair('pair-416').a, '1');
+    const sf2 = printOn(pair('pair-416').a, '2');
+    const slc = printOn(pair('pair-416').b, '1');
+    for (const job of [
+      [['3', sf2]],
+      [['1', sf]],
+      [
+        ['1', sf],
+        ['3', sf2],
+      ],
+    ] as [string, OpeningPrint][][]) {
+      const jobs = new Map([['7', open(sf.key, job)]]);
+      expect(grouped(placePostings([posting('11', slc)], jobs))).toEqual({ 'new(11)': ['11'] });
+    }
+  });
+
+  /** Places the prints one at a time, each attach seeing the jobs the earlier ones made. */
+  const oneByOne = (order: [string, OpeningPrint][]) => {
+    const jobs = new Map<string, JobToPlaceIn>();
+    let next = 50;
+    for (const [id, print] of order) {
+      const result = placePostings([posting(id, print)], jobs);
+      const ref = result.jobOf.get(id)!;
+      const jobId = result.created.has(ref) ? String(next++) : ref;
+      const job = jobs.get(jobId) ?? open(print.key, []);
+      job.postings.set(id, print);
+      jobs.set(jobId, job);
+    }
+    return [...jobs.values()].map((j) => [...j.postings.keys()].sort()).sort();
+  };
+
+  const orders = <T>(items: T[]): T[][] =>
+    items.length <= 1
+      ? [items]
+      : items.flatMap((item, i) =>
+          orders([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [item, ...rest]),
+        );
+
+  it("LS3P's location list joins its Raleigh posting, and its Jacksonville posting stays apart, in every order", () => {
+    const list = printOn(pair('pair-338').b, '1'); // "Asheville, Charlotte, ..., Raleigh, ..."
+    const raleigh = printOn(pair('pair-338').a, '1');
+    const jacksonville = printOn(pair('pair-361').a, '1');
+    for (const order of orders<[string, OpeningPrint]>([
+      ['1', list],
+      ['2', raleigh],
+      ['3', jacksonville],
+    ])) {
+      expect(oneByOne(order), order.map(([id]) => id).join(' ')).toEqual([['1', '2'], ['3']]);
+    }
+  });
+
+  it("a list posting never puts two untied places of one title on one job: a job holding the same title in another place on its board, not its opening, is another opening's", () => {
+    // A copy of the list's text in Jacksonville: one opening with the list, but not with Raleigh,
+    // whose place nothing ties to Jacksonville. Two jobs in every order, never Raleigh with
+    // Jacksonville.
+    const list = printOn(pair('pair-338').b, '1');
+    const raleigh = printOn(pair('pair-338').a, '1');
+    const jacksonville = { ...printOn(pair('pair-361').a, '1'), sketch: list.sketch };
+    for (const order of orders<[string, OpeningPrint]>([
+      ['1', list],
+      ['2', raleigh],
+      ['3', jacksonville],
+    ])) {
+      const jobs = oneByOne(order);
+      expect(jobs, order.map(([id]) => id).join(' ')).toHaveLength(2);
+      expect(jobs).not.toContainEqual(expect.arrayContaining(['2', '3']));
+    }
+  });
+
   it('judged again, two openings an old rule put on one job are split, a copy staying with its own (MongoDB on two boards)', () => {
     const jobs = new Map([
       [

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_COMPANY_CHARS, companyKey } from './company.js';
 import { dedupKey } from './dedup-key.js';
-import { MAX_LOCATION_CHARS, placeKey, placeNames } from './place.js';
+import { MAX_LOCATION_CHARS, placeKey, placeMentions, placeNames, placeTowns } from './place.js';
+import { openingPlaces } from './place-ties.js';
 import { requisitionIds } from './requisition.js';
 import { openingPrint } from './same-opening.js';
 import { MAX_SKETCH_CHARS, textSketch } from './text-sketch.js';
@@ -48,12 +49,15 @@ describe('dedup keys on hostile input', () => {
   ])('a location text of %s (80 KB) is keyed in well under 100 ms', (_name, text) => {
     expect(msFor(() => placeKey(text))).toBeLessThan(100);
     expect(msFor(() => placeNames(text))).toBeLessThan(100);
+    expect(msFor(() => placeTowns(text))).toBeLessThan(100);
+    expect(msFor(() => placeMentions(text))).toBeLessThan(100);
     expect(msFor(() => titleKey('Backend Engineer (London)', text))).toBeLessThan(100);
   });
 });
 
 describe('posting prints on hostile input', () => {
   const MB2 = 2_000_000;
+  let n = 0;
 
   it.each([
     ['one word over and over', fill('engineer ', MB2)],
@@ -76,6 +80,24 @@ describe('posting prints on hostile input', () => {
         }),
       ),
     ).toBeLessThan(500);
+  });
+
+  it.each([
+    ['one short list of places over and over', fill('London or Paris. ', MB2)],
+    ['a new place in every list', fill('London or Town. ', MB2).replace(/Town/g, () => `T${n++}`)],
+    ['one long list with no stop', fill('London, Paris or ', MB2)],
+    ['capitals and list marks', fill('A, B; C/ D (E) [F] or ', MB2)],
+    ['stops after words', fill('London. Or. ', MB2)],
+  ])(
+    'a description of %s (2 MB) in London is read for places in well under 500 ms',
+    (_name, text) => {
+      expect(msFor(() => openingPlaces('London', text))).toBeLessThan(500);
+    },
+  );
+
+  it('a description is read up to MAX_SKETCH_CHARS for the places it names', () => {
+    const head = fill('build our api in go and ship ', MAX_SKETCH_CHARS);
+    expect(openingPlaces('London', `${head}\nLondon or Paris.`).namedPlaces).toEqual(['london']);
   });
 
   it.each([

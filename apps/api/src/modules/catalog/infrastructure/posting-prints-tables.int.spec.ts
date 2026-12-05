@@ -7,6 +7,7 @@ import {
   migrateToLatest,
 } from '../../../database/migrator.js';
 import { createTestDatabase, type TestDatabase } from '../../../testing/test-database.js';
+import { MAX_NAMED_PLACES, MAX_PLACES } from '../domain/dedup/place-ties.js';
 import { MAX_REQUISITION_IDS } from '../domain/dedup/requisition.js';
 import { SKETCH_SIZE } from '../domain/dedup/text-sketch.js';
 
@@ -85,7 +86,7 @@ async function setUp(db: AnyDb) {
   return { insertJob, insertPosting };
 }
 
-describe("each posting's print and one key with two open jobs (migration 0006) on real Postgres 16", () => {
+describe("each posting's print and one key with two open jobs (migrations 0006, 0011) on real Postgres 16", () => {
   let t: TestDatabase;
   let db: AnyDb;
   let insertJob: Awaited<ReturnType<typeof setUp>>['insertJob'];
@@ -106,6 +107,8 @@ describe("each posting's print and one key with two open jobs (migration 0006) o
     dedup_key: KEY,
     text_sketch: [-5, 2, 9],
     requisitions: ['mongodb|4273634028'],
+    places: ['paris'],
+    named_places: ['paris'],
     ...overrides,
   });
 
@@ -118,7 +121,7 @@ describe("each posting's print and one key with two open jobs (migration 0006) o
     const { id } = await insertPosting(print());
     const row = await db
       .selectFrom('postings')
-      .select(['dedup_key', 'text_sketch', 'requisitions'])
+      .select(['dedup_key', 'text_sketch', 'requisitions', 'places', 'named_places'])
       .where('id', '=', id)
       .executeTakeFirstOrThrow();
     expect(row).toEqual(print());
@@ -128,8 +131,8 @@ describe("each posting's print and one key with two open jobs (migration 0006) o
     await expect(insertPosting()).resolves.toHaveProperty('id');
   });
 
-  it('a print is whole or absent: a key, sketch or requisition list never stands alone', async () => {
-    for (const missing of ['dedup_key', 'text_sketch', 'requisitions']) {
+  it('a print is whole or absent: a key, sketch, requisition or place list never stands alone', async () => {
+    for (const missing of ['dedup_key', 'text_sketch', 'requisitions', 'places', 'named_places']) {
       await expectRefused(
         insertPosting(print({ [missing]: null })),
         '23514',
@@ -157,14 +160,33 @@ describe("each posting's print and one key with two open jobs (migration 0006) o
     );
   });
 
+  it(`a print holds at most MAX_PLACES (${MAX_PLACES}) places and MAX_NAMED_PLACES (${MAX_NAMED_PLACES}) named places`, async () => {
+    const names = (n: number) => Array.from({ length: n }, (_, i) => `town ${i}`);
+    await expect(
+      insertPosting(print({ places: names(MAX_PLACES), named_places: names(MAX_NAMED_PLACES) })),
+    ).resolves.toBeDefined();
+    await expectRefused(
+      insertPosting(print({ external_id: 'b', places: names(MAX_PLACES + 1) })),
+      '23514',
+      'postings_places_size_check',
+    );
+    await expectRefused(
+      insertPosting(print({ external_id: 'c', named_places: names(MAX_NAMED_PLACES + 1) })),
+      '23514',
+      'postings_named_places_size_check',
+    );
+  });
+
   it('the indexes attach looks candidates up with cover open postings on a job only', async () => {
     const { rows } = await sql<{ indexname: string; indexdef: string }>`
       select indexname, indexdef from pg_indexes
       where tablename in ('postings', 'jobs')`.execute(db);
     const byName = new Map(rows.map((r) => [r.indexname, r.indexdef]));
     expect(byName.has('jobs_dedup_key_open_key')).toBe(false);
-    expect(byName.get('postings_dedup_key_open_idx')).toMatch(
-      /\(dedup_key\) WHERE \(\(closed_at IS NULL\) AND \(job_id IS NOT NULL\)\)/,
+    // One company and title in any place: the dedup key without its place part (migration 0011).
+    expect(byName.has('postings_dedup_key_open_idx')).toBe(false);
+    expect(byName.get('postings_opening_title_open_idx')).toMatch(
+      /split_part\(dedup_key, '\|'::text, 1\).*split_part\(dedup_key, '\|'::text, 2\).* WHERE \(\(closed_at IS NULL\) AND \(job_id IS NOT NULL\)\)/,
     );
     expect(byName.get('postings_requisitions_open_idx')).toMatch(
       /USING gin \(requisitions\) WHERE \(\(closed_at IS NULL\) AND \(job_id IS NOT NULL\)\)/,
@@ -205,5 +227,69 @@ describe('migration 0006 down and up', () => {
 
     await migrateToLatest(db);
     await expect(insertJob()).resolves.toHaveProperty('id');
+  });
+});
+
+describe('migration 0011 up and down', () => {
+  let t: TestDatabase | undefined;
+  afterAll(async () => t?.destroy());
+
+  it('up clears every stored print, so each posting is judged again, and keeps its job; down clears them again and drops the place columns', async () => {
+    t = await createTestDatabase();
+    const db = t.db as unknown as AnyDb;
+    const migrator = new Migrator({ db, provider: new SqlFileMigrationProvider(MIGRATIONS_DIR) });
+    expect((await migrator.migrateTo('0010_mcp_oauth')).error).toBeUndefined();
+    const { insertJob, insertPosting } = await setUp(db);
+    const job = await insertJob();
+    const { id } = await insertPosting({
+      job_id: job.id,
+      dedup_key: KEY,
+      text_sketch: [-5, 2, 9],
+      requisitions: [],
+    });
+    const printOf = () =>
+      db.selectFrom('postings').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
+
+    await migrateToLatest(db);
+    expect(await printOf()).toMatchObject({
+      job_id: job.id,
+      dedup_key: null,
+      text_sketch: null,
+      requisitions: null,
+      places: null,
+      named_places: null,
+    });
+
+    await db
+      .updateTable('postings')
+      .set({
+        dedup_key: KEY,
+        text_sketch: [1],
+        requisitions: [],
+        places: ['paris'],
+        named_places: ['paris'],
+      })
+      .where('id', '=', id)
+      .execute();
+    expect((await migrator.migrateTo('0010_mcp_oauth')).error).toBeUndefined();
+    const row = await printOf();
+    expect(row).toMatchObject({
+      job_id: job.id,
+      dedup_key: null,
+      text_sketch: null,
+      requisitions: null,
+    });
+    expect(row).not.toHaveProperty('places');
+    expect(row).not.toHaveProperty('named_places');
+    // The 0006 print check is back as it was.
+    await expectRefused(
+      insertPosting({ external_id: 'b', dedup_key: KEY, text_sketch: [1], requisitions: null }),
+      '23514',
+      'postings_print_whole_check',
+    );
+    await expect(
+      insertPosting({ external_id: 'c', dedup_key: KEY, text_sketch: [1], requisitions: [] }),
+    ).resolves.toHaveProperty('id');
+    await migrateToLatest(db);
   });
 });

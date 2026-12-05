@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import fixture from './__fixtures__/tune-pairs.json' with { type: 'json' };
 import { MAX_REQUISITION_IDS, requisitionIds } from './requisition.js';
 
-// Real postings from the eval 5 tune split (__fixtures__/tune-pairs.json names each one). The four
-// formats read here are the ones found in that split: "Req ID: ..." and "JR: ..." in a description,
-// and "(6842)" or "#3033" in a title. No other format is read until a real posting shows one.
+// Real postings from the eval 5 tune split (__fixtures__/tune-pairs.json names each one). The
+// formats read here are the ones found in that split: "Req ID: ...", "JR: ...", "Job ID: ..." and
+// "(#21013-18-1)" in a description, and "(6842)" or "#3033" in a title. No other format is read
+// until a real posting shows one.
 const posting = (id: string, side: 'a' | 'b') => fixture.pairs.find((p) => p.id === id)![side];
 const idsOf = (id: string, side: 'a' | 'b') =>
   requisitionIds(posting(id, side).title, posting(id, side).descriptionText);
@@ -28,6 +29,29 @@ describe('requisitionIds: the employer requisition numbers a posting states', ()
   it('reads "JR: 2026-8145" from a description, the same in both DigitalOcean postings', () => {
     expect(idsOf('pair2-063', 'a')).toEqual(['2026-8145']);
     expect(idsOf('pair2-063', 'b')).toEqual(['2026-8145']);
+  });
+
+  it('reads "Job ID: TW9319", the same in both Twitch postings (Irvine and Seattle)', () => {
+    expect(idsOf('pair-378', 'a')).toEqual(['tw9319']);
+    expect(idsOf('pair-378', 'b')).toEqual(['tw9319']);
+  });
+
+  it('reads a bracketed "#" number of dash-joined parts in a description (Encora)', () => {
+    expect(idsOf('pair-391', 'a')).toEqual(['21013-18-1']);
+    expect(idsOf('pair-391', 'b')).toEqual(['21013-18-1']);
+    // Two Encora openings of one title, each with its own number.
+    expect(idsOf('pair-382', 'a')).toEqual(['20788-7-86']);
+    expect(idsOf('pair-382', 'b')).toEqual(['20788-7-64']);
+  });
+
+  it('a "#" number in brackets needs two or more dash-joined parts, at most five', () => {
+    // Made up: no tune posting has these. A plain "(#2)" or "(#1234)" is a count or a list item.
+    expect(requisitionIds('Engineer', 'Ranked (#2) and (#1234)')).toEqual([]);
+    expect(requisitionIds('Engineer', '(#1-2)')).toEqual(['1-2']);
+    expect(requisitionIds('Engineer', '(#1-2-3-4-5)')).toEqual(['1-2-3-4-5']);
+    expect(requisitionIds('Engineer', '(#1-2-3-4-5-6)')).toEqual([]);
+    expect(requisitionIds('Engineer', '(# 1-2) (#1-2 ) #1-2')).toEqual([]);
+    expect(requisitionIds('Engineer', `(#${'1'.repeat(13)}-2)`)).toEqual([]);
   });
 
   it('reads a bracketed number in a title, though the titles differ (MetroStar "(6842)")', () => {
@@ -67,6 +91,13 @@ describe('requisitionIds: the employer requisition numbers a posting states', ()
     expect(requisitionIds('Engineer (2100)', '')).toEqual(['2100']);
   });
 
+  it('a year after a label in a description is not a requisition number either', () => {
+    // Made up: no tune posting has one.
+    expect(requisitionIds('Engineer', 'Job ID: 2026. Req ID: 1999')).toEqual([]);
+    expect(requisitionIds('Engineer', 'Job ID: 2026-1')).toEqual(['2026-1']);
+    expect(requisitionIds('Engineer', 'Job ID: 2100')).toEqual(['2100']);
+  });
+
   it('a number is read only where a requisition label stands before it', () => {
     expect(
       requisitionIds('Engineer', 'We have 4273634028 users. ID: 426224. Required: 5+ years'),
@@ -77,6 +108,8 @@ describe('requisitionIds: the employer requisition numbers a posting states', ()
       '2026-8145',
     ]);
     expect(requisitionIds('Engineer', 'Requisition ID: 426224')).toEqual(['426224']);
+    expect(requisitionIds('Engineer', 'Job ID 426224, job id:426225')).toEqual(['426225']);
+    expect(requisitionIds('Engineer', 'Job #: 426224')).toEqual([]);
   });
 
   it('an id ends where its digits end, and a bare label, a short number or an id glued to words is no id', () => {

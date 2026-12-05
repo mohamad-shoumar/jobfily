@@ -8,7 +8,7 @@ import {
   type StoredTags,
 } from '../domain/tagger/stored-tags.js';
 import { tagPosting } from '../domain/tagger/tag-posting.js';
-import type { OpeningPrint } from '../domain/dedup/same-opening.js';
+import { type OpeningPrint, openingTitleOfKey } from '../domain/dedup/same-opening.js';
 import type { TaggerInput } from '../domain/tagger/types.js';
 import type { PostingVerdict } from '../domain/verdict.js';
 import recorded from './ai-tagger/__fixtures__/deepseek-replies-2026-12-03.json' with { type: 'json' };
@@ -114,7 +114,7 @@ class Store implements CatalogStore {
     savePrints: async (rows: { postingId: string; print: OpeningPrint }[]) => {
       for (const r of rows) this.prints.set(r.postingId, r.print);
     },
-    openingsNear: async (near: { jobIds: string[]; keys: string[]; requisitions: string[] }) =>
+    openingsNear: async (near: { jobIds: string[]; titles: string[]; requisitions: string[] }) =>
       [...this.rows]
         .filter(
           ([, p]) => p.open && p.jobId !== null && this.jobRows.get(p.jobId)?.status === 'open',
@@ -122,7 +122,7 @@ class Store implements CatalogStore {
         .filter(
           ([id, p]) =>
             near.jobIds.includes(p.jobId!) ||
-            near.keys.includes(this.printOf(id)?.key ?? '') ||
+            near.titles.includes(openingTitleOfKey(this.printOf(id)?.key ?? '')) ||
             (this.printOf(id)?.requisitions ?? []).some((r) => near.requisitions.includes(r)),
         )
         .map(([id, p]) => ({

@@ -52,6 +52,44 @@ A key alone cannot express any of these, and once two openings can share a key, 
 
 8. **Going down** below migration 0006 is refused while a key holds two open jobs, naming how many: merging or closing one is a decision, not a schema change.
 
+9. **One opening listed in several places** (amended 2026-12-05, migration 0011). The second tune batch (258 pairs, 167 of them one title in two places) showed the rule missing 19 duplicates, 15 of them one opening listed once per place: the key holds the place, so the two postings were never compared unless they shared a requisition in a format the rule read. Decision 14 in `evals/LABELLING.md` says when two places are one opening: (a) the text names the places as alternatives, (b) the role is remote across a region and the place tags are copies, (c) both carry one requisition number. Two places with nothing tying them stay two openings, even with identical text. The rule now follows (a) and (c):
+
+   - **Places tied by the posting's own words** (`domain/dedup/place-ties.ts`). Each print also keeps the posting's places (one bare name per place its key holds: "Sioux Falls, SD" is "sioux falls", "Remote - US" is "united states", a bare "Remote" is none) and the places it names for itself: its places, every town its location text lists, and the capitalised items of a short sentence (at most 300 characters) that says "or" (in lower case: "Portland, OR" is Oregon) and names one of its own places ("This position is based in Sioux Falls, SD; Sioux Center, IA; or Omaha, NE"). Two postings of one named company and one title are **weighed as one place** (`onePlace`) when their places differ and one of them names a place of each; then they are one opening when one is a copy of the other (0.98), on one board or two: no tune pair shows one opening in two places on two boards, and Filevine's two openings, tied by an "or" list, share 0.19 of their text. A list joined by "and" is where a company has offices ("working across London, Paris, Barcelona, Milan, Edinburgh and Madrid"), not a choice for this role, and does not tie. Postings that share a place are not tied: one place is the key's business, and a town's branches stay apart there. A word of three letters or fewer is a place only in capitals ("US" and "CAN", never "us" and "can").
+   - **Two more requisition formats**, both from the tune postings: "Job ID: TW9319" (Twitch, Irvine and Seattle) and a bracketed "#" number of dash-joined parts in a description, "(#21013-18-1)" (Encora, whose two openings of one title carry "(#20788-7-86)" and "(#20788-7-64)"). A bare year after a label ("Job ID: 2026") is never a requisition, as in a title.
+   - **Placement** (item 5): the conflict is now any posting of the job on the same board with the same title, in any place, that is not the newcomer's opening; in one place that is the old rule (not a copy). Without it a posting listing several places could join a job and then let in a posting of an untied place: LS3P's location list is one opening with its Raleigh posting, Jacksonville's posting is another (tune pair-361), and a list whose text a Jacksonville posting copied would have put Raleigh and Jacksonville on one job in some orders of arrival. Unit tests place LS3P's three postings in all six orders, with the real texts and with such a copy, and get the same two jobs.
+   - **Candidates and lock.** Attach now reads, besides its own jobs and the requisitions, the open postings of the same company and title in any place: the dedup key without its place, through a new expression index (`postings_opening_title_open_idx`, which also answers the same-key lookup, so `postings_dedup_key_open_idx` is dropped). The rule still only joins postings of one company key, so the per-company lock (item 6) still covers it; the 12-transaction test now also runs Interstates' Sioux Center and Sioux Falls postings at once and expects one job.
+   - **Re-judging.** The requisition formats are part of the stored print (item 3), so migration 0011 clears every print; each posting keeps its job ("can't tell") until its board is fetched again, and `pnpm attach-backlog` counts those postings as `unjudged` and queues the fetches (item 7). Going down clears them again.
+
+   On tune (258 pairs): wrong merges 1 (0.4 per 100, unchanged: Kalshi's "Software Engineer, Growth"), missed duplicates 11 (4.3 per 100), from 19 (7.4). By kind of pair:
+
+   | Kind of pair           | Pairs (one / two openings) | Wrong merges before / after | Missed before / after |
+   | ---------------------- | -------------------------- | --------------------------- | --------------------- |
+   | same title, same place | 15 (4 / 11)                | 0 / 0                       | 0 / 0                 |
+   | same title, two places | 167 (25 / 142)             | 0 / 0                       | 15 / 7                |
+   | similar title          | 50 (2 / 48)                | 0 / 0                       | 1 / 1                 |
+   | two job sites          | 26 (12 / 14)               | 1 / 1                       | 3 / 3                 |
+
+   A pair's kind comes from its two postings: two job sites when their ATSs differ, else by their cleaned titles and places (the parts of the dedup key).
+
+   What guards the new path is the tie, not the threshold: 28 tune pairs of two openings with one title in two places are exact copies. Of the tune pairs it weighs as one place (7), six are one opening and one (Filevine, 0.186 shared) is two; none of two openings is both tied and a copy, so the path adds no wrong merge on tune. Across the 483 tune postings, 28 have a sentence that passes the filter (20 sentences): 15 give the role's places as a choice ("based in San Francisco, Seattle or New York City", "Location: London or Bristol"), 2 give one office or remote, and 3 are boilerplate: Filevine's work-location policy ("candidates in or near these metro areas (San Francisco, Salt Lake City, Chicago, or New York) are fully onsite"), which ties its postings, and a Zscaler pay-range note naming the US. The lowest tied pair of one opening is LS3P's "Architect - Healthcare", 0.982 shared, 0.002 above the copy threshold: a copy that names its own office in a sentence or two can fall under 0.98, which is a missed duplicate, the side with the looser target.
+
+   **Rejected with it:**
+
+   - Comparing a company's postings of one title across places on text alone: 28 tune pairs of two openings with one title in two places share all of their text (Vynyl's Seattle and Dallas, Trainline's London and Barcelona), and 44 share at least 0.98.
+   - Region coverage, decision 14 (b) ("Remote, Latin America" over a São Paulo tag; "open to candidates based in the US and Europe" over a "North America" tag; "We hire globally"). It needs a map of towns to countries and countries to regions the rule does not have, and remote wording alone is no tie: Caylent's Mexico and Brazil, Samsara's, Penn Interactive's and Affirm's US and Canada, and Power Digital's Mexico and Colombia are near-copies labelled two country hires. Four tune misses stay for this reason.
+   - A country-level tie ("Location: US or Canada" over Atlanta and San Francisco): "authorized to work in the US or Canada" is common wording, and it would tie every pair of US cities of one title that says it.
+   - A lower threshold for tied places, for LS3P's margin: one tune pair of two openings is tied (0.186), too few to place a second threshold.
+
+10. **Remaining tune misses** (11), each with what the rule cannot see:
+
+    - pair2-057 Didero: San Francisco and Toronto tags, while both texts say "a hybrid role based in NYC"; neither tag is named.
+    - pair2-058 Linear ("Europe", "North America"), pair-346 Epic Games ("London", "Multiple Locations": "open to multiple locations across North America and Europe"), pair-420 bjak ("Indonesia", "Portugal": "We hire globally"), pair-320 Truelogic ("São Paulo", "LatAm", with "(Brazil)" and "(LATAM)" in the titles): a region covering a place, decision 14 (b), rejected above.
+    - pair-369 Human Agency: "Location: US or Canada" over Atlanta and San Francisco, a country-level tie, rejected above.
+    - pair-315 Nebius: "Germany" and "Tel Aviv"; the text names Berlin, not Germany.
+    - pair-124 Socure: overlapping place lists on one board, 0.91 of the text shared, below a copy; MongoDB's two Paris openings share 0.94.
+    - pair-330, pair-359 Spear AI on two job sites: "Bolling AFB" and "Bolling, AFB, DC", and "(SWE)" in one title only, so the keys differ.
+    - pair-285 Kalshi: "(Kalshi Trading LLC)" and "(Affiliated Trading)" in the title.
+
 **Rejected:**
 
 - Keeping the key and tuning it: no title or place rule tells MongoDB's two Paris openings apart, or the two Flex companies together.
@@ -62,7 +100,8 @@ A key alone cannot express any of these, and once two openings can share a key, 
 **Consequences:**
 
 - Eval 5 meets both targets on tune; the README's roadmap line stays open until the hidden split is run on a frozen commit.
-- Known misses stay: one opening listed once per city (Interstates, Didero, Linear, Socure) and a title reworded between boards (Kalshi's "Trading Systems Engineer") have two keys and no requisition.
-- Order still matters in one case: while a job holds only a copy of an opening's ad on a second board, a different opening with the same key on the first board shares enough text across boards to join it. The pair rule itself calls that pair one opening; once the job holds a posting on that first board, the conflict check keeps the other opening out.
+- Known misses stay (item 10): a place covered by a region the text names, a tag the text does not name, overlapping place lists that are not copies, and a title reworded between boards (Kalshi's "Trading Systems Engineer").
+- Order still matters in one case: while a job holds only a copy of an opening's ad on a second board, a different opening with the same key on the first board shares enough text across boards to join it. The pair rule itself calls that pair one opening; once the job holds a posting on that first board, the conflict check keeps the other opening out. Across places it does not arise, since tied places need a copy on any board (item 9).
 - Two postings with no text never match by text.
-- Each developer posting row grows by up to about 2 KB.
+- Each developer posting row grows by up to about 2 KB, plus its place names (at most 16 and 64; a median of 1 and 1, and at most 6 and 18, on the tune postings).
+- A job merged across places takes its tags from its lead posting only, so a filter on countries sees the lead's place, not the other's. Requisition merges already had this.

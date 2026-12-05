@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeKey, placeNames } from './place.js';
+import { placeKey, placeMentions, placeNames, placeTowns, spelled } from './place.js';
 
 // Every location text below is quoted from a real posting in the 2026-11-28 fetch
 // (a 2026-11-28 fetch of public boards, not in the repo); the board is named where it matters.
@@ -338,5 +338,69 @@ describe('placeKey: where one location ends and the next begins', () => {
 
   it('a trailing " or" with nothing after it is part of the text (no real example)', () => {
     expect(placeKey('London or')).toBe('london or');
+  });
+});
+
+describe('placeTowns: each place a key holds, as a bare name to look for in text', () => {
+  it('a town, without its state or country', () => {
+    expect(placeTowns('Sioux Center, IA')).toEqual(['sioux center']); // interstates
+    expect(placeTowns('Brno, South Moravian, Czech Republic')).toEqual(['brno']); // sentinellabs
+    expect(placeTowns('London, England, United Kingdom')).toEqual(['london']);
+    expect(placeTowns('New York City')).toEqual(['new york']);
+    expect(placeTowns('WA - Tacoma')).toEqual(['tacoma']);
+  });
+
+  it('the town the key reads, not a branch or a list after it', () => {
+    expect(placeTowns('Charlotte, NC - Ballantyne')).toEqual(['charlotte']); // esri
+    expect(placeTowns('Pittsburgh PA (South Side)')).toEqual(['pittsburgh']);
+    expect(placeTowns('Asheville, Charlotte, Greensboro')).toEqual(['asheville']); // ls3p
+  });
+
+  it('a state when there is no town, else the countries, else nothing', () => {
+    expect(placeTowns('New York, NY')).toEqual(['new york']);
+    expect(placeTowns('Washington, District of Columbia, United States')).toEqual(['washington']);
+    expect(placeTowns('Remote - US')).toEqual(['united states']);
+    expect(placeTowns('Hybrid (London)')).toEqual(['london']);
+    expect(placeTowns('Remote')).toEqual([]);
+    expect(placeTowns(null)).toEqual([]);
+  });
+
+  it('one per location, sorted, each once', () => {
+    expect(placeTowns('Seattle / Boston; Seattle, WA')).toEqual(['boston', 'seattle']);
+  });
+});
+
+describe('placeMentions: every place a location text names to work in', () => {
+  it('every town of a comma list, though the key reads only the first (ls3p)', () => {
+    expect(placeMentions('Asheville, Charlotte, Raleigh, Charlotte')).toEqual([
+      'asheville',
+      'charlotte',
+      'raleigh',
+    ]);
+  });
+
+  it('a country or state after a town is where the town is, not a place of its own', () => {
+    expect(placeMentions('Cambridge, UK')).toEqual(['cambridge']);
+    expect(placeMentions('Sioux Falls, SD')).toEqual(['sioux falls']);
+  });
+
+  it('with no town, its own place', () => {
+    expect(placeMentions('Remote - US / Canada')).toEqual(['canada', 'united states']);
+    expect(placeMentions('New York, NY')).toEqual(['new york']);
+    expect(placeMentions('Remote')).toEqual([]);
+  });
+
+  it('branches and bracketed places are named too', () => {
+    expect(placeMentions('Prague (Karlin) / Brno')).toEqual(['brno', 'karlin', 'prague']);
+  });
+});
+
+describe('spelled: one spelling per place name', () => {
+  it('reads local and short names as the key does', () => {
+    expect(spelled('nyc')).toBe('new york');
+    expect(spelled('new york city')).toBe('new york');
+    expect(spelled('bengaluru')).toBe('bangalore');
+    expect(spelled('uk')).toBe('united kingdom');
+    expect(spelled('berlin')).toBe('berlin');
   });
 });

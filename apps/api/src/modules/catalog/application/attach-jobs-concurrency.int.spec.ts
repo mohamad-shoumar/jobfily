@@ -192,78 +192,86 @@ describe('Attach under concurrent fetches: one open job per opening', { timeout:
       expect(listed.description).not.toBeNull();
     }
   });
-  it(`${BOARDS} attaches at once of one requisition under two keys (DigitalOcean's Denver and Seattle postings) make one job: the lock is per company, not per key`, async () => {
-    // Real postings (domain/dedup/__fixtures__/tune-pairs.json, tune pair2-063): one opening,
-    // "JR: 2026-8145", listed for Denver and for Seattle. Each board lists one of them.
-    const { a: denver, b: seattle } = fixture.pairs.find((p) => p.id === 'pair2-063')!;
-    for (let round = 0; round < ROUNDS; round++) {
-      await sql`truncate boards, postings, jobs restart identity cascade`.execute(t.db);
-      const digitalOcean = (
-        await t.db
-          .insertInto('companies')
-          .values({ name: 'DigitalOcean' })
-          .returning('id')
-          .executeTakeFirstOrThrow()
-      ).id;
-      const inHand: PostingInHand[] = [];
-      for (let i = 0; i < BOARDS; i++) {
-        const p = i % 2 === 0 ? denver : seattle;
-        const boardId = (
+  // Real postings (domain/dedup/__fixtures__/tune-pairs.json): one opening under two keys, joined
+  // by "JR: 2026-8145" (tune pair2-063: Denver and Seattle), or by a sentence of its text naming
+  // both places (tune pair-126: "based in Sioux Falls, SD; Sioux Center, IA; or Omaha, NE"). Each
+  // board lists one of the two.
+  it.each([
+    ['one requisition', 'pair2-063', 'DigitalOcean'],
+    ['one title in two places its text names', 'pair-126', 'Interstates'],
+  ])(
+    `${BOARDS} attaches at once of %s under two keys (tune %s, %s) make one job: the lock is per company, not per key`,
+    async (_how, pairId, name) => {
+      const { a: first, b: second } = fixture.pairs.find((p) => p.id === pairId)!;
+      for (let round = 0; round < ROUNDS; round++) {
+        await sql`truncate boards, postings, jobs restart identity cascade`.execute(t.db);
+        const companyId = (
           await t.db
-            .insertInto('boards')
-            .values({
-              company_id: digitalOcean,
-              ats: 'greenhouse',
-              slug: `do-${i}`,
-              state: 'active',
-            })
+            .insertInto('companies')
+            .values({ name })
             .returning('id')
             .executeTakeFirstOrThrow()
         ).id;
-        const input = {
-          title: p.title,
-          locationText: p.locationText,
-          descriptionText: p.descriptionText,
-        };
-        const tags = codeTags(`v1:${p.externalId}`, input);
-        const { id } = await t.db
-          .insertInto('postings')
-          .values({
-            board_id: boardId,
-            external_id: p.externalId,
-            url: p.url,
-            content_hash: `v1:${p.externalId}`,
-            verdict: 'developer',
-            verdict_reason: 'tune posting',
-          })
-          .returning('id')
-          .executeTakeFirstOrThrow();
-        await new KyselyPostingTags(t.db).save([{ postingId: id, tags }], NOW);
-        inHand.push({
-          postingId: id,
-          boardId,
-          companyId: digitalOcean,
-          companyName: 'DigitalOcean',
-          input,
-          postedAt: null,
-          tags,
-        });
-      }
+        const inHand: PostingInHand[] = [];
+        for (let i = 0; i < BOARDS; i++) {
+          const p = i % 2 === 0 ? first : second;
+          const boardId = (
+            await t.db
+              .insertInto('boards')
+              .values({
+                company_id: companyId,
+                ats: 'greenhouse',
+                slug: `board-${i}`,
+                state: 'active',
+              })
+              .returning('id')
+              .executeTakeFirstOrThrow()
+          ).id;
+          const input = {
+            title: p.title,
+            locationText: p.locationText,
+            descriptionText: p.descriptionText,
+          };
+          const tags = codeTags(`v1:${p.externalId}`, input);
+          const { id } = await t.db
+            .insertInto('postings')
+            .values({
+              board_id: boardId,
+              external_id: p.externalId,
+              url: p.url,
+              content_hash: `v1:${p.externalId}`,
+              verdict: 'developer',
+              verdict_reason: 'tune posting',
+            })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+          await new KyselyPostingTags(t.db).save([{ postingId: id, tags }], NOW);
+          inHand.push({
+            postingId: id,
+            boardId,
+            companyId,
+            companyName: name,
+            input,
+            postedAt: null,
+            tags,
+          });
+        }
 
-      const results = await Promise.allSettled(
-        inHand.map((posting) =>
-          new KyselyCatalogStore(db).transaction((repos) =>
-            attachToJobs(repos, { inHand: [posting], touched: [] }, NOW),
+        const results = await Promise.allSettled(
+          inHand.map((posting) =>
+            new KyselyCatalogStore(db).transaction((repos) =>
+              attachToJobs(repos, { inHand: [posting], touched: [] }, NOW),
+            ),
           ),
-        ),
-      );
+        );
 
-      const failed = results.filter((r) => r.status === 'rejected');
-      expect(failed, `round ${round}: ${String(failed.map((f) => f.reason))}`).toEqual([]);
-      expect(await openJobs()).toEqual([{ id: expect.any(String), postings: String(BOARDS) }]);
-      expect(await t.db.selectFrom('jobs').select('id').execute()).toHaveLength(1);
-    }
-  });
+        const failed = results.filter((r) => r.status === 'rejected');
+        expect(failed, `round ${round}: ${String(failed.map((f) => f.reason))}`).toEqual([]);
+        expect(await openJobs()).toEqual([{ id: expect.any(String), postings: String(BOARDS) }]);
+        expect(await t.db.selectFrom('jobs').select('id').execute()).toHaveLength(1);
+      }
+    },
+  );
 
   const aiTag = (job: AiTagJob) =>
     new AiTagPosting({

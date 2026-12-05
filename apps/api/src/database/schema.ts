@@ -102,12 +102,15 @@ export interface PostingsTable {
   first_seen: CreatedAt;
   closed_at: Timestamp | null;
   /**
-   * What the pair rule compares (migration 0006): all three set together by the attach step, or all
-   * null on a posting not attached since. Requisitions are "company|id".
+   * What the pair rule compares (migrations 0006, 0011): all five set together by the attach step,
+   * or all null on a posting not attached since. Requisitions are "company|id"; places and
+   * named_places are bare place names (domain/dedup/place-ties.ts).
    */
   dedup_key: string | null;
   text_sketch: ColumnType<number[] | null, number[] | null | undefined, number[] | null>;
   requisitions: ColumnType<string[] | null, string[] | null | undefined, string[] | null>;
+  places: ColumnType<string[] | null, string[] | null | undefined, string[] | null>;
+  named_places: ColumnType<string[] | null, string[] | null | undefined, string[] | null>;
   /** The date the board gives for the posting; null when it gives none (migration 0008). */
   posted_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
 }
