@@ -1,4 +1,4 @@
-/** Identity's own HTTP client: only the sign-in provider's hosts, separate from the catalog's. */
+/** Identity's own HTTP client: only the sign-in provider's and the mail service's hosts, separate from the catalog's. */
 export interface IdentityHttpClientOptions {
   /** The only origins asked (scheme, host and port). */
   allowedOrigins: readonly string[];
@@ -36,6 +36,20 @@ export class IdentityHttpClient {
       body: new URLSearchParams(form).toString(),
     });
     return body;
+  }
+
+  /** Posts a JSON body; the answer's JSON. `headers` may carry a key; it is never put in an error. */
+  async postJson(
+    url: string,
+    body: unknown,
+    headers: Record<string, string> = {},
+  ): Promise<unknown> {
+    const answer = await this.send(new URL(url), {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return answer.body;
   }
 
   private async send(

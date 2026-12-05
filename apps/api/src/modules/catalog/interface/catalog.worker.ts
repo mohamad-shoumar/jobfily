@@ -89,17 +89,23 @@ export class CatalogWorker implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    await this.queue.work<FetchBoardJob>(FETCH_BOARD_QUEUE, async (job) => {
-      const since = job.data.aiBackfillSince;
-      const result = await this.fetchBoard.execute(
-        job.data.boardId,
-        since ? { aiBackfillSince: new Date(since) } : {},
-      );
-      // A failed fetch is an answer, not a crash: the job completes, the board keeps its old
-      // last_fetched_at, and tomorrow's fetch tries again.
-      if (result.outcome === 'fetched') this.logger.log(describeFetch(result));
-      else this.logger.warn(describeFetch(result));
-    });
+    await this.queue.work<FetchBoardJob>(
+      FETCH_BOARD_QUEUE,
+      async (job) => {
+        const since = job.data.aiBackfillSince;
+        const result = await this.fetchBoard.execute(
+          job.data.boardId,
+          since ? { aiBackfillSince: new Date(since) } : {},
+        );
+        // A failed fetch is an answer, not a crash: the job completes, the board keeps its old
+        // last_fetched_at, and tomorrow's fetch tries again.
+        if (result.outcome === 'fetched') this.logger.log(describeFetch(result));
+        else this.logger.warn(describeFetch(result));
+        // The daily fetch queues every active board at once: without draining, one board every polling
+        // interval (30 s) would be 2,880 boards a day.
+      },
+      { drain: true },
+    );
     await this.queue.work(DAILY_FETCH_QUEUE, async () => {
       const { queued } = await this.enqueueDailyFetch.execute();
       this.logger.log(`daily fetch: ${queued} boards queued`);

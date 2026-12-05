@@ -1,6 +1,7 @@
 # The local smoke test's additions to compose.yml (e2e/smoke/global-setup.ts starts both): a throwaway
-# Postgres 16 in place of Neon, a non-production NODE_ENV (production needs a real mail sender, which
-# does not exist yet), and nothing kept on disk: no named volume, data in tmpfs.
+# Postgres 16 in place of Neon, a non-production NODE_ENV and the log mail sender (production sends
+# sign-in links through Resend, which a test never calls), and nothing kept on disk: no named volume,
+# data in tmpfs.
 # SMOKE_PORT and PUBLIC_BASE_URL (https://localhost:SMOKE_PORT) come from the smoke script.
 
 # The app's other settings come from .env.production.example, so the example is tested too.
@@ -9,6 +10,8 @@ x-smoke-env: &smoke-env
   DATABASE_URL: postgres://jobfily:jobfily@postgres:5432/jobfily
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?}
   TRUST_PROXY_HOPS: '1'
+  # The example names Resend, which a test must never call: the smoke test reads links from the log.
+  MAIL_SENDER: log
   # The round trip the smoke test sends through the queue, answered within a second.
   PING_ROUTE: 'on'
   QUEUE_POLLING_SECONDS: '1'

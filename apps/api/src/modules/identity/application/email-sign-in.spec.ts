@@ -63,6 +63,19 @@ describe('email sign-in by magic link', () => {
       expect(mail.sent.map((m) => m.to)).toEqual(['ada@example.com', 'nobody@example.com']);
     });
 
+    it('a send that fails is "send_failed", never the mail service\'s own words', async () => {
+      const failing = {
+        sendSignInLink: async () => {
+          throw new Error('provider says: mailbox ada@example.com is on a block list');
+        },
+      };
+      const result = await new RequestEmailLink(store, failing, fixedClock(NOW), APP).execute({
+        email: 'ada@example.com',
+        ip: '203.0.113.7',
+      });
+      expect(result).toEqual({ kind: 'send_failed' });
+    });
+
     it('refuses an address that is not one, sending nothing and counting nothing', async () => {
       expect(await request('not-an-email')).toEqual({ kind: 'invalid_email' });
       expect(mail.sent).toEqual([]);

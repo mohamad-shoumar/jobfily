@@ -352,4 +352,45 @@ describe('the MCP authorization tables (migration 0010) on real Postgres 16', ()
     await migrateToLatest(db);
     for (const table of TABLES) expect(await exists(table), table).toBe(true);
   });
+
+  it('migration 0012 (the authorize limit scope) goes down to 0011 and up again; down drops only its rows', async () => {
+    const window = new Date('2026-12-05T10:00:00Z');
+    await db
+      .insertInto('mcp_rate_limits')
+      .values([
+        { scope: 'authorize', key_hash: Buffer.alloc(32, 1), window_start: window, hits: 3 },
+        { scope: 'registration', key_hash: Buffer.alloc(32, 2), window_start: window, hits: 1 },
+      ])
+      .execute();
+    const migrator = new Migrator({ db, provider: new SqlFileMigrationProvider(MIGRATIONS_DIR) });
+    expect((await migrator.migrateTo('0011_posting_place_ties')).error).toBeUndefined();
+    const scopes = async () =>
+      (
+        await db
+          .selectFrom('mcp_rate_limits')
+          .select('scope')
+          .where('window_start', '=', window)
+          .execute()
+      ).map((r) => r.scope);
+    expect(await scopes()).toEqual(['registration']);
+    await expectRefused(
+      db
+        .insertInto('mcp_rate_limits')
+        .values({
+          scope: 'authorize',
+          key_hash: Buffer.alloc(32, 3),
+          window_start: window,
+          hits: 1,
+        })
+        .execute(),
+      CHECK,
+      'mcp_rate_limits_scope_check',
+    );
+    await migrateToLatest(db);
+    await db
+      .insertInto('mcp_rate_limits')
+      .values({ scope: 'authorize', key_hash: Buffer.alloc(32, 3), window_start: window, hits: 1 })
+      .execute();
+    expect((await scopes()).sort()).toEqual(['authorize', 'registration']);
+  });
 });

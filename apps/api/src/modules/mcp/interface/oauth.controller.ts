@@ -56,11 +56,20 @@ export class OAuthController {
   /**
    * The authorization endpoint: a top-level navigation from the client. The browser goes on to the
    * consent page, or back to the client with an error, or, when the client or its redirect URI cannot
-   * be trusted, to the consent page with a fixed reason and never to the redirect URI.
+   * be trusted, to the consent page with a fixed reason and never to the redirect URI. Limited per
+   * client IP: over it, 429 with Retry-After, and nothing is fetched.
    */
   @Get('authorize')
-  async authorize(@Query() query: Record<string, unknown>, @Res() res: HttpResponse) {
-    const started = await this.start.execute(query);
+  async authorize(
+    @Query() query: Record<string, unknown>,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
+  ) {
+    const started = await this.start.execute(query, req.ip ?? 'unknown');
+    if (started.kind === 'rate_limited') {
+      res.setHeader('Retry-After', String(started.retryAfterSeconds));
+      throw new HttpException({ error: 'rate_limited' }, 429);
+    }
     if (started.kind === 'error_page') {
       const page = new URL(this.endpoints.consentPage);
       page.searchParams.set('error', started.reason);

@@ -1,6 +1,6 @@
 # ADR 015: Deploying with two images, Caddy and Docker Compose
 
-**Status:** accepted, 2026-12-04
+**Status:** accepted, 2026-12-04; updated 2026-12-06 (Resend as the mail sender, `boards import`)
 
 **Context:** ADR 002 puts the api and the worker on one small Hetzner server and the database on Neon. ADR 001 runs one codebase as two processes. Something has to build the code into something a server runs, apply migrations before new code starts, serve the web app and the api under one https origin (the session cookie is first-party, and MCP clients look for the OAuth metadata at the origin's root, ADR 009 and ADR 014), and set the browser security headers. Deploying must be a short list of commands that has been proven before a server exists.
 
@@ -36,7 +36,8 @@
 - Deploying is checking out a tag, then `build`, `run --rm migrate` and `up -d` with Compose on the server ([deploy.md](../deploy.md)). Between the migration and the restart the old code runs on the new schema, so migrations add first and remove in a later release. Rolling back is checking out the previous tag and running the same command; a migration's `down` is run by hand first when the schema changed.
 - Building on the server costs a minute of its CPU per deploy and needs no registry account, credentials or pulls from a private place. The images are rebuilt from the same pinned bases and lockfile each time.
 - The api restarts in place, so requests during those seconds fail; one server cannot do better without a second api container and a health-aware switch, which this size does not need.
-- **The api cannot start in production yet:** it refuses `NODE_ENV=production` without a real mail sender (ADR 009), and none exists. The smoke test checks that refusal (the image exits naming `MAIL_SENDER`, with it unset and with the development `log` sender) and runs the stack under `NODE_ENV=test`. Migrate and the worker do start in production; the api would restart in a loop until a sender is added.
+- **The api needs a real mail sender in production:** it refuses `NODE_ENV=production` unless sign-in links go through Resend (`MAIL_SENDER=resend`, `RESEND_API_KEY`, `MAIL_FROM`; ADR 009). The smoke test checks that refusal (the image exits naming `MAIL_SENDER` with it unset and with the development `log` sender, and naming `MAIL_FROM, RESEND_API_KEY` with Resend chosen but not set up) and runs the stack under `NODE_ENV=test` with `MAIL_SENDER=log`, so it never calls Resend.
+- **Boards are loaded from the app image** with `docker compose run --rm -T migrate boards import - < boards.csv` (`deploy/entrypoint.sh`, [deploy.md](../deploy.md)); the smoke test pipes the example list in twice and checks the second run adds nothing.
 - The worker's health check reads the queue's registry with one query a minute. Neon already stays awake for the worker's polling (ADR 002), so it adds no awake time.
 - Headers live in one file that is not the api: a route the api adds is covered without code, and the api keeps its own small set (`bootstrap.ts`) for anyone who runs it without Caddy.
 
@@ -52,7 +53,6 @@
 
 **Not settled:**
 
-- **A production mail sender** (ADR 009). Until it exists the api does not start with `NODE_ENV=production`.
 - **Caddy runs as root** inside its container (the official image's default), with every capability dropped but binding ports. Running it as an unprivileged user needs the volumes' ownership set up.
 - **HSTS preload** is not requested; it is hard to undo, so it waits until the domain is settled.
 - **Zero-downtime deploys** (above).

@@ -9,6 +9,12 @@ case "${1:-}" in
   worker) exec node dist/main.worker.js ;;
   # Applies the SQL migrations shipped in dist/database/migrations, then exits.
   migrate) exec node dist/database/migrate.cli.js "${2:-up}" ;;
+  # Loads a list of boards: `boards import /path/in/container.csv`, or `boards import -` with the file
+  # on standard input (docker compose run --rm -T migrate boards import - < boards.csv).
+  boards)
+    shift
+    exec node dist/modules/catalog/interface/boards.cli.js "$@"
+    ;;
   # Health checks, run inside the running container (deploy/compose.yml).
   api-health)
     exec node -e '
@@ -26,7 +32,7 @@ case "${1:-}" in
     ;;
   worker-health) exec node dist/modules/platform/interface/worker-health.cli.js ;;
   *)
-    echo "usage: api | worker | migrate [up|down] | api-health | worker-health" >&2
+    echo "usage: api | worker | migrate [up|down] | boards import <file.csv | -> | api-health | worker-health" >&2
     exit 64
     ;;
 esac

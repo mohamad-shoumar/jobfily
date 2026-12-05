@@ -41,13 +41,16 @@ export type AuthorizationStart =
    */
   | { kind: 'error_page'; reason: 'client' | 'redirect_uri'; description: string }
   /** Where the browser goes: the consent page, or the client with an error. */
-  | { kind: 'redirect'; url: string };
+  | { kind: 'redirect'; url: string }
+  /** Too many requests from this IP: nothing was fetched or kept. */
+  | { kind: 'rate_limited'; retryAfterSeconds: number };
 
 /**
  * GET /oauth/authorize. The client and its redirect URI are checked first; until both are trusted
  * nothing is sent to the redirect URI. Then the rest of the request; an error there goes back to the
  * client with its state and this issuer (RFC 9207). An accepted request is kept (by the hash of its
  * id) for 10 minutes, and the browser goes to the consent page, which needs a signed-in user.
+ * Limited per client IP first (MCP_LIMITS.authorize).
  */
 export class StartAuthorization {
   constructor(
@@ -57,7 +60,14 @@ export class StartAuthorization {
     private readonly clock: Clock,
   ) {}
 
-  async execute(params: AuthorizationParams): Promise<AuthorizationStart> {
+  async execute(params: AuthorizationParams, ip: string): Promise<AuthorizationStart> {
+    // Counted before the client is resolved, so a refused request fetches no metadata document.
+    const now = this.clock.now();
+    const limit = MCP_LIMITS.authorize;
+    const hits = await this.store.count('authorize', sha256(ip), windowStart(now, limit.windowMs));
+    if (hits > limit.max)
+      return { kind: 'rate_limited', retryAfterSeconds: retryAfterSeconds(now, limit.windowMs) };
+
     const client = await this.resolve.execute(one(params, 'client_id'));
     if (!client.ok)
       return { kind: 'error_page', reason: 'client', description: client.description };
@@ -77,7 +87,6 @@ export class StartAuthorization {
         }),
       };
 
-    const now = this.clock.now();
     const id = newSecretOf('consent');
     await this.store.saveRequest(sha256(id), {
       clientId: client.client.id,

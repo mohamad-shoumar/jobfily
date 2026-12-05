@@ -1,7 +1,7 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { composeOk, health, root, run, stack, until } from './stack.js';
+import { compose, composeOk, health, root, run, stack, until } from './stack.js';
 
 const image = () => `jobfily-app:${stack().tag}`;
 
@@ -119,6 +119,50 @@ test.describe('the app image: migrate, api and worker', () => {
       );
       expect(result.stderr).not.toContain('nothing@');
     }
+    // Resend chosen, without its key and sender address: both are named, no value is printed.
+    const resend = run('docker', [
+      'run',
+      '--rm',
+      ...production,
+      '-e',
+      'MAIL_SENDER=resend',
+      image(),
+      'api',
+    ]);
+    expect(resend.status).not.toBe(0);
+    expect(resend.stderr).toContain(
+      'Bad or missing environment variables: MAIL_FROM, RESEND_API_KEY',
+    );
+  });
+
+  test('boards import loads a board list piped into the app image (docker compose run --rm -T migrate boards import -), and adds nothing the second time', () => {
+    const s = stack();
+    const list = readFileSync(join(root, 'apps/api/src/testing/boards-example.csv'), 'utf8');
+    const load = () =>
+      compose(s, ['run', '--rm', '-T', 'migrate', 'boards', 'import', '-'], 120_000, list);
+    const first = load();
+    expect(first.status, first.stderr).toBe(0);
+    expect(first.stdout).toContain(
+      'boards import: 4 boards read, 4 added, 0 already there, 0 lines refused',
+    );
+    const again = load();
+    expect(again.status, again.stderr).toBe(0);
+    expect(again.stdout).toContain(
+      'boards import: 4 boards read, 0 added, 4 already there, 0 lines refused',
+    );
+    const active = composeOk(s, [
+      'exec',
+      '-T',
+      'postgres',
+      'psql',
+      '-U',
+      'jobfily',
+      '-d',
+      'jobfily',
+      '-tAc',
+      "select count(*) from boards where state = 'active'",
+    ]);
+    expect(Number(active.trim())).toBe(4);
   });
 
   test('the image runs as an unprivileged user, holds no dev tools, and defaults to production', () => {

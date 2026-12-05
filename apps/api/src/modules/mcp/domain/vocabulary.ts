@@ -20,5 +20,5 @@ export type RevokeReason = (typeof REVOKE_REASONS)[number];
 export const TOKEN_KINDS = ['access', 'refresh'] as const;
 export type TokenKind = (typeof TOKEN_KINDS)[number];
 
-export const LIMIT_SCOPES = ['connection', 'registration'] as const;
+export const LIMIT_SCOPES = ['connection', 'registration', 'authorize'] as const;
 export type LimitScope = (typeof LIMIT_SCOPES)[number];

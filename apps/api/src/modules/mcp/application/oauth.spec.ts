@@ -58,17 +58,20 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
     bearer = new AuthenticateBearer(db, ENDPOINTS.resource, clock);
   });
 
-  const authorize = (over: Record<string, unknown> = {}) =>
-    start.execute({
-      response_type: 'code',
-      client_id: CLAUDE,
-      redirect_uri: CLAUDE_CALLBACK,
-      code_challenge: CHALLENGE,
-      code_challenge_method: 'S256',
-      state: 'st-1',
-      resource: ENDPOINTS.resource,
-      ...over,
-    });
+  const authorize = (over: Record<string, unknown> = {}, ip = '198.51.100.50') =>
+    start.execute(
+      {
+        response_type: 'code',
+        client_id: CLAUDE,
+        redirect_uri: CLAUDE_CALLBACK,
+        code_challenge: CHALLENGE,
+        code_challenge_method: 'S256',
+        state: 'st-1',
+        resource: ENDPOINTS.resource,
+        ...over,
+      },
+      ip,
+    );
 
   /** The consent request id in the consent page's address. */
   const requestOf = (url: string) => new URL(url).searchParams.get('request')!;
@@ -159,6 +162,33 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
         iss: APP,
       });
       expect(db.requests.size).toBe(0);
+    });
+
+    it('the 21st request from one IP in a minute is refused before anything is fetched or kept; another IP, or the next minute, goes on', async () => {
+      const document = (i: number) => ({ client_id: `https://tool${i}.example/client.json` });
+      for (let i = 0; i < 20; i++)
+        expect((await authorize(document(i), '198.51.100.60')).kind).toBe('error_page');
+      expect(fetcher.fetched).toHaveLength(20);
+      clock.pass(15);
+      expect(await authorize(document(20), '198.51.100.60')).toEqual({
+        kind: 'rate_limited',
+        retryAfterSeconds: 45,
+      });
+      expect(await authorize({}, '198.51.100.60')).toMatchObject({ kind: 'rate_limited' });
+      expect(fetcher.fetched).toHaveLength(20);
+      expect(db.requests.size).toBe(0);
+
+      expect((await authorize({}, '198.51.100.61')).kind).toBe('redirect');
+      clock.pass(60);
+      expect((await authorize({}, '198.51.100.60')).kind).toBe('redirect');
+    });
+
+    it('counts by the hash of the IP, never the IP', async () => {
+      await authorize({}, '198.51.100.62');
+      const keys = [...db.hits.keys()];
+      expect(keys).toHaveLength(1);
+      expect(keys[0]).toContain(`authorize|${sha256('198.51.100.62').toString('hex')}|`);
+      expect(keys[0]).not.toContain('198.51.100.62');
     });
 
     it('a request for a token to another resource goes back as invalid_target', async () => {

@@ -1,6 +1,6 @@
 # ADR 009: Sign-in
 
-**Status:** accepted, 2026-11-29; updated 2026-12-03 (no extension); updated 2026-12-03 (how the web sign-in is built); updated 2026-12-03 (the deletion test needs a row in every per-user table); updated 2026-12-03 (the MCP server's OAuth is built, ADR 014; log out everywhere)
+**Status:** accepted, 2026-11-29; updated 2026-12-03 (no extension); updated 2026-12-03 (how the web sign-in is built); updated 2026-12-03 (the deletion test needs a row in every per-user table); updated 2026-12-03 (the MCP server's OAuth is built, ADR 014; log out everywhere); updated 2026-12-06 (Resend sends the links; expired rows are deleted daily)
 
 **Decision:** users sign in to the web app with Google or with email. The MCP server uses OAuth with the same accounts, so adding Jobfily to Claude or ChatGPT is one sign-in, and it works in claude.ai and ChatGPT, not only in local clients. How that OAuth is built is ADR 014: its consent page needs this sign-in's session.
 
@@ -25,7 +25,14 @@ The code is the `identity` module (`apps/api/src/modules/identity/`); the tables
   - The IP limit is checked first, and an IP over its limit does not use up the limit of the addresses it tries.
   - Over a limit: 429 with `Retry-After`.
   - Someone with many IPs can still use up one address's 5 links in a window. That person still has Google sign-in.
-- The `MailSender` port has one adapter today: `log`, which writes the link to the api log, outside production only. In production the api refuses to start, naming `MAIL_SENDER`, until a real sender is added.
+- The `MailSender` port has two adapters, chosen by `MAIL_SENDER`:
+  - `log` writes the link to the api log, outside production only (the default there).
+  - `resend` sends it through Resend's HTTP API (`POST https://api.resend.com/emails`, the key `RESEND_API_KEY` as a bearer token, from `MAIL_FROM`), with Node's `fetch` through identity's own HTTP client: only Resend's host, no redirect followed (the key is never sent on), 10 s, 256 KB. No SDK.
+  - In production the api refuses to start unless `MAIL_SENDER=resend` with `RESEND_API_KEY` and `MAIL_FROM`, naming whichever is missing (never a value).
+- The email (`domain/sign-in-email.ts`) has a plain-text body and a simple HTML body: the link, that it works once for 15 minutes and until when (UTC), and "if you didn't ask for this, ignore this email". No images, no tracking; Resend's click and open tracking stay off for the domain (`docs/deploy.md`), since click tracking would send the link, fragment and all, through Resend.
+- The log says `sign-in email sent to a mailbox at <domain>, resend id <id>`: never the link, the key or the full address.
+- A send Resend refuses (non-2xx) or does not answer in time is logged with the status only, and `POST /auth/email/start` answers `502 {"error":"send_failed"}`; Resend's own text never reaches the log or the browser. The link already stored expires unused.
+- Tests run Resend's side as a local HTTP server that checks the request (the key header, from, to, subject, both bodies, the link) and plays the failures; no test calls Resend.
 
 **Google: OpenID Connect, authorization code flow with PKCE.**
 
@@ -44,6 +51,8 @@ The code is the `identity` module (`apps/api/src/modules/identity/`); the tables
 - Identity has its own HTTP client, separate from the catalog's. It asks only `oauth2.googleapis.com` and `www.googleapis.com`, never follows a redirect, times out after 10 s and reads at most 256 KB.
 - The integration tests run against a local OpenID Connect server with its own keys, never Google.
 - Settings: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, both or neither. With neither, Google sign-in is off and its routes are not mounted.
+
+**Expired rows.** Expired links and Google attempts, and rate-limit windows over a day old, are deleted as new ones are written; sessions that can never sign in again, when their user signs in. A daily worker job (04:30 UTC) also deletes, a day past their expiry, links, attempts, windows and sessions (expired or revoked) that nothing else would, such as a user who never comes back (data rule 3; `modules/platform/domain/expired-rows.ts`).
 
 **Accounts.**
 

@@ -23,6 +23,11 @@ export interface WorkOptions {
   keyed?: boolean;
   /** How many of the queue's jobs this process runs at once. 1 unless set. */
   concurrency?: number;
+  /**
+   * While more than one job waits, take the next one as soon as a job ends, instead of waiting a
+   * polling interval after each job. For queues that get a big batch at once (the daily fetch).
+   */
+  drain?: boolean;
 }
 
 /**

@@ -3,7 +3,11 @@ import { DATABASE } from '../../../database/database.module.js';
 import type { Database } from '../../../database/database.js';
 import { systemClock } from '../../../shared/clock.js';
 import { DeleteAccount, GetAccount } from '../application/account.js';
-import { RequestEmailLink, SignInWithEmailLink } from '../application/email-sign-in.js';
+import {
+  EMAIL_LINK_TTL_MS,
+  RequestEmailLink,
+  SignInWithEmailLink,
+} from '../application/email-sign-in.js';
 import { FinishGoogleSignIn, StartGoogleSignIn } from '../application/google-sign-in.js';
 import type { MailSender } from '../application/ports/mail-sender.js';
 import type { OidcProvider } from '../application/ports/oidc-provider.js';
@@ -20,6 +24,7 @@ import { KyselyAccounts } from '../infrastructure/kysely-accounts.js';
 import { KyselySessions } from '../infrastructure/kysely-sessions.js';
 import { KyselySignInStore } from '../infrastructure/kysely-sign-in-store.js';
 import { LogMailSender } from '../infrastructure/log-mail-sender.js';
+import { ResendMailSender } from '../infrastructure/resend-mail-sender.js';
 import {
   GOOGLE_ENDPOINTS,
   GoogleOidcProvider,
@@ -63,7 +68,20 @@ export class IdentityModule {
         inject: [DATABASE],
         useFactory: (db: Database) => new KyselySignInStore(db),
       },
-      { provide: MAIL_SENDER, useFactory: () => overrides.mailSender ?? new LogMailSender() },
+      {
+        provide: MAIL_SENDER,
+        useFactory: (): MailSender => {
+          if (overrides.mailSender) return overrides.mailSender;
+          const sender = config.mailSender;
+          return sender.kind === 'resend'
+            ? new ResendMailSender({
+                apiKey: sender.apiKey,
+                from: sender.from,
+                validMinutes: EMAIL_LINK_TTL_MS / 60_000,
+              })
+            : new LogMailSender();
+        },
+      },
       {
         provide: RequestEmailLink,
         inject: [SIGN_IN_STORE, MAIL_SENDER],

@@ -7,6 +7,10 @@ describe('rate limits on the MCP server and the registration endpoint', () => {
     expect(MCP_LIMITS.registration).toEqual({ max: 20, windowMs: 3_600_000 });
   });
 
+  it('20 authorization requests a minute per IP: a connect is one or two, and each may fetch a metadata document', () => {
+    expect(MCP_LIMITS.authorize).toEqual({ max: 20, windowMs: 60_000 });
+  });
+
   it('a fixed window starts at the last whole window before now', () => {
     expect(windowStart(new Date('2026-12-03T12:34:56.789Z'), 60_000)).toEqual(
       new Date('2026-12-03T12:34:00Z'),

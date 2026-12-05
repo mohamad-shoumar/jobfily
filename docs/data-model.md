@@ -15,6 +15,8 @@
 | posting_tags       | posting (1:1)                                         | content_hash read, role, level, years_min, arrangement, countries[], skills[], evidence, tagger_version, ai_path, ai_sources, ai_fallback (+ detail), tagged_at                                                              | posting (primary key)                                                                                                   |
 | catalog_ai_spend   | one posting read by the catalog model                 | day (UTC), posting, reserved_usd, cost_usd, calls, input/cached/output tokens, reserved_at, settled_at                                                                                                                       | day                                                                                                                     |
 
+Boards are added by `boards import` from a CSV list (`ats,slug,company`): as `active`, with the company of that exact name if one is stored (the oldest), else a new one; a board already stored is never changed, and two loads at once take turns on one advisory lock. Its region is always `global` for now.
+
 `postings` keeps non-developer postings as a small row with no description, so the daily fetch skips the ~270k it has already judged and only re-reads one whose `content_hash` changed.
 
 `posting_tags` holds each posting's tags; the attach step copies them to its job (below). The fetch writes the code rules' tags for each new or changed posting in its own transaction; the queued AI tagger (ADR 012) then rewrites the row only while the posting's `content_hash` still equals the one it read, and only when something differs (rule 3). `tagger_version` says which rules, model and prompt made the tags (`code-v1`, or `code-v1+claude-haiku-5-5/prompt-v4`), and `ai_fallback` says why the model's tags were not used: `model_error`, `invalid_reply` or `over_cap`, with a short detail that never holds the prompt or the reply. A non-developer posting keeps only its role tag, so its row stays small. When the model's role turns a posting into a developer posting, or out of one, the posting's verdict follows. The posting text the AI tagger reads travels in its queue job, so the catalog still keeps no description on a posting row.
@@ -64,7 +66,7 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 - `user_identities` and `sessions` are per-user tables (rules 1, 6, 7).
 - An email link may name an address no user has yet, since a link signs up as well as in. So `email_sign_in_tokens` has no `user_id`, and account deletion removes its rows by email, along with the email's rate-limit windows.
 - A session's `expires_at` slides forward at most once an hour (rule 3) and never passes `absolute_expires_at`, which is at most 30 days after sign-in (a CHECK).
-- Expired links and attempts, and rate-limit windows over a day old, are deleted as new ones are written. A new session deletes its user's sessions that can never sign in again.
+- Expired links and attempts, and rate-limit windows over a day old, are deleted as new ones are written. A new session deletes its user's sessions that can never sign in again. The worker's daily clean-up (below) deletes the rest a day past their expiry: links, attempts and windows no new request cleared, and sessions expired or revoked over a day ago, such as those of a user who never signs in again.
 - `provider` and `scope` have CHECK lists equal to the TypeScript constants (`domain/providers.ts`), compared by a test.
 
 **The signed-in shortlist (migration 0009, ADR 005)**
@@ -94,8 +96,28 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 - No secret is stored as itself: a consent request id, a code and each token are kept only as SHA-256 hashes, and the database refuses any other length.
 - `mcp_grants` and `mcp_authorization_codes` are per-user tables (rules 1, 6, 7). Tokens belong to a grant and go with it (on delete cascade); they hold no user id of their own. Consent requests have no user yet. Clients are shared, with no user in them.
 - The authorization store finds who holds a code or token by its hash, before any user id is known, so it runs on the plain handle like identity's sign-in store (rule 7's exceptions). The user's own list of connections, disconnecting one and logging out everywhere run on `userScoped`.
-- A code is used once and kept, used, until it expires, so a second use is recognised (and revokes the grant it made). A refresh token is used once and kept, used, until it expires, so its reuse is recognised (and revokes its grant). Expired tokens of a grant are deleted when it rotates; expired consent requests and codes when new ones are written; rate-limit windows over a day old when a new window starts.
+- A code is used once and kept, used, until it expires, so a second use is recognised (and revokes the grant it made). A refresh token is used once and kept, used, until it expires, so its reuse is recognised (and revokes its grant). Expired tokens of a grant are deleted when it rotates; expired consent requests and codes when new ones are written; rate-limit windows over a day old when a new window starts. The daily clean-up (below) deletes what is left behind.
+- `mcp_rate_limits.scope` is `connection`, `registration` or, since migration 0012, `authorize` (authorization requests per client IP, ADR 014).
 - CHECK lists for `kind`, `revoked_reason`, the token `kind`, the limit `scope` and every `scopes` list equal the TypeScript constants (`modules/mcp/domain/vocabulary.ts`, `scopes.ts`), compared by a test.
+
+**Expired rows (the worker's daily clean-up)**
+
+Once a day (04:30 UTC) the worker deletes rows that stopped being any use, in batches of 1,000 rows (of connections, for tokens), each its own statement, so no lock is held for long, and logs the count per table. Run again, it deletes nothing. Margins are past each row's expiry (`modules/platform/domain/expired-rows.ts`):
+
+| Table                      | Deleted when                                                                                         | Deleted before by                    |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| email_sign_in_tokens       | expired over a day ago                                                                               | a new link request                   |
+| google_sign_in_attempts    | expired over a day ago                                                                               | a new link request, or its own use   |
+| sessions                   | expired (idle, or at its cap) or revoked over a day ago                                              | only that user's next sign-in        |
+| sign_in_rate_limits        | window started over a day ago                                                                        | a new link request                   |
+| mcp_authorization_requests | expired over a day ago                                                                               | a new authorization request          |
+| mcp_authorization_codes    | expired over a day ago (used ones are kept until then, for reuse detection)                          | a new code                           |
+| mcp_tokens                 | all its connection's tokens: once the newest expired over a day ago                                  | that connection's next rotation only |
+| mcp_grants                 | revoked over 30 days ago (its tokens go with it)                                                     | nothing                              |
+| mcp_rate_limits            | window started over a day ago                                                                        | a new window                         |
+| mcp_clients                | no connection holds it, and registered over 30 days ago, or a document due for a read over a day ago | a new client                         |
+
+A used refresh token revokes its connection when it comes back, so a connection's tokens are kept, used ones included, while any of them lives. A connection that is not revoked is never deleted, even with no tokens left. The clean-up runs on the plain database handle across all users, choosing rows only by their expiry and reading no one's data: the third exception to data rule 7. pg-boss deletes its own finished jobs after a day.
 
 **Per user, and Prepare (planned)**
 
@@ -123,7 +145,7 @@ Code and tests cite these as "data rule N".
 7. **No user sees another's data.** Every per-user query goes through a repository method that takes the `userId` first and runs on `userScoped(db)` (`apps/api/src/database/user-scope.ts`).
    - That handle refuses, before the query is sent, a query on a per-user table without `<user column> = <value>` joined by AND, a raw query, an insert with no user, and an update that moves rows to another user.
    - `USER_SCOPED_TABLES` lists the per-user tables. A test keeps it equal to the tables with a `user_id` column.
-   - The exceptions are the stores that find who a user is before there is an id to filter on: identity's sign-in store (by email link, Google subject or session token, ADR 009) and the MCP authorization store (by code or token hash, ADR 014).
+   - The exceptions are the stores that find who a user is before there is an id to filter on: identity's sign-in store (by email link, Google subject or session token, ADR 009) and the MCP authorization store (by code or token hash, ADR 014); and the worker's daily clean-up of expired rows, which deletes by expiry alone and reads no one's data.
    - A test signs in as user B and asks for user A's data. The answer is 404, the same as for a row that does not exist, never 403 (eval 13). Over MCP, user B's token likewise never reads or changes A's filters, hidden jobs or connections.
    - Postgres row-level security is the upgrade if this layer is ever bypassed.
 8. **The API refuses a shortlist with no filters.** No role gives a 400, before any query; no date adds "last 30 days" of listing dates (ADR 005).

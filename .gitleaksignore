@@ -1,2 +1,4 @@
 # A made-up test credential in an early version of the DeepSeek adapter's spec (since replaced).
 36035f7262c35acbcbae9dca1287600de87dce35:apps/api/src/modules/catalog/infrastructure/ai/deepseek-tag-model.spec.ts:generic-api-key:12
+# A made-up Resend key in the first version of the Resend sender's spec (since replaced).
+abcce071b0e1558ae44b18760aaae6b6335a0f82:apps/api/src/modules/identity/infrastructure/resend-mail-sender.spec.ts:generic-api-key:7

@@ -347,6 +347,7 @@ export interface McpTokensTable {
 
 /** MCP requests per connection, and client registrations per IP, in fixed windows. */
 export interface McpRateLimitsTable {
+  /** connection, registration, and authorize (per client IP, migration 0012). */
   scope: McpLimitScope;
   key_hash: Buffer;
   window_start: Timestamp;

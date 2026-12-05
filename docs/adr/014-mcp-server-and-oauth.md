@@ -1,6 +1,6 @@
 # ADR 014: The MCP server and its OAuth
 
-**Status:** accepted, 2026-12-03; updated 2026-12-04 (the production web server, ADR 015)
+**Status:** accepted, 2026-12-03; updated 2026-12-04 (the production web server, ADR 015); updated 2026-12-06 (a limit on `/oauth/authorize`; expired rows deleted daily)
 
 **Context:** users work with Jobfily from their own Claude or ChatGPT (ADR 012), so Jobfily is a remote MCP server, and adding it to an assistant must be one sign-in with the existing account (ADR 009). The assistant is someone else's software acting for the user, so it must get only what the user agreed to, for as long as the user wants, and never another user's data (data rule 7, eval 13).
 
@@ -61,6 +61,7 @@ The web server must route the two `/.well-known/oauth-*` paths to the api as the
 ## Limits and logs
 
 - 120 requests a minute per connection (counted per grant in Postgres, so rotating tokens does not reset it): then 429 with `Retry-After`.
+- 20 authorization requests (`GET /oauth/authorize`) a minute per client IP (Express's `req.ip`, behind `TRUST_PROXY_HOPS` as for sign-in; counted in `mcp_rate_limits` under `authorize` by the IP's SHA-256, migration 0012). It is counted before the client is resolved, so a refused request (429 with `Retry-After`) fetches no metadata document and keeps no request. Why 20: connecting an assistant is one request, two or three when the user tries again or connects Claude and ChatGPT one after the other, so 20 leaves room for several people behind one address; and it holds one address to 20 outbound metadata fetches a minute. The window is a minute, not registration's hour, because a request kept for the consent page lives 10 minutes, where a registered client lives 30 days.
 - A request whose `Origin` is not the app's is 403 (DNS rebinding); servers such as Claude's and ChatGPT's send none.
 - Stateless: a server is built per request; `GET` and `DELETE` on `/api/mcp` are 405.
 - Every tool call is logged as `mcp tool call {"user","client","tool","ms","outcome"}`, never its arguments or what it returned: `ok` or `error` from the tool, `error` too for a call the SDK refused before any tool ran (arguments the schema refuses, a name that is no tool, logged as `unknown`), and `refused` for one the scope check or the rate limit stopped.
@@ -81,10 +82,14 @@ Migration 0010: `mcp_clients`, `mcp_authorization_requests`, `mcp_authorization_
 ## Not settled
 
 - **The 2026-07-28 transport,** for clients that speak only it: needs the SDK's v2 server package or our own implementation of the new transport.
-- **Eval 11** (scripted tasks in real Claude and ChatGPT) needs a public https deployment. The images, Caddy routing and compose file exist and are tested locally (ADR 015); what remains is a server and domain, a real mail sender (production refuses to start without one), and, for ChatGPT's Free, Plus and Pro plans, OpenAI's app review (ADR 012).
+- **Eval 11** (scripted tasks in real Claude and ChatGPT) needs a public https deployment. The images, Caddy routing and compose file exist and are tested locally (ADR 015); what remains is a server and domain (sign-in emails go through Resend, ADR 009), and, for ChatGPT's Free, Plus and Pro plans, OpenAI's app review (ADR 012).
 - **Claude Code's loopback redirect** matches on any port; the rest is exact. Whether to also accept a registered loopback URI with a fixed port only on that port is open.
 - **Strict reuse detection** revokes a connection when two refreshes race; if an assistant is found to refresh in parallel, a short grace period could be added.
-- **Rows kept longer than needed:** revoked connections are never deleted, and a connection's expired tokens are deleted only when it next rotates, so an abandoned connection keeps its last tokens' rows. A periodic clean-up (the worker's daily jobs) would remove both.
-- **Outbound fetches:** every new metadata document URL costs one guarded fetch; `/oauth/authorize` has no rate limit of its own yet.
+- **A connection whose tokens have all expired** still shows on the account page as connected, though it can no longer be used (its last refresh token is past its 30 days); the daily clean-up deletes its tokens but keeps the connection, which only the user or "log out everywhere" revokes.
+- **Outbound fetches:** every new metadata document URL costs one guarded fetch, now at most 20 a minute per client IP (above); someone with many addresses can still make more.
+
+## Expired rows
+
+A daily worker job (04:30 UTC, `platform.expired-rows`) deletes what has stopped being of use, a batch per statement, and logs the count per table: consent requests and codes a day past expiry; rate-limit windows over a day old; a connection's tokens once its newest token expired over a day ago (until then every token stays, a used refresh token included, since its reuse revokes the connection); a revoked connection 30 days after it was revoked, with its tokens, so its reason can be read for a month; and clients no connection holds, by the rule a new client already applies (registered 30 days ago, or a metadata document due for a new read over a day ago). It runs in the worker, which never loads this module, so it names the tables itself (`modules/platform/infrastructure/kysely-expired-rows.ts`).
 
 **Measured by:** evals 11 and 13 (`docs/evals.md`); the integration tests in `modules/mcp/` and the deletion test in `modules/identity/interface/sign-in.int.spec.ts`; the e2e test `e2e/tests/mcp-consent.spec.ts`.
