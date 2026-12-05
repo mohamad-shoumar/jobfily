@@ -11,7 +11,10 @@ type Connection = ConnectionsResponse['connections'][number];
 
 const listConnections = async (): Promise<Connection[]> => (await getConnections()).connections;
 
-/** The assistants connected over MCP: who, since when, and Disconnect. */
+/**
+ * The assistants connected over MCP: who, since when, whether its sign-in ran out, and Disconnect.
+ * An expired one can no longer be used, but it is still a connection until Disconnect removes it.
+ */
 function Connections() {
   const endOn401 = useEndOn401();
   const { data: connections, error, loading, reload } = useLoad(listConnections);
@@ -44,6 +47,11 @@ function Connections() {
             <span className="break">
               <strong>{c.clientName ?? 'An app that gave no name'}</strong>
               <span className="muted"> · connected {formatDay(c.connectedAt)}</span>
+              {c.expired && (
+                <span className="connection-expired">
+                  Expired: add Jobfily in the assistant again to use it.
+                </span>
+              )}
             </span>
             <button
               type="button"

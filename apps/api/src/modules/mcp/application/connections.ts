@@ -3,12 +3,15 @@ import type { Connection, Connections } from './ports/connections.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The assistants the signed-in user connected, newest first. */
+/** The assistants the signed-in user connected, newest first, each marked expired or not. */
 export class ListConnections {
-  constructor(private readonly connections: Connections) {}
+  constructor(
+    private readonly connections: Connections,
+    private readonly clock: Clock,
+  ) {}
 
   execute(userId: string): Promise<Connection[]> {
-    return this.connections.list(userId);
+    return this.connections.list(userId, this.clock.now());
   }
 }
 

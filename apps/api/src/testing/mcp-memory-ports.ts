@@ -200,7 +200,11 @@ export class MemoryMcp implements McpClients, AuthorizationStore, Connections {
   }
 
   // Connections
-  async list(userId: string): Promise<Connection[]> {
+  async list(userId: string, now: Date): Promise<Connection[]> {
+    const live = (grantId: string) =>
+      [...this.tokens.values()].some(
+        (t) => t.grantId === grantId && t.expiresAt > now && t.usedAt === null,
+      );
     return this.grants
       .filter((g) => g.userId === userId && g.revokedAt === null)
       .reverse()
@@ -213,6 +217,7 @@ export class MemoryMcp implements McpClients, AuthorizationStore, Connections {
           clientName: c?.name ?? null,
           scopes: [...g.scopes],
           connectedAt: g.createdAt,
+          expired: !live(g.id),
         };
       });
   }

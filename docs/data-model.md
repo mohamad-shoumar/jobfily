@@ -117,7 +117,7 @@ Once a day (04:30 UTC) the worker deletes rows that stopped being any use, in ba
 | mcp_rate_limits            | window started over a day ago                                                                        | a new window                         |
 | mcp_clients                | no connection holds it, and registered over 30 days ago, or a document due for a read over a day ago | a new client                         |
 
-A used refresh token revokes its connection when it comes back, so a connection's tokens are kept, used ones included, while any of them lives. A connection that is not revoked is never deleted, even with no tokens left. The clean-up runs on the plain database handle across all users, choosing rows only by their expiry and reading no one's data: the third exception to data rule 7. pg-boss deletes its own finished jobs after a day.
+A used refresh token revokes its connection when it comes back, so a connection's tokens are kept, used ones included, while any of them lives. A connection that is not revoked is never deleted, even with no tokens left; the account page lists it as expired once none of its tokens can be used, until the user disconnects it (ADR 014). The clean-up runs on the plain database handle across all users, choosing rows only by their expiry and reading no one's data: the third exception to data rule 7. pg-boss deletes its own finished jobs after a day.
 
 **Per user, and Prepare (planned)**
 

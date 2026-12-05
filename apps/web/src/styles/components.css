@@ -556,6 +556,13 @@
   border-bottom: 1px solid var(--border);
 }
 
+.connection-expired {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--warning);
+  font-size: var(--text-sm);
+}
+
 .prose {
   max-width: var(--narrow-max);
 }
