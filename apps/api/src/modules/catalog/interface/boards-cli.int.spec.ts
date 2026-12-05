@@ -88,7 +88,7 @@ describe('the boards import command (pnpm boards-import)', { timeout: 120_000 },
   it('nothing read exits 2: a wrong first line, a file that is not there, a wrong command line', () => {
     const header = boards(['import', '-'], { url: t.url, input: 'lever,x,X\n' });
     expect(header.stderr.trim()).toBe(
-      'boards import: nothing loaded: the first line must be "ats,slug,company"',
+      'boards import: nothing loaded: the first line must be "ats,slug,company" or "ats,slug,company,region"',
     );
     expect(header.status).toBe(2);
 

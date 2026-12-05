@@ -416,6 +416,35 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       expect((await post(toolsList, bearer(access_token))).status).toBe(401);
       expect((await list()).connections.map((c) => c.id)).not.toContain(newest.id);
     });
+
+    it('a connection whose tokens have all run out is listed as expired, not connected, and Disconnect removes it', async () => {
+      const { access_token } = await connectRaw(graceCookie);
+      const list = async () =>
+        (await (
+          await fetch(`${origin}/api/me/connections`, { headers: { cookie: graceCookie } })
+        ).json()) as { connections: { id: string; expired: boolean }[] };
+      const newest = (await list()).connections[0]!;
+      expect(newest.expired).toBe(false);
+
+      // Its tokens as they are 30 days on: every one past its expiry.
+      const longAgo = new Date(Date.now() - 31 * 86400_000);
+      await t.db
+        .updateTable('mcp_tokens')
+        .set({ created_at: longAgo, expires_at: new Date(longAgo.getTime() + 1000) })
+        .where('grant_id', '=', newest.id)
+        .execute();
+      expect((await post(toolsList, bearer(access_token))).status).toBe(401);
+      expect((await list()).connections.find((c) => c.id === newest.id)).toMatchObject({
+        expired: true,
+      });
+
+      const removed = await fetch(`${origin}/api/me/connections/${newest.id}`, {
+        method: 'DELETE',
+        headers: { cookie: graceCookie, origin },
+      });
+      expect(removed.status).toBe(204);
+      expect((await list()).connections.map((c) => c.id)).not.toContain(newest.id);
+    });
   });
 
   describe('scopes, limits and the transport', () => {

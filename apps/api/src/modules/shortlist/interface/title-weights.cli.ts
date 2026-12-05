@@ -5,7 +5,7 @@ import { RefreshTitleWordWeights } from '../application/refresh-title-word-weigh
 import { KyselyTitleWordWeights } from '../infrastructure/kysely-title-word-weights.js';
 
 /**
- * pnpm title-weights: weighs every open title's words now, as the worker does daily at 06:00 UTC.
+ * pnpm title-weights: weighs every open title's words now, as the worker does daily at 12:00 UTC.
  * Safe to run again: a weight that did not change is not written.
  */
 const config = loadConfig(process.env);

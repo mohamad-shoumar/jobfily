@@ -7,7 +7,7 @@ import {
   TITLE_WEIGHTS_QUEUE,
 } from '../application/refresh-title-word-weights.js';
 
-/** Weighs the open titles' words once a day, after the daily fetch. */
+/** Weighs the open titles' words once a day, at 12:00 UTC, once the daily fetch (02:00) has had 10 hours. */
 @Injectable()
 export class ShortlistWorker implements OnApplicationBootstrap {
   private readonly logger = new Logger('ShortlistTitleWeights');

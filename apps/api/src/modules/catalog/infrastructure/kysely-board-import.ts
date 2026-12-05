@@ -54,6 +54,7 @@ export class KyselyBoardImport implements BoardImportStore {
               company_id: companies.get(b.company)!,
               ats: b.ats,
               slug: b.slug,
+              region: b.region,
               state: 'active' as const,
             })),
           )

@@ -349,6 +349,41 @@
   }
 }
 
+/* Below the layout's breakpoint the filters fold behind the Filters button, so the first job shows
+   on the first screen; on wide screens the button is hidden and the filters always show. */
+.filters-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.filters-toggle::after {
+  content: '\25BE';
+  margin-left: auto;
+}
+
+.filters-toggle[aria-expanded='true']::after {
+  content: '\25B4';
+}
+
+.filters-toggle-count {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+@media not all and (min-width: 60rem) {
+  .filters-folded {
+    display: none;
+  }
+}
+
+@media (min-width: 60rem) {
+  .filters-toggle {
+    display: none;
+  }
+}
+
 .results {
   display: flex;
   flex-direction: column;
@@ -554,6 +589,13 @@
   gap: var(--space-2);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--border);
+}
+
+.connection-expired {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--warning);
+  font-size: var(--text-sm);
 }
 
 .prose {

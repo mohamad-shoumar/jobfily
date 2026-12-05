@@ -112,7 +112,14 @@ The worker's health check passes from its first heartbeat, about 30 seconds afte
 
 ### Load the boards
 
-A new database has no boards, so the daily fetch (02:00 UTC) reads nothing until you load a list. The list is a CSV file whose first line is `ats,slug,company`, one board per line: `ats` is `greenhouse`, `ashby`, `lever` or `workable`, `slug` is the board's name on that site (the part of its URL after the site, such as `examplerobotics` in `boards.greenhouse.io/examplerobotics`), and `company` the employer's name, in double quotes if it has a comma. `apps/api/src/testing/boards-example.csv` shows the shape (made-up boards, for tests only).
+A new database has no boards, so the daily fetch (02:00 UTC) reads nothing until you load a list. The list is a CSV file whose first line is `ats,slug,company` or `ats,slug,company,region`, one board per line:
+
+- `ats` is `greenhouse`, `ashby`, `lever` or `workable`.
+- `slug` is the board's name on that site, the part of its URL after the site, such as `examplerobotics` in `boards.greenhouse.io/examplerobotics`. Every site takes letters (either case), digits, hyphens and underscores; Lever and Ashby also take dots (`jobs.lever.co/example.io`). A slug starts with a letter or digit, holds no `..`, and is at most 100 characters.
+- `company` is the employer's name, in double quotes if it has a comma.
+- `region`, when the header has it, is empty for most boards, or `eu` for a Lever board hosted in the EU: one whose page is on `jobs.eu.lever.co`, which is read from `api.eu.lever.co`. Lever's main host does not know those boards. `eu` on another site is refused.
+
+`apps/api/src/testing/boards-example.csv` shows the shape (made-up boards, for tests only).
 
 Pipe the file into the app image, from `deploy/`:
 
@@ -120,11 +127,21 @@ Pipe the file into the app image, from `deploy/`:
 docker compose run --rm -T migrate boards import - < /path/to/boards.csv
 ```
 
-(`-T` gives the container your file as its standard input; the `migrate` service is used only because it is the app image with the env file, and it runs `boards`, not a migration.) It prints each refused line with its number and reason (an unknown ats, a slug that is not that site's shape, an empty company, a board listed twice), loads the rest, and ends with a count: `boards import: 12000 boards read, 11990 added, 0 already there, 10 lines refused`. The exit status is 0 when every line loaded, 1 when some were refused, 2 when nothing was read. New boards are `active`, so the next daily fetch reads them; a company already stored under the exact same name is reused. Running it again adds nothing, and it never changes, deactivates or deletes a board already stored, so loading a longer list later is safe. Lever boards hosted in the EU (`api.eu.lever.co`) cannot be marked as such by this file yet.
+(`-T` gives the container your file as its standard input; the `migrate` service is used only because it is the app image with the env file, and it runs `boards`, not a migration.) It prints each refused line with its number and reason (an unknown ats, a slug that is not that site's shape, an empty company, a region the site has no host for, a board listed twice), loads the rest, and ends with a count: `boards import: 12000 boards read, 11990 added, 0 already there, 10 lines refused`. The exit status is 0 when every line loaded, 1 when some were refused, 2 when nothing was read. New boards are `active`, so the next daily fetch reads them; a company already stored under the exact same name is reused. Running it again adds nothing, and it never changes, deactivates or deletes a board already stored, so loading a longer list later is safe. That includes its region: a Lever board first loaded without `eu` stays on the main host when a later list says `eu`; change that one row in the database (`update boards set region = 'eu' where ats = 'lever' and slug = '…'`).
 
 In development the same command is `pnpm boards-import <file>`.
 
 **How long the daily fetch takes.** One worker fetches boards one at a time, at most one request a second to each job site's host, and takes the next board as soon as one is done while boards wait. A timed local run in the real worker against a stand-in board host (300 boards of 25 postings, 300 ms a reply, `pnpm --filter @jobfily/api bench-daily-fetch`) took 1.4 s a board on the first load (every posting new) and 1.1 s a board after that (the one-request-a-second pace per host is the floor); queueing 12,000 boards took 8.5 s. For 12,000 boards that is about 4.6 hours for the first load and 3.7 hours a day after, well inside a day; real boards are slower to answer than the stand-in, and the largest (tens of MB) take longer. Without draining, the worker waited its 30 s polling interval after each board, which held it to 2,880 boards a day.
+
+**The worker's daily jobs** (UTC), and why each runs when it does:
+
+| Time  | Job                                       | Reads                                 | Why then                                                                                                                                   |
+| ----- | ----------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 02:00 | daily fetch: queues every active board    | `boards`                              | the worker then drains the queue for hours                                                                                                 |
+| 04:30 | clean-up of expired rows                  | sign-in, session and MCP tables only  | it reads no catalog table, so it can run while the fetch does                                                                              |
+| 12:00 | title-word weights for the shortlist sort | the open jobs' titles the fetch wrote | 10 hours after the fetch starts, over twice the first load's measured time; weighed mid-fetch they would come from half of today's catalog |
+
+The AI tagger, when it is on, works its queue as the fetch adds to it; postings over the day's spend cap wait until 00:00 UTC. At the measured 1.4 s a board, the fetch would reach 12:00 again at about 25,000 boards (32,000 at 1.1 s); if the log's last board fetch of a day comes after 12:00, move `TITLE_WEIGHTS_CRON` (`modules/shortlist/application/refresh-title-word-weights.ts`) later. In development, `pnpm title-weights` weighs them at once.
 
 ## 7. Updating
 

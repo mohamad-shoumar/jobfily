@@ -32,7 +32,10 @@ export type ConsentResponse = z.infer<typeof ConsentResponse>;
 export const ConsentAnswer = z.object({ redirectTo: z.string() });
 export type ConsentAnswer = z.infer<typeof ConsentAnswer>;
 
-/** GET /me/connections: the assistants the user connected, newest first. */
+/**
+ * GET /me/connections: the assistants the user connected, newest first. An expired one can no longer
+ * be used (its sign-in ran out) and stays listed until the user disconnects it.
+ */
 export const ConnectionsResponse = z.object({
   connections: z.array(
     z.object({
@@ -42,6 +45,7 @@ export const ConnectionsResponse = z.object({
       clientName: z.string().nullable(),
       scopes: z.array(McpScope),
       connectedAt: z.string(),
+      expired: z.boolean(),
     }),
   ),
 });

@@ -1,6 +1,6 @@
 # ADR 014: The MCP server and its OAuth
 
-**Status:** accepted, 2026-12-03; updated 2026-12-04 (the production web server, ADR 015); updated 2026-12-06 (a limit on `/oauth/authorize`; expired rows deleted daily)
+**Status:** accepted, 2026-12-03; updated 2026-12-04 (the production web server, ADR 015); updated 2026-12-06 (a limit on `/oauth/authorize`; expired rows deleted daily; expired connections shown as expired)
 
 **Context:** users work with Jobfily from their own Claude or ChatGPT (ADR 012), so Jobfily is a remote MCP server, and adding it to an assistant must be one sign-in with the existing account (ADR 009). The assistant is someone else's software acting for the user, so it must get only what the user agreed to, for as long as the user wants, and never another user's data (data rule 7, eval 13).
 
@@ -49,6 +49,7 @@ The web server must route the two `/.well-known/oauth-*` paths to the api as the
 - **Access tokens** live one hour. `/api/mcp` accepts one only while unexpired, its connection live, and issued for this server's resource; a token issued under another `PUBLIC_BASE_URL` is refused (RFC 8707).
 - **Refresh tokens** live 30 days and rotate: each is used once and the answer carries a new one. A used one coming back (or two refreshes racing for one) revokes the whole connection. Used refresh tokens are kept until they expire, for that check.
 - **Revocation:** `/oauth/revoke` (RFC 7009) revokes the token's connection when it was issued to the client that asks; the account page lists the user's connected assistants and disconnects one (`GET`, `DELETE /me/connections/:id`; another user's is 404); "Log out everywhere" (`POST /auth/logout-everywhere`) revokes every session and every connection, and deletes codes approved but not yet traded; deleting the account deletes the codes, connections and tokens (on delete cascade).
+- **An expired connection** is one none of whose tokens can be used any more: every access token and every refresh token not yet used is past its expiry (its last refresh token is past its 30 days), or the daily clean-up has deleted them. It is not revoked, so it stays a connection, and the account page lists it as expired ("add Jobfily in the assistant again"), with Disconnect, rather than as connected or not at all: leaving it out would hide a row the user can still remove, and the assistant itself must sign in again either way. A used refresh token does not make a connection live, since it can only revoke it. `GET /me/connections` gives `expired` for each, at the api's clock.
 
 ## The tools
 
@@ -85,7 +86,6 @@ Migration 0010: `mcp_clients`, `mcp_authorization_requests`, `mcp_authorization_
 - **Eval 11** (scripted tasks in real Claude and ChatGPT) needs a public https deployment. The images, Caddy routing and compose file exist and are tested locally (ADR 015); what remains is a server and domain (sign-in emails go through Resend, ADR 009), and, for ChatGPT's Free, Plus and Pro plans, OpenAI's app review (ADR 012).
 - **Claude Code's loopback redirect** matches on any port; the rest is exact. Whether to also accept a registered loopback URI with a fixed port only on that port is open.
 - **Strict reuse detection** revokes a connection when two refreshes race; if an assistant is found to refresh in parallel, a short grace period could be added.
-- **A connection whose tokens have all expired** still shows on the account page as connected, though it can no longer be used (its last refresh token is past its 30 days); the daily clean-up deletes its tokens but keeps the connection, which only the user or "log out everywhere" revokes.
 - **Outbound fetches:** every new metadata document URL costs one guarded fetch, now at most 20 a minute per client IP (above); someone with many addresses can still make more.
 
 ## Expired rows

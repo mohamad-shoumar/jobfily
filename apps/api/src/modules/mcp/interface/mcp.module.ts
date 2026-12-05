@@ -132,7 +132,7 @@ export class McpModule {
         {
           provide: ListConnections,
           inject: [DATABASE],
-          useFactory: (db: Database) => new ListConnections(new KyselyConnections(db)),
+          useFactory: (db: Database) => new ListConnections(new KyselyConnections(db), systemClock),
         },
         {
           provide: DisconnectConnection,

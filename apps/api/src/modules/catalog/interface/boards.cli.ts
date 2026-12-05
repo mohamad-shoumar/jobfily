@@ -7,8 +7,9 @@ import { KyselyBoardImport } from '../infrastructure/kysely-board-import.js';
 import { parseBoardsArgs } from './boards.args.js';
 
 /**
- * boards import <file.csv | ->: loads a list of real boards (`ats,slug,company`) as active boards,
- * which the next daily fetch reads. `-` reads standard input. In development: `pnpm boards-import
+ * boards import <file.csv | ->: loads a list of real boards (`ats,slug,company`, or with a fourth
+ * column `region`: empty, or `eu` for a Lever board hosted in the EU) as active boards, which the next
+ * daily fetch reads. `-` reads standard input. In development: `pnpm boards-import
  * <file>`; in production, from the app image: `docker compose run --rm -T migrate boards import - <
  * boards.csv` (deploy/entrypoint.sh, docs/deploy.md).
  *

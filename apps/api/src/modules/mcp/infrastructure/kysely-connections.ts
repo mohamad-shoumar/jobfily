@@ -14,11 +14,30 @@ export class KyselyConnections implements Connections {
     this.db = userScoped(db);
   }
 
-  async list(userId: string): Promise<Connection[]> {
+  async list(userId: string, now: Date): Promise<Connection[]> {
     const rows = await this.db
       .selectFrom('mcp_grants as g')
       .innerJoin('mcp_clients as c', 'c.id', 'g.client_id')
-      .select(['g.id', 'g.client_id', 'c.kind', 'c.name', 'g.scopes', 'g.created_at'])
+      .select((eb) => [
+        'g.id',
+        'g.client_id',
+        'c.kind',
+        'c.name',
+        'g.scopes',
+        'g.created_at',
+        // Live while one token can still be used: an access token, or a refresh token not yet used
+        // (a used one only revokes the connection if it comes back).
+        eb
+          .exists(
+            eb
+              .selectFrom('mcp_tokens as t')
+              .select('t.grant_id')
+              .whereRef('t.grant_id', '=', 'g.id')
+              .where('t.expires_at', '>', now)
+              .where('t.used_at', 'is', null),
+          )
+          .as('live'),
+      ])
       .where('g.user_id', '=', userId)
       .where('g.revoked_at', 'is', null)
       .orderBy('g.created_at', 'desc')
@@ -31,6 +50,7 @@ export class KyselyConnections implements Connections {
       clientName: r.name,
       scopes: r.scopes,
       connectedAt: r.created_at,
+      expired: !r.live,
     }));
   }
 

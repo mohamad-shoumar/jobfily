@@ -47,8 +47,40 @@ describe('csvFields: one line of a CSV file', () => {
 
 describe('the slug shape of each job site, checked against real boards', () => {
   it.each([
-    ['greenhouse', ['gitlab', 'anthropic', 'digitalocean98', 'd3', 'a']],
-    ['lever', ['metabase', 'Burro', 'CYE', 'dempseyuniform-2', 'smart-working-solutions']],
+    [
+      'greenhouse',
+      [
+        'gitlab',
+        'anthropic',
+        'digitalocean98',
+        'd3',
+        'a',
+        // Real boards that answer and were refused by the earlier, lower-case-only shape.
+        'dicefm-careers',
+        'walleyecapital-external-students',
+        'nova-cat-clinic',
+        'tubescience-labs',
+        'BOWA',
+        // Real boards with an underscore in their name.
+        'tutor_com',
+        'edged_global',
+      ],
+    ],
+    [
+      'lever',
+      [
+        'metabase',
+        'Burro',
+        'CYE',
+        'dempseyuniform-2',
+        'smart-working-solutions',
+        // Real boards with a dot in their name.
+        'metaprise.ai',
+        'qwello.eu',
+        'kira-learning.com',
+        'aisle_and_abroad',
+      ],
+    ],
     [
       'ashby',
       [
@@ -66,12 +98,46 @@ describe('the slug shape of each job site, checked against real boards', () => {
   });
 
   it.each([
-    ['greenhouse', ['GitLab', 'git-lab', 'git_lab', 'git.lab', 'a b', '', 'x'.repeat(101)]],
-    ['lever', ['-metabase', 'meta.base', 'meta_base', 'meta base', '', 'x'.repeat(101)]],
-    ['ashby', ['.openai', '-openai', 'open ai', 'open_ai', 'open/ai', '', 'x'.repeat(101)]],
-    ['workable', ['Centrapay', '-centrapay', 'centra.pay', 'centra pay', '', 'x'.repeat(101)]],
+    ['greenhouse', ['-gitlab', '_gitlab', 'git.lab', 'a b', '', 'x'.repeat(101)]],
+    ['lever', ['-metabase', '.metabase', '_metabase', 'meta base', '', 'x'.repeat(101)]],
+    ['ashby', ['.openai', '-openai', '_openai', 'open ai', 'open/ai', '', 'x'.repeat(101)]],
+    ['workable', ['-centrapay', 'centra.pay', 'centra pay', '_centrapay', '', 'x'.repeat(101)]],
   ] as const)('%s refuses what is not its shape', (ats, slugs) => {
     for (const slug of slugs) expect(SLUG_SHAPES[ats].test(slug), slug).toBe(false);
+  });
+
+  it('every site takes letters of both cases, digits and hyphens', () => {
+    for (const shape of Object.values(SLUG_SHAPES)) {
+      for (const slug of ['acme', 'Acme', 'ACME-labs-2', '42'])
+        expect(shape.test(slug), slug).toBe(true);
+    }
+  });
+
+  it('no site takes a slug that could leave its place in the URL: slash, space, ?, #, %, .. or a leading dot', () => {
+    const hostile = [
+      '..',
+      '.',
+      '../x',
+      'x/..',
+      'a..b',
+      'a/b',
+      'a\\b',
+      'a?b',
+      'a#b',
+      'a%2fb',
+      '%2e%2e',
+      'a b',
+      'a\tb',
+      'a\nb',
+      'a&b',
+      'a=b',
+      'a+b',
+      'a:b',
+      '.hidden',
+      'café',
+    ];
+    for (const [ats, shape] of Object.entries(SLUG_SHAPES))
+      for (const slug of hostile) expect(shape.test(slug), `${ats}: ${slug}`).toBe(false);
   });
 
   it('allows 100 characters, not 101', () => {
@@ -89,8 +155,14 @@ describe('parseBoardList: a CSV file of boards to load', () => {
     ).toEqual({
       ok: true,
       rows: [
-        { line: 2, ats: 'greenhouse', slug: 'examplerobotics', company: 'Example Robotics' },
-        { line: 3, ats: 'lever', slug: 'Acme-Labs', company: 'Acme Labs' },
+        {
+          line: 2,
+          ats: 'greenhouse',
+          slug: 'examplerobotics',
+          company: 'Example Robotics',
+          region: 'global',
+        },
+        { line: 3, ats: 'lever', slug: 'Acme-Labs', company: 'Acme Labs', region: 'global' },
       ],
       rejected: [],
     });
@@ -105,7 +177,13 @@ describe('parseBoardList: a CSV file of boards to load', () => {
 
   it('trims spaces around fields, reads the ats in any case, and keeps a quoted company with commas', () => {
     expect(rowsOf(file(' Greenhouse , examplerobotics ,"Example, Inc." ')).rows).toEqual([
-      { line: 2, ats: 'greenhouse', slug: 'examplerobotics', company: 'Example, Inc.' },
+      {
+        line: 2,
+        ats: 'greenhouse',
+        slug: 'examplerobotics',
+        company: 'Example, Inc.',
+        region: 'global',
+      },
     ]);
   });
 
@@ -113,7 +191,7 @@ describe('parseBoardList: a CSV file of boards to load', () => {
     const list = rowsOf(
       file(
         'bamboohr,acme,Acme',
-        'greenhouse,Acme,Acme',
+        'greenhouse,ac/me,Acme',
         'lever,acme,',
         'lever,acme,  ',
         'greenhouse,examplerobotics,Example Robotics',
@@ -125,12 +203,24 @@ describe('parseBoardList: a CSV file of boards to load', () => {
       ),
     );
     expect(list.rows).toEqual([
-      { line: 6, ats: 'greenhouse', slug: 'examplerobotics', company: 'Example Robotics' },
-      { line: 7, ats: 'ashby', slug: 'examplerobotics', company: 'Example Robotics' },
+      {
+        line: 6,
+        ats: 'greenhouse',
+        slug: 'examplerobotics',
+        company: 'Example Robotics',
+        region: 'global',
+      },
+      {
+        line: 7,
+        ats: 'ashby',
+        slug: 'examplerobotics',
+        company: 'Example Robotics',
+        region: 'global',
+      },
     ]);
     expect(list.rejected).toEqual([
       { line: 2, reason: 'unknown ats "bamboohr" (one of greenhouse, ashby, lever, workable)' },
-      { line: 3, reason: '"Acme" is not a greenhouse slug' },
+      { line: 3, reason: '"ac/me" is not a greenhouse slug' },
       { line: 4, reason: 'the company is empty' },
       { line: 5, reason: 'the company is empty' },
       { line: 8, reason: 'greenhouse/examplerobotics is already on line 6' },
@@ -164,8 +254,8 @@ describe('parseBoardList: a CSV file of boards to load', () => {
       '\uFEFFats,slug,company\r\n\r\nlever,acme,Acme\r\n   \r\nlever,beta,Beta\r\n',
     );
     expect(list.rows).toEqual([
-      { line: 3, ats: 'lever', slug: 'acme', company: 'Acme' },
-      { line: 5, ats: 'lever', slug: 'beta', company: 'Beta' },
+      { line: 3, ats: 'lever', slug: 'acme', company: 'Acme', region: 'global' },
+      { line: 5, ats: 'lever', slug: 'beta', company: 'Beta', region: 'global' },
     ]);
     expect(list.rejected).toEqual([]);
   });
@@ -178,12 +268,97 @@ describe('parseBoardList: a CSV file of boards to load', () => {
     for (const text of ['', 'slug,ats,company\nlever,acme,Acme', 'lever,acme,Acme', 'ats,slug']) {
       expect(parseBoardList(text)).toEqual({
         ok: false,
-        reason: 'the first line must be "ats,slug,company"',
+        reason: 'the first line must be "ats,slug,company" or "ats,slug,company,region"',
       });
     }
   });
 
   it('a file with only its header reads no boards', () => {
     expect(parseBoardList('ats,slug,company\n')).toEqual({ ok: true, rows: [], rejected: [] });
+  });
+});
+
+describe('parseBoardList: the optional region column', () => {
+  const regional = (...lines: string[]) => ['ats,slug,company,region', ...lines].join('\n');
+
+  it('reads a fourth column, region: empty is global, eu is a Lever board hosted in the EU', () => {
+    expect(
+      rowsOf(
+        regional('lever,peppy,Peppy,eu', 'lever,metabase,Metabase,', 'greenhouse,gitlab,GitLab,'),
+      ),
+    ).toEqual({
+      ok: true,
+      rows: [
+        { line: 2, ats: 'lever', slug: 'peppy', company: 'Peppy', region: 'eu' },
+        { line: 3, ats: 'lever', slug: 'metabase', company: 'Metabase', region: 'global' },
+        { line: 4, ats: 'greenhouse', slug: 'gitlab', company: 'GitLab', region: 'global' },
+      ],
+      rejected: [],
+    });
+  });
+
+  it('reads the region in any case and with spaces around it', () => {
+    expect(rowsOf(regional('lever,peppy,Peppy, EU ', 'lever,acme,"Acme, Inc.",  ')).rows).toEqual([
+      { line: 2, ats: 'lever', slug: 'peppy', company: 'Peppy', region: 'eu' },
+      { line: 3, ats: 'lever', slug: 'acme', company: 'Acme, Inc.', region: 'global' },
+    ]);
+  });
+
+  it('refuses eu for a job site with no EU host, and a region it does not know, with the reason', () => {
+    const list = rowsOf(
+      regional(
+        'greenhouse,gitlab,GitLab,eu',
+        'ashby,mistral.ai,Mistral AI,eu',
+        'workable,centrapay,Centrapay,eu',
+        'lever,peppy,Peppy,us',
+        'lever,peppy,Peppy,global',
+        'lever,peppy,Peppy,eu',
+      ),
+    );
+    expect(list.rows).toEqual([
+      { line: 7, ats: 'lever', slug: 'peppy', company: 'Peppy', region: 'eu' },
+    ]);
+    expect(list.rejected).toEqual([
+      { line: 2, reason: 'region "eu" is only for Lever boards (api.eu.lever.co)' },
+      { line: 3, reason: 'region "eu" is only for Lever boards (api.eu.lever.co)' },
+      { line: 4, reason: 'region "eu" is only for Lever boards (api.eu.lever.co)' },
+      {
+        line: 5,
+        reason: 'unknown region "us" (leave it empty, or eu for a Lever board in the EU)',
+      },
+      {
+        line: 6,
+        reason: 'unknown region "global" (leave it empty, or eu for a Lever board in the EU)',
+      },
+    ]);
+  });
+
+  it('with the region header, every line has four fields', () => {
+    const list = rowsOf(regional('lever,peppy,Peppy', 'lever,peppy,Peppy,eu,extra'));
+    expect(list.rows).toEqual([]);
+    expect(list.rejected).toEqual([
+      { line: 2, reason: 'expected 4 fields (ats,slug,company,region), got 3' },
+      { line: 3, reason: 'expected 4 fields (ats,slug,company,region), got 5' },
+    ]);
+  });
+
+  it('without the region header, a fourth field is refused as before', () => {
+    expect(rowsOf(file('lever,peppy,Peppy,eu')).rejected).toEqual([
+      { line: 2, reason: 'expected 3 fields (ats,slug,company), got 4' },
+    ]);
+  });
+
+  it('one board in two regions is still one board: the second line is refused', () => {
+    const list = rowsOf(regional('lever,peppy,Peppy,eu', 'lever,peppy,Peppy,'));
+    expect(list.rows.map((r) => r.region)).toEqual(['eu']);
+    expect(list.rejected).toEqual([{ line: 3, reason: 'lever/peppy is already on line 2' }]);
+  });
+
+  it('a header with spaces or capitals is the same header; a region header with more columns is not', () => {
+    expect(parseBoardList('ATS, Slug ,Company , Region\nlever,acme,Acme,eu').ok).toBe(true);
+    expect(parseBoardList('ats,slug,company,region,extra\nlever,acme,Acme,eu,x')).toEqual({
+      ok: false,
+      reason: 'the first line must be "ats,slug,company" or "ats,slug,company,region"',
+    });
   });
 });
