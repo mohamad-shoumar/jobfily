@@ -32,14 +32,14 @@ export const MAX_COMPANY_LENGTH = 200;
 
 /**
  * Each job site's slug shape: what its public board address takes, checked against real boards.
- * Every site takes letters of both cases, digits and hyphens (`dicefm-careers`, `BOWA` on
- * Greenhouse); Lever and Ashby also take dots (`metaprise.ai`, `mistral.ai`). A slug starts with a
+ * Every site takes letters of both cases, digits, hyphens and underscores (`dicefm-careers`, `BOWA`,
+ * `tutor_com` on Greenhouse); Lever and Ashby also take dots (`metaprise.ai`, `mistral.ai`). A slug starts with a
  * letter or digit and never holds `..`, so it can never be a step up the path, and it never holds a
  * slash, space, `?`, `#` or `%`; every reader also encodes it (`encodeURIComponent`). At most 100
  * characters.
  */
-const PLAIN = /^[A-Za-z0-9][A-Za-z0-9-]{0,99}$/;
-const DOTTED = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9.-]{0,99}$/;
+const PLAIN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
+const DOTTED = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 export const SLUG_SHAPES: Record<Ats, RegExp> = {
   greenhouse: PLAIN,
   lever: DOTTED,

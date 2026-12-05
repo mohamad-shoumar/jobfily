@@ -115,7 +115,7 @@ The worker's health check passes from its first heartbeat, about 30 seconds afte
 A new database has no boards, so the daily fetch (02:00 UTC) reads nothing until you load a list. The list is a CSV file whose first line is `ats,slug,company` or `ats,slug,company,region`, one board per line:
 
 - `ats` is `greenhouse`, `ashby`, `lever` or `workable`.
-- `slug` is the board's name on that site, the part of its URL after the site, such as `examplerobotics` in `boards.greenhouse.io/examplerobotics`. Every site takes letters (either case), digits and hyphens; Lever and Ashby also take dots (`jobs.lever.co/example.io`). A slug starts with a letter or digit, holds no `..`, and is at most 100 characters.
+- `slug` is the board's name on that site, the part of its URL after the site, such as `examplerobotics` in `boards.greenhouse.io/examplerobotics`. Every site takes letters (either case), digits, hyphens and underscores; Lever and Ashby also take dots (`jobs.lever.co/example.io`). A slug starts with a letter or digit, holds no `..`, and is at most 100 characters.
 - `company` is the employer's name, in double quotes if it has a comma.
 - `region`, when the header has it, is empty for most boards, or `eu` for a Lever board hosted in the EU: one whose page is on `jobs.eu.lever.co`, which is read from `api.eu.lever.co`. Lever's main host does not know those boards. `eu` on another site is refused.
 
