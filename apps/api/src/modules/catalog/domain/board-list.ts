@@ -25,15 +25,20 @@ export const BOARD_LIST_HEADER = 'ats,slug,company';
 export const MAX_COMPANY_LENGTH = 200;
 
 /**
- * Each job site's slug shape, from the slugs real boards use (the eval sets' boards): Greenhouse
- * board tokens are lower-case letters and digits; Lever and Workable add hyphens, Lever keeps
- * capitals; Ashby adds dots and capitals too (`mistral.ai`, a UUID). At most 100 characters.
+ * Each job site's slug shape: what its public board address takes, checked against real boards.
+ * Every site takes letters of both cases, digits and hyphens (`dicefm-careers`, `BOWA` on
+ * Greenhouse); Lever and Ashby also take dots (`metaprise.ai`, `mistral.ai`). A slug starts with a
+ * letter or digit and never holds `..`, so it can never be a step up the path, and it never holds a
+ * slash, space, `?`, `#` or `%`; every reader also encodes it (`encodeURIComponent`). At most 100
+ * characters.
  */
+const PLAIN = /^[A-Za-z0-9][A-Za-z0-9-]{0,99}$/;
+const DOTTED = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9.-]{0,99}$/;
 export const SLUG_SHAPES: Record<Ats, RegExp> = {
-  greenhouse: /^[a-z0-9]{1,100}$/,
-  lever: /^[A-Za-z0-9][A-Za-z0-9-]{0,99}$/,
-  ashby: /^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$/,
-  workable: /^[a-z0-9][a-z0-9-]{0,99}$/,
+  greenhouse: PLAIN,
+  lever: DOTTED,
+  ashby: DOTTED,
+  workable: PLAIN,
 };
 
 /**
