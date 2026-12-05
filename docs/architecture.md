@@ -74,6 +74,16 @@ Every request: session cookie ─► SessionGuard: Origin check on state changes
   - `SessionGuard` and `OriginGuard`. The module is global, so a controller in any context can use `@UseGuards(SessionGuard)` and `@SignedIn()` to get the user id;
   - `loadIdentityConfig`: `PUBLIC_BASE_URL`, `MAIL_SENDER`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 
+## The web app (`apps/web`)
+
+React with no router or UI library. `src/routes.ts` maps each path to a page (`/`, `/shortlist`, `/hidden`, `/account`, `/privacy`, `/sign-in`, `/sign-in/email`, `/oauth/consent`, anything else a not-found page) and its title; `src/navigation.tsx` moves between them with the History API. The web server sends every path that is not a file to `index.html`.
+
+- **Session.** `App.tsx` asks `GET /me` once and shares the answer (`src/session.tsx`): signed in, signed out, or "could not ask", which never reads as signed out. A page that needs a session sends a signed-out visitor, or one whose session ends mid-use (any 401), to `/sign-in`, and back afterwards (`identity/return-to.ts`, a fixed list of pages).
+- **Requests.** Every call goes through `src/http.ts`, which turns an answer into a kind (signed out, not found, refused, rate limited, unavailable for 5xx or no answer). `src/messages.ts` says each in the app's own words; no api text reaches the page.
+- **States.** Pages that load data show loading, empty (the shortlist names the filters to loosen, `shortlist/format.ts`) and error states with Try again (`src/ui/`).
+- **Styling.** Plain CSS files bundled by Vite (`src/styles/`): design tokens as custom properties, light and dark by `prefers-color-scheme`, a system font stack. The CSP (`style-src 'self'`, ADR 015) allows no inline styles, so there are no `style` attributes.
+- **Deploy facts** the privacy page shows (hosting, mail provider, contact) are in `src/site.ts`.
+
 The web app reaches the api through its own origin's `/api` path, so the session cookie is first-party. `PUBLIC_BASE_URL` is that origin. Email links and Google's redirect point there, and it is the only `Origin` a state-changing request may come from.
 
 ## The MCP server (`mcp`)
