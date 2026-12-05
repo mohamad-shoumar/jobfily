@@ -46,10 +46,11 @@ export interface Run {
 export function run(
   command: string,
   args: string[],
-  options: { env?: Record<string, string>; timeoutMs?: number; cwd?: string } = {},
+  options: { env?: Record<string, string>; timeoutMs?: number; cwd?: string; input?: string } = {},
 ): Run {
   const result = spawnSync(command, args, {
     cwd: options.cwd ?? root,
+    ...(options.input !== undefined ? { input: options.input } : {}),
     env: { ...process.env, ...options.env },
     encoding: 'utf8',
     timeout: options.timeoutMs ?? 120_000,
@@ -59,12 +60,13 @@ export function run(
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
-/** `docker compose` on this run's project, with both files. */
-export function compose(s: Stack, args: string[], timeoutMs?: number): Run {
+/** `docker compose` on this run's project, with both files; `input` is its standard input. */
+export function compose(s: Stack, args: string[], timeoutMs?: number, input?: string): Run {
   return run('docker', ['compose', '-f', 'compose.yml', '-f', 'compose.smoke.yml', ...args], {
     env: composeEnv(s),
     cwd: deployDir,
     timeoutMs,
+    ...(input !== undefined ? { input } : {}),
   });
 }
 
