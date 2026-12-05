@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MailSendError } from '../application/ports/mail-sender.js';
 import { RESEND_EMAILS_URL, ResendMailSender } from './resend-mail-sender.js';
 
-const KEY = 're_test_0123456789abcdef';
+const KEY = 're_test_key';
 const FROM = 'Jobfily <sign-in@jobfily.example>';
 const TO = 'ada.lovelace@example.com';
 const LINK =
