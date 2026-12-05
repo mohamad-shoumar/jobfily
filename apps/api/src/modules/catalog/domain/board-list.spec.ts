@@ -25,6 +25,13 @@ describe('csvFields: one line of a CSV file', () => {
     expect(csvFields('"",x')).toEqual(['', 'x']);
     expect(csvFields('x,""')).toEqual(['x', '']);
     expect(csvFields('"x"')).toEqual(['x']);
+    expect(csvFields('"a,b",c')).toEqual(['a,b', 'c']);
+  });
+
+  it('drops spaces around a quoted field, keeps the ones inside it, and keeps a bare field as it is', () => {
+    expect(csvFields(' "a, b " ,c')).toEqual(['a, b ', 'c']);
+    expect(csvFields('x, "y" ')).toEqual(['x', 'y']);
+    expect(csvFields(' x , y')).toEqual([' x ', ' y']);
   });
 
   it('refuses a quote that does not close, text after a closing quote, or a quote inside a bare field', () => {
@@ -32,6 +39,9 @@ describe('csvFields: one line of a CSV file', () => {
     expect(csvFields('a,"b""')).toBeNull();
     expect(csvFields('"a"b,c')).toBeNull();
     expect(csvFields('a,b"c')).toBeNull();
+    expect(csvFields('"a" b,c')).toBeNull();
+    expect(csvFields('a,"b" c')).toBeNull();
+    expect(csvFields('"')).toBeNull();
   });
 });
 
@@ -150,7 +160,9 @@ describe('parseBoardList: a CSV file of boards to load', () => {
   });
 
   it('skips blank lines, reads Windows line ends, and ignores a byte order mark', () => {
-    const list = rowsOf('﻿ats,slug,company\r\n\r\nlever,acme,Acme\r\n   \r\nlever,beta,Beta\r\n');
+    const list = rowsOf(
+      '\uFEFFats,slug,company\r\n\r\nlever,acme,Acme\r\n   \r\nlever,beta,Beta\r\n',
+    );
     expect(list.rows).toEqual([
       { line: 3, ats: 'lever', slug: 'acme', company: 'Acme' },
       { line: 5, ats: 'lever', slug: 'beta', company: 'Beta' },

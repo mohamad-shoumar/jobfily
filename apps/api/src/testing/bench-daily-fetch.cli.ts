@@ -142,10 +142,8 @@ function per12k(boardsPerSecond: number): string {
 async function timePass(db: Database, queue: JobQueue, name: string): Promise<void> {
   const started = new Date();
   await queue.send(DAILY_FETCH_QUEUE, {});
-  let done = 0;
   for (;;) {
-    done = await fetchedSince(db, started);
-    if (done >= boardCount) break;
+    if ((await fetchedSince(db, started)) >= boardCount) break;
     await sleep(500);
   }
   const seconds = (Date.now() - started.getTime()) / 1000;
