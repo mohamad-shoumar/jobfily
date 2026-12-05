@@ -44,9 +44,12 @@ test('your shortlist at 360 px: the first job shows on the first screen, the fil
   await expect(button).toHaveAttribute('aria-controls', (await filters(page).getAttribute('id'))!);
 
   await filters(page).getByRole('checkbox', { name: 'Remote', exact: true }).check();
-  await filters(page).getByRole('button', { name: 'Save filters' }).click();
-  // Saving folds them again, with the new count, and shows the jobs.
+  await filters(page).getByRole('button', { name: 'Save filters' }).focus();
+  await page.keyboard.press('Enter');
+  // Saving folds them again, with the new count, and shows the jobs; the keyboard's focus goes back
+  // to the Filters button instead of the top of the page.
   await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await expect(button).toBeFocused();
   await expect(button).toHaveAccessibleName('Filters, 3 set');
   await expect(jobs(page).first()).toBeVisible();
 
@@ -75,6 +78,7 @@ test('the public shortlist at 360 px opens with its filters, and folds them once
   await expect(jobs(page)).toHaveCount(20);
   await expect(button).toHaveAttribute('aria-expanded', 'false');
   await expect(filters(page)).toBeHidden();
+  await expect(button).toBeFocused();
   const first = jobs(page).first();
   expect(await onFirstScreen(page, async () => (await first.boundingBox())!.y)).toBe(true);
 });
@@ -89,4 +93,12 @@ test('on a wide screen the filters always show and there is no Filters button', 
   await expect(jobs(page)).toHaveCount(20);
   await expect(filters(page)).toBeVisible();
   await expect(filtersButton(page)).toBeHidden();
+});
+
+test('at 360 px a search the api refuses keeps the filters open, to fix', async ({ page }) => {
+  await page.goto(`${webUrl()}/shortlist`);
+  await page.getByRole('button', { name: 'Search' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Pick at least one role.');
+  await expect(filtersButton(page)).toHaveAttribute('aria-expanded', 'true');
+  await expect(filters(page)).toBeVisible();
 });
