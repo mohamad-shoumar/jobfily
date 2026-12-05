@@ -15,7 +15,8 @@
     "attach-backlog": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/catalog/interface/attach-backlog.cli.ts",
     "title-weights": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/shortlist/interface/title-weights.cli.ts",
     "seed-catalog": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/testing/seed-catalog.cli.ts",
-    "bench-shortlist": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/testing/bench-shortlist.cli.ts"
+    "bench-shortlist": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/testing/bench-shortlist.cli.ts",
+    "bench-daily-fetch": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/testing/bench-daily-fetch.cli.ts"
   },
   "devDependencies": {
     "@nestjs/testing": "11",
