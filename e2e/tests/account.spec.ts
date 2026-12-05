@@ -11,9 +11,7 @@ test('the account page shows who you are and the MCP address, and Delete account
   await expect(page).toHaveURL(`${webUrl()}/account`);
   await expect(page).toHaveTitle('Account · Jobfily');
   await expect(page.getByRole('main')).toContainText(`Signed in as ${email}`);
-  await expect(page.getByRole('main').getByLabel('MCP address')).toHaveText(
-    `${webUrl()}/api/mcp`,
-  );
+  await expect(page.getByRole('main').getByLabel('MCP address')).toHaveText(`${webUrl()}/api/mcp`);
 
   // The first click only asks; Cancel keeps the account.
   await page.getByRole('button', { name: 'Delete account' }).click();

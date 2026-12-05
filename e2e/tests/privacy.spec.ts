@@ -30,6 +30,9 @@ test('the privacy page is linked from the footer and the sign-in page, and says 
   );
 
   await page.goto(`${webUrl()}/sign-in`);
-  await page.getByRole('main').getByRole('link', { name: /privacy/i }).click();
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /privacy/i })
+    .click();
   await expect(page).toHaveURL(`${webUrl()}/privacy`);
 });

@@ -24,7 +24,7 @@ test('no jobs match: the shortlist says so and names the filters to loosen', asy
   await expect(empty).toContainText('Arrangement:');
 });
 
-test('a refused search shows the app\'s own words, not the api\'s', async ({ page }) => {
+test("a refused search shows the app's own words, not the api's", async ({ page }) => {
   await page.goto(`${webUrl()}/shortlist`);
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByRole('alert')).toHaveText('Pick at least one role.');
