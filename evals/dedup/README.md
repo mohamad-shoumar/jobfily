@@ -61,8 +61,8 @@ already in a split:
 
 Two models labelled every pair alone by decision 14 in [`../LABELLING.md`](../LABELLING.md) and agreed on
 236 of 247 (95.5%). A third pass settled the other 10 by quoting the postings, and one pair whose
-posting was an unfilled template was dropped. Three tune pairs join two companies that share a board
-name on two job sites ("range", "focused", "harmony"): two openings, kept as a trap.
+posting was an unfilled template was dropped. Three check pairs join two companies that share a board
+name on two job sites: two openings, kept as a trap.
 
 ## Results on tune (258 pairs)
 
@@ -86,3 +86,9 @@ SentinelLabs, New Leaf Energy, OpenAI, Cin7), a location list naming the other p
 and what the rule cannot see in each, are listed in ADR 013, item 10; most need a region to cover a
 place (decision 14 (b)), which the rule does not read. The 108-pair table above is the first set
 alone.
+
+## Results on check (96 pairs)
+
+Run once on the rule above (places the text ties, two requisition formats): 0 wrong merges (target
+<= 1 / 100, pass) and 8 missed duplicates (8.3 / 100; target <= 5 / 100, **fail**), down from 10 with
+the rule before. The target is not met on postings the rule was not tuned on.
