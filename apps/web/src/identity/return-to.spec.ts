@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RETURN_TO_KEY, saveReturnTo, takeReturnTo } from './return-to';
+import { peekReturnTo, RETURN_TO_KEY, saveReturnTo, takeReturnTo } from './return-to';
 
 /** A Storage over a plain map, like the browser's localStorage. */
 function memoryStorage(): Storage {
@@ -35,20 +35,53 @@ describe('coming back to the consent page after signing in', () => {
     expect(storage.getItem(RETURN_TO_KEY)).toBeNull();
   });
 
-  it('only a consent page of this site is ever given back, never another address (open redirect)', () => {
+  it('only a consent page or a signed-in page of this site is ever given back, never another address (open redirect)', () => {
     for (const path of [
       'https://evil.example/oauth/consent?request=x',
       '//evil.example/oauth/consent?request=x',
+      '//evil.example/hidden',
+      'https://evil.example/hidden',
       '/somewhere-else',
+      '/hidden?next=https://evil.example',
+      '/hidden/../..//evil.example',
       '/oauth/consent?error=client',
       '/oauth/consent?request=not-a-request',
     ]) {
       const storage = memoryStorage();
       storage.setItem(RETURN_TO_KEY, JSON.stringify({ path, at: T0.toISOString() }));
       expect(takeReturnTo(storage, later(1)), path).toBeNull();
+      saveReturnTo(storage, path, T0);
+      expect(storage.getItem(RETURN_TO_KEY), path).toBeNull();
     }
     const storage = memoryStorage();
     storage.setItem(RETURN_TO_KEY, 'not json');
     expect(takeReturnTo(storage, later(1))).toBeNull();
+  });
+});
+
+describe('coming back to a signed-in page after signing in', () => {
+  it('the hidden jobs, the account and the shortlist are given back once', () => {
+    for (const path of ['/hidden', '/account', '/shortlist']) {
+      const storage = memoryStorage();
+      saveReturnTo(storage, path, T0);
+      expect(takeReturnTo(storage, later(60_000))).toBe(path);
+      expect(takeReturnTo(storage, later(60_000))).toBeNull();
+    }
+  });
+
+  it('is remembered as long as an email link works (15 minutes), then forgotten', () => {
+    const storage = memoryStorage();
+    saveReturnTo(storage, '/hidden', T0);
+    expect(takeReturnTo(storage, later(14 * 60_000))).toBe('/hidden');
+    saveReturnTo(storage, '/hidden', T0);
+    expect(takeReturnTo(storage, later(15 * 60_000 + 1))).toBeNull();
+  });
+
+  it('peeking says whether a page is waiting without using it up', () => {
+    const storage = memoryStorage();
+    expect(peekReturnTo(storage, T0)).toBeNull();
+    saveReturnTo(storage, '/account', T0);
+    expect(peekReturnTo(storage, later(1))).toBe('/account');
+    expect(takeReturnTo(storage, later(2))).toBe('/account');
   });
 });

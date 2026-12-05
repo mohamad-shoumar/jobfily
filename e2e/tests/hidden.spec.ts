@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test';
+import { header, hideFirst, jobs, onboard, signIn } from './app.js';
+import { linkFromApiLog, webUrl } from './mail.js';
+
+test('a job marked "not for me" is on the Hidden page with its reason and note; Show again puts it back on the shortlist', async ({
+  page,
+}) => {
+  await signIn(page, `e2e-hidden-${Date.now()}@example.com`);
+  await onboard(page);
+  const hidden = await hideFirst(page, 'Too far from home');
+
+  await page.getByRole('link', { name: 'Jobs you hid' }).click();
+  await expect(page).toHaveURL(`${webUrl()}/hidden`);
+  await expect(page).toHaveTitle('Hidden jobs · Jobfily');
+  const list = page.getByRole('list', { name: 'Hidden jobs' });
+  const row = list.getByRole('article', { name: hidden.title });
+  await expect(row).toContainText('Not my stack');
+  await expect(row).toContainText('Too far from home');
+
+  await row.getByRole('button', { name: 'Show again' }).click();
+  await expect(page.getByRole('status', { name: 'Shown again' })).toContainText(hidden.title);
+  await expect(list.getByRole('article')).toHaveCount(0);
+  await expect(page.getByText('You have not hidden any jobs.')).toBeVisible();
+
+  await header(page).getByRole('link', { name: 'Shortlist' }).click();
+  await expect(page.getByRole('heading', { name: 'Your shortlist' })).toBeVisible();
+  await expect
+    .poll(async () =>
+      Promise.all((await jobs(page).getByRole('link').all()).map((a) => a.getAttribute('href'))),
+    )
+    .toContain(hidden.href);
+});
+
+test('signed out, the Hidden page sends you to sign in and brings you back after the email link', async ({
+  page,
+}) => {
+  await page.goto(`${webUrl()}/hidden`);
+  await expect(page).toHaveURL(`${webUrl()}/sign-in`);
+  await expect(page.getByRole('main')).toContainText('you will come back');
+
+  const email = `e2e-back-${Date.now()}@example.com`;
+  await page.getByLabel('Email').fill(email);
+  await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+  await expect(page.getByRole('status', { name: 'Sign-in' })).toContainText('Check your email');
+  await page.goto(await linkFromApiLog(email));
+
+  await expect(page).toHaveURL(`${webUrl()}/hidden`);
+  await expect(page.getByRole('heading', { name: 'Hidden jobs' })).toBeVisible();
+  await expect(page.getByText('You have not hidden any jobs.')).toBeVisible();
+});

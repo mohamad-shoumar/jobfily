@@ -118,3 +118,11 @@ export const HIDE_REASON_NAMES: Record<HideReason, string> = {
   company: 'Not this company',
   other: 'Other',
 };
+
+/** A level in one or two words, for a job's row. */
+export const LEVEL_SHORT: Record<ShortlistLevel, string> = {
+  entry: 'Entry',
+  mid: 'Mid',
+  senior: 'Senior',
+  staff_plus: 'Staff+',
+};

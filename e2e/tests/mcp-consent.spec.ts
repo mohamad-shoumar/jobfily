@@ -115,7 +115,7 @@ test('an assistant asks, the user signs in on the consent page and allows it, th
   expect(names).toContain('search_jobs');
 
   // The account lists the assistant; disconnecting it stops its token at once.
-  await page.goto(origin);
+  await page.goto(`${origin}/account`);
   const connected = page.getByRole('region', { name: 'Connected assistants' });
   await expect(connected).toContainText('E2E Assistant');
   await connected.getByRole('button', { name: 'Disconnect E2E Assistant' }).click();

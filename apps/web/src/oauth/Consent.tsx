@@ -1,28 +1,33 @@
 import { useEffect, useState } from 'react';
-import type { ConsentResponse, MeResponse } from '@jobfily/shared';
+import type { ConsentResponse } from '@jobfily/shared';
+import { unreachable } from '../http';
+import { saveReturnTo } from '../identity/return-to';
 import { SignIn } from '../identity/SignIn';
+import { PATHS } from '../routes';
+import { type Me, useSession } from '../session';
+import { Loading, Problem } from '../ui/states';
 import { answerConsent, getConsent } from './api';
 import { clientLine, consentError, framed } from './consent-text';
-import { saveReturnTo } from './return-to';
 
 /** The consent page's address (the authorization server sends the browser here). */
-export const CONSENT_PATH = '/oauth/consent';
+export const CONSENT_PATH = PATHS.consent;
 
 /**
  * An assistant asks to use the account (ADR 014). Signed out: sign in first, then come back here.
  * Signed in: who asks, where the browser goes next, what it may do, and Allow or Deny.
  */
-export function Consent({ me }: { me: MeResponse | null | undefined }) {
+export function Consent({ me }: { me: Me }) {
+  const { retry } = useSession();
   const params = new URLSearchParams(window.location.search);
   const error = params.get('error');
   const requestId = params.get('request') ?? '';
   const [view, setView] = useState<ConsentResponse | null | undefined>(undefined);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    if (error !== null || !me) return;
-    getConsent(requestId).then(setView, () => setFailed(true));
+    if (error !== null || !me || me === 'failed') return;
+    getConsent(requestId).then(setView, setFailed);
   }, [error, me, requestId]);
 
   useEffect(() => {
@@ -36,39 +41,42 @@ export function Consent({ me }: { me: MeResponse | null | undefined }) {
       const next = await answerConsent(requestId, choice);
       if (next === null) setView(null);
       else window.location.assign(next);
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      setFailed(e);
       setSending(false);
     }
   }
 
   if (framed(window))
     return (
-      <section aria-label="Connect an assistant">
+      <section aria-label="Connect an assistant" className="narrow">
         <p role="alert">This page cannot be used inside another site. Open Jobfily directly.</p>
       </section>
     );
   if (error !== null)
     return (
-      <section aria-label="Connect an assistant">
+      <section aria-label="Connect an assistant" className="stack narrow">
+        <h1>Connect an assistant</h1>
         <p role="alert">{consentError(error)}</p>
       </section>
     );
-  if (me === undefined) return null;
+  if (me === undefined) return <Loading>Loading…</Loading>;
+  if (me === 'failed') return <Problem error={unreachable()} onRetry={retry} />;
   if (me === null)
     return (
-      <section aria-label="Connect an assistant">
-        <p>
+      <section aria-label="Connect an assistant" className="stack narrow">
+        <p className="notice">
           An assistant asks to use your Jobfily account. Sign in first; you will come back here.
         </p>
         <SignIn />
       </section>
     );
-  if (failed) return <p role="alert">Something went wrong. Please try again.</p>;
-  if (view === undefined) return <p>Loading…</p>;
+  if (failed !== null) return <Problem error={failed} />;
+  if (view === undefined) return <Loading>Loading…</Loading>;
   if (view === null)
     return (
-      <section aria-label="Connect an assistant">
+      <section aria-label="Connect an assistant" className="stack narrow">
+        <h1>Connect an assistant</h1>
         <p role="alert">
           This request has expired or was already answered. Start again from your assistant.
         </p>
@@ -76,9 +84,9 @@ export function Consent({ me }: { me: MeResponse | null | undefined }) {
     );
 
   return (
-    <section aria-label="Connect an assistant">
-      <h2>Connect {view.client.name ?? 'an app'} to Jobfily?</h2>
-      <p>
+    <section aria-label="Connect an assistant" className="stack narrow card">
+      <h1>Connect {view.client.name ?? 'an app'} to Jobfily?</h1>
+      <p className="break">
         <strong>{clientLine(view)}</strong> asks to use your Jobfily account ({me.email}).
       </p>
       <p>It will be able to:</p>
@@ -87,22 +95,30 @@ export function Consent({ me }: { me: MeResponse | null | undefined }) {
           <li key={s.scope}>{s.description}</li>
         ))}
       </ul>
-      <p>
+      <p className="break">
         After you choose, you go back to <strong>{view.redirectHost}</strong>.
       </p>
       {view.loopbackOnly && (
-        <p role="note">
+        <p role="note" className="notice notice-warning">
           This app runs on your own computer. Allow it only if you started this connection yourself
           just now: any program on this computer could ask in its name.
         </p>
       )}
       <p>You can disconnect it at any time from your account.</p>
-      <button type="button" onClick={() => answer('approve')} disabled={sending}>
-        Allow
-      </button>{' '}
-      <button type="button" onClick={() => answer('deny')} disabled={sending}>
-        Deny
-      </button>
+      <div className="actions">
+        <button
+          type="button"
+          className="primary"
+          onClick={() => void answer('approve')}
+          disabled={sending}
+          aria-busy={sending}
+        >
+          Allow
+        </button>
+        <button type="button" onClick={() => void answer('deny')} disabled={sending}>
+          Deny
+        </button>
+      </div>
     </section>
   );
 }

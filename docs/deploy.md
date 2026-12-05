@@ -78,6 +78,8 @@ chmod 600 .env
 
 Fill in `DATABASE_URL` (Neon's string from step 1), `PUBLIC_BASE_URL=https://jobfily.example`, and Google's two settings if you use it. Leave `NODE_ENV=production`, `TRUST_PROXY_HOPS=1` and `CATALOG_AI_TAGGER=off`, and leave `PING_ROUTE` unset. The file is ignored by git; keep a copy in a password manager.
 
+The privacy page names the hosting provider and region and the mail provider that sends sign-in links. Fill in `HOSTING` and `MAIL_PROVIDER` in `apps/web/src/site.ts` (and the contact address and source code link there, if yours differ) before you build; until then the page says they are filled in at deploy.
+
 ## 6. First deploy
 
 ```sh
