@@ -32,6 +32,10 @@ Each developer posting is attached to one job per opening (`application/attach-j
 
 The shortlist (`GET /shortlist`, ADR 005) is one SQL query over the open jobs' tags, computed on each visit and never stored. Its rule lives in `modules/shortlist/domain/judge.ts` (`fits`, `explain`): role and level decide what is in, and only a stated tag that contradicts a filter drops a job. The SQL (`infrastructure/kysely-shortlist.ts`) applies that rule over the catalog, and an integration test checks the two agree. Rows are ranked by your skills the posting names, then rarer title words, then the newest listing, and paged by keyset; each carries its reasons with the posting's quoted words. The worker weighs the open titles' words daily at 06:00 UTC. `GET /shortlist` is the public catalog search and never reads a session. Signed in, `GET /me/shortlist` reads the user's saved filters (`saved_filters`; a filter named in the query replaces the saved one for that request only) and leaves out the jobs they marked "not for me" (`hidden_jobs`): a `userScoped` repository reads their ids and the query leaves them out (`excludeJobIds`), so the raw shortlist SQL never touches a per-user table (data rule 7). After the first sign-in the web app asks for the filters (onboarding: `GET /me/filters` answers 404 until they are saved), then shows the shortlist.
 
+Boards are loaded from a CSV list (`ats,slug,company`) by `boards import` (`modules/catalog/interface/boards.cli.ts`; `pnpm boards-import <file>` in development, the app image's `boards import -` in production, [deploy.md](deploy.md)): bad lines are refused with their numbers, the rest are added as `active`, and a board already stored is never changed. The daily fetch (02:00 UTC) queues one fetch per active board; the worker drains that queue, taking the next board as soon as one is done instead of waiting its polling interval (pg-boss's burst mode, `WorkOptions.drain`), at one request a second per job-site host.
+
+The worker also deletes expired rows once a day (04:30 UTC, `modules/platform/application/delete-expired-rows.ts`): sign-in links and attempts, sessions, rate-limit windows, consent requests, codes, a connection's tokens once its newest has expired, revoked connections after 30 days, and unused clients, each a margin past its expiry, a batch per statement. It names the tables itself, so the worker still loads neither identity nor the MCP module.
+
 One NestJS codebase runs as two processes: `api` serves HTTP and MCP, `worker` runs the queue (ADR 001). Both use one Postgres, which also holds the queue (ADR 003). Parts marked as planned in the README are not built yet.
 
 ## Code layout
@@ -47,8 +51,8 @@ One NestJS codebase runs as two processes: `api` serves HTTP and MCP, `worker` r
 
 - Domain and application code can't touch the network, the file system, `process`, or the wall clock. Time comes from a `Clock` port.
 - A use case is a plain class that takes its ports in the constructor; the Nest module wires it with `useFactory`.
-- Contexts: `platform` (health, queue), `catalog` (boards, postings, jobs, tagger), `identity` (sign-in, sessions, the account), `shortlist` (the query over the catalog's tags, `GET /shortlist`, title-word weights; per user: saved filters, hidden jobs, `GET /me/shortlist`), `mcp` (the MCP server and its authorization server), and, planned, `tracker`, `profile`, `prepare`.
-- Per-user repositories take `userId` first and run on `userScoped(db)` (`src/database/user-scope.ts`), which refuses a query on a per-user table that does not filter on its user (data rule 7). Two stores find who a user is before there is an id to filter on, and run on the plain handle: identity's sign-in store and the MCP authorization store.
+- Contexts: `platform` (health, queue, the daily clean-up of expired rows), `catalog` (boards, postings, jobs, tagger), `identity` (sign-in, sessions, the account), `shortlist` (the query over the catalog's tags, `GET /shortlist`, title-word weights; per user: saved filters, hidden jobs, `GET /me/shortlist`), `mcp` (the MCP server and its authorization server), and, planned, `tracker`, `profile`, `prepare`.
+- Per-user repositories take `userId` first and run on `userScoped(db)` (`src/database/user-scope.ts`), which refuses a query on a per-user table that does not filter on its user (data rule 7). Two stores find who a user is before there is an id to filter on, and run on the plain handle: identity's sign-in store and the MCP authorization store. The daily clean-up of expired rows is the third: it reads no user's data and picks rows only by their expiry.
 
 ## Sign-in (`identity`)
 
@@ -63,16 +67,16 @@ Web: "Continue with Google" ─► GET /api/auth/google/start ─► Google ─�
 Every request: session cookie ─► SessionGuard: Origin check on state changes, session hash lookup ─► user id
 ```
 
-- `domain/`: email normalization, secrets and their hashes, session lifetime, ID token verification (RS256 with Node's `crypto`), PKCE, the Origin check, rate-limit windows, cookie attributes.
+- `domain/`: email normalization, the sign-in email's text, secrets and their hashes, session lifetime, ID token verification (RS256 with Node's `crypto`), PKCE, the Origin check, rate-limit windows, cookie attributes.
 - `application/`: the use cases (request and use an email link, start and finish Google sign-in, resolve, list and revoke sessions, get and delete the account). Their ports: `SignInStore`, the per-user `Accounts` and `Sessions`, `MailSender`, `OidcProvider`.
 - `infrastructure/`:
   - Kysely stores;
-  - the development `LogMailSender`;
+  - the development `LogMailSender`, and `ResendMailSender`, which sends through Resend's HTTP API on identity's HTTP client (only Resend's host, no redirects);
   - `GoogleOidcProvider` with a cached key set, on identity's own `IdentityHttpClient`. It asks only Google's token and key hosts and is separate from the catalog's board client.
 - `interface/`:
   - `AuthController` (`/auth/...`), `MeController` (`/me`, `/me/sessions`) and `GoogleController` (mounted only when Google is configured);
   - `SessionGuard` and `OriginGuard`. The module is global, so a controller in any context can use `@UseGuards(SessionGuard)` and `@SignedIn()` to get the user id;
-  - `loadIdentityConfig`: `PUBLIC_BASE_URL`, `MAIL_SENDER`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
+  - `loadIdentityConfig`: `PUBLIC_BASE_URL`, `MAIL_SENDER` (`log` or `resend`), `RESEND_API_KEY`, `MAIL_FROM`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 
 The web app reaches the api through its own origin's `/api` path, so the session cookie is first-party. `PUBLIC_BASE_URL` is that origin. Email links and Google's redirect point there, and it is the only `Origin` a state-changing request may come from.
 
@@ -90,7 +94,7 @@ Assistant ─► POST /api/oauth/token (code + PKCE verifier) ─► access toke
           ─► POST /api/mcp, Bearer ─► token by hash ─► connection limit ─► scope ─► tools ─► shortlist use cases
 ```
 
-- `domain/`: the public URLs from the app's origin, scopes and which tool needs which, redirect URI matching, client metadata (registration and metadata documents), authorization requests, token judgments (access, refresh rotation and reuse), the bearer challenge, limits, caps on employer text.
+- `domain/`: the public URLs from the app's origin, scopes and which tool needs which, redirect URI matching, client metadata (registration and metadata documents), authorization requests, token judgments (access, refresh rotation and reuse), the bearer challenge, limits (per connection, registrations and authorization requests per IP), caps on employer text.
 - `application/`: resolve and register clients, start an authorization, the consent view and answer, the token endpoint, revocation, the bearer check, the per-connection limit, the user's connections. Ports: `McpClients`, `ClientMetadataFetcher`, `AuthorizationStore` (by hash, the plain handle), `Connections` (per user, `userScoped`).
 - `infrastructure/`: Kysely stores; `HttpsMetadataFetcher`, which fetches metadata documents from public https addresses only (checked at DNS lookup), with no redirects, in 5 s and 64 KB.
 - `interface/`: `WellKnownController`, `OAuthController` (`/oauth/...`), `ConnectionsController` (`/me/connections`), `McpController` (`/mcp`: Origin, bearer, limit, scope, then the SDK's Streamable HTTP transport, stateless), and `mcp-tools.ts`, the six tools over the shortlist's use cases. Each tool call is logged with user, client, tool, time and outcome.

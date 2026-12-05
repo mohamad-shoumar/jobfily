@@ -46,6 +46,7 @@ The public shortlist is at `GET http://localhost:3000/shortlist?roles=backend` (
 ```sh
 pnpm --filter @jobfily/api seed-catalog       # 56k open jobs, made-up companies; --jobs N for fewer
 pnpm --filter @jobfily/api bench-shortlist    # p50 / p95 per filter shape; --users N, --hidden N, --explain
+pnpm --filter @jobfily/api bench-daily-fetch  # the daily fetch against a local stand-in board host
 pnpm title-weights                            # weigh title words now (the worker does it daily)
 ```
 
@@ -68,7 +69,7 @@ The AI tagger is off by default, so a fresh clone never calls a model. To try it
 
 Jobfily runs on one server with Docker Compose: Caddy (HTTPS, security headers, the web app), the api and the worker from one image, and a migration step before each start, with the database on Neon ([ADR 015](docs/adr/015-images-caddy-compose.md)). [docs/deploy.md](docs/deploy.md) walks through the server, Neon, DNS, the env file, the first deploy, updates, rollbacks, backups and logs. `pnpm test:smoke` runs the same images and compose file locally with Postgres in Docker.
 
-Production needs a real mail sender for sign-in links, which does not exist yet: with `NODE_ENV=production` the api refuses to start without one.
+Sign-in emails go out through Resend's HTTP API (`MAIL_SENDER=resend`, `RESEND_API_KEY`, `MAIL_FROM`); with `NODE_ENV=production` the api refuses to start without them. Boards are loaded from a CSV list (`ats,slug,company`) with `boards import` in the app image, or `pnpm boards-import <file>` in development.
 
 ## How it's built
 
@@ -131,7 +132,7 @@ pnpm eval tagger                          # or: pnpm eval dedup
 - [ ] Profile and answer bank
 - [ ] Prepare through MCP, with the server-side fact check
 - [ ] Built-in AI quota for users without a Claude or ChatGPT plan
-- [ ] Load tests, deletion tests, deploy (the images, Caddy and compose file are built and tested locally; a production start waits on a mail sender)
+- [ ] Load tests, deletion tests, deploy (the images, Caddy, compose file, Resend mail sender, board loading and the daily clean-up are built and tested locally; what remains is a server)
 
 ## Contributing
 

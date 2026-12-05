@@ -11,11 +11,9 @@ Internet ─► :443 Caddy (deploy/Caddyfile: HTTPS, headers, the built web app)
               migrate ────┘    (runs once per deploy, before the api and the worker start)
 ```
 
-> **Not ready for production yet:** with `NODE_ENV=production` the api refuses to start until a real mail sender for sign-in links exists (ADR 009); it exits naming `MAIL_SENDER`. Everything else below works today, and the whole stack has been run locally with the same images and compose file (`pnpm test:smoke`).
-
 ## Before you start
 
-- A Hetzner Cloud account, a domain whose DNS you control, and a Neon account.
+- A Hetzner Cloud account, a domain whose DNS you control, a Neon account, and a Resend account (sign-in emails).
 - Optional: a Google OAuth client for "Continue with Google" (redirect URI `https://jobfily.example/api/auth/google/callback`).
 - Not set up by this guide: the catalog AI tagger (`CATALOG_AI_TAGGER=claude-cli`). It needs the Claude Code CLI signed in where the worker runs, and the image does not include it, so it stays `off`.
 
@@ -58,6 +56,18 @@ Internet ─► :443 Caddy (deploy/Caddyfile: HTTPS, headers, the built web app)
 
 Point `jobfily.example` at the server: an `A` record with its IPv4 address and an `AAAA` record with its IPv6 address. Caddy asks for the certificate on its first start, so the records must resolve before step 6.
 
+## 3b. Resend (sign-in emails)
+
+Sign-in links are emailed through Resend's HTTP API (ADR 009). With `NODE_ENV=production` the api refuses to start until `MAIL_SENDER=resend`, `RESEND_API_KEY` and `MAIL_FROM` are all set, and names the ones missing.
+
+1. In Resend, **Domains → Add domain**: use the domain itself or a subdomain for mail (for example `mail.jobfily.example`), in the EU region if offered.
+2. Add the DNS records Resend lists (the DKIM `TXT` record, and the `MX` and SPF `TXT` records for the return path) at your DNS provider, then **Verify**. Resend sends from a domain only once it is verified.
+3. In the domain's settings, leave **click tracking and open tracking off**. Click tracking rewrites every link to pass through Resend, and a sign-in link must go straight to the app; open tracking adds an image. The email Jobfily sends has no images or tracking of its own.
+4. **API Keys → Create API key**, with **Sending access** only, limited to that domain. Copy it once; it goes into `RESEND_API_KEY` in step 5.
+5. `MAIL_FROM` is an address on the verified domain, with a name if you like: `Jobfily <sign-in@mail.jobfily.example>`.
+
+The api logs each send as `sign-in email sent to a mailbox at <domain>, resend id <id>`, never the link, the key or the full address; look the id up in Resend's **Emails** page. A send Resend refuses or does not answer in 10 seconds is logged with its status and the user sees "Could not send the link".
+
 ## 4. The code
 
 As `deploy`:
@@ -76,7 +86,7 @@ cp .env.production.example .env
 chmod 600 .env
 ```
 
-Fill in `DATABASE_URL` (Neon's string from step 1), `PUBLIC_BASE_URL=https://jobfily.example`, and Google's two settings if you use it. Leave `NODE_ENV=production`, `TRUST_PROXY_HOPS=1` and `CATALOG_AI_TAGGER=off`, and leave `PING_ROUTE` unset. The file is ignored by git; keep a copy in a password manager.
+Fill in `DATABASE_URL` (Neon's string from step 1), `PUBLIC_BASE_URL=https://jobfily.example`, `RESEND_API_KEY` and `MAIL_FROM` (step 3b; `MAIL_SENDER=resend` is already set), and Google's two settings if you use it. Leave `NODE_ENV=production`, `TRUST_PROXY_HOPS=1` and `CATALOG_AI_TAGGER=off`, and leave `PING_ROUTE` unset. The file is ignored by git; keep a copy in a password manager.
 
 ## 6. First deploy
 
@@ -97,6 +107,22 @@ curl -sI https://jobfily.example/ | grep -i strict-transport
 ```
 
 The worker's health check passes from its first heartbeat, about 30 seconds after it starts.
+
+### Load the boards
+
+A new database has no boards, so the daily fetch (02:00 UTC) reads nothing until you load a list. The list is a CSV file whose first line is `ats,slug,company`, one board per line: `ats` is `greenhouse`, `ashby`, `lever` or `workable`, `slug` is the board's name on that site (the part of its URL after the site, such as `examplerobotics` in `boards.greenhouse.io/examplerobotics`), and `company` the employer's name, in double quotes if it has a comma. `apps/api/src/testing/boards-example.csv` shows the shape (made-up boards, for tests only).
+
+Pipe the file into the app image, from `deploy/`:
+
+```sh
+docker compose run --rm -T migrate boards import - < /path/to/boards.csv
+```
+
+(`-T` gives the container your file as its standard input; the `migrate` service is used only because it is the app image with the env file, and it runs `boards`, not a migration.) It prints each refused line with its number and reason (an unknown ats, a slug that is not that site's shape, an empty company, a board listed twice), loads the rest, and ends with a count: `boards import: 12000 boards read, 11990 added, 0 already there, 10 lines refused`. The exit status is 0 when every line loaded, 1 when some were refused, 2 when nothing was read. New boards are `active`, so the next daily fetch reads them; a company already stored under the exact same name is reused. Running it again adds nothing, and it never changes, deactivates or deletes a board already stored, so loading a longer list later is safe. Lever boards hosted in the EU (`api.eu.lever.co`) cannot be marked as such by this file yet.
+
+In development the same command is `pnpm boards-import <file>`.
+
+**How long the daily fetch takes.** One worker fetches boards one at a time, at most one request a second to each job site's host, and takes the next board as soon as one is done while boards wait. A timed local run in the real worker against a stand-in board host (300 boards of 25 postings, 300 ms a reply, `pnpm --filter @jobfily/api bench-daily-fetch`) took 1.4 s a board on the first load (every posting new) and 1.1 s a board after that (the one-request-a-second pace per host is the floor); queueing 12,000 boards took 8.5 s. For 12,000 boards that is about 4.6 hours for the first load and 3.7 hours a day after, well inside a day; real boards are slower to answer than the stand-in, and the largest (tens of MB) take longer. Without draining, the worker waited its 30 s polling interval after each board, which held it to 2,880 boards a day.
 
 ## 7. Updating
 
@@ -134,8 +160,8 @@ docker compose logs -f api worker
 docker compose logs --since 1h caddy
 ```
 
-Each container's log is capped at five files of 10 MB (json-file). Caddy writes its own events but no access log; add a `log` directive to the site in `deploy/Caddyfile` if you want one. The api logs MCP tool calls without their arguments (ADR 014).
+The worker logs one line per board fetch, and once a day (04:30 UTC) the clean-up's `expired rows deleted: email_sign_in_tokens N, sessions N, ...`. Each container's log is capped at five files of 10 MB (json-file). Caddy writes its own events but no access log; add a `log` directive to the site in `deploy/Caddyfile` if you want one. The api logs MCP tool calls without their arguments (ADR 014).
 
 ## Running the same stack locally
 
-`pnpm test:smoke` builds the images, starts `deploy/compose.yml` with `deploy/compose.smoke.yml` (a local Postgres in place of Neon, `NODE_ENV=test` because there is no mail sender yet), checks it through Caddy at `https://localhost:<port>` and removes it again. `SMOKE_KEEP=1 pnpm test:smoke` leaves it running.
+`pnpm test:smoke` builds the images, starts `deploy/compose.yml` with `deploy/compose.smoke.yml` (a local Postgres in place of Neon, `NODE_ENV=test` and `MAIL_SENDER=log`, so no test ever calls Resend), checks it through Caddy at `https://localhost:<port>` and removes it again. `SMOKE_KEEP=1 pnpm test:smoke` leaves it running.
