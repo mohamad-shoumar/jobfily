@@ -2,7 +2,7 @@
 
 Jobfily is an AI-native job-search app for software developers. It reads the public job boards of thousands of companies every day and tags each opening once (role, level, years, place, skills), every tag quoting the posting; today the tags come from code rules, and an AI tagger (Claude Haiku) whose quotes are checked by code is being built. You work with it from your own Claude or ChatGPT: ask for jobs that fit your profile, then ask it to prepare one. Your assistant writes the tailored CV and form answers, and Jobfily's server fact-checks every line against your profile before keeping it, so nothing is invented. **You** press Submit.
 
-> **Status: early development.** The job catalog works end to end. The tagger is being improved against its evals. Sign-in (email link or Google), onboarding, saved filters, the shortlist and "not for me" work in the web app, and from Claude or ChatGPT through the MCP server (with OAuth); Prepare is planned. See the [roadmap](#roadmap).
+> **Status: early development.** The job catalog works end to end. The tagger is being improved against its evals. Sign-in (email link or Google), onboarding, saved filters, the shortlist, "not for me" and the hidden jobs page work in the web app, which also has a home page, an account page (connected assistants, log out, delete the account) and a privacy page, and from Claude or ChatGPT through the MCP server (with OAuth); Prepare is planned. See the [roadmap](#roadmap).
 
 ## Features
 
@@ -41,7 +41,7 @@ Open http://localhost:5173 and sign in with your email: outside production the l
 
 Each developer posting is attached to one job per opening as it is fetched ([ADR 013](docs/adr/013-one-job-per-opening-by-pair-rule.md)). A catalog filled before that step existed, or before its pair rule, can catch up with `pnpm attach-backlog --dry-run` (counts the developer postings with no job, and those on a job the pair rule has not judged, by board) and `pnpm attach-backlog` (queues a fetch of those boards for the worker).
 
-The public shortlist is at `GET http://localhost:3000/shortlist?roles=backend` (at least one role; see `packages/shared/src/shortlist.ts` for the other filters) and on the web app's Shortlist page when signed out. Signed in, the web app asks what you are looking for once, saves it (`PUT /me/filters`) and shows your shortlist (`GET /me/shortlist`), where "Not for me" hides a job for good (`POST /me/jobs/:id/hide`, undone with `DELETE`). To try it, or time it, on a made-up catalog shaped like the real one, use an empty database:
+The public shortlist is at `GET http://localhost:3000/shortlist?roles=backend` (at least one role; see `packages/shared/src/shortlist.ts` for the other filters) and on the web app's Shortlist page when signed out. Signed in, the web app asks what you are looking for once, saves it (`PUT /me/filters`) and shows your shortlist (`GET /me/shortlist`), where "Not for me" hides a job for good (`POST /me/jobs/:id/hide`); the Hidden page lists them (`GET /me/jobs/hidden`) and shows one again (`DELETE /me/jobs/:id/hide`). To try it, or time it, on a made-up catalog shaped like the real one, use an empty database:
 
 ```sh
 pnpm --filter @jobfily/api seed-catalog       # 56k open jobs, made-up companies; --jobs N for fewer
@@ -61,7 +61,7 @@ Steps as the assistants' own documentation gave them on 2026-12-03; they change 
 - **ChatGPT**: at [chatgpt.com/plugins](https://chatgpt.com/plugins), select the plus button, then **Add custom MCP server**, enter a name, the URL above and OAuth as the authentication, and **Create as a plugin**; account and workspace policies decide who may add one. For users on ChatGPT's Free, Plus and Pro plans, Jobfily has to be published through OpenAI's app review first ([ADR 012](docs/adr/012-ai-in-three-places.md)).
 - **Other MCP clients** work the same way, by a client ID metadata document or by registering themselves (dynamic client registration); for the latter the consent page says the name is the app's own.
 
-Your account page lists the assistants you connected; "Disconnect" ends one at once, and "Log out everywhere" ends every session and every assistant. The web server in front of the app must send `/api/*` to the api without its prefix and `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource/...` to the api as they are, as `apps/web/vite.config.ts` does locally and `deploy/Caddyfile` does in production, which also sends `Content-Security-Policy: frame-ancestors 'none'` with every page.
+The web app's home and account pages show this address, built from the page's own origin. Your account page lists the assistants you connected; "Disconnect" ends one at once, and "Log out everywhere" ends every session and every assistant. The web server in front of the app must send `/api/*` to the api without its prefix and `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource/...` to the api as they are, as `apps/web/vite.config.ts` does locally and `deploy/Caddyfile` does in production, which also sends `Content-Security-Policy: frame-ancestors 'none'` with every page.
 
 The AI tagger is off by default, so a fresh clone never calls a model. To try it, sign in to the Claude Code CLI, set `CATALOG_AI_TAGGER=claude-cli` and a daily cap such as `CATALOG_AI_DAILY_USD=0.50` before starting the worker. `pnpm ai-backfill --dry-run` shows how many recent postings the model has not read, what that would cost, and today's spend against the cap; without `--dry-run` it queues them.
 
@@ -99,7 +99,7 @@ Sign-in emails go out through Resend's HTTP API (`MAIL_SENDER=resend`, `RESEND_A
 
 ```
 apps/api         NestJS api + worker (src/modules/<context>/{domain,application,infrastructure,interface})
-apps/web         React app
+apps/web         React app (pages, plain CSS design tokens in src/styles)
 packages/shared  zod schemas shared by api and web
 e2e              Playwright tests
 evals            labelled tune sets and labelling rules
@@ -126,7 +126,7 @@ pnpm eval tagger                          # or: pnpm eval dedup
 - [x] Eval runner with tune and hidden splits; labelled tagger and dedup sets
 - [ ] AI catalog tagger with checked quotes, meeting its targets on the hidden set (in progress)
 - [ ] One job per opening across boards (pair rule on key, text and requisition meets eval 5's targets on tune; hidden run pending)
-- [ ] Sign-in and a ranked shortlist (p95 < 500 ms) (sign-in, onboarding, saved filters, "not for me", `GET /me/shortlist` and the screen are built and tested, eval 13 included; what remains: eval 4's labels, and eval 14 on hosted Postgres)
+- [ ] Sign-in and a ranked shortlist (p95 < 500 ms) (sign-in, onboarding, saved filters, "not for me", `GET /me/shortlist`, and the web screens (home, shortlist, hidden jobs, account, privacy; phone and desktop, light and dark) are built and tested, eval 13 included; what remains: eval 4's labels, and eval 14 on hosted Postgres)
 - [ ] MCP server with OAuth: search, postings, profile, shortlist (the OAuth server, the consent page, and tools for the shortlist, filters, hidden jobs and postings are built and tested, eval 13 included; what remains: profile tools, the 2026-07-28 transport, and eval 11 in real Claude and ChatGPT once deployed)
 - [ ] Tracker: saved, applied, stages
 - [ ] Profile and answer bank

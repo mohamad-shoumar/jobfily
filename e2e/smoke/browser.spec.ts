@@ -40,8 +40,29 @@ test.describe('the built web app in a browser, under the CSP', () => {
     await page.goto(stack().baseUrl);
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     await expect(page.getByLabel('Email')).toBeVisible();
-    // The app's own requests to the api work under connect-src 'self'.
-    await expect(page.getByText('Database: up')).toBeVisible();
+    // The styles are the app's own file: computed, not blocked.
+    expect(
+      await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--space-4')),
+    ).not.toBe('');
+    expect(await violations()).toEqual([]);
+  });
+
+  test('the public pages render with no CSP violation, and the shortlist reaches the api under connect-src', async ({
+    page,
+  }) => {
+    const violations = await watchCsp(page);
+    const { baseUrl } = stack();
+    await page.goto(`${baseUrl}/privacy`);
+    await expect(page.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
+    await page.goto(`${baseUrl}/no-such-page`);
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+    await page.goto(`${baseUrl}/hidden`);
+    await expect(page).toHaveURL(`${baseUrl}/sign-in`);
+    // The smoke database has no jobs: the api's answer is the empty list, with what to loosen.
+    await page.goto(`${baseUrl}/shortlist`);
+    await page.getByRole('checkbox', { name: 'Backend' }).check();
+    await page.getByRole('button', { name: 'Search' }).click();
+    await expect(page.getByRole('region', { name: 'No jobs match' })).toBeVisible();
     expect(await violations()).toEqual([]);
   });
 
@@ -97,9 +118,12 @@ test.describe('the built web app in a browser, under the CSP', () => {
     const link = await linkFromApiLog(email);
     expect(link.startsWith(`${baseUrl}/sign-in/email#token=`)).toBe(true);
     await page.goto(link);
-    await expect(page.getByRole('region', { name: 'Account' })).toContainText(
-      `Signed in as ${email}`,
-    );
+    // Signed in, a new account lands on onboarding; the signed-in pages render under the CSP too.
+    await expect(page.getByRole('region', { name: 'Onboarding' })).toBeVisible();
+    await page.goto(`${baseUrl}/hidden`);
+    await expect(page.getByText('You have not hidden any jobs.')).toBeVisible();
+    await page.goto(`${baseUrl}/account`);
+    await expect(page.getByRole('main')).toContainText(`Signed in as ${email}`);
 
     const session = (await context.cookies(baseUrl)).find((c) =>
       c.name.endsWith('jobfily_session'),

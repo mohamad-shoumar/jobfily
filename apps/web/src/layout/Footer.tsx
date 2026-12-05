@@ -1,0 +1,19 @@
+import { Link } from '../navigation';
+import { PATHS } from '../routes';
+import { SOURCE_CODE_URL } from '../site';
+
+export function Footer() {
+  return (
+    <footer className="site-footer">
+      <div className="site-footer-inner">
+        <span>Jobfily: open-source job search for developers.</span>
+        <nav aria-label="Footer" className="footer-nav">
+          <Link to={PATHS.privacy}>Privacy</Link>
+          <a href={SOURCE_CODE_URL} rel="noreferrer noopener">
+            Source code
+          </a>
+        </nav>
+      </div>
+    </footer>
+  );
+}

@@ -1,4 +1,5 @@
 import { SHORTLIST_ARRANGEMENTS, SHORTLIST_LEVELS, SHORTLIST_ROLES } from '@jobfily/shared';
+import { useId } from 'react';
 import { ARRANGEMENT_NAMES, LEVEL_NAMES, ROLE_NAMES, type ShortlistForm } from './form';
 
 function toggle<T>(list: T[], value: T, on: boolean): T[] {
@@ -13,18 +14,20 @@ function Checkboxes<T extends string>(props: {
   onChange: (chosen: T[]) => void;
 }) {
   return (
-    <fieldset>
+    <fieldset className="choices">
       <legend>{props.legend}</legend>
-      {props.values.map((value) => (
-        <label key={value}>
-          <input
-            type="checkbox"
-            checked={props.chosen.includes(value)}
-            onChange={(e) => props.onChange(toggle(props.chosen, value, e.target.checked))}
-          />
-          {props.names[value]}
-        </label>
-      ))}
+      <div className="choice-list">
+        {props.values.map((value) => (
+          <label key={value} className="choice">
+            <input
+              type="checkbox"
+              checked={props.chosen.includes(value)}
+              onChange={(e) => props.onChange(toggle(props.chosen, value, e.target.checked))}
+            />
+            <span>{props.names[value]}</span>
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
 }
@@ -42,8 +45,9 @@ export function FilterFields({
   set: (patch: Partial<ShortlistForm>) => void;
   withDate?: boolean;
 }) {
+  const id = useId();
   return (
-    <>
+    <div className="filter-fields">
       <Checkboxes
         legend="Roles"
         values={SHORTLIST_ROLES}
@@ -65,36 +69,46 @@ export function FilterFields({
         chosen={form.arrangements}
         onChange={(arrangements) => set({ arrangements })}
       />
-      <fieldset>
+      <fieldset className="choices">
         <legend>Place</legend>
-        <label>
-          Countries
+        <label className="field">
+          <span className="field-label">Countries</span>
           <input
             value={form.countries}
             placeholder="DE, GB"
+            autoComplete="off"
+            aria-describedby={`${id}-countries`}
             onChange={(e) => set({ countries: e.target.value })}
           />
         </label>
-        <label>
+        <p id={`${id}-countries`} className="hint">
+          Two-letter codes. Empty means any place.
+        </p>
+        <label className="choice">
           <input
             type="checkbox"
             checked={form.remote}
             onChange={(e) => set({ remote: e.target.checked })}
           />
-          Remote jobs too
+          <span>Remote jobs too</span>
         </label>
       </fieldset>
-      <label>
-        Your skills
+      <label className="field">
+        <span className="field-label">Your skills</span>
         <input
           value={form.skills}
           placeholder="Go, PostgreSQL"
+          autoComplete="off"
+          aria-describedby={`${id}-skills`}
           onChange={(e) => set({ skills: e.target.value })}
         />
       </label>
+      <p id={`${id}-skills`} className="hint">
+        Separated by commas. They put the jobs that name them first; they hide nothing.
+      </p>
       {withDate && (
-        <label>
-          Listed within
+        <label className="field">
+          <span className="field-label">Listed within</span>
           <select
             value={form.postedWithinDays}
             onChange={(e) => set({ postedWithinDays: e.target.value })}
@@ -106,6 +120,6 @@ export function FilterFields({
           </select>
         </label>
       )}
-    </>
+    </div>
   );
 }

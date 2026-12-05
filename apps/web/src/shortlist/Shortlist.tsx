@@ -1,14 +1,18 @@
 import {
+  DEFAULT_POSTED_WITHIN_DAYS,
   HIDE_REASONS,
   type HideReason,
   type MyShortlistResponse,
   type SavedFiltersResponse,
   type ShortlistJob,
 } from '@jobfily/shared';
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
-import { getMyShortlist, hideJob, Refusal, saveFilters, unhideJob } from '../me/api';
-import { getShortlist, ShortlistRefusal } from './api';
-import { describeNotStated, describeReason } from './describe';
+import { type FormEvent, useEffect, useState } from 'react';
+import { getMyShortlist, hideJob, saveFilters, unhideJob } from '../me/api';
+import { Link } from '../navigation';
+import { PATHS } from '../routes';
+import { useEndOn401 } from '../session';
+import { Loading, Problem } from '../ui/states';
+import { getShortlist } from './api';
 import { FilterFields } from './FilterFields';
 import {
   EMPTY_FORM,
@@ -19,20 +23,19 @@ import {
   toQuery,
   toSaved,
 } from './form';
+import {
+  type AppliedFilters,
+  levelLine,
+  loosenHints,
+  notStatedLine,
+  placeLine,
+  reasonLine,
+} from './format';
 
-const describeError = (error: unknown): string =>
-  error instanceof ShortlistRefusal || error instanceof Refusal
-    ? error.problems.join('; ')
-    : String(error);
+type Hide = (job: ShortlistJob, reason: HideReason, note: string) => Promise<void>;
 
 /** "Not for me": a reason from the list and an optional note, then Hide. */
-function NotForMe({
-  job,
-  onHide,
-}: {
-  job: ShortlistJob;
-  onHide: (job: ShortlistJob, reason: HideReason, note: string) => Promise<void>;
-}) {
+function NotForMe({ job, onHide }: { job: ShortlistJob; onHide: Hide }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<HideReason | ''>('');
   const [note, setNote] = useState('');
@@ -40,13 +43,16 @@ function NotForMe({
 
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)}>
-        Not for me
-      </button>
+      <div className="job-actions">
+        <button type="button" className="quiet" onClick={() => setOpen(true)}>
+          Not for me
+        </button>
+      </div>
     );
   return (
     <form
       aria-label="Not for me"
+      className="not-for-me"
       onSubmit={(e) => {
         e.preventDefault();
         if (reason === '') return;
@@ -54,8 +60,8 @@ function NotForMe({
         void onHide(job, reason, note).finally(() => setBusy(false));
       }}
     >
-      <label>
-        Why
+      <label className="field">
+        <span className="field-label">Why</span>
         <select value={reason} onChange={(e) => setReason(e.target.value as HideReason | '')}>
           <option value="">Pick a reason</option>
           {HIDE_REASONS.map((r) => (
@@ -65,32 +71,31 @@ function NotForMe({
           ))}
         </select>
       </label>
-      <label>
-        Note (optional)
+      <label className="field">
+        <span className="field-label">Note (optional)</span>
         <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
       </label>
-      <button type="submit" disabled={reason === '' || busy}>
-        Hide
-      </button>
-      <button type="button" onClick={() => setOpen(false)}>
-        Cancel
-      </button>
+      <div className="actions">
+        <button type="submit" className="primary" disabled={reason === '' || busy} aria-busy={busy}>
+          Hide
+        </button>
+        <button type="button" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
     </form>
   );
 }
 
-function JobCard({
-  job,
-  onHide,
-}: {
-  job: ShortlistJob;
-  onHide?: (job: ShortlistJob, reason: HideReason, note: string) => Promise<void>;
-}) {
-  const notStated = describeNotStated(job.notStated);
+/** One job: what and where, why it is on the list in the posting's own words, and the link. */
+function JobCard({ job, onHide }: { job: ShortlistJob; onHide?: Hide }) {
+  const place = placeLine(job.countries, job.arrangement);
+  const level = levelLine(job.level, job.yearsMin);
+  const notStated = notStatedLine(job.notStated);
   return (
     <li>
-      <article aria-label={job.title}>
-        <h3>
+      <article aria-label={job.title} className="job">
+        <h3 className="job-title">
           {job.url ? (
             <a href={job.url} target="_blank" rel="noreferrer noopener">
               {job.title}
@@ -99,23 +104,121 @@ function JobCard({
             job.title
           )}
         </h3>
-        <p>{job.company}</p>
-        <ul aria-label="Reasons">
-          {job.reasons.map((reason) => (
-            <li key={reason.filter}>{describeReason(reason)}</li>
-          ))}
+        <p className="job-meta">
+          <span className="job-company">{job.company}</span>
+          {place && <span>{place}</span>}
+          {level && <span>{level}</span>}
+        </p>
+        <ul aria-label="Reasons" className="reasons">
+          {job.reasons.map((reason) => {
+            const { text, quote } = reasonLine(reason);
+            return (
+              <li key={reason.filter}>
+                <span className="reason-text">{text}</span>
+                {quote && (
+                  <>
+                    {' '}
+                    <q className="quote">{quote}</q>
+                  </>
+                )}
+              </li>
+            );
+          })}
         </ul>
         {job.matchedSkills.length > 0 && (
-          <p aria-label="Your skills it names">
-            Your skills: {job.matchedSkills.map((s) => s.name).join(', ')}
+          <p aria-label="Your skills it names" className="skills">
+            <span className="skills-label">Your skills:</span>{' '}
+            {job.matchedSkills.map((s) => (
+              <span key={s.name} className="chip">
+                {s.name}
+              </span>
+            ))}
           </p>
         )}
-        {notStated && <p aria-label="Not stated">{notStated}</p>}
+        {notStated && (
+          <p aria-label="Not stated" className="small muted">
+            {notStated}
+          </p>
+        )}
         {onHide && <NotForMe job={job} onHide={onHide} />}
       </article>
     </li>
   );
 }
+
+/** Nothing matched: say so, and which filters to loosen. */
+function NoJobs({ filters }: { filters: AppliedFilters }) {
+  return (
+    <section aria-label="No jobs match" className="state state-empty">
+      <h2>No jobs match these filters</h2>
+      <p>
+        A job missing a detail is never dropped, so it is these filters that narrow the list. Try:
+      </p>
+      <ul>
+        {loosenHints(filters).map((hint) => (
+          <li key={hint}>{hint}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The list part of a shortlist page: the count, the jobs, More, or why there are none. */
+function Results({
+  jobs,
+  days,
+  more,
+  loading,
+  problem,
+  applied,
+  onMore,
+  onRetry,
+  onHide,
+}: {
+  jobs: ShortlistJob[];
+  days: number | null;
+  more: boolean;
+  loading: boolean;
+  problem: unknown;
+  applied: AppliedFilters | null;
+  onMore: () => void;
+  onRetry: () => void;
+  onHide?: Hide;
+}) {
+  return (
+    <div className="results" aria-busy={loading}>
+      {problem !== null && <Problem error={problem} onRetry={onRetry} />}
+      {days !== null && problem === null && jobs.length > 0 && (
+        <p role="status" aria-label="Shortlist results" className="results-count">
+          {jobs.length} jobs listed in the last {days} days{more ? ' so far' : ''}
+        </p>
+      )}
+      {days !== null && problem === null && jobs.length === 0 && applied && !loading && (
+        <NoJobs filters={applied} />
+      )}
+      <ol aria-label="Jobs" className="job-list">
+        {jobs.map((job) => (
+          <JobCard key={job.id} job={job} onHide={onHide} />
+        ))}
+      </ol>
+      {loading && <Loading>Loading jobs…</Loading>}
+      {more && problem === null && (
+        <button type="button" className="more" disabled={loading} onClick={onMore}>
+          More jobs
+        </button>
+      )}
+    </div>
+  );
+}
+
+const appliedOf = (q: ShortlistQueryInput, days: number): AppliedFilters => ({
+  roles: q.roles,
+  levels: q.levels ?? [],
+  countries: q.countries ?? [],
+  remote: q.remote ?? false,
+  arrangements: q.arrangements ?? [],
+  postedWithinDays: q.postedWithinDays ?? days,
+});
 
 /** The public shortlist: filters, then the ranked jobs, each with the reasons it is there (ADR 005). */
 export function Shortlist() {
@@ -124,20 +227,25 @@ export function Shortlist() {
   const [jobs, setJobs] = useState<ShortlistJob[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [days, setDays] = useState<number | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<unknown>(null);
+  const [failedCursor, setFailedCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function load(q: ShortlistQueryInput, cursor: string | null) {
     setLoading(true);
     setProblem(null);
+    if (!cursor) {
+      setJobs([]);
+      setDays(null);
+    }
     try {
       const page = await getShortlist(cursor ? { ...q, cursor } : q);
       setJobs((before) => (cursor ? [...before, ...page.jobs] : page.jobs));
       setNextCursor(page.nextCursor);
       setDays(page.postedWithinDays);
     } catch (error) {
-      if (!cursor) setJobs([]);
-      setProblem(describeError(error));
+      setProblem(error);
+      setFailedCursor(cursor);
     } finally {
       setLoading(false);
     }
@@ -151,31 +259,38 @@ export function Shortlist() {
   }
 
   return (
-    <section aria-label="Shortlist">
-      <h2>Shortlist</h2>
-      <form onSubmit={search} aria-label="Filters">
-        <FilterFields form={form} set={(patch) => setForm((f) => ({ ...f, ...patch }))} />
-        <button type="submit" disabled={loading}>
-          Search
-        </button>
-      </form>
-      {problem && <p role="alert">{problem}</p>}
-      {query && days !== null && !problem && (
-        <p role="status" aria-label="Shortlist results">
-          {jobs.length} jobs listed in the last {days} days{nextCursor ? ' so far' : ''}
+    <div className="stack">
+      <header className="page-head">
+        <h1>Shortlist</h1>
+        <p className="muted">
+          Open developer jobs from company job boards, each with the reasons it fits, quoted from
+          the posting. <Link to={PATHS.sign_in}>Sign in</Link> to save your filters and hide jobs
+          that are not for you.
         </p>
-      )}
-      <ol aria-label="Jobs">
-        {jobs.map((job) => (
-          <JobCard key={job.id} job={job} />
-        ))}
-      </ol>
-      {query && nextCursor && (
-        <button type="button" disabled={loading} onClick={() => void load(query, nextCursor)}>
-          More jobs
-        </button>
-      )}
-    </section>
+      </header>
+      <section aria-label="Shortlist" className="shortlist-layout">
+        <form onSubmit={search} aria-label="Filters" className="filters card">
+          <FilterFields form={form} set={(patch) => setForm((f) => ({ ...f, ...patch }))} />
+          <button type="submit" className="primary" disabled={loading} aria-busy={loading}>
+            Search
+          </button>
+        </form>
+        {query === null && problem === null ? (
+          <p className="state muted">Pick at least one role, then Search.</p>
+        ) : (
+          <Results
+            jobs={jobs}
+            days={days}
+            more={query !== null && nextCursor !== null}
+            loading={loading}
+            problem={problem}
+            applied={query && appliedOf(query, days ?? DEFAULT_POSTED_WITHIN_DAYS)}
+            onMore={() => query && void load(query, nextCursor)}
+            onRetry={() => query && void load(query, failedCursor)}
+          />
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -190,50 +305,61 @@ export function MyShortlist({
   saved: SavedFiltersResponse;
   onSaved: (saved: SavedFiltersResponse) => void;
 }) {
+  const endOn401 = useEndOn401();
   const [form, setForm] = useState<ShortlistForm>(() => fromSaved(saved));
   const [jobs, setJobs] = useState<ShortlistJob[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [days, setDays] = useState<number | null>(null);
-  const [retired, setRetired] = useState<string[]>([]);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [page, setPage] = useState<MyShortlistResponse | null>(null);
+  const [problem, setProblem] = useState<unknown>(null);
+  const [failedCursor, setFailedCursor] = useState<string | null>(null);
   // The first page loads as the screen opens.
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [hidden, setHidden] = useState<ShortlistJob | null>(null);
 
-  const show = useCallback((page: MyShortlistResponse, cursor: string | null) => {
-    setJobs((before) => (cursor ? [...before, ...page.jobs] : page.jobs));
-    setNextCursor(page.nextCursor);
-    setDays(page.postedWithinDays);
-    setRetired(page.retiredSkills);
-  }, []);
+  function show(next: MyShortlistResponse, cursor: string | null) {
+    setJobs((before) => (cursor ? [...before, ...next.jobs] : next.jobs));
+    setNextCursor(next.nextCursor);
+    setPage(next);
+  }
+
+  function failed(error: unknown) {
+    endOn401(error);
+    setProblem(error);
+  }
 
   useEffect(() => {
     let live = true;
     getMyShortlist().then(
-      (page) => {
+      (first) => {
         if (!live) return;
-        show(page, null);
+        setJobs(first.jobs);
+        setNextCursor(first.nextCursor);
+        setPage(first);
         setLoading(false);
       },
       (error: unknown) => {
         if (!live) return;
-        setProblem(describeError(error));
+        failed(error);
         setLoading(false);
       },
     );
     return () => {
       live = false;
     };
-  }, [show]);
+    // Runs once, as the screen opens; `failed` only reads the session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function load(cursor: string | null) {
     setLoading(true);
     setProblem(null);
+    if (!cursor) setJobs([]);
     try {
       show(await getMyShortlist(cursor ?? undefined), cursor);
     } catch (error) {
-      if (!cursor) setJobs([]);
-      setProblem(describeError(error));
+      failed(error);
+      setFailedCursor(cursor);
     } finally {
       setLoading(false);
     }
@@ -242,12 +368,15 @@ export function MyShortlist({
   async function save(event: FormEvent) {
     event.preventDefault();
     setProblem(null);
+    setSaving(true);
     try {
       onSaved(await saveFilters(toSaved(form)));
       setHidden(null);
       await load(null);
     } catch (error) {
-      setProblem(describeError(error));
+      failed(error);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -257,7 +386,7 @@ export function MyShortlist({
       setJobs((before) => before.filter((j) => j.id !== job.id));
       setHidden(job);
     } catch (error) {
-      setProblem(describeError(error));
+      failed(error);
     }
   }
 
@@ -267,46 +396,56 @@ export function MyShortlist({
       setHidden(null);
       await load(null);
     } catch (error) {
-      setProblem(describeError(error));
+      failed(error);
     }
   }
 
   return (
-    <section aria-label="Shortlist">
-      <h2>Your shortlist</h2>
-      <form onSubmit={save} aria-label="Filters">
-        <FilterFields form={form} set={(patch) => setForm((f) => ({ ...f, ...patch }))} />
-        <button type="submit" disabled={loading}>
-          Save filters
-        </button>
-      </form>
-      {problem && <p role="alert">{problem}</p>}
-      {retired.length > 0 && (
-        <p>Skills no longer in the skill list, left out of the order: {retired.join(', ')}</p>
-      )}
-      {hidden && (
-        <p role="status" aria-label="Hidden">
-          Hidden: {hidden.title}.{' '}
-          <button type="button" onClick={() => void undo(hidden)}>
-            Undo
+    <div className="stack">
+      <header className="page-head page-head-row">
+        <div>
+          <h1>Your shortlist</h1>
+          <p className="muted">Jobs that fit your saved filters, best match first.</p>
+        </div>
+        <Link to={PATHS.hidden} className="button">
+          Jobs you hid
+        </Link>
+      </header>
+      <section aria-label="Shortlist" className="shortlist-layout">
+        <form onSubmit={save} aria-label="Filters" className="filters card">
+          <FilterFields form={form} set={(patch) => setForm((f) => ({ ...f, ...patch }))} />
+          <button type="submit" className="primary" disabled={loading || saving} aria-busy={saving}>
+            Save filters
           </button>
-        </p>
-      )}
-      {days !== null && !problem && (
-        <p role="status" aria-label="Shortlist results">
-          {jobs.length} jobs listed in the last {days} days{nextCursor ? ' so far' : ''}
-        </p>
-      )}
-      <ol aria-label="Jobs">
-        {jobs.map((job) => (
-          <JobCard key={job.id} job={job} onHide={hide} />
-        ))}
-      </ol>
-      {nextCursor && (
-        <button type="button" disabled={loading} onClick={() => void load(nextCursor)}>
-          More jobs
-        </button>
-      )}
-    </section>
+        </form>
+        <div className="stack">
+          {page && page.retiredSkills.length > 0 && (
+            <p className="notice">
+              Skills no longer in the skill list, left out of the order:{' '}
+              {page.retiredSkills.join(', ')}
+            </p>
+          )}
+          {hidden && (
+            <p role="status" aria-label="Hidden" className="notice">
+              <span className="break">Hidden: {hidden.title}.</span>{' '}
+              <button type="button" className="quiet" onClick={() => void undo(hidden)}>
+                Undo
+              </button>
+            </p>
+          )}
+          <Results
+            jobs={jobs}
+            days={page?.postedWithinDays ?? null}
+            more={nextCursor !== null}
+            loading={loading}
+            problem={problem}
+            applied={page && page.filters}
+            onMore={() => void load(nextCursor)}
+            onRetry={() => void load(failedCursor)}
+            onHide={hide}
+          />
+        </div>
+      </section>
+    </div>
   );
 }

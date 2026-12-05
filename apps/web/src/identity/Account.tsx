@@ -1,66 +1,175 @@
-import { useCallback, useEffect, useState } from 'react';
 import type { ConnectionsResponse, MeResponse } from '@jobfily/shared';
-import { disconnect, getConnections, logOut, logOutEverywhere } from './api';
+import { useState } from 'react';
+import { McpSteps } from '../pages/McpSteps';
+import { useEndOn401, useSession } from '../session';
+import { Loading, Problem } from '../ui/states';
+import { formatDay } from '../shortlist/format';
+import { useLoad } from '../ui/use-load';
+import { deleteAccount, disconnect, getConnections, logOut, logOutEverywhere } from './api';
 
 type Connection = ConnectionsResponse['connections'][number];
 
-/** The signed-in shell: who you are, the assistants you connected, and the ways out. */
-export function Account({ me, onSignedOut }: { me: MeResponse; onSignedOut: () => void }) {
-  const [error, setError] = useState('');
-  const [connections, setConnections] = useState<Connection[] | null>(null);
+const listConnections = async (): Promise<Connection[]> => (await getConnections()).connections;
 
-  const load = useCallback(() => {
-    getConnections().then(
-      (r) => setConnections(r.connections),
-      () => setConnections(null),
-    );
-  }, []);
-  useEffect(load, [load]);
+/** The assistants connected over MCP: who, since when, and Disconnect. */
+function Connections() {
+  const endOn401 = useEndOn401();
+  const { data: connections, error, loading, reload } = useLoad(listConnections);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
 
-  async function signOut(everywhere: boolean) {
+  async function remove(id: string) {
+    setBusy(id);
+    setFailed(null);
     try {
-      await (everywhere ? logOutEverywhere() : logOut());
-      onSignedOut();
-    } catch {
-      setError('Could not log out. Please try again.');
+      await disconnect(id);
+      reload();
+    } catch (e) {
+      endOn401(e);
+      setFailed(e);
+    } finally {
+      setBusy(null);
     }
   }
 
-  async function remove(id: string) {
+  if (error) return <Problem error={error} onRetry={reload} />;
+  if (loading || connections === undefined) return <Loading>Loading your assistants…</Loading>;
+  if (connections.length === 0)
+    return <p className="muted">No assistant is connected to your account.</p>;
+  return (
+    <section aria-label="Connected assistants">
+      <ul className="plain-list connections">
+        {connections.map((c) => (
+          <li key={c.id} className="connection">
+            <span className="break">
+              <strong>{c.clientName ?? 'An app that gave no name'}</strong>
+              <span className="muted"> · connected {formatDay(c.connectedAt)}</span>
+            </span>
+            <button
+              type="button"
+              disabled={busy !== null}
+              aria-busy={busy === c.id}
+              onClick={() => void remove(c.id)}
+            >
+              Disconnect {c.clientName ?? 'this app'}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {failed !== null && <Problem error={failed} />}
+    </section>
+  );
+}
+
+/** Delete account: the first click asks, the second deletes. */
+function DeleteAccount() {
+  const { signedOut } = useSession();
+  const endOn401 = useEndOn401();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
     try {
-      await disconnect(id);
-      load();
-    } catch {
-      setError('Could not disconnect it. Please try again.');
+      await deleteAccount();
+      signedOut({
+        label: 'Account deleted',
+        text: 'Your account and everything Jobfily kept about it are deleted.',
+      });
+    } catch (e) {
+      endOn401(e);
+      setError(e);
+      setBusy(false);
+    }
+  }
+
+  if (!asking)
+    return (
+      <button type="button" className="danger" onClick={() => setAsking(true)}>
+        Delete account
+      </button>
+    );
+  return (
+    <div className="confirm" role="group" aria-label="Delete account">
+      <p>
+        This deletes your account, your saved filters, the jobs you hid and every connected
+        assistant, at once. It cannot be undone.
+      </p>
+      <div className="actions">
+        <button
+          type="button"
+          className="danger"
+          disabled={busy}
+          aria-busy={busy}
+          onClick={() => void remove()}
+        >
+          Delete my account for good
+        </button>
+        <button type="button" disabled={busy} onClick={() => setAsking(false)}>
+          Cancel
+        </button>
+      </div>
+      {error !== null && <Problem error={error} />}
+    </div>
+  );
+}
+
+/** Your account: who you are, your assistants, and the ways out. */
+export function Account({ me }: { me: MeResponse }) {
+  const { signedOut } = useSession();
+  const endOn401 = useEndOn401();
+  const [error, setError] = useState<unknown>(null);
+
+  async function signOut(everywhere: boolean) {
+    setError(null);
+    try {
+      await (everywhere ? logOutEverywhere() : logOut());
+      signedOut();
+    } catch (e) {
+      endOn401(e);
+      setError(e);
     }
   }
 
   return (
-    <section aria-label="Account">
-      <p>Signed in as {me.email}</p>
-      <button type="button" onClick={() => signOut(false)}>
-        Log out
-      </button>{' '}
-      <button type="button" onClick={() => signOut(true)}>
-        Log out everywhere
-      </button>
-      {connections && connections.length > 0 && (
-        <section aria-label="Connected assistants">
-          <h2>Connected assistants</h2>
-          <ul>
-            {connections.map((c) => (
-              <li key={c.id}>
-                {c.clientName ?? 'An app that gave no name'}, connected{' '}
-                {new Date(c.connectedAt).toLocaleDateString()}{' '}
-                <button type="button" onClick={() => remove(c.id)}>
-                  Disconnect {c.clientName ?? 'this app'}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </section>
+    <div className="stack narrow">
+      <header className="page-head">
+        <h1>Account</h1>
+        <p className="muted break">Signed in as {me.email}</p>
+      </header>
+
+      <section className="card stack">
+        <h2>Connected assistants</h2>
+        <Connections />
+      </section>
+
+      <section className="card stack">
+        <h2>Add Jobfily to Claude or ChatGPT</h2>
+        <McpSteps />
+      </section>
+
+      <section className="card stack">
+        <h2>Log out</h2>
+        <p className="muted">
+          Log out everywhere ends every session in every browser and disconnects every assistant.
+        </p>
+        <div className="actions">
+          <button type="button" onClick={() => void signOut(false)}>
+            Log out
+          </button>
+          <button type="button" onClick={() => void signOut(true)}>
+            Log out everywhere
+          </button>
+        </div>
+        {error !== null && <Problem error={error} />}
+      </section>
+
+      <section className="card stack">
+        <h2>Delete your account</h2>
+        <DeleteAccount />
+      </section>
+    </div>
   );
 }
