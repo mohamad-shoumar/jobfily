@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { filtersSetLabel, type ShortlistForm } from './form';
 
 /**
@@ -10,16 +11,20 @@ export function FiltersToggle({
   open,
   controls,
   onToggle,
+  ref,
 }: {
   form: ShortlistForm;
   open: boolean;
   /** The filters form's id. */
   controls: string;
   onToggle: () => void;
+  /** Focused when the filters fold after a search or save, so the keyboard stays where it was. */
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const label = filtersSetLabel(form);
   return (
     <button
+      ref={ref}
       type="button"
       className="filters-toggle"
       aria-expanded={open}
