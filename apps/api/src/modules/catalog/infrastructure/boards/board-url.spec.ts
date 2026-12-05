@@ -47,13 +47,16 @@ function partsOf(url: string, slug: string) {
 }
 
 describe('every board reader puts the slug in its URL as one path segment', () => {
-  it.each(SOURCES)('%s: a real or hostile slug never changes the host, path or query', (_, source) => {
-    const expected = partsOf(source.boardUrl(SENTINEL), SENTINEL);
-    expect(expected.at).toBeGreaterThan(0);
-    for (const slug of [...REAL, ...HOSTILE]) {
-      expect(partsOf(source.boardUrl(slug), slug), slug).toEqual(expected);
-    }
-  });
+  it.each(SOURCES)(
+    '%s: a real or hostile slug never changes the host, path or query',
+    (_, source) => {
+      const expected = partsOf(source.boardUrl(SENTINEL), SENTINEL);
+      expect(expected.at).toBeGreaterThan(0);
+      for (const slug of [...REAL, ...HOSTILE]) {
+        expect(partsOf(source.boardUrl(slug), slug), slug).toEqual(expected);
+      }
+    },
+  );
 
   it('"." and ".." would be read as a step up the path, so no slug shape accepts them', () => {
     const parsed = new URL(greenhouseSource.boardUrl('..'));

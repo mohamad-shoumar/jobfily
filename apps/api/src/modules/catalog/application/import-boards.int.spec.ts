@@ -4,7 +4,10 @@ import { createTestDatabase, type TestDatabase } from '../../../testing/test-dat
 import { KyselyBoardImport } from '../infrastructure/kysely-board-import.js';
 import { ImportBoards } from './import-boards.js';
 
-/** The made-up example list (src/testing/boards-example.csv): four boards, one per job site. */
+/**
+ * The made-up example list (src/testing/boards-example.csv): four boards, one per job site, the Lever
+ * one hosted in the EU.
+ */
 const EXAMPLE = readFileSync(
   new URL('../../../testing/boards-example.csv', import.meta.url),
   'utf8',
@@ -48,7 +51,7 @@ describe('loading a list of boards into the catalog (real Postgres)', () => {
         region: 'global',
         name: 'Example Robotics',
       },
-      { ats: 'lever', slug: 'Acme-Labs', state: 'active', region: 'global', name: 'Acme Labs' },
+      { ats: 'lever', slug: 'Acme-Labs', state: 'active', region: 'eu', name: 'Acme Labs' },
       {
         ats: 'ashby',
         slug: 'northwind.io',
@@ -140,9 +143,48 @@ describe('loading a list of boards into the catalog (real Postgres)', () => {
     const before = await boards();
     expect(await load.execute('greenhouse,wingtip,Wingtip\n')).toEqual({
       ok: false,
-      reason: 'the first line must be "ats,slug,company"',
+      reason: 'the first line must be "ats,slug,company" or "ats,slug,company,region"',
     });
     expect(await boards()).toEqual(before);
+  });
+
+  it('stores each board with the region its line gives; a board already stored keeps its own', async () => {
+    const result = await load.execute(
+      [
+        'ats,slug,company,region',
+        'lever,adventureworks,Adventure Works,eu',
+        'lever,adventureworks-labs,Adventure Works,',
+        'lever,Acme-Labs,Acme Labs,',
+        'greenhouse,acmelabs,Acme Labs,',
+      ].join('\n'),
+    );
+    expect(result).toMatchObject({ ok: true, read: 4, added: 2, existing: 2, rejected: [] });
+    const regions = Object.fromEntries(
+      (await boards()).map((b) => [`${b.ats}/${b.slug}`, b.region]),
+    );
+    expect(regions).toMatchObject({
+      'lever/adventureworks': 'eu',
+      'lever/adventureworks-labs': 'global',
+      'lever/Acme-Labs': 'eu',
+      'greenhouse/acmelabs': 'global',
+    });
+
+    await load.execute('ats,slug,company,region\nlever,adventureworks-labs,Adventure Works,eu\n');
+    expect((await boards()).find((b) => b.slug === 'adventureworks-labs')?.region).toBe('global');
+  });
+
+  it('a region line that is refused loads nothing for that board', async () => {
+    const result = await load.execute(
+      'ats,slug,company,region\ngreenhouse,proseware,Proseware,eu\n',
+    );
+    expect(result).toEqual({
+      ok: true,
+      read: 0,
+      added: 0,
+      existing: 0,
+      rejected: [{ line: 2, reason: 'region "eu" is only for Lever boards (api.eu.lever.co)' }],
+    });
+    expect((await boards()).some((b) => b.slug === 'proseware')).toBe(false);
   });
 
   it('two loads of one list at once add each board and each company once', async () => {
