@@ -466,7 +466,7 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
     it("lists the user's own live connections, and one user disconnecting another's is not found", async () => {
       const ada = await connect(ADA);
       await connect(GRACE);
-      const list = await new ListConnections(db).execute(ADA);
+      const list = await new ListConnections(db, clock).execute(ADA);
       expect(list).toEqual([
         {
           id: db.grants[0]!.id,
@@ -475,6 +475,7 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
           clientName: 'Claude',
           scopes: ['shortlist:read', 'shortlist:write'],
           connectedAt: clock.now(),
+          expired: false,
         },
       ]);
       const disconnect = new DisconnectConnection(db, clock);
@@ -485,7 +486,19 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
         ok: false,
         reason: 'revoked',
       });
-      expect(await new ListConnections(db).execute(ADA)).toEqual([]);
+      expect(await new ListConnections(db, clock).execute(ADA)).toEqual([]);
+    });
+
+    it('a connection is listed as expired once its last refresh token has run out, and can still be disconnected', async () => {
+      await connect(ADA);
+      const list = new ListConnections(db, clock);
+      clock.pass(30 * 24 * 3600 - 1);
+      expect((await list.execute(ADA)).map((c) => c.expired)).toEqual([false]);
+      clock.pass(1);
+      const [expired] = await list.execute(ADA);
+      expect(expired?.expired).toBe(true);
+      expect(await new DisconnectConnection(db, clock).execute(ADA, expired!.id)).toBe('revoked');
+      expect(await list.execute(ADA)).toEqual([]);
     });
   });
 

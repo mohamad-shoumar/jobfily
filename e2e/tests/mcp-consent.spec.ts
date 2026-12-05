@@ -22,7 +22,7 @@ async function mcp(token: string, body: unknown) {
   });
 }
 
-test('an assistant asks, the user signs in on the consent page and allows it, the assistant calls the tools, the user disconnects it', async ({
+test('an assistant asks, the user signs in on the consent page and allows it, the assistant calls the tools, the account shows it as expired once its sign-in runs out, the user disconnects it', async ({
   page,
 }) => {
   const origin = webUrl();
@@ -118,6 +118,21 @@ test('an assistant asks, the user signs in on the consent page and allows it, th
   await page.goto(`${origin}/account`);
   const connected = page.getByRole('region', { name: 'Connected assistants' });
   await expect(connected).toContainText('E2E Assistant');
+  await expect(connected).not.toContainText('Expired');
+
+  // Thirty days on, with its last refresh token run out, the api lists it as expired. Ageing the
+  // tokens here would need the database, so the browser marks the api's real answer expired, and
+  // Disconnect goes to the real api.
+  await page.route('**/api/me/connections', async (route) => {
+    const real = await route.fetch();
+    const body = (await real.json()) as { connections: { expired: boolean }[] };
+    for (const c of body.connections) c.expired = true;
+    await route.fulfill({ response: real, json: body });
+  });
+  await page.reload();
+  await expect(connected.getByRole('listitem')).toContainText(
+    'Expired: add Jobfily in the assistant again to use it',
+  );
   await connected.getByRole('button', { name: 'Disconnect E2E Assistant' }).click();
   await expect(connected).toHaveCount(0);
   expect(

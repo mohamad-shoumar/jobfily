@@ -292,7 +292,7 @@ describe('the MCP stores on real Postgres 16', () => {
       const second = await connect(ada);
       await connect(grace);
       await store.revokeGrant(first.grantId, 'user', at(2));
-      expect(await connections.list(ada)).toEqual([
+      expect(await connections.list(ada, at(2))).toEqual([
         {
           id: second.grantId,
           clientId: CLAUDE,
@@ -300,8 +300,58 @@ describe('the MCP stores on real Postgres 16', () => {
           clientName: 'Claude',
           scopes: ['shortlist:read', 'shortlist:write'],
           connectedAt: at(1),
+          expired: false,
         },
       ]);
+    });
+
+    it('a connection whose tokens have all expired is listed as expired, and Disconnect still removes it', async () => {
+      const ada = await user();
+      const c = await connect(ada);
+      const day = 86400;
+      const expiredOf = async (seconds: number) =>
+        (await connections.list(ada, at(seconds))).map((x) => x.expired);
+
+      // The access token lasts an hour, the refresh token 30 days: until then it can still be used.
+      expect(await expiredOf(2 * 3600)).toEqual([false]);
+      expect(await expiredOf(30 * day - 1)).toEqual([false]);
+      expect(await expiredOf(30 * day)).toEqual([true]);
+
+      // A used refresh token, kept for reuse detection, does not count: only its new pair does.
+      const later = at(10 * day);
+      const next = pair(later);
+      expect(await store.rotateRefreshToken(c.refresh, c.grantId, next, later)).toBe(true);
+      expect(await expiredOf(35 * day)).toEqual([false]);
+      await t.db
+        .updateTable('mcp_tokens')
+        .set({ used_at: at(11 * day) })
+        .where('token_hash', '=', next.refresh)
+        .execute();
+      expect(await expiredOf(11 * day + 3600)).toEqual([true]);
+
+      // Once the daily clean-up has deleted its tokens, it is still listed, as expired.
+      await t.db.deleteFrom('mcp_tokens').where('grant_id', '=', c.grantId).execute();
+      expect(await expiredOf(12 * day)).toEqual([true]);
+
+      expect(await connections.revoke(ada, c.grantId, 'user', at(12 * day))).toBe(true);
+      expect(await connections.list(ada, at(12 * day))).toEqual([]);
+    });
+
+    it("another user's live tokens never make a connection look live", async () => {
+      const ada = await user();
+      const grace = await user();
+      await connect(ada);
+      const later = at(40 * 86400);
+      const g = await connect(grace);
+      // Grace's access token is re-dated to be live at that moment; Ada's tokens have all run out.
+      await t.db
+        .updateTable('mcp_tokens')
+        .set({ created_at: later, expires_at: new Date(later.getTime() + 1800_000) })
+        .where('grant_id', '=', g.grantId)
+        .where('kind', '=', 'access')
+        .execute();
+      expect((await connections.list(ada, later)).map((x) => x.expired)).toEqual([true]);
+      expect((await connections.list(grace, later)).map((x) => x.expired)).toEqual([false]);
     });
 
     it("a user cannot revoke another user's connection; revoking everything touches only their own", async () => {
@@ -317,7 +367,7 @@ describe('the MCP stores on real Postgres 16', () => {
       const untraded = await newCode(ada);
       const graceCode = await newCode(grace);
       expect(await connections.revokeAll(ada, 'logout_everywhere', at(4))).toBe(1);
-      expect(await connections.list(ada)).toEqual([]);
+      expect(await connections.list(ada, at(4))).toEqual([]);
       // A code approved but not yet traded is gone too, so it cannot become a new connection.
       expect(await store.findCode(untraded)).toBeNull();
       expect(await store.findCode(graceCode)).not.toBeNull();
