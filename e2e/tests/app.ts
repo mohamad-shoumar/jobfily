@@ -54,3 +54,36 @@ export async function scrollsSideways(page: Page): Promise<boolean> {
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   );
 }
+
+/**
+ * Registers a made-up assistant and opens its consent page, as an assistant would send the browser
+ * there (ADR 014). The assistant's callback is a loopback address the browser never reaches.
+ */
+export async function openConsent(page: Page, name = 'E2E Assistant'): Promise<void> {
+  const callback = 'http://127.0.0.1:43199/callback';
+  const origin = webUrl();
+  const discovery = (await (
+    await fetch(`${origin}/.well-known/oauth-authorization-server`)
+  ).json()) as Record<string, string>;
+  const registered = await fetch(discovery.registration_endpoint!, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ client_name: name, redirect_uris: [callback] }),
+  });
+  expect(registered.status).toBe(201);
+  const { client_id } = (await registered.json()) as { client_id: string };
+  const authorize = new URL(discovery.authorization_endpoint!);
+  for (const [k, v] of Object.entries({
+    response_type: 'code',
+    client_id,
+    redirect_uri: callback,
+    code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+    code_challenge_method: 'S256',
+    scope: 'shortlist:read shortlist:write',
+    state: 'e2e',
+    resource: `${origin}/api/mcp`,
+  }))
+    authorize.searchParams.set(k, v);
+  await page.goto(authorize.toString());
+  await expect(page.getByRole('button', { name: 'Allow' })).toBeVisible();
+}

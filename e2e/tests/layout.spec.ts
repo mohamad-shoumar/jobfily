@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { header, hideFirst, jobs, onboard, scrollsSideways, signIn } from './app.js';
+import { header, hideFirst, jobs, onboard, openConsent, scrollsSideways, signIn } from './app.js';
 import { webUrl } from './mail.js';
 
 // A phone's width: no page may scroll sideways, even with long words the user typed or the app
@@ -34,6 +34,8 @@ test('at 360 px no page scrolls sideways, signed out or signed in', async ({ pag
   expect(await scrollsSideways(page), 'public shortlist').toBe(false);
 
   await signIn(page, LONG);
+  await expect(page.getByRole('region', { name: 'Onboarding' })).toBeVisible();
+  expect(await scrollsSideways(page), 'onboarding').toBe(false);
   await onboard(page);
   expect(await scrollsSideways(page), 'your shortlist').toBe(false);
   await hideFirst(page, 'n'.repeat(400));
@@ -46,4 +48,8 @@ test('at 360 px no page scrolls sideways, signed out or signed in', async ({ pag
   await header(page).getByRole('link', { name: 'Account' }).click();
   await expect(page.getByRole('main')).toContainText(LONG);
   expect(await scrollsSideways(page), 'account').toBe(false);
+
+  // One unbroken word, as long as a client name may be (100 characters).
+  await openConsent(page, 'A'.repeat(100));
+  expect(await scrollsSideways(page), 'consent').toBe(false);
 });

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { hideFirst, jobs, onboard, signIn } from './app.js';
+import { hideFirst, jobs, onboard, openConsent, signIn } from './app.js';
 import { webUrl } from './mail.js';
 
 // Screenshots of every page at a phone's and a laptop's width, light and dark, for a person to look
@@ -84,6 +84,10 @@ test('screenshots of every page', async ({ page }) => {
   await go('/hidden');
   await shoot(page, 'hidden', () =>
     expect(page.getByRole('button', { name: 'Show again' })).toBeVisible(),
+  );
+  await openConsent(page);
+  await shoot(page, 'consent', () =>
+    expect(page.getByRole('button', { name: 'Allow' })).toBeVisible(),
   );
   await go('/account');
   await shoot(page, 'account', () =>
