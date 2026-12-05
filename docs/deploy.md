@@ -133,6 +133,16 @@ In development the same command is `pnpm boards-import <file>`.
 
 **How long the daily fetch takes.** One worker fetches boards one at a time, at most one request a second to each job site's host, and takes the next board as soon as one is done while boards wait. A timed local run in the real worker against a stand-in board host (300 boards of 25 postings, 300 ms a reply, `pnpm --filter @jobfily/api bench-daily-fetch`) took 1.4 s a board on the first load (every posting new) and 1.1 s a board after that (the one-request-a-second pace per host is the floor); queueing 12,000 boards took 8.5 s. For 12,000 boards that is about 4.6 hours for the first load and 3.7 hours a day after, well inside a day; real boards are slower to answer than the stand-in, and the largest (tens of MB) take longer. Without draining, the worker waited its 30 s polling interval after each board, which held it to 2,880 boards a day.
 
+**The worker's daily jobs** (UTC), and why each runs when it does:
+
+| Time  | Job                                       | Reads                                 | Why then                                                                                                                                   |
+| ----- | ----------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 02:00 | daily fetch: queues every active board    | `boards`                              | the worker then drains the queue for hours                                                                                                 |
+| 04:30 | clean-up of expired rows                  | sign-in, session and MCP tables only  | it reads no catalog table, so it can run while the fetch does                                                                              |
+| 12:00 | title-word weights for the shortlist sort | the open jobs' titles the fetch wrote | 10 hours after the fetch starts, over twice the first load's measured time; weighed mid-fetch they would come from half of today's catalog |
+
+The AI tagger has no time of its own: it works its queue whenever the fetch adds to it. At the measured 1.4 s a board, the fetch would reach 12:00 again at about 25,000 boards (32,000 at 1.1 s); if the log's last board fetch of a day comes after 12:00, move `TITLE_WEIGHTS_CRON` (`modules/shortlist/application/refresh-title-word-weights.ts`) later. In development, `pnpm title-weights` weighs them at once.
+
 ## 7. Updating
 
 ```sh
