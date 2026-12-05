@@ -78,7 +78,10 @@ export function pgBossOptions(options: Omit<PgBossJobQueueOptions, 'onError'>): 
     registerInstance: worker,
     // The worker container's health check looks for this name (application/worker-health.ts).
     ...(worker ? { instanceName: WORKER_INSTANCE_NAME } : {}),
-    ...(worker ? {} : { queueCacheIntervalSeconds: HOUR, bamIntervalSeconds: HOUR }),
+    // The worker refreshes its queues' waiting counts with maintenance: draining (workOptions) reads them.
+    ...(worker
+      ? { queueCacheIntervalSeconds: options.queue.superviseSeconds }
+      : { queueCacheIntervalSeconds: HOUR, bamIntervalSeconds: HOUR }),
     // A dead worker's job is only handed back when its queue's monitor is due, so both run together.
     superviseIntervalSeconds: options.queue.superviseSeconds,
     monitorIntervalSeconds: options.queue.superviseSeconds,
@@ -86,14 +89,22 @@ export function pgBossOptions(options: Omit<PgBossJobQueueOptions, 'onError'>): 
 }
 
 /**
- * How a worker waits for jobs: each loop takes one job at a time, asking every `pollingSeconds` while
- * idle; `concurrency` loops run side by side in this process.
+ * How a worker waits for jobs: each loop takes one job at a time; `concurrency` loops run side by
+ * side in this process. After each job a loop waits `pollingSeconds` before it asks again (pg-boss
+ * polls on a fixed beat), so one loop runs at most one short job per polling interval: 2,880 a day at
+ * 30 s. A draining queue skips that wait while more than one job waits (pg-boss's burst mode, judged on
+ * the waiting count the worker reads every maintenance interval), and polls again once it is empty.
  */
-export function workOptions(timing: QueueTiming, concurrency = 1): PgBossWorkOptions {
+export function workOptions(
+  timing: QueueTiming,
+  concurrency = 1,
+  drain = false,
+): PgBossWorkOptions {
   return {
     batchSize: 1,
     pollingIntervalSeconds: timing.pollingSeconds,
     localConcurrency: concurrency,
+    ...(drain ? { burstWhenReadyExceeds: 1 } : {}),
   };
 }
 
@@ -152,7 +163,7 @@ export class PgBossJobQueue implements JobQueue {
     await this.ensureQueue(queue, options.keyed ? KEYED : UNKEYED);
     await this.boss.work<Data>(
       queue,
-      workOptions(this.options.queue, options.concurrency),
+      workOptions(this.options.queue, options.concurrency, options.drain),
       async ([job]) => {
         if (job) await handler({ id: job.id, data: job.data });
       },
