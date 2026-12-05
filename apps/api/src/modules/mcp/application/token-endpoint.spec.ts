@@ -42,13 +42,16 @@ describe('the token endpoint, word for word', () => {
 
   async function codeFor(store: MemoryMcp): Promise<string> {
     const resolve = new ResolveClient(store, new RecordedMetadataFetcher(), clock);
-    const started = await new StartAuthorization(resolve, store, ENDPOINTS, clock).execute({
-      response_type: 'code',
-      client_id: CLAUDE,
-      redirect_uri: CALLBACK,
-      code_challenge: CHALLENGE,
-      code_challenge_method: 'S256',
-    });
+    const started = await new StartAuthorization(resolve, store, ENDPOINTS, clock).execute(
+      {
+        response_type: 'code',
+        client_id: CLAUDE,
+        redirect_uri: CALLBACK,
+        code_challenge: CHALLENGE,
+        code_challenge_method: 'S256',
+      },
+      '198.51.100.70',
+    );
     const id = new URL((started as { url: string }).url).searchParams.get('request')!;
     const approved = await new AnswerConsent(store, ENDPOINTS.issuer, clock).approve(ADA, id);
     return new URL(approved!.redirectTo).searchParams.get('code')!;
@@ -248,13 +251,16 @@ describe('the token endpoint, word for word', () => {
       expect(await answer.approve(ADA, 'jfc_not-a-request')).toBeNull();
       expect(await answer.deny('jfc_not-a-request')).toBeNull();
       const resolve = new ResolveClient(db, new RecordedMetadataFetcher(), clock);
-      const started = await new StartAuthorization(resolve, db, ENDPOINTS, clock).execute({
-        response_type: 'code',
-        client_id: CLAUDE,
-        redirect_uri: CALLBACK,
-        code_challenge: CHALLENGE,
-        code_challenge_method: 'S256',
-      });
+      const started = await new StartAuthorization(resolve, db, ENDPOINTS, clock).execute(
+        {
+          response_type: 'code',
+          client_id: CLAUDE,
+          redirect_uri: CALLBACK,
+          code_challenge: CHALLENGE,
+          code_challenge_method: 'S256',
+        },
+        '198.51.100.70',
+      );
       db.clients.delete(CLAUDE);
       expect(
         await consent.execute(
