@@ -60,10 +60,10 @@ Point `jobfily.example` at the server: an `A` record with its IPv4 address and a
 
 Sign-in links are emailed through Resend's HTTP API (ADR 009). With `NODE_ENV=production` the api refuses to start until `MAIL_SENDER=resend`, `RESEND_API_KEY` and `MAIL_FROM` are all set, and names the ones missing.
 
-1. In Resend, **Domains → Add domain**: use the domain itself or a subdomain for mail (for example `mail.jobfily.example`), in the EU region if offered.
-2. Add the DNS records Resend lists (the DKIM `TXT` record, and the `MX` and SPF `TXT` records for the return path) at your DNS provider, then **Verify**. Resend sends from a domain only once it is verified.
-3. In the domain's settings, leave **click tracking and open tracking off**. Click tracking rewrites every link to pass through Resend, and a sign-in link must go straight to the app; open tracking adds an image. The email Jobfily sends has no images or tracking of its own.
-4. **API Keys → Create API key**, with **Sending access** only, limited to that domain. Copy it once; it goes into `RESEND_API_KEY` in step 5.
+1. In Resend, add your domain, or a subdomain kept for mail (for example `mail.jobfily.example`).
+2. Add the DNS records Resend lists for it at your DNS provider, and wait until Resend shows the domain as verified. It sends from a domain only once it is verified.
+3. Keep **click tracking and open tracking off** for the domain. Click tracking rewrites every link to pass through Resend, and a sign-in link must go straight to the app; open tracking adds an image. The email Jobfily sends has no images or tracking of its own.
+4. Create an API key that can only send email (from that domain, if Resend lets you limit it). Copy it once; it goes into `RESEND_API_KEY` in step 5.
 5. `MAIL_FROM` is an address on the verified domain, with a name if you like: `Jobfily <sign-in@mail.jobfily.example>`.
 
 The api logs each send as `sign-in email sent to a mailbox at <domain>, resend id <id>`, never the link, the key or the full address; look the id up in Resend's **Emails** page. A send Resend refuses or does not answer in 10 seconds is logged with its status and the user sees "Could not send the link".
