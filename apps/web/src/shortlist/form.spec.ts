@@ -1,6 +1,14 @@
 import { HIDE_REASONS } from '@jobfily/shared';
 import { describe, expect, it } from 'vitest';
-import { EMPTY_FORM, fromSaved, HIDE_REASON_NAMES, toQuery, toSaved } from './form';
+import {
+  EMPTY_FORM,
+  filtersSet,
+  filtersSetLabel,
+  fromSaved,
+  HIDE_REASON_NAMES,
+  toQuery,
+  toSaved,
+} from './form';
 
 describe('the shortlist form', () => {
   it('starts with no role chosen, so the api asks for one (data rule 8)', () => {
@@ -94,5 +102,35 @@ describe('the form and the saved filters (onboarding, the signed-in shortlist)',
 
   it('names every "not for me" reason the api takes', () => {
     expect(Object.keys(HIDE_REASON_NAMES)).toEqual([...HIDE_REASONS]);
+  });
+});
+
+describe('how many filters are set, for the folded filters button', () => {
+  it('none on an empty form', () => {
+    expect(filtersSet(EMPTY_FORM)).toBe(0);
+    expect(filtersSetLabel(EMPTY_FORM)).toBe('none set');
+  });
+
+  it('counts each filter once, however many of its choices are ticked', () => {
+    expect(filtersSet({ ...EMPTY_FORM, roles: ['backend', 'data', 'mobile'] })).toBe(1);
+    expect(filtersSetLabel({ ...EMPTY_FORM, roles: ['backend', 'data'] })).toBe('1 set');
+  });
+
+  it('counts every filter the form has: roles, levels, arrangement, countries, remote, skills and the date', () => {
+    const full = {
+      roles: ['backend' as const],
+      levels: ['entry' as const],
+      arrangements: ['hybrid' as const],
+      countries: 'DE, GB',
+      remote: true,
+      skills: 'Go',
+      postedWithinDays: '7',
+    };
+    expect(filtersSet(full)).toBe(7);
+    expect(filtersSetLabel(full)).toBe('7 set');
+  });
+
+  it('text that is only spaces or commas is not a filter', () => {
+    expect(filtersSet({ ...EMPTY_FORM, countries: ' , ', skills: '  ' })).toBe(0);
   });
 });
