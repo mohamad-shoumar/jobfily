@@ -1,66 +1,45 @@
 import {
   type HideJobRequestInput,
+  HiddenJobsResponse,
   MyShortlistResponse,
   type SavedFilters,
   SavedFiltersResponse,
 } from '@jobfily/shared';
-
-/** The api sits behind the web server's /api proxy (vite.config.ts), on the app's own origin. */
-const API = '/api';
-const JSON_HEADERS = { 'content-type': 'application/json' };
-
-/** A refusal from the api: one line per problem, each naming its field. */
-export class Refusal extends Error {
-  constructor(readonly problems: string[]) {
-    super(problems.join('; '));
-  }
-}
-
-async function checked(res: Response): Promise<unknown> {
-  const body: unknown = res.status === 204 ? null : await res.json().catch(() => null);
-  if (res.status === 400) {
-    const problems = (body as { problems?: unknown } | null)?.problems;
-    throw new Refusal(Array.isArray(problems) ? problems.map(String) : ['bad request']);
-  }
-  if (!res.ok) throw new Error(`api answered ${res.status}`);
-  return body;
-}
+import { isFailure, jsonBody, request } from '../http';
 
 /** Your saved filters; null when you have saved none yet (then the app shows onboarding). */
 export async function getSavedFilters(): Promise<SavedFiltersResponse | null> {
-  const res = await fetch(`${API}/me/filters`);
-  if (res.status === 404) return null;
-  return SavedFiltersResponse.parse(await checked(res));
+  try {
+    return SavedFiltersResponse.parse(await (await request('/me/filters')).json());
+  } catch (error) {
+    if (isFailure(error, 'not_found')) return null;
+    throw error;
+  }
 }
 
 export async function saveFilters(filters: SavedFilters): Promise<SavedFiltersResponse> {
-  const res = await fetch(`${API}/me/filters`, {
-    method: 'PUT',
-    headers: JSON_HEADERS,
-    body: JSON.stringify(filters),
-  });
-  return SavedFiltersResponse.parse(await checked(res));
+  return SavedFiltersResponse.parse(
+    await (await request('/me/filters', jsonBody('PUT', filters))).json(),
+  );
 }
 
 /** Your shortlist: your saved filters, never a job you hid. */
 export async function getMyShortlist(cursor?: string): Promise<MyShortlistResponse> {
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
-  return MyShortlistResponse.parse(await checked(await fetch(`${API}/me/shortlist${query}`)));
+  return MyShortlistResponse.parse(await (await request(`/me/shortlist${query}`)).json());
 }
 
 /** "Not for me": the job leaves your shortlist and does not come back. */
 export async function hideJob(jobId: string, hide: HideJobRequestInput): Promise<void> {
-  await checked(
-    await fetch(`${API}/me/jobs/${encodeURIComponent(jobId)}/hide`, {
-      method: 'POST',
-      headers: JSON_HEADERS,
-      body: JSON.stringify(hide),
-    }),
-  );
+  await request(`/me/jobs/${encodeURIComponent(jobId)}/hide`, jsonBody('POST', hide));
 }
 
+/** Shows a hidden job again: it is back on your shortlist when it fits your filters. */
 export async function unhideJob(jobId: string): Promise<void> {
-  await checked(
-    await fetch(`${API}/me/jobs/${encodeURIComponent(jobId)}/hide`, { method: 'DELETE' }),
-  );
+  await request(`/me/jobs/${encodeURIComponent(jobId)}/hide`, { method: 'DELETE' });
+}
+
+/** The jobs you marked "not for me", newest first. */
+export async function getHiddenJobs(): Promise<HiddenJobsResponse['jobs']> {
+  return HiddenJobsResponse.parse(await (await request('/me/jobs/hidden')).json()).jobs;
 }

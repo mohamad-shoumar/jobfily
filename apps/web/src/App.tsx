@@ -1,177 +1,193 @@
-import type { HealthResponse, MeResponse, SavedFiltersResponse } from '@jobfily/shared';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { getHealth, pingWorker } from './health/api';
-import { pollUntil } from './health/poll';
-import { answerFor, describeAnswer } from './health/round-trip';
+import type { MeResponse } from '@jobfily/shared';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { unreachable } from './http';
 import { Account } from './identity/Account';
 import { getMe } from './identity/api';
 import { EmailLanding } from './identity/EmailLanding';
+import { peekReturnTo, saveReturnTo, takeReturnTo } from './identity/return-to';
 import { SignIn } from './identity/SignIn';
+import { Footer } from './layout/Footer';
+import { Header } from './layout/Header';
 import { getSavedFilters } from './me/api';
 import { Onboarding } from './me/Onboarding';
-import { Consent, CONSENT_PATH } from './oauth/Consent';
-import { takeReturnTo } from './oauth/return-to';
+import { messageFor } from './messages';
+import { navigate, usePageTitle, usePath } from './navigation';
+import { Consent } from './oauth/Consent';
+import { Home } from './pages/Home';
+import { NotFound } from './pages/NotFound';
+import { Privacy } from './pages/Privacy';
+import { legacyPath, PATHS, routeFor, SIGNED_IN_ONLY } from './routes';
+import { type Me, type Notice, type Session, SessionContext } from './session';
+import { Hidden } from './shortlist/Hidden';
 import { MyShortlist, Shortlist } from './shortlist/Shortlist';
+import { Loading, Problem } from './ui/states';
+import { useLoad } from './ui/use-load';
 
-/** The email link's page (EMAIL_LINK_PATH in the api). */
-const EMAIL_LANDING = '/sign-in/email';
+const isUser = (me: Me): me is MeResponse => typeof me === 'object' && me !== null;
 
-/** Who is signed in: undefined while asking the api, null when no one. */
+/**
+ * Who is signed in. The email link's page signs in by itself, so it is not asked there first: a
+ * "signed out" answer arriving after the link's sign-in would undo it.
+ */
 function useMe() {
-  const [me, setMe] = useState<MeResponse | null | undefined>(undefined);
+  const [me, setMe] = useState<Me>(undefined);
+  const [attempt, setAttempt] = useState(0);
+  const onLanding = useRef(routeFor(window.location.pathname) === 'email_landing');
   useEffect(() => {
-    if (window.location.pathname === EMAIL_LANDING) return;
-    getMe().then(setMe, () => setMe(null));
-  }, []);
-  return [me, setMe] as const;
-}
-
-/**
- * The page the address's # names: the health check (#/), the shortlist (#/shortlist), or any other
- * (the home page: your shortlist when signed in, the health check when not). An email link's
- * "#token=..." is the home page, so signing in lands on your shortlist, or onboarding.
- */
-const page = (): 'home' | 'health' | 'shortlist' =>
-  window.location.hash === '#/shortlist'
-    ? 'shortlist'
-    : window.location.hash === '#/'
-      ? 'health'
-      : 'home';
-
-/**
- * The signed-in user's saved filters: undefined while asking, null when none are saved yet (the api
- * answered 404), 'failed' when the api could not be asked, which must never read as "none saved":
- * onboarding would then overwrite the filters the user has.
- */
-function useSavedFilters(me: MeResponse | null | undefined) {
-  const [state, setState] = useState<{
-    email: string;
-    saved: SavedFiltersResponse | null | 'failed';
-  } | null>(null);
-  const email = me?.email;
-  useEffect(() => {
-    if (email === undefined) return;
-    getSavedFilters().then(
-      (saved) => setState({ email, saved }),
-      () => setState({ email, saved: 'failed' }),
+    if (onLanding.current && attempt === 0) return;
+    let live = true;
+    getMe().then(
+      (who) => live && setMe(who),
+      () => live && setMe('failed'),
     );
-  }, [email]);
-  const saved = email !== undefined && state?.email === email ? state.saved : undefined;
-  const setSaved = useCallback(
-    (saved: SavedFiltersResponse) => email !== undefined && setState({ email, saved }),
-    [email],
-  );
-  return [saved, setSaved] as const;
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
+  const retry = useCallback(() => {
+    setMe(undefined);
+    setAttempt((a) => a + 1);
+  }, []);
+  return [me, setMe, retry] as const;
 }
 
 /**
- * Sign-in, or the signed-in shell; then the page. A signed-in user who has saved no filters yet is
- * asked for them first (onboarding); one who has goes straight to their shortlist. Signed out, the
- * shortlist page is the public catalog search.
+ * The signed-in shortlist: onboarding until filters are saved (GET /me/filters answers 404), then
+ * the shortlist. "Could not ask" never reads as "none saved": onboarding would then overwrite the
+ * filters the user has.
  */
+function MyShortlistPage() {
+  const { data: saved, error, loading, reload, set } = useLoad(getSavedFilters);
+  if (error)
+    return (
+      <div className="state state-error">
+        <p role="alert">Could not load your saved filters. {messageFor(error)}</p>
+        <button type="button" onClick={reload}>
+          Try again
+        </button>
+      </div>
+    );
+  if (loading || saved === undefined) return <Loading>Loading your shortlist…</Loading>;
+  if (saved === null) return <Onboarding onSaved={set} />;
+  return <MyShortlist saved={saved} onSaved={set} />;
+}
+
+/** The sign-in page; it says so when a page is waiting for you to come back to. */
+function SignInPage() {
+  const returning = peekReturnTo(window.localStorage, new Date()) !== null;
+  return (
+    <div className="stack narrow">
+      {returning && (
+        <p className="notice">Sign in to continue: you will come back to that page afterwards.</p>
+      )}
+      <div className="card">
+        <SignIn heading="h1" />
+      </div>
+    </div>
+  );
+}
+
+/** A page that needs a session, once the app knows who is signed in. */
+function signedInPage(me: Me, retry: () => void, page: (me: MeResponse) => ReactNode): ReactNode {
+  if (me === undefined) return <Loading>Loading…</Loading>;
+  if (me === 'failed') return <Problem error={unreachable()} onRetry={retry} />;
+  if (me === null) return null; // on its way to the sign-in page
+  return page(me);
+}
+
+/** The header, the page for the address, and the footer. */
 export function App() {
-  const [me, setMe] = useMe();
-  const signedIn = useCallback((who: MeResponse) => setMe(who), [setMe]);
-  const [landing, setLanding] = useState(() => window.location.pathname === EMAIL_LANDING);
-  const consent = window.location.pathname === CONSENT_PATH;
-  // Signed in after an assistant sent you to the consent page: back to it (oauth/return-to.ts).
+  const path = usePath();
+  const route = routeFor(path);
+  usePageTitle(route);
+  const [me, setMe, retry] = useMe();
+  const [notice, setNotice] = useState<(Notice & { path: string }) | null>(null);
+
+  // An older "#/shortlist" or "#/" address opens its page.
   useEffect(() => {
-    if (!me || landing || consent) return;
-    const back = takeReturnTo(window.localStorage, new Date());
-    if (back) window.location.assign(back);
-  }, [me, landing, consent]);
-  const [current, setCurrent] = useState(page);
-  const [saved, setSaved] = useSavedFilters(landing ? undefined : me);
-  useEffect(() => {
-    const onHash = () => setCurrent(page());
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    const older = legacyPath(window.location.hash);
+    if (older) navigate(older, { replace: true });
   }, []);
+
+  const signedIn = useCallback((who: MeResponse) => setMe(who), [setMe]);
+  const signedOut = useCallback(
+    (said?: Notice) => {
+      setMe(null);
+      setNotice(said ? { ...said, path: PATHS.home } : null);
+      navigate(PATHS.home);
+    },
+    [setMe],
+  );
+  const ended = useCallback(() => {
+    setMe(null);
+    saveReturnTo(window.localStorage, window.location.pathname, new Date());
+    navigate(PATHS.sign_in, { replace: true });
+  }, [setMe]);
+  const session: Session = useMemo(
+    () => ({ me, signedIn, signedOut, ended, retry }),
+    [me, signedIn, signedOut, ended, retry],
+  );
+
+  // Signed out on a page that needs a session: sign in, then come back. Signed in on the home or
+  // sign-in page (Google's sign-in returns to the home page): the page that was waiting, or the
+  // shortlist.
+  useEffect(() => {
+    if (SIGNED_IN_ONLY.has(route) && me === null) {
+      saveReturnTo(window.localStorage, path, new Date());
+      navigate(PATHS.sign_in, { replace: true });
+    } else if ((route === 'home' || route === 'sign_in') && isUser(me)) {
+      const back = takeReturnTo(window.localStorage, new Date());
+      if (back?.startsWith(PATHS.consent)) window.location.assign(back);
+      else navigate(back ?? PATHS.shortlist, { replace: true });
+    }
+  }, [route, path, me]);
 
   let content: ReactNode;
-  if (consent && !landing) content = <Consent me={me} />;
-  else if (landing || current === 'health' || (current === 'home' && !me)) content = <Health />;
-  else if (!me) content = me === null ? <Shortlist /> : null;
-  else if (saved === undefined) content = <p>Loading your shortlist…</p>;
-  else if (saved === 'failed')
-    content = <p role="alert">Could not load your saved filters. Please reload the page.</p>;
-  else if (saved === null) content = <Onboarding onSaved={setSaved} />;
-  else content = <MyShortlist saved={saved} onSaved={setSaved} />;
-
-  return (
-    <main>
-      <h1>Jobfily</h1>
-      {landing ? (
-        <EmailLanding
-          onSignedIn={(who) => {
-            setLanding(false);
-            signedIn(who);
-          }}
-        />
-      ) : me ? (
-        <Account me={me} onSignedOut={() => setMe(null)} />
-      ) : me === null && !consent ? (
-        <SignIn />
-      ) : null}
-      <nav>
-        <a href="#/">Health</a> <a href="#/shortlist">Shortlist</a>
-      </nav>
-      {content}
-    </main>
-  );
-}
-
-/** Shows GET /health and proves the api → queue → worker round trip with one button. */
-function Health() {
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [healthError, setHealthError] = useState<string | null>(null);
-  const [pingResult, setPingResult] = useState('');
-  const [pinging, setPinging] = useState(false);
-
-  useEffect(() => {
-    getHealth().then(setHealth, (error: unknown) => setHealthError(String(error)));
-  }, []);
-
-  async function ping() {
-    setPinging(true);
-    setPingResult('queued, waiting for the worker…');
-    try {
-      const { jobId } = await pingWorker();
-      const answered = await pollUntil(getHealth, (h) => answerFor(h, jobId) !== null, {
-        intervalMs: 500,
-        timeoutMs: 20_000,
-      });
-      setHealth(answered);
-      setPingResult(describeAnswer(answerFor(answered, jobId)!));
-    } catch (error) {
-      setPingResult(`no answer: ${error instanceof Error ? error.message : String(error)}`);
-    } finally {
-      setPinging(false);
-    }
+  switch (route) {
+    case 'home':
+      content = isUser(me) ? null : <Home />;
+      break;
+    case 'sign_in':
+      content = isUser(me) ? null : <SignInPage />;
+      break;
+    case 'email_landing':
+      content = <EmailLanding />;
+      break;
+    case 'consent':
+      content = <Consent me={me} />;
+      break;
+    case 'privacy':
+      content = <Privacy />;
+      break;
+    case 'shortlist':
+      content = me === null ? <Shortlist /> : signedInPage(me, retry, () => <MyShortlistPage />);
+      break;
+    case 'hidden':
+      content = signedInPage(me, retry, () => <Hidden />);
+      break;
+    case 'account':
+      content = signedInPage(me, retry, (who) => <Account me={who} />);
+      break;
+    case 'not_found':
+      content = <NotFound />;
+      break;
   }
 
-  const last = health?.queueRoundTrip;
   return (
-    <>
-      <section aria-label="Health">
-        {healthError && <p>Could not reach the api: {healthError}</p>}
-        {health && (
-          <>
-            <p>API: {health.status}</p>
-            <p>Database: {health.database}</p>
-            <p>
-              Last queue round trip:{' '}
-              {last ? `job ${last.jobId}, ${describeAnswer(last)}` : 'none yet'}
-            </p>
-          </>
+    <SessionContext.Provider value={session}>
+      <a href="#main" className="skip-link">
+        Skip to content
+      </a>
+      <Header me={me} />
+      <main id="main" className="site-main">
+        {notice && notice.path === path && (
+          <p role="status" aria-label={notice.label} className="notice notice-success">
+            {notice.text}
+          </p>
         )}
-      </section>
-      <button type="button" onClick={ping} disabled={pinging}>
-        Ping worker
-      </button>
-      <p role="status" aria-label="Ping result">
-        {pingResult}
-      </p>
-    </>
+        {content}
+      </main>
+      <Footer />
+    </SessionContext.Provider>
   );
 }
