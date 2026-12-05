@@ -6,7 +6,7 @@ import {
   type SavedFiltersResponse,
   type ShortlistJob,
 } from '@jobfily/shared';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useId, useState } from 'react';
 import { getMyShortlist, hideJob, saveFilters, unhideJob } from '../me/api';
 import { Link } from '../navigation';
 import { PATHS } from '../routes';
@@ -14,6 +14,7 @@ import { useEndOn401 } from '../session';
 import { Loading, Problem } from '../ui/states';
 import { getShortlist } from './api';
 import { FilterFields } from './FilterFields';
+import { FiltersToggle } from './FiltersToggle';
 import {
   EMPTY_FORM,
   fromSaved,
@@ -230,6 +231,9 @@ export function Shortlist() {
   const [problem, setProblem] = useState<unknown>(null);
   const [failedCursor, setFailedCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // On a phone the filters fold behind a button; nothing is searched yet, so they start open.
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const filtersId = useId();
 
   async function load(q: ShortlistQueryInput, cursor: string | null) {
     setLoading(true);
@@ -255,6 +259,7 @@ export function Shortlist() {
     event.preventDefault();
     const q = toQuery(form);
     setQuery(q);
+    setFiltersOpen(false);
     void load(q, null);
   }
 
@@ -269,7 +274,18 @@ export function Shortlist() {
         </p>
       </header>
       <section aria-label="Shortlist" className="shortlist-layout">
-        <form onSubmit={search} aria-label="Filters" className="filters card">
+        <FiltersToggle
+          form={form}
+          open={filtersOpen}
+          controls={filtersId}
+          onToggle={() => setFiltersOpen((open) => !open)}
+        />
+        <form
+          id={filtersId}
+          onSubmit={search}
+          aria-label="Filters"
+          className={filtersOpen ? 'filters card' : 'filters filters-folded card'}
+        >
           <FilterFields form={form} set={(patch) => setForm((f) => ({ ...f, ...patch }))} />
           <button type="submit" className="primary" disabled={loading} aria-busy={loading}>
             Search
@@ -316,6 +332,9 @@ export function MyShortlist({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [hidden, setHidden] = useState<ShortlistJob | null>(null);
+  // On a phone the saved filters fold behind a button, so the jobs come first.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
 
   function show(next: MyShortlistResponse, cursor: string | null) {
     setJobs((before) => (cursor ? [...before, ...next.jobs] : next.jobs));
@@ -372,6 +391,7 @@ export function MyShortlist({
     try {
       onSaved(await saveFilters(toSaved(form)));
       setHidden(null);
+      setFiltersOpen(false);
       await load(null);
     } catch (error) {
       failed(error);
@@ -412,7 +432,18 @@ export function MyShortlist({
         </Link>
       </header>
       <section aria-label="Shortlist" className="shortlist-layout">
-        <form onSubmit={save} aria-label="Filters" className="filters card">
+        <FiltersToggle
+          form={form}
+          open={filtersOpen}
+          controls={filtersId}
+          onToggle={() => setFiltersOpen((open) => !open)}
+        />
+        <form
+          id={filtersId}
+          onSubmit={save}
+          aria-label="Filters"
+          className={filtersOpen ? 'filters card' : 'filters filters-folded card'}
+        >
           <FilterFields form={form} set={(patch) => setForm((f) => ({ ...f, ...patch }))} />
           <button type="submit" className="primary" disabled={loading || saving} aria-busy={saving}>
             Save filters

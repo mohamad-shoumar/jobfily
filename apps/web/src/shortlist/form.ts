@@ -39,6 +39,25 @@ const split = (text: string, separators: RegExp): string[] =>
     .map((part) => part.trim())
     .filter((part) => part !== '');
 
+/** How many of the form's filters are set; a filter with several choices ticked counts once. */
+export function filtersSet(form: ShortlistForm): number {
+  return [
+    form.roles.length > 0,
+    form.levels.length > 0,
+    form.arrangements.length > 0,
+    split(form.countries, /[\s,]+/).length > 0,
+    form.remote,
+    split(form.skills, /,/).length > 0,
+    form.postedWithinDays !== '',
+  ].filter(Boolean).length;
+}
+
+/** "none set", "1 set", "3 set": what the folded filters button says after "Filters". */
+export function filtersSetLabel(form: ShortlistForm): string {
+  const n = filtersSet(form);
+  return n === 0 ? 'none set' : `${n} set`;
+}
+
 /** The query the form sends: empty filters left out, so the api's defaults apply. */
 export function toQuery(form: ShortlistForm): ShortlistQueryInput {
   const query: ShortlistQueryInput = { roles: form.roles };
