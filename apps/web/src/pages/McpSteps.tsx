@@ -59,7 +59,9 @@ export function McpSteps() {
             chatgpt.com/plugins
           </a>
           , choose the plus button, then <em>Add custom MCP server</em>, with the address above and
-          OAuth as the authentication.
+          OAuth as the authentication. Your account or workspace settings decide whether you may add
+          one; on ChatGPT&rsquo;s Free, Plus and Pro plans this needs Jobfily to pass OpenAI&rsquo;s
+          app review first.
         </li>
         <li>
           <strong>Other MCP clients</strong> work the same way: give them the address; Jobfily asks
@@ -68,8 +70,8 @@ export function McpSteps() {
       </ul>
       <p className="small muted">
         Assistants connect from their own servers, so this works only when Jobfily is on a public
-        https address. Your account page lists the assistants you connected, and disconnects any of
-        them at once.
+        https address. The assistants&rsquo; menus change often, so these steps may lag behind them.
+        Your account page lists the assistants you connected, and disconnects any of them at once.
       </p>
     </div>
   );

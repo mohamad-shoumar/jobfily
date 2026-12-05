@@ -96,8 +96,8 @@ export function Privacy() {
           <dd>
             Each time an assistant uses one of Jobfily&rsquo;s tools, the server logs your account
             id, the app, the tool, how long it took and whether it worked; never what it asked or
-            what it got back. Logs are kept in a few files of fixed size, so old lines are
-            overwritten as new ones come in.
+            what it got back. Logs are kept in five files of 10 MB for each part of the server, so
+            old lines are overwritten as new ones come in.
           </dd>
         </dl>
       </section>
@@ -125,8 +125,9 @@ export function Privacy() {
           deletes your account and everything listed above that is tied to it, at once: your email
           address, how you sign in, your sessions, saved filters, hidden jobs, connected assistants
           and their tokens, your unused sign-in links and the limit counts for your email address.
-          Database backups are kept for one day, so the last copies are gone a day later. Log lines
-          are not deleted; they are overwritten as described above.
+          The database host keeps a short history for restoring after a failure; the last copies
+          leave it when that window ends (one day is the setting Jobfily plans for). Log lines are
+          not deleted; they are overwritten as described above.
         </p>
         <p>
           <strong>Log out everywhere</strong> on the same page ends every session and disconnects
