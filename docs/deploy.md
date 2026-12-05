@@ -66,7 +66,7 @@ Sign-in links are emailed through Resend's HTTP API (ADR 009). With `NODE_ENV=pr
 4. Create an API key that can only send email (from that domain, if Resend lets you limit it). Copy it once; it goes into `RESEND_API_KEY` in step 5.
 5. `MAIL_FROM` is an address on the verified domain, with a name if you like: `Jobfily <sign-in@mail.jobfily.example>`.
 
-The api logs each send as `sign-in email sent to a mailbox at <domain>, resend id <id>`, never the link, the key or the full address; look the id up in Resend's **Emails** page. A send Resend refuses or does not answer in 10 seconds is logged with its status and the user sees "Could not send the link".
+The api logs each send as `sign-in email sent to a mailbox at <domain>, resend id <id>`, never the link, the key or the full address; look the id up in Resend's dashboard. A send Resend refuses or does not answer in 10 seconds is logged with its status and the user sees "Could not send the link".
 
 ## 4. The code
 
