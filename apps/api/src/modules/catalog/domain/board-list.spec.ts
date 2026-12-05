@@ -47,8 +47,36 @@ describe('csvFields: one line of a CSV file', () => {
 
 describe('the slug shape of each job site, checked against real boards', () => {
   it.each([
-    ['greenhouse', ['gitlab', 'anthropic', 'digitalocean98', 'd3', 'a']],
-    ['lever', ['metabase', 'Burro', 'CYE', 'dempseyuniform-2', 'smart-working-solutions']],
+    [
+      'greenhouse',
+      [
+        'gitlab',
+        'anthropic',
+        'digitalocean98',
+        'd3',
+        'a',
+        // Real boards that answer and were refused by the earlier, lower-case-only shape.
+        'dicefm-careers',
+        'walleyecapital-external-students',
+        'nova-cat-clinic',
+        'tubescience-labs',
+        'BOWA',
+      ],
+    ],
+    [
+      'lever',
+      [
+        'metabase',
+        'Burro',
+        'CYE',
+        'dempseyuniform-2',
+        'smart-working-solutions',
+        // Real boards with a dot in their name.
+        'metaprise.ai',
+        'qwello.eu',
+        'kira-learning.com',
+      ],
+    ],
     [
       'ashby',
       [
@@ -66,12 +94,46 @@ describe('the slug shape of each job site, checked against real boards', () => {
   });
 
   it.each([
-    ['greenhouse', ['GitLab', 'git-lab', 'git_lab', 'git.lab', 'a b', '', 'x'.repeat(101)]],
-    ['lever', ['-metabase', 'meta.base', 'meta_base', 'meta base', '', 'x'.repeat(101)]],
+    ['greenhouse', ['-gitlab', 'git_lab', 'git.lab', 'a b', '', 'x'.repeat(101)]],
+    ['lever', ['-metabase', '.metabase', 'meta_base', 'meta base', '', 'x'.repeat(101)]],
     ['ashby', ['.openai', '-openai', 'open ai', 'open_ai', 'open/ai', '', 'x'.repeat(101)]],
-    ['workable', ['Centrapay', '-centrapay', 'centra.pay', 'centra pay', '', 'x'.repeat(101)]],
+    ['workable', ['-centrapay', 'centra.pay', 'centra pay', 'centra_pay', '', 'x'.repeat(101)]],
   ] as const)('%s refuses what is not its shape', (ats, slugs) => {
     for (const slug of slugs) expect(SLUG_SHAPES[ats].test(slug), slug).toBe(false);
+  });
+
+  it('every site takes letters of both cases, digits and hyphens', () => {
+    for (const shape of Object.values(SLUG_SHAPES)) {
+      for (const slug of ['acme', 'Acme', 'ACME-labs-2', '42'])
+        expect(shape.test(slug), slug).toBe(true);
+    }
+  });
+
+  it('no site takes a slug that could leave its place in the URL: slash, space, ?, #, %, .. or a leading dot', () => {
+    const hostile = [
+      '..',
+      '.',
+      '../x',
+      'x/..',
+      'a..b',
+      'a/b',
+      'a\\b',
+      'a?b',
+      'a#b',
+      'a%2fb',
+      '%2e%2e',
+      'a b',
+      'a\tb',
+      'a\nb',
+      'a&b',
+      'a=b',
+      'a+b',
+      'a:b',
+      '.hidden',
+      'café',
+    ];
+    for (const [ats, shape] of Object.entries(SLUG_SHAPES))
+      for (const slug of hostile) expect(shape.test(slug), `${ats}: ${slug}`).toBe(false);
   });
 
   it('allows 100 characters, not 101', () => {
@@ -113,7 +175,7 @@ describe('parseBoardList: a CSV file of boards to load', () => {
     const list = rowsOf(
       file(
         'bamboohr,acme,Acme',
-        'greenhouse,Acme,Acme',
+        'greenhouse,ac/me,Acme',
         'lever,acme,',
         'lever,acme,  ',
         'greenhouse,examplerobotics,Example Robotics',
@@ -130,7 +192,7 @@ describe('parseBoardList: a CSV file of boards to load', () => {
     ]);
     expect(list.rejected).toEqual([
       { line: 2, reason: 'unknown ats "bamboohr" (one of greenhouse, ashby, lever, workable)' },
-      { line: 3, reason: '"Acme" is not a greenhouse slug' },
+      { line: 3, reason: '"ac/me" is not a greenhouse slug' },
       { line: 4, reason: 'the company is empty' },
       { line: 5, reason: 'the company is empty' },
       { line: 8, reason: 'greenhouse/examplerobotics is already on line 6' },
