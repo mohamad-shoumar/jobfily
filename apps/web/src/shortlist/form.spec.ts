@@ -1,14 +1,5 @@
-import { HIDE_REASONS } from '@jobfily/shared';
 import { describe, expect, it } from 'vitest';
-import {
-  EMPTY_FORM,
-  filtersSet,
-  filtersSetLabel,
-  fromSaved,
-  HIDE_REASON_NAMES,
-  toQuery,
-  toSaved,
-} from './form';
+import { EMPTY_FORM, filtersSet, filtersSetLabel, fromSaved, toQuery, toSaved } from './form';
 
 describe('the shortlist form', () => {
   it('starts with no role chosen, so the api asks for one (data rule 8)', () => {
@@ -98,10 +89,6 @@ describe('the form and the saved filters (onboarding, the signed-in shortlist)',
       skills: ['React', 'TypeScript'],
       postedWithinDays: 7,
     });
-  });
-
-  it('names every "not for me" reason the api takes', () => {
-    expect(Object.keys(HIDE_REASON_NAMES)).toEqual([...HIDE_REASONS]);
   });
 });
 

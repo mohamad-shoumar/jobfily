@@ -1,12 +1,15 @@
 /*
- * The design tokens: colours, spacing, type, radius. Light by default, dark when the system asks.
- * Every text colour meets WCAG AA (4.5:1) on every background it is used on, in both schemes;
- * form borders meet 3:1. The CSP allows only this app's own files: no web fonts, so a system stack.
+ * Design tokens: colours, type, spacing, shape. A warm paper palette, light by default and dark
+ * when the system asks. Every text colour meets WCAG AA (4.5:1) on every background it is used on,
+ * in both schemes; form borders meet 3:1. The CSP allows only this app's own files, so the fonts
+ * are system stacks.
  */
 :root {
   color-scheme: light dark;
 
   /* Type */
+  --font-display:
+    'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Noto Serif', serif;
   --font-sans:
     system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
@@ -16,7 +19,9 @@
   --text-lg: 1.125rem;
   --text-xl: 1.375rem;
   --text-2xl: 1.75rem;
-  --leading-tight: 1.25;
+  --text-3xl: 2.25rem;
+  --text-tab: 2.5rem;
+  --leading-tight: 1.2;
   --leading: 1.55;
 
   /* Spacing */
@@ -29,61 +34,67 @@
   --space-7: 3rem;
 
   /* Shape and size */
-  --radius-sm: 4px;
-  --radius: 8px;
-  --radius-lg: 12px;
-  --content-max: 72rem;
-  --narrow-max: 44rem;
+  --radius-sm: 6px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --pill: 999px;
+  --content-max: 80rem;
+  --narrow-max: 46rem;
+  --rail-width: 20rem;
+  --drawer-width: 34rem;
   --gutter: var(--space-4);
   --control-height: 2.75rem;
   --focus-ring: 3px solid var(--focus);
 
   /* Colours: light */
-  --bg: #f6f6f3;
-  --surface: #ffffff;
-  --surface-sunken: #efefea;
-  --border: #d6d6cf;
-  --border-strong: #767670;
-  --text: #1b1b19;
-  --text-muted: #57574f;
-  --accent: #1d5bb8;
-  --accent-hover: #164a96;
-  --on-accent: #ffffff;
-  --accent-soft: #e8effa;
-  --danger: #b42318;
-  --danger-hover: #912018;
-  --on-danger: #ffffff;
-  --danger-soft: #fdecea;
-  --success: #1d6b3b;
-  --success-soft: #e6f4ea;
-  --warning: #7a4b00;
-  --warning-soft: #fff4dc;
-  --focus: #1d5bb8;
-  --shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  --bg: #fbf1c7;
+  --surface: #f9f5d7;
+  --surface-sunken: #f2e5bc;
+  --line: #e3d3a8;
+  --border: #7c6f64;
+  --text: #3c3836;
+  --text-muted: #665c54;
+  --ink: #3c3836;
+  --on-ink: #fbf1c7;
+  --accent: #af3a03;
+  --link: #076678;
+  --quote: #fae3a0;
+  --danger: #9d0006;
+  --on-danger: #fbf1c7;
+  --success: #66620b;
+  --focus: #076678;
+  --scrim: rgb(40 40 40 / 45%);
+  --shadow: 0 1px 2px rgb(60 56 54 / 8%);
+  --shadow-drawer: -12px 0 32px rgb(60 56 54 / 18%);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #111214;
-    --surface: #1a1c1f;
-    --surface-sunken: #24262a;
-    --border: #33363b;
-    --border-strong: #8b9098;
-    --text: #ececea;
-    --text-muted: #a9ada8;
-    --accent: #8fb6f5;
-    --accent-hover: #b0cbf8;
-    --on-accent: #0b1730;
-    --accent-soft: #1c2a44;
-    --danger: #f4a49c;
-    --danger-hover: #f8c0ba;
-    --on-danger: #2a0d0a;
-    --danger-soft: #3a1c1a;
-    --success: #8fd4a6;
-    --success-soft: #17301f;
-    --warning: #f0c674;
-    --warning-soft: #33290f;
-    --focus: #8fb6f5;
+    --bg: #282828;
+    --surface: #32302f;
+    --surface-sunken: #1d2021;
+    --line: #45403d;
+    --border: #928374;
+    --text: #ebdbb2;
+    --text-muted: #a89984;
+    --ink: #ebdbb2;
+    --on-ink: #282828;
+    --accent: #fe8019;
+    --link: #83a598;
+    --quote: #4a3d1a;
+    --danger: #fb7d6f;
+    --on-danger: #282828;
+    --success: #b8bb26;
+    --focus: #83a598;
+    --scrim: rgb(0 0 0 / 60%);
     --shadow: none;
+    --shadow-drawer: -12px 0 32px rgb(0 0 0 / 45%);
+  }
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --text-tab: 1.75rem;
+    --text-3xl: 1.875rem;
   }
 }

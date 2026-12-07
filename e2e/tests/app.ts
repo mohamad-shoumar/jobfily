@@ -31,21 +31,22 @@ export const header = (page: Page) => page.getByRole('banner');
 
 export const jobs = (page: Page) => page.getByRole('list', { name: 'Jobs' }).getByRole('article');
 
-/** "Not for me" on the first job, with a reason and a note; returns the job's title and link. */
-export async function hideFirst(
-  page: Page,
-  note = 'No PHP for me',
-): Promise<{ title: string; href: string }> {
+/** "Not for me" on the first job (one click, no reason); returns the job's title and posting link. */
+export async function hideFirst(page: Page): Promise<{ title: string; href: string }> {
   const first = jobs(page).first();
-  const link = first.getByRole('link');
-  const href = (await link.getAttribute('href'))!;
-  const title = (await link.textContent())!.trim();
+  const href = (await first.getByRole('link').getAttribute('href'))!;
+  const title = (await first.getByRole('heading').textContent())!.trim();
   await first.getByRole('button', { name: 'Not for me' }).click();
-  await first.getByRole('combobox', { name: 'Why' }).selectOption({ label: 'Not my stack' });
-  await first.getByLabel('Note (optional)').fill(note);
-  await first.getByRole('button', { name: 'Hide' }).click();
-  await expect(page.getByRole('status', { name: 'Hidden' })).toContainText('Hidden:');
+  await expect(page.getByRole('status', { name: 'Hidden' })).toContainText(`Hidden: ${title}`);
   return { title, href };
+}
+
+/** Opens the filters drawer from its button; returns the drawer's form. */
+export async function openFilters(page: Page) {
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  const form = page.getByRole('dialog', { name: 'Filters' }).getByRole('form', { name: 'Filters' });
+  await expect(form).toBeVisible();
+  return form;
 }
 
 /** Whether the page is wider than the window, which makes it scroll sideways. */

@@ -78,9 +78,9 @@ export function Privacy() {
 
           <dt>Hidden jobs</dt>
           <dd>
-            Each job you mark &ldquo;not for me&rdquo;, with the reason you picked, your note if you
-            wrote one, and when. Kept so the job does not come back, until you show it again on the{' '}
-            <Link to={PATHS.hidden}>Hidden page</Link> or delete your account.
+            Each job you mark &ldquo;not for me&rdquo;, and when. Kept so the job does not come
+            back, until you show it again on the <Link to={PATHS.hidden}>Hidden page</Link> or
+            delete your account.
           </dd>
 
           <dt>Connected assistants</dt>

@@ -80,3 +80,35 @@ test('a junior search keeps jobs whose level is not stated, and says so', async 
   for (const text of reasons) expect(text).toContain('Role: Software engineer');
   for (const text of reasons) expect(text).not.toMatch(/Level: (Mid|Senior|Staff\+)/);
 });
+
+test("a job's title opens it in a drawer: its reasons with the posting's words, the posting's link, and Next job", async ({
+  page,
+}) => {
+  await openShortlist(page);
+  await page.getByRole('checkbox', { name: 'Software engineer' }).check();
+  await page.getByRole('button', { name: 'Search' }).click();
+  await expect(jobs(page)).toHaveCount(20);
+
+  const first = jobs(page).nth(0);
+  const second = jobs(page).nth(1);
+  const firstTitle = (await first.getByRole('heading').textContent())!.trim();
+  const secondTitle = (await second.getByRole('heading').textContent())!.trim();
+  const href = await first.getByRole('link').getAttribute('href');
+
+  await first.getByRole('button', { name: firstTitle, exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: firstTitle, exact: true });
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toContainText('Why it is on your list');
+  await expect(drawer).toContainText('Role: Software engineer');
+  await expect(drawer.getByRole('link', { name: /Open the posting/ })).toHaveAttribute(
+    'href',
+    href!,
+  );
+  // Signed out there is nothing to hide.
+  await expect(drawer.getByRole('button', { name: 'Not for me' })).toHaveCount(0);
+
+  await drawer.getByRole('button', { name: 'Next job' }).click();
+  await expect(page.getByRole('dialog', { name: secondTitle, exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

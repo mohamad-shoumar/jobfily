@@ -1,0 +1,68 @@
+import { type ReactNode, useEffect, useId, useRef } from 'react';
+
+/**
+ * A panel that slides over the page from the right (full width on a phone), as a modal dialog: the
+ * page behind it is dimmed and out of reach, Escape or a click on the dimmed page closes it, and
+ * the browser puts the keyboard's focus back where it was. `onClose` is called however it closes.
+ */
+export function Drawer({
+  open,
+  title,
+  onClose,
+  children,
+  footer,
+}: {
+  open: boolean;
+  /** The drawer's heading, which also names the dialog. */
+  title: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+  /** Actions kept in view at the bottom, outside the scrolling part. */
+  footer?: ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (open && !d.open) {
+      if (typeof d.showModal === 'function') d.showModal();
+      else d.setAttribute('open', '');
+    } else if (!open && d.open) {
+      if (typeof d.close === 'function') d.close();
+      else d.removeAttribute('open');
+    }
+  }, [open]);
+
+  return (
+    <dialog
+      ref={dialog}
+      className="drawer"
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        // A click on the dialog itself, not its content, is a click on the dimmed page.
+        if (event.target === dialog.current) onClose();
+      }}
+    >
+      {open && (
+        <>
+          <header className="drawer-head">
+            <h2 id={titleId}>{title}</h2>
+            <button type="button" className="drawer-close" aria-label="Close" onClick={onClose}>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
+                <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" />
+              </svg>
+            </button>
+          </header>
+          {children}
+          {footer && <footer className="drawer-foot">{footer}</footer>}
+        </>
+      )}
+    </dialog>
+  );
+}
