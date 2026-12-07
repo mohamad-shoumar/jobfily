@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatDay,
+  highlight,
+  searchSentence,
   levelLine,
   loosenHints,
   placeLine,
@@ -148,5 +150,78 @@ describe('what the posting does not state', () => {
 
   it('says nothing when everything is stated', () => {
     expect(notStatedLine([])).toBe('');
+  });
+});
+
+const ANY: AppliedFilters = {
+  roles: ['backend'],
+  levels: [],
+  countries: [],
+  remote: false,
+  arrangements: [],
+  postedWithinDays: 30,
+};
+
+describe('the search in one plain sentence, above the list', () => {
+  it('names the roles, and only the filters that are set', () => {
+    expect(searchSentence(ANY)).toBe('Backend jobs, anywhere, listed in the last 30 days.');
+  });
+
+  it('reads every filter in words', () => {
+    expect(
+      searchSentence({
+        roles: ['software_engineer', 'backend', 'ai_engineer'],
+        levels: ['entry', 'mid'],
+        countries: ['DE', 'GB'],
+        remote: true,
+        arrangements: ['remote', 'hybrid'],
+        postedWithinDays: 7,
+      }),
+    ).toBe(
+      'Software engineer, backend or AI engineer jobs, entry or mid level, remote or hybrid, in Germany or United Kingdom, or remote, listed in the last 7 days.',
+    );
+  });
+
+  it('remote with no countries is any remote job; one day is a day', () => {
+    expect(searchSentence({ ...ANY, remote: true, postedWithinDays: 1 })).toBe(
+      'Backend jobs, remote anywhere, listed in the last day.',
+    );
+  });
+
+  it('says which skills come first, since they only order the list', () => {
+    expect(searchSentence({ ...ANY, skills: ['Go', 'PostgreSQL'] })).toBe(
+      'Backend jobs, anywhere, listed in the last 30 days. Jobs naming Go or PostgreSQL come first.',
+    );
+  });
+});
+
+describe("the posting's words, with the quotes behind its tags marked", () => {
+  it('marks each quote where it appears, ignoring case', () => {
+    expect(highlight('We hire in Germany. Fully remote within the EU.', ['fully remote'])).toEqual([
+      { text: 'We hire in Germany. ', mark: false },
+      { text: 'Fully remote', mark: true },
+      { text: ' within the EU.', mark: false },
+    ]);
+  });
+
+  it('marks several quotes, each once, in the order they appear', () => {
+    expect(highlight('a b c b', ['c', 'b'])).toEqual([
+      { text: 'a ', mark: false },
+      { text: 'b', mark: true },
+      { text: ' ', mark: false },
+      { text: 'c', mark: true },
+      { text: ' b', mark: false },
+    ]);
+  });
+
+  it('a quote not in the text, or empty, marks nothing', () => {
+    expect(highlight('plain text', ['missing', ''])).toEqual([{ text: 'plain text', mark: false }]);
+  });
+
+  it('overlapping quotes keep the first one found', () => {
+    expect(highlight('fully remote role', ['fully remote', 'remote role'])).toEqual([
+      { text: 'fully remote', mark: true },
+      { text: ' role', mark: false },
+    ]);
   });
 });

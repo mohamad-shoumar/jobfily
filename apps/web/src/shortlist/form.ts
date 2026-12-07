@@ -1,5 +1,4 @@
 import type {
-  HideReason,
   SavedFilters,
   ShortlistArrangement,
   ShortlistLevel,
@@ -126,16 +125,6 @@ export const ARRANGEMENT_NAMES: Record<ShortlistArrangement, string> = {
   remote: 'Remote',
   hybrid: 'Hybrid',
   onsite: 'On-site',
-};
-
-/** Why a job is "not for me", as the shortlist's menu says it. */
-export const HIDE_REASON_NAMES: Record<HideReason, string> = {
-  wrong_role: 'Not my role',
-  wrong_level: 'Wrong level',
-  wrong_place: 'Wrong place',
-  wrong_stack: 'Not my stack',
-  company: 'Not this company',
-  other: 'Other',
 };
 
 /** A level in one or two words, for a job's row. */

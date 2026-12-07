@@ -35,19 +35,22 @@ export function Onboarding({ onSaved }: { onSaved: (saved: SavedFiltersResponse)
       <header className="page-head">
         <h1>What are you looking for?</h1>
         <p className="muted">
-          Pick one role at least. You can change these later on your shortlist.
+          Pick one role at least. Every other filter is optional, and you can change them later from
+          your shortlist.
         </p>
       </header>
-      <form onSubmit={save} aria-label="Your filters" className="filters card">
+      <form onSubmit={save} aria-label="Your filters" className="filters-form card">
         <FilterFields
           form={form}
           set={(patch) => setForm((f) => ({ ...f, ...patch }))}
           withDate={false}
         />
-        <button type="submit" className="primary" disabled={saving} aria-busy={saving}>
-          Show my shortlist
-        </button>
         {problem !== null && <Problem error={problem} />}
+        <div className="actions">
+          <button type="submit" className="primary" disabled={saving} aria-busy={saving}>
+            Show my shortlist
+          </button>
+        </div>
       </form>
     </section>
   );

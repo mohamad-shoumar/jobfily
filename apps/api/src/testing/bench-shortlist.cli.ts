@@ -188,7 +188,6 @@ async function benchHidden(): Promise<void> {
             ids.slice(i, i + 500).map((jobId) => ({
               user_id: userId,
               job_id: jobId,
-              reason: 'other',
               created_at: at,
             })),
           )

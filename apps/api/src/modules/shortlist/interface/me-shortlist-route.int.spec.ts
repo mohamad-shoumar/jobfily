@@ -90,7 +90,8 @@ describe(
           .set('Origin', APP)
           .send(body as object),
       shortlist: (query = '') => http().get(`/me/shortlist${query}`).set('Cookie', cookie),
-      hide: (id: string, body: unknown = { reason: 'wrong_level' }) =>
+      // The web app sends an empty JSON object: hiding takes no fields.
+      hide: (id: string, body: unknown = {}) =>
         http()
           .post(`/me/jobs/${id}/hide`)
           .set('Cookie', cookie)
@@ -114,11 +115,7 @@ describe(
         .send({ roles: ['backend'] })
         .expect(401);
       await http().get('/me/shortlist?roles=backend').expect(401);
-      await http()
-        .post(`/me/jobs/${job[CALDER]}/hide`)
-        .set('Origin', APP)
-        .send({ reason: 'other' })
-        .expect(401);
+      await http().post(`/me/jobs/${job[CALDER]}/hide`).set('Origin', APP).send({}).expect(401);
       await http().delete(`/me/jobs/${job[CALDER]}/hide`).set('Origin', APP).expect(401);
       await http().get('/me/jobs/hidden').expect(401);
     });
@@ -232,7 +229,7 @@ describe(
       it('a hidden job leaves the shortlist and stays gone on every later request; undo brings it back', async () => {
         const me = as(await newUser());
         await me.putFilters({ roles: ['backend'], levels: ['entry'] }).expect(200);
-        await me.hide(job[MASTERBORN]!, { reason: 'wrong_stack', note: ' PHP only ' }).expect(204);
+        await me.hide(job[MASTERBORN]!).expect(204);
         expect(tuneIds((await me.shortlist().expect(200)).body)).toEqual([CALDER]);
         expect(tuneIds((await me.shortlist().expect(200)).body)).toEqual([CALDER]);
         expect(tuneIds((await me.shortlist('?levels=').expect(200)).body)).not.toContain(
@@ -245,8 +242,6 @@ describe(
             id: job[MASTERBORN],
             title: expect.any(String),
             company: expect.any(String),
-            reason: 'wrong_stack',
-            note: 'PHP only',
             hiddenAt: expect.any(String),
           },
         ]);
@@ -258,16 +253,45 @@ describe(
         expect(HiddenJobsResponse.parse((await me.hidden().expect(200)).body).jobs).toEqual([]);
       });
 
-      it('hiding twice is fine: the reason is replaced', async () => {
+      it('hiding twice is fine: the job keeps when it was first hidden', async () => {
         const me = as(await newUser());
-        await me.hide(job[CALDER]!, { reason: 'company' }).expect(204);
-        await me.hide(job[CALDER]!, { reason: 'other', note: 'Agency' }).expect(204);
-        expect(HiddenJobsResponse.parse((await me.hidden().expect(200)).body).jobs).toMatchObject([
-          { id: job[CALDER], reason: 'other', note: 'Agency' },
+        await me.hide(job[CALDER]!).expect(204);
+        const [first] = HiddenJobsResponse.parse((await me.hidden().expect(200)).body).jobs;
+        await me.hide(job[CALDER]!).expect(204);
+        expect(HiddenJobsResponse.parse((await me.hidden().expect(200)).body).jobs).toEqual([
+          first,
         ]);
       });
 
-      it('a job that does not exist, or an id that is not one, is 404 alike; a reason outside the list is 400', async () => {
+      it('an older client that still sends a reason and a note is answered 204; neither is kept or listed', async () => {
+        const me = as(await newUser());
+        await me
+          .hide(job[CALDER]!, { reason: 'company', note: 'A note no one stores' })
+          .expect(204);
+        await me.hide(job[SURFSHARK]!, { reason: 'boring' }).expect(204);
+        const res = await me.hidden().expect(200);
+        expect(
+          (res.body as { jobs: Record<string, unknown>[] }).jobs.map((j) => Object.keys(j).sort()),
+        ).toEqual([
+          ['company', 'hiddenAt', 'id', 'title'],
+          ['company', 'hiddenAt', 'id', 'title'],
+        ]);
+        expect(JSON.stringify(res.body)).not.toContain('A note no one stores');
+      });
+
+      it('a request with no body at all hides the job too', async () => {
+        const cookie = await newUser();
+        await http()
+          .post(`/me/jobs/${job[CALDER]}/hide`)
+          .set('Cookie', cookie)
+          .set('Origin', APP)
+          .expect(204);
+        expect(
+          HiddenJobsResponse.parse((await as(cookie).hidden().expect(200)).body).jobs,
+        ).toHaveLength(1);
+      });
+
+      it('a job that does not exist, or an id that is not one, is 404 alike, and nothing is hidden', async () => {
         const me = as(await newUser());
         const missing = await me.hide('999999999').expect(404);
         expect(missing.body).toEqual({ error: 'not_found' });
@@ -275,9 +299,6 @@ describe(
           expect((await me.hide(id).expect(404)).body, id).toEqual(missing.body);
           expect((await me.unhide(id).expect(404)).body, id).toEqual(missing.body);
         }
-        const reason = await me.hide(job[CALDER]!, { reason: 'boring' }).expect(400);
-        expect(reason.body.problems).toHaveLength(1);
-        expect(reason.body.problems[0]).toMatch(/^reason: /);
         expect(HiddenJobsResponse.parse((await me.hidden().expect(200)).body).jobs).toEqual([]);
       });
 
@@ -287,7 +308,7 @@ describe(
           .post(`/me/jobs/${job[CALDER]}/hide`)
           .set('Cookie', cookie)
           .set('Origin', 'https://evil.example')
-          .send({ reason: 'other' })
+          .send({})
           .expect(403);
         await as(cookie).hide(job[CALDER]!).expect(204);
         await http().delete(`/me/jobs/${job[CALDER]}/hide`).set('Cookie', cookie).expect(403);
@@ -309,7 +330,7 @@ describe(
         a = as(aCookie);
         b = as(bCookie);
         await a.putFilters({ roles: ['backend'], levels: ['entry'], skills: ['go'] }).expect(200);
-        await a.hide(job[CALDER]!, { reason: 'company', note: 'A private note' }).expect(204);
+        await a.hide(job[CALDER]!).expect(204);
       });
 
       it("B cannot read A's filters: B has none (404), the same answer as any user with none", async () => {
@@ -355,7 +376,7 @@ describe(
         const aId = (
           await t.db.selectFrom('saved_filters').select('user_id').executeTakeFirstOrThrow()
         ).user_id;
-        await b.hide(job[MASTERBORN]!, { reason: 'other', userId: aId, user_id: aId }).expect(204);
+        await b.hide(job[MASTERBORN]!, { userId: aId, user_id: aId }).expect(204);
         expect(tuneIds((await a.shortlist().expect(200)).body)).toEqual([MASTERBORN]);
         expect(
           HiddenJobsResponse.parse((await a.hidden().expect(200)).body).jobs.map((j) => j.id),

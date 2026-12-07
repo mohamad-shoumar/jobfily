@@ -109,6 +109,8 @@ export interface AppliedFilters {
   remote: boolean;
   arrangements: ShortlistArrangement[];
   postedWithinDays: number;
+  /** Skills only order the list; named in the sentence, never in the hints. */
+  skills?: string[];
 }
 
 /**
@@ -129,4 +131,71 @@ export function loosenHints(filters: AppliedFilters): string[] {
   if (filters.arrangements.length > 0) hints.push('Arrangement: tick more arrangements, or none.');
   hints.push('Roles: tick more roles.');
   return hints;
+}
+
+/** "a", "a or b", "a, b or c". */
+function orList(items: string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`;
+}
+
+/** A name inside a sentence: "Backend" reads "backend", "AI engineer" keeps its capitals. */
+const inSentence = (name: string): string =>
+  /^[A-Z][a-z]/.test(name) ? name[0]!.toLowerCase() + name.slice(1) : name;
+
+/**
+ * The search in one sentence: "Backend jobs, mid level, remote, in Germany, listed in the last 30
+ * days." Only the filters that are set are named; skills get a sentence of their own.
+ */
+export function searchSentence(filters: AppliedFilters): string {
+  const roles = filters.roles.map((r, i) => (i === 0 ? ROLE_NAMES[r] : inSentence(ROLE_NAMES[r])));
+  const parts = [`${orList(roles)} jobs`];
+  if (filters.levels.length > 0)
+    parts.push(`${orList(filters.levels.map((l) => LEVEL_SHORT[l].toLowerCase()))} level`);
+  if (filters.arrangements.length > 0)
+    parts.push(orList(filters.arrangements.map((a) => ARRANGEMENT_NAMES[a].toLowerCase())));
+  if (filters.countries.length > 0)
+    parts.push(
+      `in ${orList(filters.countries.map(countryName))}${filters.remote ? ', or remote' : ''}`,
+    );
+  else parts.push(filters.remote ? 'remote anywhere' : 'anywhere');
+  const days = filters.postedWithinDays;
+  parts.push(`listed in the last ${days === 1 ? 'day' : `${days} days`}`);
+  const sentence = `${parts.join(', ')}.`;
+  const skills = filters.skills ?? [];
+  return skills.length === 0 ? sentence : `${sentence} Jobs naming ${orList(skills)} come first.`;
+}
+
+/** A piece of text, marked when it is one of the quotes behind the job's tags. */
+export interface Piece {
+  text: string;
+  mark: boolean;
+}
+
+/**
+ * The text cut into pieces, each quote marked where it first appears (ignoring case). Text only, so
+ * the page never builds HTML from the posting. A quote that overlaps one already marked is skipped.
+ */
+export function highlight(text: string, quotes: string[]): Piece[] {
+  const lower = text.toLowerCase();
+  const spans: [number, number][] = [];
+  for (const quote of quotes) {
+    if (quote.trim() === '') continue;
+    const at = lower.indexOf(quote.toLowerCase());
+    if (at < 0) continue;
+    const end = at + quote.length;
+    if (spans.some(([s, e]) => at < e && end > s)) continue;
+    spans.push([at, end]);
+  }
+  spans.sort((a, b) => a[0] - b[0]);
+  const pieces: Piece[] = [];
+  let from = 0;
+  for (const [start, end] of spans) {
+    if (start > from) pieces.push({ text: text.slice(from, start), mark: false });
+    pieces.push({ text: text.slice(start, end), mark: true });
+    from = end;
+  }
+  if (from < text.length || pieces.length === 0)
+    pieces.push({ text: text.slice(from), mark: false });
+  return pieces;
 }

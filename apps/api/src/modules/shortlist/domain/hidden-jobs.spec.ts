@@ -1,12 +1,7 @@
-import { HIDE_REASONS as SHARED_HIDE_REASONS } from '@jobfily/shared';
 import { describe, expect, it } from 'vitest';
-import { HIDE_REASONS, jobIdOf } from './hidden-jobs.js';
+import { jobIdOf } from './hidden-jobs.js';
 
 describe('"not for me"', () => {
-  it('the reasons equal the shared list the web app offers', () => {
-    expect([...HIDE_REASONS]).toEqual([...SHARED_HIDE_REASONS]);
-  });
-
   it('a job id is a positive bigint written in digits', () => {
     expect(jobIdOf('1')).toBe('1');
     expect(jobIdOf('42')).toBe('42');

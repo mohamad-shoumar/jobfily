@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { hideFirst, jobs, onboard, openConsent, signIn } from './app.js';
+import { hideFirst, jobs, onboard, openConsent, openFilters, signIn } from './app.js';
 import { webUrl } from './mail.js';
 
 // Screenshots of every page at a phone's and a laptop's width, light and dark, for a person to look
@@ -56,22 +56,33 @@ test('screenshots of every page', async ({ page }) => {
   await page.getByRole('button', { name: 'Search' }).click();
   await shoot(page, 'shortlist-public', () => expect(jobs(page)).toHaveCount(20));
 
-  await page.getByRole('checkbox', { name: 'Software engineer' }).uncheck();
-  await page.getByRole('checkbox', { name: 'Engineering manager' }).check();
-  await page.getByRole('checkbox', { name: /^Entry/ }).check();
-  await page.getByLabel('Countries').fill('JP');
-  await page.getByRole('combobox', { name: 'Listed within' }).selectOption('7');
-  await page.getByRole('button', { name: 'Search' }).click();
+  const title = (await jobs(page).first().getByRole('heading').textContent())!.trim();
+  await jobs(page).first().getByRole('button', { name: title, exact: true }).click();
+  await shoot(page, 'job-drawer', () =>
+    expect(page.getByRole('dialog', { name: title, exact: true })).toBeVisible(),
+  );
+  await page.keyboard.press('Escape');
+
+  let filters = await openFilters(page);
+  await shoot(page, 'filters-drawer', () => expect(filters).toBeVisible());
+  await filters.getByRole('checkbox', { name: 'Software engineer' }).uncheck();
+  await filters.getByRole('checkbox', { name: 'Engineering manager' }).check();
+  await filters.getByRole('checkbox', { name: /^Entry/ }).check();
+  await filters.getByLabel('Countries').fill('JP');
+  await filters.getByRole('combobox', { name: 'Listed within' }).selectOption('7');
+  await filters.getByRole('button', { name: 'Search' }).click();
   await shoot(page, 'shortlist-empty', () =>
     expect(page.getByRole('region', { name: 'No jobs match' })).toBeVisible(),
   );
 
   await page.route('**/api/shortlist?**', (route) => route.fulfill({ status: 503 }));
-  await page.getByRole('button', { name: 'Search' }).click();
+  filters = await openFilters(page);
+  await filters.getByRole('button', { name: 'Search' }).click();
   await shoot(page, 'shortlist-api-down', () =>
     expect(page.getByRole('button', { name: 'Try again' })).toBeVisible(),
   );
   await page.unroute('**/api/shortlist?**');
+  await page.keyboard.press('Escape');
 
   await page.setViewportSize(SIZES[1]!);
   await signIn(page, `e2e-shots-${Date.now()}@example.com`);

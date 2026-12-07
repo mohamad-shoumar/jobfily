@@ -2,20 +2,19 @@ import { expect, test } from '@playwright/test';
 import { header, hideFirst, jobs, onboard, signIn } from './app.js';
 import { linkFromApiLog, webUrl } from './mail.js';
 
-test('a job marked "not for me" is on the Hidden page with its reason and note; Show again puts it back on the shortlist', async ({
+test('a job marked "not for me" is on the Hidden page with when it was hidden; Show again puts it back on the shortlist', async ({
   page,
 }) => {
   await signIn(page, `e2e-hidden-${Date.now()}@example.com`);
   await onboard(page);
-  const hidden = await hideFirst(page, 'Too far from home');
+  const hidden = await hideFirst(page);
 
   await page.getByRole('link', { name: 'Jobs you hid' }).click();
   await expect(page).toHaveURL(`${webUrl()}/hidden`);
   await expect(page).toHaveTitle('Hidden jobs · Jobfily');
   const list = page.getByRole('list', { name: 'Hidden jobs' });
   const row = list.getByRole('article', { name: hidden.title });
-  await expect(row).toContainText('Not my stack');
-  await expect(row).toContainText('Too far from home');
+  await expect(row).toContainText(/Hidden \d{1,2} [A-Z][a-z]{2} \d{4}/);
 
   await row.getByRole('button', { name: 'Show again' }).click();
   await expect(page.getByRole('status', { name: 'Shown again' })).toContainText(hidden.title);
@@ -47,4 +46,20 @@ test('signed out, the Hidden page sends you to sign in and brings you back after
   await expect(page).toHaveURL(`${webUrl()}/hidden`);
   await expect(page.getByRole('heading', { name: 'Hidden jobs' })).toBeVisible();
   await expect(page.getByText('You have not hidden any jobs.')).toBeVisible();
+});
+
+test('Not for me in the job drawer hides it in one click and shows the next job', async ({
+  page,
+}) => {
+  await signIn(page, `e2e-hide-drawer-${Date.now()}@example.com`);
+  await onboard(page);
+  const firstTitle = (await jobs(page).nth(0).getByRole('heading').textContent())!.trim();
+  const secondTitle = (await jobs(page).nth(1).getByRole('heading').textContent())!.trim();
+  await jobs(page).nth(0).getByRole('button', { name: firstTitle, exact: true }).click();
+  await page
+    .getByRole('dialog', { name: firstTitle, exact: true })
+    .getByRole('button', { name: 'Not for me' })
+    .click();
+  await expect(page.getByRole('dialog', { name: secondTitle, exact: true })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Hidden' })).toContainText(`Hidden: ${firstTitle}`);
 });

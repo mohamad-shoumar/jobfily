@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { header, hideFirst, jobs, onboard, signIn } from './app.js';
+import { header, hideFirst, jobs, onboard, openFilters, signIn } from './app.js';
 
 // A new made-up user signs in by email link, says what they are looking for, and works through the
 // shortlist the global setup's made-up catalog gives them (pnpm seed-catalog --jobs 400).
@@ -30,9 +30,16 @@ test('sign in by email, onboard, see the shortlist, hide a job, reload: still hi
   await expect(page.getByRole('region', { name: 'Onboarding' })).toHaveCount(0);
   await expect(jobs(page)).toHaveCount(20);
   expect(await links(page)).not.toContain(hidden);
-  // The saved filters fill the form.
-  await expect(page.getByRole('checkbox', { name: 'Software engineer' })).toBeChecked();
-  await expect(page.getByLabel('Your skills', { exact: true })).toHaveValue('python, postgresql');
+  // The search sentence and the filters drawer show the saved filters.
+  await expect(page.getByLabel('Your search')).toContainText('Software engineer jobs');
+  await expect(page.getByLabel('Your search')).toContainText('python or postgresql come first');
+  const filters = await openFilters(page);
+  await expect(filters.getByRole('checkbox', { name: 'Software engineer' })).toBeChecked();
+  await expect(filters.getByLabel('Your skills', { exact: true })).toHaveValue(
+    'python, postgresql',
+  );
+  await page.keyboard.press('Escape');
+  await expect(filters).toBeHidden();
 
   await header(page).getByRole('link', { name: 'Account' }).click();
   await page.getByRole('button', { name: 'Log out', exact: true }).click();

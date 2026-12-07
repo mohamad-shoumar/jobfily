@@ -1,5 +1,4 @@
 import {
-  type HideJobRequestInput,
   HiddenJobsResponse,
   MyShortlistResponse,
   type SavedFilters,
@@ -29,9 +28,9 @@ export async function getMyShortlist(cursor?: string): Promise<MyShortlistRespon
   return MyShortlistResponse.parse(await (await request(`/me/shortlist${query}`)).json());
 }
 
-/** "Not for me": the job leaves your shortlist and does not come back. */
-export async function hideJob(jobId: string, hide: HideJobRequestInput): Promise<void> {
-  await request(`/me/jobs/${encodeURIComponent(jobId)}/hide`, jsonBody('POST', hide));
+/** "Not for me": the job leaves your shortlist and does not come back. No reason is asked. */
+export async function hideJob(jobId: string): Promise<void> {
+  await request(`/me/jobs/${encodeURIComponent(jobId)}/hide`, jsonBody('POST', {}));
 }
 
 /** Shows a hidden job again: it is back on your shortlist when it fits your filters. */

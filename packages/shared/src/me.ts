@@ -73,42 +73,16 @@ export const MyShortlistResponse = ShortlistResponse.extend({
 });
 export type MyShortlistResponse = z.infer<typeof MyShortlistResponse>;
 
-/** Why a job is "not for me". A short fixed list (data rule 5), plus an optional note. */
-export const HIDE_REASONS = [
-  'wrong_role',
-  'wrong_level',
-  'wrong_place',
-  'wrong_stack',
-  'company',
-  'other',
-] as const;
-export const HideReason = z.enum(HIDE_REASONS);
-export type HideReason = z.infer<typeof HideReason>;
-
-export const MAX_HIDE_NOTE_LENGTH = 500;
-
-/** POST /me/jobs/:id/hide. A blank note is no note. */
-export const HideJobRequest = z.object({
-  reason: HideReason,
-  note: z
-    .string()
-    .trim()
-    .max(MAX_HIDE_NOTE_LENGTH)
-    .nullish()
-    .transform((note) => (note ? note : null)),
-});
-export type HideJobRequest = z.infer<typeof HideJobRequest>;
-export type HideJobRequestInput = z.input<typeof HideJobRequest>;
-
-/** GET /me/jobs/hidden: the jobs you marked "not for me", newest first. */
+/**
+ * GET /me/jobs/hidden: the jobs you marked "not for me", newest first. Hiding a job
+ * (POST /me/jobs/:id/hide) takes no fields, so there is no reason or note to list.
+ */
 export const HiddenJobsResponse = z.object({
   jobs: z.array(
     z.object({
       id: z.string(),
       title: z.string(),
       company: z.string(),
-      reason: HideReason,
-      note: z.string().nullable(),
       hiddenAt: z.string(),
     }),
   ),
