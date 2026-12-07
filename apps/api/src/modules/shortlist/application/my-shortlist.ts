@@ -8,7 +8,7 @@ import {
 } from '../domain/my-filters.js';
 import { resolveSkills } from '../domain/skills.js';
 import { type GetShortlist, type ShortlistPage, ShortlistRefused } from './get-shortlist.js';
-import type { HiddenJob, HiddenJobs, JobHide } from './ports/hidden-jobs.js';
+import type { HiddenJob, HiddenJobs } from './ports/hidden-jobs.js';
 import type { SavedFiltersStore, StoredFilters } from './ports/saved-filters.js';
 
 /**
@@ -51,17 +51,17 @@ export class SaveFilters {
   }
 }
 
-/** "Not for me": hides a job from the user's shortlist, with a reason and an optional note. */
+/** "Not for me": hides a job from the user's shortlist. It takes no reason and no note. */
 export class HideJob {
   constructor(
     private readonly hidden: HiddenJobs,
     private readonly clock: Clock,
   ) {}
 
-  async execute(userId: string, jobIdText: string, hide: JobHide): Promise<'hidden' | 'not_found'> {
+  async execute(userId: string, jobIdText: string): Promise<'hidden' | 'not_found'> {
     const jobId = jobIdOf(jobIdText);
     if (jobId === null) return 'not_found';
-    return (await this.hidden.hide(userId, jobId, hide, this.clock.now())) ? 'hidden' : 'not_found';
+    return (await this.hidden.hide(userId, jobId, this.clock.now())) ? 'hidden' : 'not_found';
   }
 }
 

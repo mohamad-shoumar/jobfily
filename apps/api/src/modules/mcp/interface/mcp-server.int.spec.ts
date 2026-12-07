@@ -273,7 +273,23 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       expect(await call(ada, 'get_job', { jobId: '999999999' })).toMatchObject({ isError: true });
     });
 
-    it('hide_job leaves the job out of search_jobs, and unhide_job brings it back', async () => {
+    it('hide_job takes only the job id and leaves the job out of search_jobs; unhide_job brings it back', async () => {
+      const { tools } = await ada.listTools();
+      const hideJob = tools.find((tool) => tool.name === 'hide_job')!;
+      expect(Object.keys(hideJob.inputSchema.properties ?? {})).toEqual(['jobId']);
+      expect(hideJob.inputSchema.required).toEqual(['jobId']);
+      expect(data(await call(ada, 'hide_job', { jobId: surfshark }))).toEqual({
+        hidden: true,
+        jobId: surfshark,
+      });
+      const ids = () =>
+        call(ada, 'search_jobs').then((r) => (data(r).jobs as { id: string }[]).map((j) => j.id));
+      expect(await ids()).toEqual([calder]);
+      data(await call(ada, 'unhide_job', { jobId: surfshark }));
+      expect((await ids()).sort()).toEqual([calder, surfshark].sort());
+    });
+
+    it('hide_job from an older client that still sends a reason and a note hides the job; neither is kept', async () => {
       data(
         await call(ada, 'hide_job', {
           jobId: surfshark,
@@ -281,11 +297,13 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
           note: 'not my stack',
         }),
       );
-      const ids = () =>
-        call(ada, 'search_jobs').then((r) => (data(r).jobs as { id: string }[]).map((j) => j.id));
-      expect(await ids()).toEqual([calder]);
+      const row = await t.db
+        .selectFrom('hidden_jobs')
+        .selectAll()
+        .where('job_id', '=', surfshark)
+        .executeTakeFirstOrThrow();
+      expect(Object.keys(row).sort()).toEqual(['created_at', 'job_id', 'user_id']);
       data(await call(ada, 'unhide_job', { jobId: surfshark }));
-      expect((await ids()).sort()).toEqual([calder, surfshark].sort());
     });
 
     it('with no saved filters and no role, search_jobs says what to do instead of failing silently', async () => {
@@ -297,7 +315,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
 
   describe("one user never reaches another's data (eval 13)", () => {
     it("user B's token never reads or changes A's filters or hidden jobs: what is A's is not found", async () => {
-      data(await call(ada, 'hide_job', { jobId: surfshark, reason: 'company' }));
+      data(await call(ada, 'hide_job', { jobId: surfshark }));
       expect(data(await call(grace, 'get_filters'))).toMatchObject({ saved: false });
       const unhide = await call(grace, 'unhide_job', { jobId: surfshark });
       expect(unhide.isError).toBe(true);
@@ -466,7 +484,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
           jsonrpc: '2.0',
           id: 3,
           method: 'tools/call',
-          params: { name: 'hide_job', arguments: { jobId: calder, reason: 'other' } },
+          params: { name: 'hide_job', arguments: { jobId: calder } },
         },
         bearer(access_token),
       );
@@ -570,7 +588,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       lines.push(String(message));
     });
     try {
-      data(await call(ada, 'hide_job', { jobId: calder, reason: 'other', note: 'a private note' }));
+      data(await call(ada, 'hide_job', { jobId: calder, note: 'a private note' }));
       data(await call(ada, 'get_job', { jobId: calder }));
       data(await call(ada, 'unhide_job', { jobId: calder }));
       expect(await call(ada, 'get_job', { jobId: '999999999' })).toMatchObject({ isError: true });
@@ -580,8 +598,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       expect(
         (
           await rawCall(token, 'hide_job', {
-            jobId: calder,
-            reason: 'bogus',
+            jobId: 'x'.repeat(21),
             note: 'another private note',
           })
         ).status,
@@ -589,10 +606,9 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       expect((await rawCall(token, 'drop_tables', { note: 'a third private note' })).status).toBe(
         200,
       );
-      expect(
-        (await rawCall(readOnly.access_token, 'hide_job', { jobId: calder, reason: 'other' }))
-          .status,
-      ).toBe(403);
+      expect((await rawCall(readOnly.access_token, 'hide_job', { jobId: calder })).status).toBe(
+        403,
+      );
     } finally {
       spy.mockRestore();
     }

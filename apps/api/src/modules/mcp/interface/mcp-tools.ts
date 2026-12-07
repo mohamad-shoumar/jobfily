@@ -1,7 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
-  HIDE_REASONS,
   MAX_PAGE_SIZE,
   MAX_POSTED_WITHIN_DAYS,
   MAX_SAVED_SKILLS,
@@ -298,12 +297,8 @@ export function buildMcpServer(
     {
       title: 'Hide a job ("not for me")',
       description:
-        'Marks a job "not for me": it never shows on the user\'s shortlist again, until unhide_job. Give the reason, and a short note if the user said why.',
-      inputSchema: {
-        jobId: JOB_ID,
-        reason: z.enum(HIDE_REASONS).describe('Why the user does not want it'),
-        note: z.string().max(500).optional().describe("The user's own words, optional"),
-      },
+        'Marks a job "not for me": it never shows on the user\'s shortlist again, until unhide_job. Takes only the job id: no reason is asked for or kept. Hiding a job already hidden changes nothing.',
+      inputSchema: { jobId: JOB_ID },
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -311,27 +306,12 @@ export function buildMcpServer(
         openWorldHint: false,
       },
     },
-    logged(
-      'hide_job',
-      async ({
-        jobId,
-        reason,
-        note,
-      }: {
-        jobId: string;
-        reason: (typeof HIDE_REASONS)[number];
-        note?: string;
-      }) => {
-        const trimmed = note?.trim();
-        const done = await services.hideJob.execute(user, jobId, {
-          reason,
-          note: trimmed ? trimmed : null,
-        });
-        return done === 'hidden'
-          ? ok({ hidden: true, jobId })
-          : refusal(`No job ${jobId} was found.`);
-      },
-    ),
+    logged('hide_job', async ({ jobId }: { jobId: string }) => {
+      const done = await services.hideJob.execute(user, jobId);
+      return done === 'hidden'
+        ? ok({ hidden: true, jobId })
+        : refusal(`No job ${jobId} was found.`);
+    }),
   );
 
   server.registerTool(

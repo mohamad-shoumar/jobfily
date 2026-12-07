@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  HIDE_REASONS,
-  HideJobRequest,
-  MAX_HIDE_NOTE_LENGTH,
-  SavedFilters,
-  ShortlistOverrides,
-} from './me.js';
+import { HiddenJobsResponse, SavedFilters, ShortlistOverrides } from './me.js';
 
 const pathsOf =
   (schema: { safeParse(input: unknown): { success: boolean; error?: unknown } }) =>
@@ -93,26 +87,25 @@ describe('GET /me/shortlist overrides, from the query string', () => {
   });
 });
 
-describe('"not for me" (POST /me/jobs/:id/hide)', () => {
-  it('takes one reason from a short list and an optional note', () => {
-    expect(HideJobRequest.parse({ reason: 'wrong_level' })).toEqual({
-      reason: 'wrong_level',
-      note: null,
-    });
-    expect(HideJobRequest.parse({ reason: 'other', note: '  On-call every week  ' })).toEqual({
-      reason: 'other',
-      note: 'On-call every week',
-    });
-    expect(HIDE_REASONS).toContain('other');
+describe('"not for me": the hidden jobs list (GET /me/jobs/hidden)', () => {
+  const job = {
+    id: '42',
+    title: 'Backend Engineer',
+    company: 'Example',
+    hiddenAt: '2026-12-03T12:00:00.000Z',
+  };
+
+  it('each job has its id, title, company and when it was hidden', () => {
+    expect(HiddenJobsResponse.parse({ jobs: [job] })).toEqual({ jobs: [job] });
+    expect(pathsOf(HiddenJobsResponse)({ jobs: [{ ...job, hiddenAt: undefined }] })).toEqual([
+      'jobs.0.hiddenAt',
+    ]);
   });
 
-  it('a blank note is no note; a reason outside the list or a long note is refused', () => {
-    expect(HideJobRequest.parse({ reason: 'company', note: '   ' }).note).toBeNull();
-    const problems = pathsOf(HideJobRequest);
-    expect(problems({})).toEqual(['reason']);
-    expect(problems({ reason: 'boring' })).toEqual(['reason']);
-    expect(problems({ reason: 'other', note: 'x'.repeat(MAX_HIDE_NOTE_LENGTH + 1) })).toEqual([
-      'note',
-    ]);
+  it('carries no reason or note: hiding takes neither', () => {
+    const [parsed] = HiddenJobsResponse.parse({
+      jobs: [{ ...job, reason: 'other', note: 'Agency' }],
+    }).jobs;
+    expect(Object.keys(parsed!).sort()).toEqual(['company', 'hiddenAt', 'id', 'title']);
   });
 });

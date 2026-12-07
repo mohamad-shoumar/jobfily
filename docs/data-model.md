@@ -71,15 +71,15 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 
 **The signed-in shortlist (migration 0009, ADR 005)**
 
-| Table         | One row per                    | Main columns                                                                                                                                          | Indexes                       |
-| ------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| saved_filters | user                           | roles[] (at least one), levels[], countries[], remote, arrangements[], skills[] (the registry's names), posted_within_days, created_at, updated_at    | user_id (primary key)         |
-| hidden_jobs   | job a user marked "not for me" | user, job, reason (`wrong_role` / `wrong_level` / `wrong_place` / `wrong_stack` / `company` / `other`), note (optional, 1-500 characters), created_at | (user_id, job_id) primary key |
+| Table         | One row per                    | Main columns                                                                                                                                       | Indexes                       |
+| ------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| saved_filters | user                           | roles[] (at least one), levels[], countries[], remote, arrangements[], skills[] (the registry's names), posted_within_days, created_at, updated_at | user_id (primary key)         |
+| hidden_jobs   | job a user marked "not for me" | user, job, created_at (no reason or note since migration 0013)                                                                                     | (user_id, job_id) primary key |
 
 - Both are per-user tables (rules 1, 6, 7): `user_id references users on delete cascade`, the primary key leads with it, and both are in `USER_SCOPED_TABLES`.
 - `saved_filters` holds the shortlist's filters (`packages/shared` `SavedFilters`). Its CHECK lists for roles, levels and arrangements equal the catalog's vocabularies, and a test compares them. It refuses an empty role list (rule 8), a country that is not two capital letters, more than 50 skills and a date window outside 1-365 days. No date means the api's default, the last 30 days.
 - Skills are saved under the skill registry's names and turned into bits on each request, so a later registry change needs no rewrite. A saved skill the registry later retires is left out of the ranking and named in the answer (`retiredSkills`), not refused.
-- `hidden_jobs.reason` has a CHECK list equal to `HIDE_REASONS` (`modules/shortlist/domain/hidden-jobs.ts`) and to the list the web app offers. Hiding a job again changes its reason and note only when they differ (rule 3), and keeps the first time it was hidden. Jobs are never deleted, so the job reference is a plain foreign key.
+- Hiding a job takes no reason and no note (ADR 005): `POST /me/jobs/:id/hide` takes no fields, and the hidden jobs list shows the job and when it was hidden. Migration 0009 stored a reason from a short list and an optional note; migration 0013 dropped both columns and their CHECKs, keeping every row, so no hidden job came back. Hiding a job again writes nothing (rule 3) and keeps the first time it was hidden. Jobs are never deleted, so the job reference is a plain foreign key.
 - `GET /me/shortlist` reads the hidden job ids through `userScoped` and passes them to the query as the jobs to leave out. An anti-join on `hidden_jobs` inside the raw shortlist SQL measured the same (below), but a raw query cannot run on `userScoped`, so it would be a second exception to rule 7.
 
 **The MCP server's OAuth (migration 0010, ADR 014)**

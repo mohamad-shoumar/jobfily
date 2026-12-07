@@ -9,7 +9,6 @@ import {
 import { USER_SCOPED_TABLES } from '../../../database/user-scope.js';
 import { createTestDatabase, type TestDatabase } from '../../../testing/test-database.js';
 import { ARRANGEMENTS, LEVELS, ROLES } from '../../catalog/domain/taxonomy.js';
-import { HIDE_REASONS } from '../domain/hidden-jobs.js';
 
 // Values the typed schema would never allow go through an untyped handle on the same database.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,7 +32,7 @@ const FOREIGN_KEY = '23503';
 const T0 = new Date('2026-12-03T10:00:00Z');
 const TABLES = ['saved_filters', 'hidden_jobs'];
 
-describe('saved filters and hidden jobs (migration 0009) on real Postgres 16', () => {
+describe('saved filters and hidden jobs (migrations 0009 and 0013) on real Postgres 16', () => {
   let t: TestDatabase;
   let db: AnyDb;
   let jobId: string;
@@ -65,6 +64,14 @@ describe('saved filters and hidden jobs (migration 0009) on real Postgres 16', (
     await sql`truncate users cascade`.execute(db);
   });
 
+  const columnsOf = async (table: string) =>
+    (
+      await sql<{ name: string }>`
+        select column_name as name from information_schema.columns
+        where table_schema = current_schema() and table_name = ${table}
+        order by column_name`.execute(db)
+    ).rows.map((r) => r.name);
+
   const insertUser = (email = 'ada@example.com') =>
     db.insertInto('users').values({ email }).returning('id').executeTakeFirstOrThrow();
 
@@ -80,7 +87,6 @@ describe('saved filters and hidden jobs (migration 0009) on real Postgres 16', (
       .values({
         user_id: userId,
         job_id: jobId,
-        reason: 'wrong_level',
         created_at: T0,
         ...overrides,
       })
@@ -177,17 +183,20 @@ describe('saved filters and hidden jobs (migration 0009) on real Postgres 16', (
       const a = await insertUser('ada@example.com');
       const b = await insertUser('grace@example.com');
       await hide(a.id);
-      await hide(b.id, { reason: 'company' });
+      await hide(b.id);
       await expectRefused(hide(a.id), UNIQUE, 'hidden_jobs_pkey');
     });
 
-    it('refuses a reason outside the list, a blank or long note, and a job that does not exist', async () => {
+    it('refuses a job that does not exist and a row with no time', async () => {
       const { id } = await insertUser();
-      await expectRefused(hide(id, { reason: 'boring' }), CHECK, 'hidden_jobs_reason_check');
-      await expectRefused(hide(id, { note: '' }), CHECK, 'hidden_jobs_note_check');
-      await expectRefused(hide(id, { note: 'x'.repeat(501) }), CHECK, 'hidden_jobs_note_check');
       await expectRefused(hide(id, { job_id: '999999999' }), FOREIGN_KEY);
-      await expectRefused(hide(id, { reason: null }), NOT_NULL);
+      await expectRefused(hide(id, { created_at: null }), NOT_NULL);
+    });
+
+    it('has no reason or note: a row is the user, the job and when it was hidden (migration 0013)', async () => {
+      expect(await columnsOf('hidden_jobs')).toEqual(['created_at', 'job_id', 'user_id']);
+      const { id } = await insertUser();
+      await expect(hide(id, { reason: 'other' })).rejects.toThrow(/reason/);
     });
   });
 
@@ -218,9 +227,35 @@ describe('saved filters and hidden jobs (migration 0009) on real Postgres 16', (
     expect(await values('saved_filters', 'saved_filters_arrangements_check')).toEqual(
       [...ARRANGEMENTS].sort(),
     );
-    expect(await values('hidden_jobs', 'hidden_jobs_reason_check')).toEqual(
-      [...HIDE_REASONS].sort(),
-    );
+  });
+
+  it('migration 0013 goes down to 0012 and up again: a hidden job stays hidden both ways', async () => {
+    const migrator = new Migrator({ db, provider: new SqlFileMigrationProvider(MIGRATIONS_DIR) });
+    const { id } = await insertUser();
+    await hide(id);
+    expect((await migrator.migrateTo('0012_authorize_rate_limit')).error).toBeUndefined();
+    expect(await columnsOf('hidden_jobs')).toEqual([
+      'created_at',
+      'job_id',
+      'note',
+      'reason',
+      'user_id',
+    ]);
+    expect(
+      await db.selectFrom('hidden_jobs').select(['user_id', 'reason', 'note']).execute(),
+    ).toEqual([{ user_id: id, reason: 'other', note: null }]);
+    // 0009's rules are back: a reason from the list, required, and a note of 1-500 characters.
+    await db.deleteFrom('hidden_jobs').execute();
+    await expectRefused(hide(id, { reason: 'boring' }), CHECK, 'hidden_jobs_reason_check');
+    await expectRefused(hide(id, { reason: 'other', note: '' }), CHECK, 'hidden_jobs_note_check');
+    await expectRefused(hide(id), NOT_NULL);
+    await hide(id, { reason: 'company', note: 'Agency' });
+
+    await migrateToLatest(db);
+    expect(await columnsOf('hidden_jobs')).toEqual(['created_at', 'job_id', 'user_id']);
+    expect(await db.selectFrom('hidden_jobs').select('user_id').execute()).toEqual([
+      { user_id: id },
+    ]);
   });
 
   it('migration 0009 goes down to 0008 and up again', async () => {

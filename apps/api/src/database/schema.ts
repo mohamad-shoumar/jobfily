@@ -18,7 +18,6 @@ import type {
   RevokeReason,
   TokenKind,
 } from '../modules/mcp/domain/vocabulary.js';
-import type { HideReason } from '../modules/shortlist/domain/hidden-jobs.js';
 
 /**
  * The tables Kysely may query, written by hand next to the SQL migrations.
@@ -274,12 +273,13 @@ export interface SavedFiltersTable {
   updated_at: Timestamp;
 }
 
-/** A job one user marked "not for me" (migration 0009): never on their shortlist again. */
+/**
+ * A job one user marked "not for me" (migration 0009): never on their shortlist again. No reason
+ * or note since migration 0013.
+ */
 export interface HiddenJobsTable {
   user_id: string;
   job_id: Id;
-  reason: HideReason;
-  note: string | null;
   created_at: Timestamp;
 }
 

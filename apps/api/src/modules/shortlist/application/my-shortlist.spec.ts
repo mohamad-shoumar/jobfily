@@ -9,7 +9,7 @@ import {
   SaveFilters,
   UnhideJob,
 } from './my-shortlist.js';
-import type { HiddenJob, HiddenJobs, JobHide } from './ports/hidden-jobs.js';
+import type { HiddenJob, HiddenJobs } from './ports/hidden-jobs.js';
 import type { SavedFiltersStore, StoredFilters } from './ports/saved-filters.js';
 import type {
   ShortlistCatalog,
@@ -49,20 +49,11 @@ function bigintColumn(jobId: string): void {
 
 class MemoryHidden implements HiddenJobs {
   rows: (HiddenJob & { userId: string })[] = [];
-  async hide(userId: string, jobId: string, hide: JobHide, at: Date) {
+  async hide(userId: string, jobId: string, at: Date) {
     bigintColumn(jobId);
     if (!JOBS.has(jobId)) return false;
-    const before = this.rows.find((r) => r.userId === userId && r.jobId === jobId);
-    if (before) Object.assign(before, hide);
-    else
-      this.rows.push({
-        userId,
-        jobId,
-        title: `Job ${jobId}`,
-        company: 'Example',
-        ...hide,
-        hiddenAt: at,
-      });
+    if (!this.rows.some((r) => r.userId === userId && r.jobId === jobId))
+      this.rows.push({ userId, jobId, title: `Job ${jobId}`, company: 'Example', hiddenAt: at });
     return true;
   }
   async unhide(userId: string, jobId: string) {
@@ -144,6 +135,7 @@ function setup() {
     save: (at = T0) => new SaveFilters(filters, fixedClock(at)),
     get: new GetSavedFilters(filters),
     hide: new HideJob(hidden, fixedClock(T0)),
+    hideAt: (at: Date) => new HideJob(hidden, fixedClock(at)),
     unhide: new UnhideJob(hidden),
     list: new ListHiddenJobs(hidden),
     mine: new GetMyShortlist(filters, hidden, shortlist),
@@ -207,33 +199,33 @@ describe('saved filters', () => {
 });
 
 describe('"not for me"', () => {
-  it('hides a job with its reason and note, and lists it', async () => {
+  it('hides a job with no reason or note, and lists it with when it was hidden', async () => {
     const s = setup();
-    expect(await s.hide.execute(ADA, '12', { reason: 'wrong_level', note: 'Too junior' })).toBe(
-      'hidden',
-    );
+    expect(await s.hide.execute(ADA, '12')).toBe('hidden');
     expect(await s.list.execute(ADA)).toEqual([
-      {
-        jobId: '12',
-        title: 'Job 12',
-        company: 'Example',
-        reason: 'wrong_level',
-        note: 'Too junior',
-        hiddenAt: T0,
-      },
+      { jobId: '12', title: 'Job 12', company: 'Example', hiddenAt: T0 },
+    ]);
+  });
+
+  it('hiding a job again is fine and keeps when it was first hidden', async () => {
+    const s = setup();
+    await s.hideAt(T0).execute(ADA, '12');
+    expect(await s.hideAt(T1).execute(ADA, '12')).toBe('hidden');
+    expect(await s.list.execute(ADA)).toEqual([
+      { jobId: '12', title: 'Job 12', company: 'Example', hiddenAt: T0 },
     ]);
   });
 
   it('a job id that is not one, or a job that does not exist, is not found and hides nothing', async () => {
     const s = setup();
-    expect(await s.hide.execute(ADA, 'abc', { reason: 'other', note: null })).toBe('not_found');
-    expect(await s.hide.execute(ADA, '99', { reason: 'other', note: null })).toBe('not_found');
+    expect(await s.hide.execute(ADA, 'abc')).toBe('not_found');
+    expect(await s.hide.execute(ADA, '99')).toBe('not_found');
     expect(await s.list.execute(ADA)).toEqual([]);
   });
 
   it('undo shows the job again; undoing a job you did not hide is not found', async () => {
     const s = setup();
-    await s.hide.execute(ADA, '12', { reason: 'company', note: null });
+    await s.hide.execute(ADA, '12');
     expect(await s.unhide.execute(GRACE, '12')).toBe('not_found');
     expect(await s.unhide.execute(ADA, 'x12')).toBe('not_found');
     expect(await s.unhide.execute(ADA, '12')).toBe('unhidden');
@@ -246,7 +238,7 @@ describe("the signed-in user's shortlist", () => {
   it('reads the saved filters and leaves out the jobs they hid', async () => {
     const s = setup();
     await s.save().execute(ADA, FILTERS);
-    await s.hide.execute(ADA, '12', { reason: 'wrong_stack', note: null });
+    await s.hide.execute(ADA, '12');
     const mine = await s.mine.execute(ADA, { overrides: {}, limit: 20 });
     expect(mine.page.jobs.map((j) => j.id)).toEqual(['11', '13']);
     expect(mine.filters).toEqual({
@@ -264,7 +256,7 @@ describe("the signed-in user's shortlist", () => {
     const s = setup();
     await s.save().execute(ADA, FILTERS);
     await s.save().execute(GRACE, { ...FILTERS, roles: ['data'] });
-    await s.hide.execute(ADA, '12', { reason: 'other', note: null });
+    await s.hide.execute(ADA, '12');
     const graces = await s.mine.execute(GRACE, { overrides: {}, limit: 20 });
     expect(graces.page.jobs.map((j) => j.id)).toEqual(['11', '12', '13']);
     expect(s.catalog.searches.at(-1)!.filters.roles).toEqual(['data']);

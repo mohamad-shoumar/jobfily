@@ -14,7 +14,6 @@ import {
 } from '@nestjs/common';
 import {
   DEFAULT_PAGE_SIZE,
-  HideJobRequest,
   type HiddenJobsResponse,
   type MyShortlistResponse,
   SavedFilters,
@@ -109,18 +108,15 @@ export class MyShortlistController {
     return { ...toResponse(mine.page), filters: mine.filters, retiredSkills: mine.retiredSkills };
   }
 
-  /** "Not for me": the job never shows on this user's shortlist again, until they undo it. */
+  /**
+   * "Not for me": the job never shows on this user's shortlist again, until they undo it. It takes
+   * no fields (the web app sends `{}`); the body is not read, so a field an older client still sends
+   * (a reason, a note) is ignored. Hiding a job already hidden keeps when it was first hidden.
+   */
   @Post('jobs/:id/hide')
   @HttpCode(204)
-  async hide(
-    @SignedIn() user: CurrentUser,
-    @Param('id') id: string,
-    @Body() body: unknown,
-  ): Promise<void> {
-    const parsed = HideJobRequest.safeParse(body);
-    if (!parsed.success) throw refused(problemsOf(parsed.error.issues));
-    if ((await this.hideJob.execute(user.userId, id, parsed.data)) === 'not_found')
-      throw notFound();
+  async hide(@SignedIn() user: CurrentUser, @Param('id') id: string): Promise<void> {
+    if ((await this.hideJob.execute(user.userId, id)) === 'not_found') throw notFound();
   }
 
   /** Undo "not for me". A job this user did not hide is 404, whoever else hid it. */
@@ -139,8 +135,6 @@ export class MyShortlistController {
         id: j.jobId,
         title: j.title,
         company: j.company,
-        reason: j.reason,
-        note: j.note,
         hiddenAt: j.hiddenAt.toISOString(),
       })),
     };

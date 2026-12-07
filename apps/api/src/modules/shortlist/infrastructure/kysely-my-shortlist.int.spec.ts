@@ -85,19 +85,10 @@ describe('saved filters and hidden jobs in Postgres (data rule 7)', () => {
   });
 
   describe('KyselyHiddenJobs', () => {
-    it('hides a job with its reason and note, lists it with its title and company, and gives its id', async () => {
-      expect(
-        await hidden.hide(ada, calder, { reason: 'wrong_level', note: 'Too senior' }, T0),
-      ).toBe(true);
+    it('hides a job, lists it with its title, company and when it was hidden (no reason, no note), and gives its id', async () => {
+      expect(await hidden.hide(ada, calder, T0)).toBe(true);
       expect(await hidden.list(ada)).toEqual([
-        {
-          jobId: calder,
-          title: expect.any(String),
-          company: expect.any(String),
-          reason: 'wrong_level',
-          note: 'Too senior',
-          hiddenAt: T0,
-        },
+        { jobId: calder, title: expect.any(String), company: expect.any(String), hiddenAt: T0 },
       ]);
       expect(await hidden.jobIds(ada)).toEqual([calder]);
       expect(await hidden.jobIds(grace)).toEqual([]);
@@ -105,26 +96,26 @@ describe('saved filters and hidden jobs in Postgres (data rule 7)', () => {
     });
 
     it('lists the newest first', async () => {
-      await hidden.hide(ada, calder, { reason: 'company', note: null }, T0);
-      await hidden.hide(ada, surfshark, { reason: 'company', note: null }, T1);
+      await hidden.hide(ada, calder, T0);
+      await hidden.hide(ada, surfshark, T1);
       expect((await hidden.list(ada)).map((j) => j.jobId)).toEqual([surfshark, calder]);
     });
 
-    it('hiding again changes the reason and note and keeps when it was first hidden', async () => {
-      await hidden.hide(ada, calder, { reason: 'wrong_level', note: 'Too senior' }, T0);
-      expect(await hidden.hide(ada, calder, { reason: 'other', note: null }, T1)).toBe(true);
-      expect(await hidden.list(ada)).toMatchObject([
-        { jobId: calder, reason: 'other', note: null, hiddenAt: T0 },
+    it('hiding again is fine and keeps when it was first hidden', async () => {
+      await hidden.hide(ada, calder, T0);
+      expect(await hidden.hide(ada, calder, T1)).toBe(true);
+      expect(await hidden.list(ada)).toEqual([
+        expect.objectContaining({ jobId: calder, hiddenAt: T0 }),
       ]);
     });
 
     it('a job that does not exist is not hidden', async () => {
-      expect(await hidden.hide(ada, '999999999', { reason: 'other', note: null }, T0)).toBe(false);
+      expect(await hidden.hide(ada, '999999999', T0)).toBe(false);
       expect(await hidden.jobIds(ada)).toEqual([]);
     });
 
     it("undo removes only the user's own row: another user's undo of the same job finds nothing", async () => {
-      await hidden.hide(ada, calder, { reason: 'company', note: null }, T0);
+      await hidden.hide(ada, calder, T0);
       expect(await hidden.unhide(grace, calder)).toBe(false);
       expect(await hidden.jobIds(ada)).toEqual([calder]);
       expect(await hidden.unhide(ada, calder)).toBe(true);
@@ -132,20 +123,15 @@ describe('saved filters and hidden jobs in Postgres (data rule 7)', () => {
       expect(await hidden.jobIds(ada)).toEqual([]);
     });
 
-    it('two users hiding one job each keep their own reason', async () => {
-      await hidden.hide(ada, calder, { reason: 'company', note: null }, T0);
-      await hidden.hide(grace, calder, { reason: 'wrong_place', note: 'On-site only' }, T1);
-      expect((await hidden.list(ada))[0]!.reason).toBe('company');
-      expect((await hidden.list(grace))[0]).toMatchObject({
-        reason: 'wrong_place',
-        note: 'On-site only',
-      });
+    it('two users hiding one job each keep their own row', async () => {
+      await hidden.hide(ada, calder, T0);
+      await hidden.hide(grace, calder, T1);
+      expect((await hidden.list(ada))[0]!.hiddenAt).toEqual(T0);
+      expect((await hidden.list(grace))[0]!.hiddenAt).toEqual(T1);
     });
 
     it('an id that is not a uuid finds nothing and hides nothing', async () => {
-      expect(await hidden.hide('not-a-uuid', calder, { reason: 'other', note: null }, T0)).toBe(
-        false,
-      );
+      expect(await hidden.hide('not-a-uuid', calder, T0)).toBe(false);
       expect(await hidden.unhide('not-a-uuid', calder)).toBe(false);
       expect(await hidden.jobIds('not-a-uuid')).toEqual([]);
       expect(await hidden.list('not-a-uuid')).toEqual([]);

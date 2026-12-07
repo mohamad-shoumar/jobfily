@@ -1,7 +1,7 @@
 import type { Database } from '../../../database/database.js';
 import { userScoped } from '../../../database/user-scope.js';
 import { isUuid } from '../../identity/infrastructure/uuid.js';
-import type { HiddenJob, HiddenJobs, JobHide } from '../application/ports/hidden-jobs.js';
+import type { HiddenJob, HiddenJobs } from '../application/ports/hidden-jobs.js';
 
 /**
  * The jobs a user marked "not for me" (data rule 7): every query runs through the user-scope guard.
@@ -14,7 +14,7 @@ export class KyselyHiddenJobs implements HiddenJobs {
     this.db = userScoped(db);
   }
 
-  async hide(userId: string, jobId: string, hide: JobHide, at: Date): Promise<boolean> {
+  async hide(userId: string, jobId: string, at: Date): Promise<boolean> {
     if (!isUuid(userId)) return false;
     const job = await this.db
       .selectFrom('jobs')
@@ -22,31 +22,11 @@ export class KyselyHiddenJobs implements HiddenJobs {
       .where('id', '=', jobId)
       .executeTakeFirst();
     if (!job) return false;
-    // Hidden again: the reason and note change only when they differ (data rule 3), and the row keeps
-    // when it was first hidden.
+    // Hidden again: nothing is written (data rule 3), so the row keeps when it was first hidden.
     await this.db
       .insertInto('hidden_jobs')
-      .values({
-        user_id: userId,
-        job_id: jobId,
-        reason: hide.reason,
-        note: hide.note,
-        created_at: at,
-      })
-      .onConflict((oc) =>
-        oc
-          .columns(['user_id', 'job_id'])
-          .doUpdateSet((eb) => ({
-            reason: eb.ref('excluded.reason'),
-            note: eb.ref('excluded.note'),
-          }))
-          .where((eb) =>
-            eb.or([
-              eb('hidden_jobs.reason', '<>', eb.ref('excluded.reason')),
-              eb('hidden_jobs.note', 'is distinct from', eb.ref('excluded.note')),
-            ]),
-          ),
-      )
+      .values({ user_id: userId, job_id: jobId, created_at: at })
+      .onConflict((oc) => oc.columns(['user_id', 'job_id']).doNothing())
       .execute();
     return true;
   }
@@ -68,7 +48,7 @@ export class KyselyHiddenJobs implements HiddenJobs {
       .selectFrom('hidden_jobs as h')
       .innerJoin('jobs as j', 'j.id', 'h.job_id')
       .innerJoin('companies as c', 'c.id', 'j.company_id')
-      .select(['h.job_id', 'j.title', 'c.name', 'h.reason', 'h.note', 'h.created_at'])
+      .select(['h.job_id', 'j.title', 'c.name', 'h.created_at'])
       .where('h.user_id', '=', userId)
       .orderBy('h.created_at', 'desc')
       .orderBy('h.job_id', 'desc')
@@ -77,8 +57,6 @@ export class KyselyHiddenJobs implements HiddenJobs {
       jobId: r.job_id,
       title: r.title,
       company: r.name,
-      reason: r.reason,
-      note: r.note,
       hiddenAt: r.created_at,
     }));
   }

@@ -1,14 +1,5 @@
-import type { HideReason } from '../../domain/hidden-jobs.js';
-
-/** Why a job is "not for me". */
-export interface JobHide {
-  reason: HideReason;
-  /** Optional free text; null when none. */
-  note: string | null;
-}
-
-/** A job the user hid, with what the list of hidden jobs shows. */
-export interface HiddenJob extends JobHide {
+/** A job the user hid ("not for me"), with what the list of hidden jobs shows. No reason, no note. */
+export interface HiddenJob {
   jobId: string;
   title: string;
   company: string;
@@ -18,10 +9,10 @@ export interface HiddenJob extends JobHide {
 /** Port, per user (data rule 7): every method takes the user's id first and touches only their rows. */
 export interface HiddenJobs {
   /**
-   * Hides the job for the user, or changes the reason and note of one already hidden (keeping when
-   * it was first hidden). False when there is no such job.
+   * Hides the job for the user. Hiding one already hidden changes nothing: it keeps when it was
+   * first hidden. False when there is no such job.
    */
-  hide(userId: string, jobId: string, hide: JobHide, at: Date): Promise<boolean>;
+  hide(userId: string, jobId: string, at: Date): Promise<boolean>;
   /** Shows the job again. False when the user had not hidden it. */
   unhide(userId: string, jobId: string): Promise<boolean>;
   /** The user's hidden jobs, newest first. */

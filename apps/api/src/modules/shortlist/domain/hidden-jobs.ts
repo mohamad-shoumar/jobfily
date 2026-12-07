@@ -1,18 +1,3 @@
-/**
- * Why a user marked a job "not for me": a short fixed list (data rule 5), equal to the database's
- * CHECK list on hidden_jobs.reason and to the list the web app offers (packages/shared), both
- * compared by tests.
- */
-export const HIDE_REASONS = [
-  'wrong_role',
-  'wrong_level',
-  'wrong_place',
-  'wrong_stack',
-  'company',
-  'other',
-] as const;
-export type HideReason = (typeof HIDE_REASONS)[number];
-
 const MAX_BIGINT = 9223372036854775807n;
 
 /**
