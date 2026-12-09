@@ -118,8 +118,8 @@ test.describe('the built web app in a browser, under the CSP', () => {
     const link = await linkFromApiLog(email);
     expect(link.startsWith(`${baseUrl}/sign-in/email#token=`)).toBe(true);
     await page.goto(link);
-    // Signed in, a new account lands on onboarding; the signed-in pages render under the CSP too.
-    await expect(page.getByRole('region', { name: 'Onboarding' })).toBeVisible();
+    // Signed in, a new account lands on the welcome steps; the signed-in pages render under the CSP too.
+    await expect(page.getByRole('region', { name: 'Welcome' })).toBeVisible();
     await page.goto(`${baseUrl}/hidden`);
     await expect(page.getByText('You have not hidden any jobs.')).toBeVisible();
     await page.goto(`${baseUrl}/account`);

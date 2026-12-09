@@ -19,6 +19,9 @@ test('the privacy page is linked from the footer and the sign-in page, and says 
     'Sessions',
     'Saved filters',
     'Hidden jobs',
+    'Your field and answers',
+    'Voluntary answers',
+    'Your CV',
     'Connected assistants',
   ])
     await expect(main).toContainText(stored);

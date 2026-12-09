@@ -2,16 +2,17 @@ import { expect, test } from '@playwright/test';
 import { header, hideFirst, jobs, onboard, signIn } from './app.js';
 import { linkFromApiLog, webUrl } from './mail.js';
 
-test('a job marked "not for me" is on the Hidden page with when it was hidden; Show again puts it back on the shortlist', async ({
+test('a job marked "not for me" is listed from the account page with when it was hidden; Show again puts it back on the shortlist', async ({
   page,
 }) => {
   await signIn(page, `e2e-hidden-${Date.now()}@example.com`);
   await onboard(page);
   const hidden = await hideFirst(page);
 
+  await header(page).getByRole('link', { name: 'Account' }).click();
   await page.getByRole('link', { name: 'Jobs you hid' }).click();
   await expect(page).toHaveURL(`${webUrl()}/hidden`);
-  await expect(page).toHaveTitle('Hidden jobs · Jobfily');
+  await expect(page).toHaveTitle('Jobs you hid · Jobfily');
   const list = page.getByRole('list', { name: 'Hidden jobs' });
   const row = list.getByRole('article', { name: hidden.title });
   await expect(row).toContainText(/Hidden \d{1,2} [A-Z][a-z]{2} \d{4}/);
@@ -30,7 +31,7 @@ test('a job marked "not for me" is on the Hidden page with when it was hidden; S
     .toContain(hidden.href);
 });
 
-test('signed out, the Hidden page sends you to sign in and brings you back after the email link', async ({
+test('signed out, the page of jobs you hid sends you to sign in and brings you back after the email link', async ({
   page,
 }) => {
   await page.goto(`${webUrl()}/hidden`);
@@ -44,11 +45,11 @@ test('signed out, the Hidden page sends you to sign in and brings you back after
   await page.goto(await linkFromApiLog(email));
 
   await expect(page).toHaveURL(`${webUrl()}/hidden`);
-  await expect(page.getByRole('heading', { name: 'Hidden jobs' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Jobs you hid' })).toBeVisible();
   await expect(page.getByText('You have not hidden any jobs.')).toBeVisible();
 });
 
-test('Not for me in the job drawer hides it in one click and shows the next job', async ({
+test('Not for me in the job drawer takes it off the list in one click and shows the next job', async ({
   page,
 }) => {
   await signIn(page, `e2e-hide-drawer-${Date.now()}@example.com`);
@@ -61,5 +62,6 @@ test('Not for me in the job drawer hides it in one click and shows the next job'
     .getByRole('button', { name: 'Not for me' })
     .click();
   await expect(page.getByRole('dialog', { name: secondTitle, exact: true })).toBeVisible();
-  await expect(page.getByRole('status', { name: 'Hidden' })).toContainText(`Hidden: ${firstTitle}`);
+  await page.keyboard.press('Escape');
+  await expect(jobs(page).first().getByRole('heading')).toHaveText(secondTitle);
 });

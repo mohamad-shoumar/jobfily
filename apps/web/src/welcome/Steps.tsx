@@ -286,6 +286,7 @@ function Chips<T extends string>({
           <label key={v}>
             <input
               type="checkbox"
+              value={v}
               checked={chosen.includes(v)}
               onChange={(e) => onChange(toggle(chosen, v, e.target.checked))}
             />

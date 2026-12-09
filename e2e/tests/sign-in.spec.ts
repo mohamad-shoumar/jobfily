@@ -21,9 +21,9 @@ test('sign in by email link, stay signed in after a reload, log out', async ({ p
   expect(link.startsWith(`${webUrl}/sign-in/email#token=`)).toBe(true);
   await page.goto(link);
 
-  // The token left the address bar once it was used; a new account lands on onboarding.
-  await expect(page).toHaveURL(`${webUrl}/shortlist`);
-  await expect(page.getByRole('region', { name: 'Onboarding' })).toBeVisible();
+  // The token left the address bar once it was used; a new account lands on the welcome steps.
+  await expect(page).toHaveURL(`${webUrl}/welcome`);
+  await expect(page.getByRole('region', { name: 'Welcome' })).toBeVisible();
 
   await page.reload();
   await header(page).getByRole('link', { name: 'Account' }).click();

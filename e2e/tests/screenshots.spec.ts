@@ -86,9 +86,16 @@ test('screenshots of every page', async ({ page }) => {
 
   await page.setViewportSize(SIZES[1]!);
   await signIn(page, `e2e-shots-${Date.now()}@example.com`);
-  await shoot(page, 'onboarding', () =>
-    expect(page.getByRole('region', { name: 'Onboarding' })).toBeVisible(),
+  await shoot(page, 'welcome-field', () =>
+    expect(page.getByRole('heading', { name: 'Which field do you work in?' })).toBeVisible(),
   );
+  for (const step of ['cv', 'roles', 'home', 'contact', 'countries', 'answers', 'assistant']) {
+    await go(`/welcome?step=${step}`);
+    await shoot(page, `welcome-${step}`, () =>
+      expect(page.getByRole('list', { name: 'Steps' })).toBeVisible(),
+    );
+  }
+  await go('/welcome');
   await onboard(page);
   await hideFirst(page);
   await shoot(page, 'shortlist-signed-in', () => expect(jobs(page)).toHaveCount(19));
