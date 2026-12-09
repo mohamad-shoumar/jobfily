@@ -49,18 +49,21 @@ export function mergeAnswers(saved: Answers, patch: Answers): Answers {
 
 /**
  * The profile after one PATCH at `at`. `onboarded` sets the date only the first time, so finishing
- * the onboarding again never moves it later. Every PATCH is a save: `updatedAt` becomes `at`.
+ * the onboarding again never moves it later. Every PATCH is a save: `updatedAt` becomes `at`. Two
+ * first saves at once may reach the row out of clock order, so a time before the row was created
+ * counts as its creation time: no date is ever earlier than `createdAt`.
  */
 export function applyChange(
   current: StoredProfile,
   change: ProfileChange,
   at: Date,
 ): StoredProfile {
+  const when = at < current.createdAt ? current.createdAt : at;
   return {
     field: change.field !== undefined ? change.field : current.field,
     answers: change.answers ? mergeAnswers(current.answers, change.answers) : current.answers,
-    onboardedAt: current.onboardedAt ?? (change.onboarded ? at : null),
+    onboardedAt: current.onboardedAt ?? (change.onboarded ? when : null),
     createdAt: current.createdAt,
-    updatedAt: at,
+    updatedAt: when,
   };
 }

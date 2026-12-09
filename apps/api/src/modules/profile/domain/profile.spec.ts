@@ -79,6 +79,13 @@ describe('applyChange', () => {
     expect(applyChange(saved(), { field: 'data' }, T1).onboardedAt).toBeNull();
   });
 
+  it('a save that reaches the row out of clock order never dates anything before createdAt', () => {
+    const current = saved({ createdAt: T1, updatedAt: T1 });
+    const next = applyChange(current, { onboarded: true }, T0);
+    expect(next.updatedAt).toEqual(T1);
+    expect(next.onboardedAt).toEqual(T1);
+  });
+
   it('every change is a save: updatedAt becomes now, createdAt stays', () => {
     const next = applyChange(saved(), {}, T2);
     expect(next.updatedAt).toEqual(T2);

@@ -271,6 +271,14 @@ describe('the profile and CV: /me/profile and /me/resume', { timeout: 120_000 },
         .expect(400);
       await me.patch({ answers: { pay: { ask: 1.5 } } }).expect(400);
       await me.patch([]).expect(400);
+      // Text Postgres cannot keep in jsonb is a 400 naming it, not a failed save.
+      expect(
+        (await me.patch({ answers: { notes: 'a\u0000b', home: { city: '\ud800' } } }).expect(400))
+          .body.problems,
+      ).toEqual([
+        'answers.home.city: a character that cannot be saved',
+        'answers.notes: a character that cannot be saved',
+      ]);
       expect((await me.get().expect(200)).body).toEqual(EMPTY);
     });
 

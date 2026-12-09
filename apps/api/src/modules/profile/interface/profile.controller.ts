@@ -36,6 +36,7 @@ import {
 import { cleanFileName } from '../domain/resume.js';
 import { attachment, declaredLength, isPdfContentType, readCapped } from './pdf-body.js';
 import { profileResponse, resumeResponse } from './profile-response.js';
+import { unstorableText } from './stored-text.js';
 
 const pdfOnly = () => new UnsupportedMediaTypeException({ error: 'pdf_only' });
 
@@ -82,6 +83,9 @@ export class ProfileController {
     const parsed = ProfilePatch.safeParse(body);
     if (!parsed.success) throw refused(problemsOf(parsed.error.issues));
     const { field, answers, onboarded } = parsed.data;
+    const unstorable = unstorableText(answers, 'answers');
+    if (unstorable.length > 0)
+      throw refused(unstorable.map((path) => `${path}: a character that cannot be saved`));
     return profileResponse(
       await this.updateProfile.execute(user.userId, { field, answers, onboarded }),
     );
