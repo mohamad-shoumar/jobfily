@@ -234,4 +234,58 @@ describe('profiles and resumes (migration 0014) on real Postgres 16', () => {
     await migrateToLatest(db);
     for (const table of TABLES) expect(await exists(table), table).toBe(true);
   });
+  it('migration 0015 maps every old developer field to software; its down clears the new ones', async () => {
+    const migrator = new Migrator({ db, provider: new SqlFileMigrationProvider(MIGRATIONS_DIR) });
+    expect((await migrator.migrateTo('0014_profiles')).error).toBeUndefined();
+    const old = [
+      'software',
+      'ai_ml',
+      'data',
+      'infrastructure',
+      'security',
+      'quality',
+      'customer_engineering',
+      'management',
+      null,
+    ];
+    const ids: string[] = [];
+    for (const [i, field] of old.entries()) {
+      const { id } = await insertUser(`old${i}@jobfily.example`);
+      await insertProfile(id, { field });
+      ids.push(id);
+    }
+    const fieldOf = async (id: string) =>
+      (
+        await db
+          .selectFrom('profiles')
+          .select('field')
+          .where('user_id', '=', id)
+          .executeTakeFirstOrThrow()
+      ).field as string | null;
+
+    await migrateToLatest(db);
+    expect(await Promise.all(ids.map(fieldOf))).toEqual([
+      ...old.slice(0, -1).map(() => 'software'),
+      null,
+    ]);
+    await expectRefused(
+      db.updateTable('profiles').set({ field: 'data' }).where('user_id', '=', ids[0]!).execute(),
+      CHECK,
+      'profiles_field_check',
+    );
+
+    const { id: finance } = await insertUser('finance@jobfily.example');
+    await insertProfile(finance, { field: 'finance' });
+    expect((await migrator.migrateTo('0014_profiles')).error).toBeUndefined();
+    expect(await fieldOf(finance)).toBeNull();
+    expect(await fieldOf(ids[0]!)).toBe('software');
+    // The old list is back: an old field can be saved again.
+    await db
+      .updateTable('profiles')
+      .set({ field: 'ai_ml' })
+      .where('user_id', '=', finance)
+      .execute();
+    await migrateToLatest(db);
+    expect(await fieldOf(finance)).toBe('software');
+  });
 });

@@ -358,8 +358,9 @@ export interface McpRateLimitsTable {
 }
 
 /**
- * One user's profile (migration 0014): the field they work in and the answers application forms ask,
- * grouped as packages/shared ProfileAnswers. A group never saved is absent from `answers`.
+ * One user's profile (migrations 0014, 0015): the broad field they work in and the answers
+ * application forms ask, grouped as packages/shared ProfileAnswers. A group never saved is absent
+ * from `answers`.
  */
 export interface ProfilesTable {
   user_id: string;

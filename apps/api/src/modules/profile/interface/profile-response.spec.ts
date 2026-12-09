@@ -53,7 +53,7 @@ describe('profileResponse', () => {
   it('a saved profile, dates as ISO text, and it fits the shared ProfileResponse', () => {
     const body = profileResponse({
       profile: {
-        field: 'data',
+        field: 'finance',
         answers: { notes: 'Hi' },
         onboardedAt: T1,
         createdAt: T0,
@@ -62,7 +62,7 @@ describe('profileResponse', () => {
       resume: null,
     });
     expect(body).toEqual({
-      field: 'data',
+      field: 'finance',
       answers: { notes: 'Hi' },
       resume: null,
       onboardedAt: T1.toISOString(),

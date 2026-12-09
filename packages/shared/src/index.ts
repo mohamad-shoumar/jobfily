@@ -4,3 +4,4 @@ export * from './shortlist.js';
 export * from './me.js';
 export * from './mcp.js';
 export * from './profile.js';
+export * from './places.js';

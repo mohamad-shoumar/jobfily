@@ -1,0 +1,11 @@
+# Trimmed rows of GeoNames admin1CodesASCII.txt, from
+# https://download.geonames.org/export/dump/, CC BY 4.0, downloaded 2026-12-10.
+AE.03	Dubai	Dubai	292224
+AO.14	Moxico	Moxico	875996
+BR.27	São Paulo	Sao Paulo	3448433
+BR.23	Rio Grande do Sul	Rio Grande do Sul	3451133
+FR.11	Île-de-France	Ile-de-France	3012874
+GB.ENG	England	England	6269131
+PL.74	Łódź Voivodeship	Lodz Voivodeship	3337493
+PT.14	Lisbon	Lisbon	2267056
+PT.17	Porto	Porto	2735941

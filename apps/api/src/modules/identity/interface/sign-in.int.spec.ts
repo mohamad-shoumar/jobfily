@@ -378,7 +378,7 @@ describe('email sign-in, sessions and account deletion over HTTP (ADR 009, eval 
           .patch('/me/profile')
           .set('Cookie', c)
           .set('Origin', APP)
-          .send({ field: 'data', answers: { notes: `profile of ${owner}` }, onboarded: true })
+          .send({ field: 'finance', answers: { notes: `profile of ${owner}` }, onboarded: true })
           .expect(200);
         await http()
           .put('/me/resume')
@@ -450,7 +450,7 @@ describe('email sign-in, sessions and account deletion over HTTP (ADR 009, eval 
       ).toHaveLength(1);
       expect((await http().get('/me/profile').set('Cookie', other).expect(200)).body).toMatchObject(
         {
-          field: 'data',
+          field: 'finance',
           answers: { notes: 'profile of other.user@example.com' },
           resume: { fileName: 'cv.pdf' },
         },
