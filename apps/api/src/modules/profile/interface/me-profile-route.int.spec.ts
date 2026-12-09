@@ -142,7 +142,7 @@ describe('the profile and CV: /me/profile and /me/resume', { timeout: 120_000 },
 
   it('every route needs a session (401)', async () => {
     await http().get('/me/profile').expect(401);
-    await http().patch('/me/profile').set('Origin', APP).send({ field: 'data' }).expect(401);
+    await http().patch('/me/profile').set('Origin', APP).send({ field: 'finance' }).expect(401);
     await http()
       .put('/me/resume')
       .set('Origin', APP)
@@ -157,12 +157,12 @@ describe('the profile and CV: /me/profile and /me/resume', { timeout: 120_000 },
     const cookie = await newUser();
     await as(cookie).upload(PDF).expect(200);
     const evil = as(cookie, EVIL);
-    expect((await evil.patch({ field: 'data' }).expect(403)).body).toEqual({
+    expect((await evil.patch({ field: 'finance' }).expect(403)).body).toEqual({
       error: 'cross_site_request',
     });
     await evil.upload(PDF2).expect(403);
     await evil.remove().expect(403);
-    await http().patch('/me/profile').set('Cookie', cookie).send({ field: 'data' }).expect(403); // no Origin at all
+    await http().patch('/me/profile').set('Cookie', cookie).send({ field: 'finance' }).expect(403); // no Origin at all
     const profile = await profileOf(cookie);
     expect(profile.field).toBeNull();
     expect((await as(cookie).download().expect(200)).body).toEqual(PDF);
@@ -184,9 +184,14 @@ describe('the profile and CV: /me/profile and /me/resume', { timeout: 120_000 },
       const me = as(cookie);
       const first = await me
         .patch({
-          field: 'data',
+          field: 'finance',
           answers: {
-            home: { country: 'pt', city: ' Porto ', postalCode: '4000-001' },
+            home: {
+              street: ' 12 Example Street, Apt 4 ',
+              country: 'pt',
+              city: ' Porto ',
+              postalCode: '4000-001',
+            },
             pay: { currency: 'eur', period: 'year', ask: 70000 },
             citizenships: ['pt', 'BR', 'PT'],
             notes: 'Open to hybrid.',
@@ -194,9 +199,14 @@ describe('the profile and CV: /me/profile and /me/resume', { timeout: 120_000 },
         })
         .expect(200);
       expect(ProfileResponse.parse(first.body)).toMatchObject({
-        field: 'data',
+        field: 'finance',
         answers: {
-          home: { country: 'PT', city: 'Porto', postalCode: '4000-001' },
+          home: {
+            street: '12 Example Street, Apt 4',
+            country: 'PT',
+            city: 'Porto',
+            postalCode: '4000-001',
+          },
           pay: { currency: 'EUR', period: 'year', ask: 70000 },
           citizenships: ['PT', 'BR'],
           notes: 'Open to hybrid.',
@@ -209,7 +219,7 @@ describe('the profile and CV: /me/profile and /me/resume', { timeout: 120_000 },
         (await me.patch({ answers: { home: { country: 'DE' }, citizenships: [] } }).expect(200))
           .body,
       );
-      expect(second.field).toBe('data');
+      expect(second.field).toBe('finance');
       expect(second.answers).toEqual({
         home: { country: 'DE' },
         pay: { currency: 'EUR', period: 'year', ask: 70000 },
@@ -222,9 +232,9 @@ describe('the profile and CV: /me/profile and /me/resume', { timeout: 120_000 },
     it('field given as null clears it; left out keeps it; notes given empty is cleared', async () => {
       const cookie = await newUser();
       const me = as(cookie);
-      await me.patch({ field: 'security', answers: { notes: 'Hi' } }).expect(200);
+      await me.patch({ field: 'law', answers: { notes: 'Hi' } }).expect(200);
       await me.patch({ answers: { work: { relocate: true } } }).expect(200);
-      expect((await profileOf(cookie)).field).toBe('security');
+      expect((await profileOf(cookie)).field).toBe('law');
       const cleared = ProfileResponse.parse(
         (await me.patch({ field: null, answers: { notes: '' } }).expect(200)).body,
       );
@@ -288,14 +298,14 @@ describe('the profile and CV: /me/profile and /me/resume', { timeout: 120_000 },
       const res = await as(cookie)
         .patch({
           userId: 'someone-else',
-          field: 'data',
-          answers: { home: { street: '1 Main St' } },
+          field: 'finance',
+          answers: { home: { street: '12 Example Street', doorColour: 'blue' } },
         })
         .expect(200);
-      expect(ProfileResponse.parse(res.body)).toMatchObject({
-        field: 'data',
-        answers: { home: {} },
-      });
+      const saved = ProfileResponse.parse(res.body);
+      expect(saved.field).toBe('finance');
+      // The street is kept; the key it does not know is dropped.
+      expect(saved.answers).toEqual({ home: { street: '12 Example Street' } });
       expect((await as(other).get().expect(200)).body).toEqual(EMPTY);
     });
 
@@ -434,7 +444,7 @@ describe('the profile and CV: /me/profile and /me/resume', { timeout: 120_000 },
     const a = await newUser();
     const b = await newUser();
     await as(a)
-      .patch({ field: 'data', answers: { home: { city: 'Porto' } }, onboarded: true })
+      .patch({ field: 'finance', answers: { home: { city: 'Porto' } }, onboarded: true })
       .expect(200);
     await as(a).upload(PDF, 'a.pdf').expect(200);
     const aBefore = await profileOf(a);
@@ -444,7 +454,7 @@ describe('the profile and CV: /me/profile and /me/resume', { timeout: 120_000 },
     await as(b).download().expect(404);
     // B's changes touch only B's rows.
     await as(b)
-      .patch({ field: 'security', answers: { home: { city: 'Faro' } } })
+      .patch({ field: 'law', answers: { home: { city: 'Faro' } } })
       .expect(200);
     await as(b).upload(PDF2, 'b.pdf').expect(200);
     await as(b).remove().expect(204);
@@ -460,7 +470,7 @@ describe('the profile and CV: /me/profile and /me/resume', { timeout: 120_000 },
     const other = await newUser();
     for (const c of [cookie, other]) {
       await as(c)
-        .patch({ field: 'data', answers: { notes: 'Hi' } })
+        .patch({ field: 'finance', answers: { notes: 'Hi' } })
         .expect(200);
       await as(c).upload(PDF).expect(200);
     }
@@ -470,7 +480,7 @@ describe('the profile and CV: /me/profile and /me/resume', { timeout: 120_000 },
     await http().delete('/me').set('Cookie', cookie).set('Origin', APP).expect(204);
     expect(await count('profiles')).toBe(before.profiles - 1);
     expect(await count('resumes')).toBe(before.resumes - 1);
-    expect((await profileOf(other)).field).toBe('data');
+    expect((await profileOf(other)).field).toBe('finance');
     expect((await as(other).download().expect(200)).body).toEqual(PDF);
   });
 });
