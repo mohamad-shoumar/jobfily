@@ -23,7 +23,7 @@ test('searching with no role shows the refusal the api gives (data rule 8)', asy
   await expect(jobs(page)).toHaveCount(0);
 });
 
-test('a role search lists ranked jobs with reasons and posting links; More jobs adds the next page once', async ({
+test('a role search lists ranked jobs with the day listed and posting links; More jobs adds the next page once', async ({
   page,
 }) => {
   await openShortlist(page);
@@ -35,9 +35,9 @@ test('a role search lists ranked jobs with reasons and posting links; More jobs 
   );
   await expect(jobs(page)).toHaveCount(20);
   const first = jobs(page).first();
-  const reasons = first.getByRole('list', { name: 'Reasons' });
-  await expect(reasons).toContainText('Role: Software engineer');
-  await expect(reasons).toContainText(/Listed: \d{1,2} [A-Z][a-z]{2} \d{4}/);
+  await expect(first).toContainText(/Listed \d{1,2} [A-Z][a-z]{2} \d{4}/);
+  // No reasons line: the role you searched for is not repeated on every row.
+  await expect(first.getByRole('list', { name: 'Reasons' })).toHaveCount(0);
   await expect(first.getByRole('link')).toHaveAttribute('href', /^https:\/\/example\.com\/jobs\//);
 
   const links = async () =>
@@ -62,7 +62,9 @@ test('your skills rank jobs that name them first, and each says which it names',
   );
 });
 
-test('a junior search keeps jobs whose level is not stated, and says so', async ({ page }) => {
+test('a junior search keeps jobs whose level is not stated, and none of a higher level', async ({
+  page,
+}) => {
   await openShortlist(page);
   await page.getByRole('checkbox', { name: 'Software engineer' }).check();
   await page.getByRole('checkbox', { name: /^Entry/ }).check();
@@ -71,17 +73,17 @@ test('a junior search keeps jobs whose level is not stated, and says so', async 
   await expect(page.getByRole('status', { name: 'Shortlist results' })).toContainText(
     'listed in the last 365 days',
   );
-  await expect(
-    jobs(page).getByLabel('Not stated').filter({ hasText: 'level' }).first(),
-  ).toBeVisible();
-  const reasons = await jobs(page).getByRole('list', { name: 'Reasons' }).allTextContents();
-  // Each row's reasons are in the format the check below reads, so the check can fail.
-  expect(reasons.length).toBeGreaterThan(0);
-  for (const text of reasons) expect(text).toContain('Role: Software engineer');
-  for (const text of reasons) expect(text).not.toMatch(/Level: (Mid|Senior|Staff\+)/);
+  await expect(jobs(page).first()).toBeVisible();
+  const rows = await jobs(page).count();
+  const levels = await jobs(page).locator('.job-level').allTextContents();
+  // The levels shown are read below, so the check can fail.
+  expect(levels.length).toBeGreaterThan(0);
+  for (const text of levels) expect(text).not.toMatch(/Mid|Senior|Staff/);
+  // Some rows state no level at all: they are kept, never dropped.
+  expect(levels.length).toBeLessThan(rows);
 });
 
-test("a job's title opens it in a drawer: its reasons with the posting's words, the posting's link, and Next job", async ({
+test("a job's title opens it in a drawer: its facts, the posting's link, and Next job", async ({
   page,
 }) => {
   await openShortlist(page);
@@ -98,8 +100,9 @@ test("a job's title opens it in a drawer: its reasons with the posting's words, 
   await first.getByRole('button', { name: firstTitle, exact: true }).click();
   const drawer = page.getByRole('dialog', { name: firstTitle, exact: true });
   await expect(drawer).toBeVisible();
-  await expect(drawer).toContainText('Why it is on your list');
-  await expect(drawer).toContainText('Role: Software engineer');
+  await expect(drawer).not.toContainText('Why it is on your list');
+  await expect(drawer).not.toContainText('does not state');
+  await expect(drawer.getByRole('definition').first()).toHaveText('Software engineer');
   await expect(drawer.getByRole('link', { name: /Open the posting/ })).toHaveAttribute(
     'href',
     href!,

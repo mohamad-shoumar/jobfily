@@ -3,8 +3,7 @@ import { PATHS } from '../routes';
 import type { Me } from '../session';
 
 /**
- * The app's name, its pages as big words (Shortlist, and Hidden when signed in), and Account or
- * Sign in. The page you are on is in ink, the others muted.
+ * The app's name, the shortlist as one big word, and Account or Sign in.
  */
 export function Header({ me }: { me: Me }) {
   const signedIn = typeof me === 'object' && me !== null;
@@ -21,13 +20,6 @@ export function Header({ me }: { me: Me }) {
                 Shortlist
               </Link>
             </li>
-            {signedIn && (
-              <li>
-                <Link to={PATHS.hidden} className="tab">
-                  Hidden
-                </Link>
-              </li>
-            )}
           </ul>
         </nav>
       </div>

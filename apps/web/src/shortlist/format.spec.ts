@@ -6,8 +6,6 @@ import {
   levelLine,
   loosenHints,
   placeLine,
-  reasonLine,
-  notStatedLine,
   type AppliedFilters,
 } from './format';
 
@@ -43,44 +41,6 @@ describe('a row says the level', () => {
     expect(levelLine(null, 3)).toBe('3+ years');
     expect(levelLine(null, 0)).toBe('No experience asked');
     expect(levelLine(null, null)).toBe('');
-  });
-});
-
-describe('each reason in words, with the posting quoted', () => {
-  it('names the filter and the value in plain words, and keeps the quote apart', () => {
-    expect(
-      reasonLine({ filter: 'role', tag: 'role', value: 'backend', quote: 'Backend Engineer' }),
-    ).toEqual({ text: 'Role: Backend', quote: 'Backend Engineer' });
-    expect(
-      reasonLine({ filter: 'level', tag: 'level', value: 'staff_plus', quote: 'Staff' }),
-    ).toEqual({ text: 'Level: Staff+', quote: 'Staff' });
-  });
-
-  it('a level met through the years says so', () => {
-    expect(
-      reasonLine({ filter: 'level', tag: 'years', value: 'senior', quote: '5+ years' }).text,
-    ).toBe('Level: Senior (from the years asked)');
-  });
-
-  it('places are named, and "anywhere" reads as a word', () => {
-    expect(
-      reasonLine({ filter: 'place', tag: 'countries', value: 'DE, GB', quote: 'Berlin or London' })
-        .text,
-    ).toBe('Place: Germany, United Kingdom');
-    expect(
-      reasonLine({ filter: 'place', tag: 'countries', value: 'anywhere', quote: 'Work anywhere' })
-        .text,
-    ).toBe('Place: Anywhere');
-    expect(
-      reasonLine({ filter: 'arrangement', tag: 'arrangement', value: 'onsite', quote: 'office' })
-        .text,
-    ).toBe('Arrangement: On-site');
-  });
-
-  it('the listing date is a day in words and has no quote', () => {
-    expect(
-      reasonLine({ filter: 'posted', tag: 'listed', value: '2026-11-30', quote: null }),
-    ).toEqual({ text: 'Listed: 30 Nov 2026', quote: null });
   });
 });
 
@@ -137,19 +97,6 @@ describe('no jobs: which filters to loosen', () => {
 
   it('with only one role over a year, it still says what to try', () => {
     expect(loosenHints({ ...none, postedWithinDays: 365 })).toEqual(['Roles: tick more roles.']);
-  });
-});
-
-describe('what the posting does not state', () => {
-  it('is listed in words; it never hides a job', () => {
-    expect(notStatedLine(['level', 'years'])).toBe('The posting does not state: level, years.');
-    expect(notStatedLine(['place', 'arrangement'])).toBe(
-      'The posting does not state: place, arrangement.',
-    );
-  });
-
-  it('says nothing when everything is stated', () => {
-    expect(notStatedLine([])).toBe('');
   });
 });
 

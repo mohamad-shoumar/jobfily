@@ -5,7 +5,7 @@ import {
   type ShortlistJob,
 } from '@jobfily/shared';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import { getMyShortlist, hideJob, saveFilters, unhideJob } from '../me/api';
+import { getMyShortlist, hideJob, saveFilters } from '../me/api';
 import { useEndOn401 } from '../session';
 import { Loading, Problem } from '../ui/states';
 import { getShortlist } from './api';
@@ -39,21 +39,34 @@ function NoJobs({ filters }: { filters: AppliedFilters }) {
   );
 }
 
+const FADE_MS = 160;
+const reducedMotion = () =>
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 /**
- * The jobs, and the drawer that shows one of them. Next job moves along the list; hiding a job
- * from the drawer shows the one after it.
+ * The jobs, and the drawer that shows one of them. Next job moves along the list. Setting a job
+ * aside takes it off the list at once and puts the keyboard on the job that took its place; from
+ * the drawer, the next job opens instead.
  */
-function JobList({
-  jobs,
-  onHide,
-}: {
-  jobs: ShortlistJob[];
-  onHide?: (job: ShortlistJob) => Promise<boolean>;
-}) {
+function JobList({ jobs, onHide }: { jobs: ShortlistJob[]; onHide?: (job: ShortlistJob) => void }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
+  const titles = useRef(new Map<string, HTMLButtonElement>());
   const index = openId === null ? -1 : jobs.findIndex((j) => j.id === openId);
   const job = index >= 0 ? jobs[index]! : null;
   const next = index >= 0 ? jobs[index + 1] : undefined;
+
+  useEffect(() => {
+    if (focusId !== null) titles.current.get(focusId)?.focus();
+  }, [focusId]);
+
+  /** The job that takes this one's place: the one after it, else the one before. */
+  const neighbour = (id: string) => {
+    const at = jobs.findIndex((j) => j.id === id);
+    return jobs[at + 1] ?? jobs[at - 1] ?? null;
+  };
 
   return (
     <>
@@ -62,8 +75,32 @@ function JobList({
           <JobRow
             key={j.id}
             job={j}
+            openRef={(el) => {
+              if (el) titles.current.set(j.id, el);
+              else titles.current.delete(j.id);
+            }}
             onOpen={() => setOpenId(j.id)}
-            onHide={onHide && (() => void onHide(j))}
+            leaving={leaving.has(j.id)}
+            onHide={
+              onHide &&
+              (() => {
+                if (leaving.has(j.id)) return;
+                setFocusId(neighbour(j.id)?.id ?? null);
+                setLeaving((s) => new Set(s).add(j.id));
+                // A short fade, then it leaves the list (at once when motion is reduced).
+                window.setTimeout(
+                  () => {
+                    setLeaving((s) => {
+                      const next = new Set(s);
+                      next.delete(j.id);
+                      return next;
+                    });
+                    onHide(j);
+                  },
+                  reducedMotion() ? 0 : FADE_MS,
+                );
+              })
+            }
           />
         ))}
       </ol>
@@ -73,10 +110,10 @@ function JobList({
         onNext={next && (() => setOpenId(next.id))}
         onHide={
           onHide && job
-            ? () =>
-                void onHide(job).then((hidden) => {
-                  if (hidden) setOpenId(next?.id ?? null);
-                })
+            ? () => {
+                setOpenId(next?.id ?? null);
+                onHide(job);
+              }
             : undefined
         }
       />
@@ -104,7 +141,7 @@ function Results({
   applied: AppliedFilters | null;
   onMore: () => void;
   onRetry: () => void;
-  onHide?: (job: ShortlistJob) => Promise<boolean>;
+  onHide?: (job: ShortlistJob) => void;
 }) {
   return (
     <div className="results" aria-busy={loading}>
@@ -174,7 +211,7 @@ function useFiltersDrawer() {
 
 /**
  * The public shortlist (ADR 005): first the filters on the page; once a search answers, the jobs,
- * each with the reasons it is there, and the filters behind a button.
+ * and the filters behind a button.
  */
 export function Shortlist() {
   const [form, setForm] = useState<ShortlistForm>(EMPTY_FORM);
@@ -245,8 +282,8 @@ export function Shortlist() {
               <div className="page-head">
                 <h2>What are you looking for?</h2>
                 <p className="muted">
-                  Open developer jobs from company job boards, each with the reasons it fits, quoted
-                  from the posting. Pick a role at least.
+                  Open developer jobs from company job boards, newest and best match first. Pick a
+                  role at least.
                 </p>
               </div>
               <FiltersCard {...formProps} />
@@ -280,7 +317,7 @@ export function Shortlist() {
 
 /**
  * Your shortlist when signed in: your saved filters in a sentence (change them in the drawer and
- * save), and the jobs that fit them, never one you marked "not for me".
+ * save), and the jobs that fit them, never one you set aside as "not for me".
  */
 export function MyShortlist({
   saved,
@@ -300,7 +337,6 @@ export function MyShortlist({
   // The first page loads as the screen opens.
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [hidden, setHidden] = useState<ShortlistJob | null>(null);
   const { open, buttonRef, show, hide: closeFilters, done } = useFiltersDrawer();
 
   async function load(cursor: string | null) {
@@ -351,7 +387,6 @@ export function MyShortlist({
     setSaving(true);
     try {
       onSaved(await saveFilters(toSaved(form)));
-      setHidden(null);
       done();
       await load(null);
     } catch (error) {
@@ -362,28 +397,22 @@ export function MyShortlist({
     }
   }
 
-  async function hide(job: ShortlistJob): Promise<boolean> {
-    try {
-      await hideJob(job.id);
-      setJobs((before) => before.filter((j) => j.id !== job.id));
-      setHidden(job);
-      return true;
-    } catch (error) {
+  /**
+   * "Not for me": the job leaves the list at once. If the api refuses, it comes back where it was,
+   * with the reason.
+   */
+  function hide(job: ShortlistJob) {
+    const at = jobs.findIndex((j) => j.id === job.id);
+    setJobs((before) => before.filter((j) => j.id !== job.id));
+    hideJob(job.id).catch((error: unknown) => {
       endOn401(error);
       setListProblem(error);
-      return false;
-    }
-  }
-
-  async function undo(job: ShortlistJob) {
-    try {
-      await unhideJob(job.id);
-      setHidden(null);
-      await load(null);
-    } catch (error) {
-      endOn401(error);
-      setListProblem(error);
-    }
+      setJobs((before) =>
+        before.some((j) => j.id === job.id)
+          ? before
+          : [...before.slice(0, at), job, ...before.slice(at)],
+      );
+    });
   }
 
   const filters: AppliedFilters = page
@@ -402,14 +431,6 @@ export function MyShortlist({
             <p className="notice">
               Skills no longer in the skill list, left out of the order:{' '}
               {page.retiredSkills.join(', ')}
-            </p>
-          )}
-          {hidden && (
-            <p role="status" aria-label="Hidden" className="notice">
-              <span className="break">Hidden: {hidden.title}.</span>
-              <button type="button" className="quiet" onClick={() => void undo(hidden)}>
-                Undo
-              </button>
             </p>
           )}
           <Results

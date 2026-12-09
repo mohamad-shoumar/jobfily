@@ -1,10 +1,10 @@
 /// <reference lib="dom" />
 // The callback passed to page.evaluate runs in the browser.
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { linkFromApiLog, webUrl } from './mail.js';
 
 /**
- * Signs a made-up user in by email link from the home page. A new account lands on onboarding.
+ * Signs a made-up user in by email link from the home page. A new account lands on the welcome steps.
  * Each sign-in counts against the api's per-IP limit (30 links in 15 minutes, ADR 009), and every
  * e2e test signs in from one address: sign in once per test and reuse the page.
  */
@@ -17,13 +17,43 @@ export async function signIn(page: Page, email: string): Promise<void> {
   await expect(header(page).getByRole('link', { name: 'Account' })).toBeVisible();
 }
 
-/** Onboarding: one role and two skills, then the shortlist. */
+/** The values of the ticked boxes in a group. */
+export const checkedValues = (group: Locator) =>
+  group
+    .getByRole('checkbox', { checked: true })
+    .evaluateAll((boxes) => boxes.map((b) => (b as HTMLInputElement).value));
+
+/** The welcome steps after a first sign-in. */
+export const welcome = (page: Page) => page.getByRole('region', { name: 'Welcome' });
+
+/**
+ * The welcome steps the short way: the software field, no CV, only the Software engineer role with
+ * two skills, every optional step skipped and no assistant; then the shortlist.
+ */
 export async function onboard(page: Page): Promise<void> {
-  const onboarding = page.getByRole('region', { name: 'Onboarding' });
-  await expect(onboarding).toBeVisible();
-  await onboarding.getByRole('checkbox', { name: 'Software engineer' }).check();
-  await onboarding.getByLabel('Your skills').fill('Python, Postgres');
-  await onboarding.getByRole('button', { name: 'Show my shortlist' }).click();
+  const steps = welcome(page);
+  await expect(steps.getByRole('heading', { name: 'Which field do you work in?' })).toBeVisible();
+  await steps.getByRole('button', { name: /^Software engineering/ }).click();
+  await steps.getByRole('button', { name: /Continue without one/ }).click();
+  const roles = steps.getByRole('group', { name: /^Roles/ });
+  // Read the ticked roles first: unticking changes which boxes a "checked" locator finds.
+  for (const value of await checkedValues(roles))
+    if (value !== 'software_engineer') await roles.locator(`input[value="${value}"]`).uncheck();
+  await expect(roles.getByRole('checkbox', { checked: true })).toHaveCount(1);
+  await expect(roles.getByRole('checkbox', { name: 'Software engineer' })).toBeChecked();
+  await steps.getByLabel('Your skills').fill('Python, Postgres');
+  await steps.getByRole('button', { name: /^Continue/ }).click();
+  for (const question of [
+    'Where do you live?',
+    'How can employers reach you?',
+    'Where can you work?',
+    'A few quick answers',
+  ]) {
+    await expect(steps.getByRole('heading', { name: question })).toBeVisible();
+    await steps.getByRole('button', { name: 'Skip for now' }).click();
+  }
+  await expect(steps.getByRole('heading', { name: 'Connect your assistant' })).toBeVisible();
+  await steps.getByRole('button', { name: /do this later/ }).click();
   await expect(page.getByRole('heading', { name: 'Your shortlist' })).toBeVisible();
 }
 
@@ -31,13 +61,16 @@ export const header = (page: Page) => page.getByRole('banner');
 
 export const jobs = (page: Page) => page.getByRole('list', { name: 'Jobs' }).getByRole('article');
 
-/** "Not for me" on the first job (one click, no reason); returns the job's title and posting link. */
+/**
+ * "Not for me" on the first job (one click, no reason): it leaves the list at once. Returns the
+ * job's title and posting link.
+ */
 export async function hideFirst(page: Page): Promise<{ title: string; href: string }> {
   const first = jobs(page).first();
   const href = (await first.getByRole('link').getAttribute('href'))!;
   const title = (await first.getByRole('heading').textContent())!.trim();
-  await first.getByRole('button', { name: 'Not for me' }).click();
-  await expect(page.getByRole('status', { name: 'Hidden' })).toContainText(`Hidden: ${title}`);
+  await first.getByRole('button', { name: `Not for me: ${title}` }).click();
+  await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
   return { title, href };
 }
 

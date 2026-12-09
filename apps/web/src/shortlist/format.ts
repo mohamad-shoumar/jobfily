@@ -1,14 +1,12 @@
 import {
   MAX_POSTED_WITHIN_DAYS,
   type ShortlistArrangement,
-  type ShortlistField,
   type ShortlistLevel,
-  type ShortlistReason,
   type ShortlistRole,
 } from '@jobfily/shared';
 import { ARRANGEMENT_NAMES, LEVEL_SHORT, ROLE_NAMES } from './form';
 
-/** How a job's row and its reasons read: the api's values in plain words. */
+/** How a job's row reads: the api's values in plain words. */
 
 const ANYWHERE = '*';
 const SHOWN_COUNTRIES = 3;
@@ -62,43 +60,6 @@ export function formatDay(value: string): string {
   const at = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
   if (Number.isNaN(at.getTime())) return value;
   return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
-}
-
-/** One reason: the filter and its value in words, and the posting's own words apart from them. */
-export function reasonLine(reason: ShortlistReason): { text: string; quote: string | null } {
-  const { value, quote } = reason;
-  let text: string;
-  switch (reason.filter) {
-    case 'role':
-      text = `Role: ${ROLE_NAMES[value as ShortlistRole] ?? value}`;
-      break;
-    case 'level':
-      text = `Level: ${LEVEL_SHORT[value as ShortlistLevel] ?? value}${
-        reason.tag === 'years' ? ' (from the years asked)' : ''
-      }`;
-      break;
-    case 'place':
-      text = `Place: ${
-        reason.tag === 'arrangement'
-          ? (ARRANGEMENT_NAMES[value as ShortlistArrangement] ?? value)
-          : value === 'anywhere'
-            ? 'Anywhere'
-            : countriesText(value.split(',').map((c) => c.trim()))
-      }`;
-      break;
-    case 'arrangement':
-      text = `Arrangement: ${ARRANGEMENT_NAMES[value as ShortlistArrangement] ?? value}`;
-      break;
-    case 'posted':
-      text = `Listed: ${formatDay(value)}`;
-      break;
-  }
-  return { text, quote };
-}
-
-/** The fields the posting does not state; they never hide a job. */
-export function notStatedLine(fields: ShortlistField[]): string {
-  return fields.length === 0 ? '' : `The posting does not state: ${fields.join(', ')}.`;
 }
 
 /** The filters a list was read with (the form's, or the ones the api says it applied). */

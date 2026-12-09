@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { header, hideFirst, jobs, onboard, openConsent, scrollsSideways, signIn } from './app.js';
+import {
+  header,
+  hideFirst,
+  jobs,
+  onboard,
+  openConsent,
+  scrollsSideways,
+  signIn,
+  welcome,
+} from './app.js';
 import { webUrl } from './mail.js';
 
 // A phone's width: no page may scroll sideways, even with long words the user typed or the app
@@ -34,14 +43,14 @@ test('at 360 px no page scrolls sideways, signed out or signed in', async ({ pag
   expect(await scrollsSideways(page), 'public shortlist').toBe(false);
 
   await signIn(page, LONG);
-  await expect(page.getByRole('region', { name: 'Onboarding' })).toBeVisible();
-  expect(await scrollsSideways(page), 'onboarding').toBe(false);
+  await expect(welcome(page)).toBeVisible();
+  expect(await scrollsSideways(page), 'welcome').toBe(false);
   await onboard(page);
   expect(await scrollsSideways(page), 'your shortlist').toBe(false);
   await hideFirst(page);
   expect(await scrollsSideways(page), 'your shortlist, a job hidden').toBe(false);
 
-  await page.getByRole('link', { name: 'Jobs you hid' }).click();
+  await page.goto(`${webUrl()}/hidden`);
   await expect(page.getByRole('list', { name: 'Hidden jobs' }).getByRole('article')).toHaveCount(1);
   expect(await scrollsSideways(page), 'hidden jobs').toBe(false);
 

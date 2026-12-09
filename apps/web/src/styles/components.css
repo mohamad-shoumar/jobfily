@@ -574,16 +574,10 @@
 
 .job-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: var(--space-3);
   padding: var(--space-4) 0;
-}
-
-@media (min-width: 40rem) {
-  .job-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-  }
 }
 
 .job-main {
@@ -618,6 +612,44 @@
   text-decoration-color: currentcolor;
 }
 
+.job-row {
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+/* A job set aside fades out before it leaves the list. */
+.job-row.leaving {
+  opacity: 0;
+  transform: translateX(var(--space-3));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .job-row {
+    transition: none;
+  }
+}
+
+/* Not for me: a round icon button at the row's end. */
+.dismiss {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--pill);
+  border-color: var(--line);
+  background: transparent;
+  color: var(--text-muted);
+  justify-self: end;
+}
+
+.dismiss:hover {
+  border-color: var(--border);
+  color: var(--text);
+}
+
 .job-meta {
   display: flex;
   flex-wrap: wrap;
@@ -634,30 +666,6 @@
 .job-company {
   color: var(--text);
   font-weight: 600;
-}
-
-/* Why the job is here: each tag and the posting's words behind it, one line on wide screens. */
-.reasons {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-}
-
-.reason-text {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.quote {
-  font-style: italic;
-  color: var(--text);
-  background: var(--quote);
-  padding: 0 0.25em;
-  border-radius: 3px;
 }
 
 .skills {
@@ -681,22 +689,11 @@
   font-size: var(--text-sm);
 }
 
-.not-stated {
-  color: var(--accent);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-.row-actions {
-  display: flex;
-  gap: var(--space-2);
-}
-
 .more {
   align-self: flex-start;
 }
 
-/* The side rail: your search, the jobs you hid, your assistant. Below the list on small screens. */
+/* The side rail: your assistant, and signing in. Below the list on small screens. */
 .rail {
   display: flex;
   flex-direction: column;
@@ -704,12 +701,6 @@
   padding: var(--space-5);
   border-radius: var(--radius-lg);
   background: var(--surface-sunken);
-}
-
-.rail-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 
 .rail-card {
@@ -820,14 +811,539 @@
   font-weight: 600;
 }
 
-.why {
+.excerpt {
+  white-space: pre-line;
+}
+
+/* ---------- Sign in: two halves on wide screens, stacked on a phone ---------- */
+
+.auth-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+@media (min-width: 56rem) {
+  .auth-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    min-height: 34rem;
+  }
+}
+
+/* The ink half, ruled like a notebook page. */
+.auth-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-5);
+  background-color: var(--panel);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 2.25rem,
+    rgb(251 241 199 / 9%) 2.25rem calc(2.25rem + 1px)
+  );
+  color: var(--on-panel);
+}
+
+.auth-kicker {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.auth-line {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  line-height: var(--leading-tight);
+  letter-spacing: -0.02em;
+}
+
+.auth-points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-left: var(--space-4);
+  opacity: 0.85;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-5);
+}
+
+.auth-form h1 {
+  font-size: var(--text-tab);
+  letter-spacing: -0.02em;
+}
+
+.google-button {
+  justify-content: center;
+}
+
+/* "or" between Google and the email form, with a rule on each side. */
+.or {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- Welcome steps ---------- */
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.step-trail {
   list-style: none;
   padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--space-3);
+}
+
+.step-trail li {
+  padding-bottom: var(--space-1);
+  border-bottom: 2px solid transparent;
+}
+
+.step-trail .done {
+  color: var(--success);
+}
+
+.step-trail .current {
+  color: var(--text);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+
+.welcome-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+@media (min-width: 64rem) {
+  .welcome-main {
+    grid-template-columns: minmax(0, 1fr) var(--rail-width);
+    align-items: start;
+  }
+}
+
+.welcome-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: var(--narrow-max);
+}
+
+.welcome-head {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
-.excerpt {
-  white-space: pre-line;
+.eyebrow {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.welcome-title {
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  letter-spacing: -0.02em;
+}
+
+.welcome-title:focus {
+  outline: none;
+}
+
+.welcome-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-left: 3px solid var(--accent);
+  background: var(--surface-sunken);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: var(--text-sm);
+}
+
+@media (min-width: 64rem) {
+  .welcome-aside {
+    position: sticky;
+    top: var(--space-4);
+    margin-top: var(--space-7);
+  }
+}
+
+.step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.step-actions .back {
+  margin-left: auto;
+}
+
+.keys kbd {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+/* The field step's tiles. */
+.tiles {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--space-3);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  height: 100%;
+  min-height: 5.5rem;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+
+.tile:hover {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.tile[aria-pressed='true'] {
+  border: 2px solid var(--accent);
+  padding: calc(var(--space-4) - 1px);
+}
+
+.tile-name {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.tile-hint {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+/* The CV. */
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-7) var(--space-4);
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  text-align: center;
+}
+
+.drop-zone.over {
+  border-color: var(--accent);
+  background: var(--surface-sunken);
+}
+
+.drop-zone:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.drop-title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+}
+
+.resume-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.resume-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 3.25rem;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.resume-name {
+  flex: 1;
+  min-width: 12rem;
+}
+
+/* A question with its answers as pills or chips. */
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.question legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+
+.question-text {
+  font-weight: 600;
+  font-size: var(--text-md);
+}
+
+.question-hint {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.segmented,
+.chip-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.segmented label,
+.chip-picks label {
+  position: relative;
+}
+
+.segmented input,
+.chip-picks input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.segmented span,
+.chip-picks span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--pill);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
+.segmented input:checked + span,
+.chip-picks input:checked + span {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+}
+
+.chip-picks input:checked + span::before {
+  content: '✓';
+  margin-right: var(--space-1);
+}
+
+.segmented input:focus-visible + span,
+.chip-picks input:focus-visible + span {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 40rem) {
+  .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tag-list {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-left: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--pill);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
+.tag-remove {
+  min-height: 2rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--pill);
+  background: transparent;
+}
+
+.add-country {
+  max-width: 22rem;
+}
+
+.country-rows {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.country-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.country-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.answer-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.answer-group-title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+}
+
+.voluntary summary {
+  cursor: pointer;
+}
+
+.voluntary summary .answer-group-title {
+  display: inline;
+}
+
+/* The assistant step. */
+.assistant-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 40rem) {
+  .assistant-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.assistant-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.assistant-card h2 {
+  font-size: var(--text-xl);
+}
+
+.assistant-card .code-inline {
+  overflow-wrap: anywhere;
+}
+
+.assistant-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+}
+
+.assistant-status .dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.assistant-status.on .dot {
+  background: var(--success);
+}
+
+.link-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }

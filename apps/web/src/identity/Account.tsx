@@ -1,6 +1,8 @@
 import type { ConnectionsResponse, MeResponse } from '@jobfily/shared';
 import { useState } from 'react';
+import { Link } from '../navigation';
 import { McpSteps } from '../pages/McpSteps';
+import { PATHS } from '../routes';
 import { useEndOn401, useSession } from '../session';
 import { Loading, Problem } from '../ui/states';
 import { formatDay } from '../shortlist/format';
@@ -102,8 +104,8 @@ function DeleteAccount() {
   return (
     <div className="confirm" role="group" aria-label="Delete account">
       <p>
-        This deletes your account, your saved filters, the jobs you hid and every connected
-        assistant, at once. It cannot be undone.
+        This deletes your account, your saved filters, your answers and CV, the jobs you hid and
+        every connected assistant, at once. It cannot be undone.
       </p>
       <div className="actions">
         <button
@@ -147,6 +149,22 @@ export function Account({ me }: { me: MeResponse }) {
         <h1>Account</h1>
         <p className="muted break">Signed in as {me.email}</p>
       </header>
+
+      <section className="card stack" aria-labelledby="your-answers">
+        <h2 id="your-answers">Your answers</h2>
+        <p className="muted">
+          Your field, CV, contact lines, work permits and the answers forms ask.
+        </p>
+        <ul className="plain-list link-list">
+          <li>
+            <Link to={`${PATHS.welcome}?step=field`}>Edit your answers</Link>
+          </li>
+          <li>
+            <Link to={PATHS.hidden}>Jobs you hid</Link>
+            <span className="muted"> · bring one back to your shortlist</span>
+          </li>
+        </ul>
+      </section>
 
       <section className="card stack">
         <h2>Connected assistants</h2>

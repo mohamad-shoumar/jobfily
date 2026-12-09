@@ -10,6 +10,7 @@ import {
 import type { PlatformConfig } from './modules/platform/interface/platform.config.js';
 import { McpModule, type McpOverrides } from './modules/mcp/interface/mcp.module.js';
 import { PlatformModule } from './modules/platform/interface/platform.module.js';
+import { ProfileModule } from './modules/profile/interface/profile.module.js';
 import { ShortlistModule } from './modules/shortlist/interface/shortlist.module.js';
 
 /** The HTTP process. */
@@ -30,6 +31,7 @@ export class ApiModule {
         PlatformModule.forRoot(platform),
         IdentityModule.forRoot(identity, identityOverrides),
         ShortlistModule,
+        ProfileModule,
         // The MCP server and its authorization server: the api process only, never the worker.
         McpModule.forRoot(identity.appOrigin, mcpOverrides),
       ],

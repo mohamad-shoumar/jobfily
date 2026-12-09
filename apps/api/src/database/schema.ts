@@ -12,6 +12,7 @@ import type { AiFallback } from '../modules/catalog/domain/tagger/stored-tags.js
 import type { PostingVerdict } from '../modules/catalog/domain/verdict.js';
 import type { RateLimitScope, SignInProvider } from '../modules/identity/domain/providers.js';
 import type { McpScope } from '../modules/mcp/domain/scopes.js';
+import type { ProfileField } from '../modules/profile/domain/fields.js';
 import type {
   ClientKind,
   LimitScope as McpLimitScope,
@@ -51,6 +52,8 @@ export interface DB {
   mcp_authorization_codes: McpAuthorizationCodesTable;
   mcp_tokens: McpTokensTable;
   mcp_rate_limits: McpRateLimitsTable;
+  profiles: ProfilesTable;
+  resumes: ResumesTable;
 }
 
 /** `bigint` ids: pg returns them as strings; a number or string may be sent. */
@@ -352,4 +355,28 @@ export interface McpRateLimitsTable {
   key_hash: Buffer;
   window_start: Timestamp;
   hits: number;
+}
+
+/**
+ * One user's profile (migration 0014): the field they work in and the answers application forms ask,
+ * grouped as packages/shared ProfileAnswers. A group never saved is absent from `answers`.
+ */
+export interface ProfilesTable {
+  user_id: string;
+  field: ProfileField | null;
+  /** Read back parsed; written as JSON text. */
+  answers: ColumnType<Record<string, unknown>, string | undefined, string>;
+  onboarded_at: Timestamp | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+/** One user's CV, the PDF as uploaded (migration 0014). A new upload replaces it. */
+export interface ResumesTable {
+  user_id: string;
+  file_name: string;
+  size_bytes: number;
+  sha256: Buffer;
+  content: Buffer;
+  uploaded_at: Timestamp;
 }
