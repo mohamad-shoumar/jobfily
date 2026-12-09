@@ -373,6 +373,21 @@ describe('email sign-in, sessions and account deletion over HTTP (ADR 009, eval 
           .set('Origin', APP)
           .send({ reason: 'other', note: `hidden by ${owner}` })
           .expect(204);
+        // The profile and the CV (migration 0014).
+        await http()
+          .patch('/me/profile')
+          .set('Cookie', c)
+          .set('Origin', APP)
+          .send({ field: 'data', answers: { notes: `profile of ${owner}` }, onboarded: true })
+          .expect(200);
+        await http()
+          .put('/me/resume')
+          .set('Cookie', c)
+          .set('Origin', APP)
+          .set('Content-Type', 'application/pdf')
+          .set('X-File-Name', 'cv.pdf')
+          .send(Buffer.from('%PDF-1.7\n%%EOF\n'))
+          .expect(200);
       }
       // An assistant connected over MCP: a connection with its tokens, and a code not yet traded.
       await connectAssistant(cookie, true);
@@ -433,6 +448,13 @@ describe('email sign-in, sessions and account deletion over HTTP (ADR 009, eval 
       expect(
         (await http().get('/me/jobs/hidden').set('Cookie', other).expect(200)).body.jobs,
       ).toHaveLength(1);
+      expect((await http().get('/me/profile').set('Cookie', other).expect(200)).body).toMatchObject(
+        {
+          field: 'data',
+          answers: { notes: 'profile of other.user@example.com' },
+          resume: { fileName: 'cv.pdf' },
+        },
+      );
     });
   });
 
