@@ -147,7 +147,7 @@ test('every welcome step saves its answers, and the account page leads back to t
   await expect(page.getByRole('alert')).toContainText('Pay is a whole number');
   await steps.getByLabel('What you ask for').fill('70,000');
   await steps.getByText('About you').click();
-  await steps.getByLabel('Gender').selectOption('prefer_not');
+  await steps.getByLabel('Gender', { exact: true }).selectOption('prefer_not');
   await steps.getByRole('button', { name: /^Continue/ }).click();
 
   // 8. The assistant: the address to add, and whether one is connected.
