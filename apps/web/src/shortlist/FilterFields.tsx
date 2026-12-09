@@ -21,6 +21,7 @@ function Checkboxes<T extends string>(props: {
           <label key={value} className="choice">
             <input
               type="checkbox"
+              value={value}
               checked={props.chosen.includes(value)}
               onChange={(e) => props.onChange(toggle(props.chosen, value, e.target.checked))}
             />

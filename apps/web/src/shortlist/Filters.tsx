@@ -4,7 +4,10 @@ import { Problem } from '../ui/states';
 import { FilterFields } from './FilterFields';
 import { filtersSet, filtersSetLabel, type ShortlistForm } from './form';
 
-/** The button that opens the filters drawer, saying how many filters are set. */
+/**
+ * The button that opens the filters drawer, saying how many filters are set. Small screens only:
+ * wide ones show the filters beside the list.
+ */
 export function FiltersButton({
   form,
   open,
@@ -68,6 +71,27 @@ export function FiltersCard({
           {submitLabel}
         </button>
       </div>
+    </form>
+  );
+}
+
+/** The filters beside the list, on wide screens: always open, applied with the button under them. */
+export function FiltersPanel({
+  form,
+  set,
+  onSubmit,
+  submitLabel,
+  busy,
+  problem,
+  onRetry,
+}: FormProps) {
+  return (
+    <form onSubmit={onSubmit} aria-label="Filters" className="filters-form in-rail">
+      <FilterFields form={form} set={set} />
+      {problem !== null && <Problem error={problem} onRetry={onRetry} />}
+      <button type="submit" className="primary" disabled={busy} aria-busy={busy}>
+        {submitLabel}
+      </button>
     </form>
   );
 }

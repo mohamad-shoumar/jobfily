@@ -85,12 +85,13 @@ export function Privacy() {
 
           <dt>Your field and answers</dt>
           <dd>
-            What you fill in after signing in: the field you work in, where you live (country, city,
-            region, postal code, time zone; never a street address), your name, phone and links,
-            your citizenships, the countries you would work in with your work-permit answers, your
-            work, background and pay answers, and your notes. Every answer is optional, and you see
-            and can change each one before it is saved. Kept until you change it or delete your
-            account.
+            What you fill in after signing in: the field you work in, where you live (street address
+            if you give one, city, region, country, postal code, time zone), your name, phone and
+            links, your citizenships, the countries you would work in with your work-permit answers,
+            your work, background and pay answers, and your notes. Every answer is optional, and you
+            see and can change each one before it is saved. Kept until you change it or delete your
+            account. The city you type is looked up in a list of places on Jobfily&rsquo;s own
+            server (from GeoNames) to offer matches; that search is not kept.
           </dd>
 
           <dt>Voluntary answers</dt>

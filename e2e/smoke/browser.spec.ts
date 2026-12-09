@@ -112,7 +112,7 @@ test.describe('the built web app in a browser, under the CSP', () => {
     const email = `smoke-${Date.now()}@example.com`;
     await page.goto(baseUrl);
     await page.getByLabel('Email').fill(email);
-    await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+    await page.getByRole('button', { name: 'Continue with email' }).click();
     await expect(page.getByRole('status', { name: 'Sign-in' })).toContainText('Check your email');
 
     const link = await linkFromApiLog(email);

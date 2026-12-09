@@ -56,15 +56,15 @@ describe('mergeAnswers', () => {
 
 describe('applyChange', () => {
   it('a field given replaces the saved one; null clears it; left out keeps it', () => {
-    const current = saved({ field: 'data' });
-    expect(applyChange(current, { field: 'security' }, T1).field).toBe('security');
+    const current = saved({ field: 'finance' });
+    expect(applyChange(current, { field: 'law' }, T1).field).toBe('law');
     expect(applyChange(current, { field: null }, T1).field).toBeNull();
-    expect(applyChange(current, {}, T1).field).toBe('data');
+    expect(applyChange(current, {}, T1).field).toBe('finance');
   });
 
   it('answers left out keep every saved group', () => {
     const current = saved({ answers: { notes: 'Hi' } });
-    expect(applyChange(current, { field: 'data' }, T1).answers).toEqual({ notes: 'Hi' });
+    expect(applyChange(current, { field: 'finance' }, T1).answers).toEqual({ notes: 'Hi' });
   });
 
   it('onboarded sets the date the first time only, and never moves it later', () => {
@@ -76,7 +76,7 @@ describe('applyChange', () => {
   });
 
   it('without onboarded, the date stays null', () => {
-    expect(applyChange(saved(), { field: 'data' }, T1).onboardedAt).toBeNull();
+    expect(applyChange(saved(), { field: 'finance' }, T1).onboardedAt).toBeNull();
   });
 
   it('a save that reaches the row out of clock order never dates anything before createdAt', () => {

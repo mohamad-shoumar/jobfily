@@ -1,18 +1,15 @@
-import {
-  FIELD_ROLES,
-  type Field,
-  type ProfileAnswers,
-  type SavedFilters,
-  type ShortlistArrangement,
-  type ShortlistLevel,
-  type ShortlistRole,
+import type {
+  Field,
+  ProfileAnswers,
+  SavedFilters,
+  ShortlistArrangement,
+  ShortlistRole,
 } from '@jobfily/shared';
 
-/** The onboarding's steps, in order. Each saves as you leave it; the optional ones can be skipped. */
+/** The onboarding's steps, in order. Each saves as you leave it; all but the field can be skipped. */
 export const STEPS = [
   'field',
   'cv',
-  'roles',
   'home',
   'contact',
   'countries',
@@ -24,7 +21,6 @@ export type Step = (typeof STEPS)[number];
 export const STEP_NAMES: Record<Step, string> = {
   field: 'Field',
   cv: 'CV',
-  roles: 'Roles',
   home: 'Home',
   contact: 'Contact',
   countries: 'Countries',
@@ -32,19 +28,42 @@ export const STEP_NAMES: Record<Step, string> = {
   assistant: 'Assistant',
 };
 
-export const FIELD_NAMES: Record<Field, { name: string; hint: string }> = {
-  software: {
-    name: 'Software engineering',
-    hint: 'Backend, frontend, full stack, mobile, embedded',
-  },
-  ai_ml: { name: 'AI and machine learning', hint: 'AI engineering, ML research' },
-  data: { name: 'Data', hint: 'Data engineering and analytics' },
-  infrastructure: { name: 'Infrastructure', hint: 'DevOps, platform, SRE' },
-  security: { name: 'Security', hint: 'Application and cloud security' },
-  quality: { name: 'Quality', hint: 'QA and test engineering' },
-  customer_engineering: { name: 'Customer engineering', hint: 'Solutions, forward deployed' },
-  management: { name: 'Engineering management', hint: 'Leading engineering teams' },
+/** The broad fields of work, each with a picture for its tile. Only software has jobs so far. */
+export const FIELD_NAMES: Record<Field, { name: string; icon: string }> = {
+  software: { name: 'Software & tech', icon: '💻' },
+  sales_marketing: { name: 'Sales & marketing', icon: '📈' },
+  finance: { name: 'Finance', icon: '💰' },
+  healthcare: { name: 'Healthcare', icon: '🩺' },
+  arts_media: { name: 'Arts & media', icon: '🎨' },
+  law: { name: 'Law', icon: '⚖️' },
+  education_social: { name: 'Education & social care', icon: '🎓' },
 };
+
+/** Whether Jobfily lists jobs in this field yet. */
+export const isSupported = (field: Field): boolean => field === 'software';
+
+/** The roles a new shortlist starts with; the filters beside the list change them. */
+export const STARTING_ROLES: readonly ShortlistRole[] = [
+  'software_engineer',
+  'backend',
+  'frontend',
+  'full_stack',
+  'mobile',
+  'embedded',
+];
+
+/** A first shortlist's filters: the developer roles, any level, any place, the default window. */
+export function startingFilters(): SavedFilters {
+  return {
+    roles: [...STARTING_ROLES],
+    levels: [],
+    arrangements: [],
+    skills: [],
+    countries: [],
+    remote: false,
+    postedWithinDays: null,
+  };
+}
 
 /** The step a `?step=` address names; the first step otherwise. */
 export function stepFrom(search: string): Step {
@@ -61,30 +80,6 @@ export function previousStep(step: Step): Step | null {
   return at > 0 ? STEPS[at - 1]! : null;
 }
 
-/** What the roles step shows and saves: the filters you are looking for. */
-export interface RolesForm {
-  roles: ShortlistRole[];
-  levels: ShortlistLevel[];
-  arrangements: ShortlistArrangement[];
-  /** Skill names, separated by commas. */
-  skills: string;
-}
-
-/**
- * The roles step's starting point: your saved filters when you have some, else the roles of your
- * field. Nothing else is ticked for you.
- */
-export function rolesFormFrom(saved: SavedFilters | null, field: Field | null): RolesForm {
-  if (saved)
-    return {
-      roles: saved.roles,
-      levels: saved.levels,
-      arrangements: saved.arrangements,
-      skills: saved.skills.join(', '),
-    };
-  return { roles: field ? [...FIELD_ROLES[field]] : [], levels: [], arrangements: [], skills: '' };
-}
-
 /**
  * Whether remote jobs count as well as the countries: only when there are countries (with none,
  * "remote" alone would leave out every on-site and hybrid job), and remote work is wanted, or no
@@ -92,27 +87,6 @@ export function rolesFormFrom(saved: SavedFilters | null, field: Field | null): 
  */
 const remoteToo = (countries: readonly string[], arrangements: readonly ShortlistArrangement[]) =>
   countries.length > 0 && (arrangements.length === 0 || arrangements.includes('remote'));
-
-/** The filters the roles step saves. Countries come from the countries step, so the ones saved stay. */
-export function filtersFrom(form: RolesForm, saved: SavedFilters | null): SavedFilters {
-  const countries = saved?.countries ?? [];
-  return {
-    roles: form.roles,
-    levels: form.levels,
-    arrangements: form.arrangements,
-    skills: [
-      ...new Set(
-        form.skills
-          .split(',')
-          .map((s) => s.trim())
-          .filter((s) => s !== ''),
-      ),
-    ],
-    countries,
-    remote: saved && countries.length > 0 ? saved.remote : remoteToo(countries, form.arrangements),
-    postedWithinDays: saved?.postedWithinDays ?? null,
-  };
-}
 
 /** The saved filters with the countries you would work in, once you list some. */
 export function withWorkCountries(

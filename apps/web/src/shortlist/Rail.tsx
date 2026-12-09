@@ -1,13 +1,21 @@
+import type { ReactNode } from 'react';
 import { Link } from '../navigation';
 import { PATHS } from '../routes';
 
 /**
- * Beside the list on wide screens, below it on small ones: how to use Jobfily from your own
- * assistant, and, signed out, why to sign in.
+ * Beside the list on wide screens: the filters, and, signed out, why to sign in. On small screens
+ * the filters open from the Filters button instead, so only the sign-in card shows, below the list.
  */
-export function Rail({ signedIn }: { signedIn: boolean }) {
+export function Rail({ signedIn, filters }: { signedIn: boolean; filters?: ReactNode }) {
+  if (signedIn && !filters) return null;
   return (
-    <aside aria-label="More" className="rail">
+    <aside aria-label="Beside the list" className={signedIn ? 'rail wide-only' : 'rail'}>
+      {filters && (
+        <section aria-labelledby="rail-filters" className="rail-filters wide-only">
+          <h2 id="rail-filters">Filters</h2>
+          {filters}
+        </section>
+      )}
       {!signedIn && (
         <section className="rail-card" aria-labelledby="rail-sign-in">
           <h2 id="rail-sign-in">Keep your search</h2>
@@ -19,18 +27,6 @@ export function Rail({ signedIn }: { signedIn: boolean }) {
           </p>
         </section>
       )}
-      <section className="rail-card" aria-labelledby="rail-assistant">
-        <h2 id="rail-assistant">Ask your own assistant</h2>
-        <p>
-          Add Jobfily to Claude or ChatGPT and ask about your shortlist in your own chat. No API
-          keys.
-        </p>
-        <p>
-          <Link to={signedIn ? `${PATHS.welcome}?step=assistant` : PATHS.home}>
-            {signedIn ? 'Connect an assistant' : 'How to add it'}
-          </Link>
-        </p>
-      </section>
     </aside>
   );
 }

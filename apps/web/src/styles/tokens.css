@@ -2,16 +2,19 @@
  * Design tokens: colours, type, spacing, shape. A warm paper palette, light by default and dark
  * when the system asks. Every text colour meets WCAG AA (4.5:1) on every background it is used on,
  * in both schemes; form borders meet 3:1. The CSP allows only this app's own files, so the fonts
- * are system stacks.
+ * (Fraunces and Atkinson Hyperlegible Next, both SIL OFL) are bundled from npm, with system stacks
+ * behind them.
  */
 :root {
   color-scheme: light dark;
 
   /* Type */
   --font-display:
-    'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Noto Serif', serif;
+    'Fraunces Variable', 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia,
+    'Noto Serif', serif;
   --font-sans:
-    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif;
+    'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+    'Noto Sans', Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   --text-xs: 0.8125rem;
   --text-sm: 0.875rem;
@@ -60,6 +63,8 @@
   --panel: #3c3836;
   --on-panel: #fbf1c7;
   --accent: #af3a03;
+  --on-accent: #fbf1c7;
+  --badge: #e5eccd;
   --link: #076678;
   --quote: #fae3a0;
   --danger: #9d0006;
@@ -85,6 +90,8 @@
     --panel: #1d2021;
     --on-panel: #ebdbb2;
     --accent: #fe8019;
+    --on-accent: #282828;
+    --badge: #232b21;
     --link: #83a598;
     --quote: #4a3d1a;
     --danger: #fb7d6f;

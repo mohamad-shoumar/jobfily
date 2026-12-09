@@ -82,7 +82,7 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 - Hiding a job takes no reason and no note (ADR 005): `POST /me/jobs/:id/hide` takes no fields, and the hidden jobs list shows the job and when it was hidden. Migration 0009 stored a reason from a short list and an optional note; migration 0013 dropped both columns and their CHECKs, keeping every row, so no hidden job came back. Hiding a job again writes nothing (rule 3) and keeps the first time it was hidden. Jobs are never deleted, so the job reference is a plain foreign key.
 - `GET /me/shortlist` reads the hidden job ids through `userScoped` and passes them to the query as the jobs to leave out. An anti-join on `hidden_jobs` inside the raw shortlist SQL measured the same (below), but a raw query cannot run on `userScoped`, so it would be a second exception to rule 7.
 
-**The profile and the CV (migration 0014, ADR 016)**
+**The profile and the CV (migrations 0014, 0015, ADR 016)**
 
 | Table    | One row per            | Main columns                                                                                                   | Indexes               |
 | -------- | ---------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------- |
@@ -91,7 +91,7 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 
 - Both are per-user tables (rules 1, 6, 7): `user_id references users on delete cascade` is the primary key, and both are in `USER_SCOPED_TABLES`. Deleting the account deletes the answers and the CV.
 - `profiles.answers` holds the groups of `packages/shared` `ProfileAnswers` (home, contact, citizenships, workCountries, work, background, pay, voluntary, notes). A group never saved is absent: nothing is filled in by default, and blank means Prepare leaves the question for the user. A PATCH replaces each group it names whole and keeps the others; the row is held (`for update`) while it is written, so two saves at once keep each other's groups. The database refuses answers that are not a JSON object or are over 32 KB.
-- `profiles.field` has a CHECK list equal to `FIELDS` in `packages/shared`, compared by a test. `onboarded_at` is set once, by the first PATCH with `onboarded: true`, and never moved.
+- `profiles.field` is a broad field of work: `software`, `sales_marketing`, `finance`, `healthcare`, `arts_media`, `law` or `education_social`. Only `software` is supported today; the others are kept so we know what people asked for. Its CHECK list equals `FIELDS` in `packages/shared`, compared by a test. Migration 0015 replaced 0014's developer-only list (`ai_ml`, `data`, `infrastructure`, `security`, `quality`, `customer_engineering`, `management`) and turned each of those into `software`; its down clears the new fields other than `software` to null. `onboarded_at` is set once, by the first PATCH with `onboarded: true`, and never moved.
 - `resumes` holds the PDF as uploaded, always `application/pdf`, so there is no content-type column. The database refuses a `size_bytes` that is not the content's own length. Reading the CV's details (`GET /me/profile`) never selects `content`. No text is read from the PDF yet (ADR 016).
 
 **The MCP server's OAuth (migration 0010, ADR 014)**

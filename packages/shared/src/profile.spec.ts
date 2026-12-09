@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FIELD_ROLES, FIELDS, ProfilePatch, ProfileResponse } from './profile.js';
-import { SHORTLIST_ROLES } from './shortlist.js';
+import * as profile from './profile.js';
+import { FIELDS, ProfilePatch, ProfileResponse } from './profile.js';
 
 const problems = (input: unknown): string[] => {
   const parsed = ProfilePatch.safeParse(input);
@@ -8,17 +8,32 @@ const problems = (input: unknown): string[] => {
 };
 
 describe('fields', () => {
-  it('give every field one role at least, and every role belongs to exactly one field', () => {
-    for (const field of FIELDS) expect(FIELD_ROLES[field].length).toBeGreaterThan(0);
-    const all = FIELDS.flatMap((f) => FIELD_ROLES[f]);
-    expect([...all].sort()).toEqual([...SHORTLIST_ROLES].sort());
+  it('are the seven broad fields of work, software first (the only one supported today)', () => {
+    expect([...FIELDS]).toEqual([
+      'software',
+      'sales_marketing',
+      'finance',
+      'healthcare',
+      'arts_media',
+      'law',
+      'education_social',
+    ]);
+  });
+
+  it('no longer map a field to shortlist roles', () => {
+    expect('FIELD_ROLES' in profile).toBe(false);
+  });
+
+  it('refuses the old developer-only fields', () => {
+    for (const old of ['ai_ml', 'data', 'infrastructure', 'security', 'management'])
+      expect(problems({ field: old })).toEqual(['field']);
   });
 });
 
 describe('PATCH /me/profile', () => {
   it('takes nothing at all, and drops a key it does not know', () => {
     expect(ProfilePatch.parse({})).toEqual({});
-    expect(ProfilePatch.parse({ userId: 'x', field: 'data' })).toEqual({ field: 'data' });
+    expect(ProfilePatch.parse({ userId: 'x', field: 'finance' })).toEqual({ field: 'finance' });
   });
 
   it('refuses a field outside the list, and onboarded other than true', () => {
@@ -32,6 +47,19 @@ describe('PATCH /me/profile', () => {
     });
     expect(parsed.answers?.home).toEqual({ city: 'Lisbon', region: null });
     expect(parsed.answers?.notes).toBeNull();
+  });
+
+  it('keeps a one-line street address, trimmed, at most 200 characters', () => {
+    const parsed = ProfilePatch.parse({
+      answers: { home: { street: ' 12 Example Street, Apt 4 ', city: 'Lisbon' } },
+    });
+    expect(parsed.answers?.home).toEqual({ street: '12 Example Street, Apt 4', city: 'Lisbon' });
+    expect(ProfilePatch.parse({ answers: { home: { street: '' } } }).answers?.home).toEqual({
+      street: null,
+    });
+    expect(problems({ answers: { home: { street: 'x'.repeat(201) } } })).toEqual([
+      'answers.home.street',
+    ]);
   });
 
   it('upper-cases country codes, keeps each citizenship once, and refuses a country named twice', () => {

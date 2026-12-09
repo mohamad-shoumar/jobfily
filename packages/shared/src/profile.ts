@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { type ShortlistRole } from './shortlist.js';
 
 /**
  * The signed-in user's profile under /me/profile: the field they work in, and the answers
@@ -10,30 +9,21 @@ import { type ShortlistRole } from './shortlist.js';
  * The CV is separate: PUT /me/resume takes the PDF itself (Content-Type: application/pdf).
  */
 
-/** The fields Jobfily covers, each with the shortlist roles it starts you with. */
+/**
+ * The broad field of work you are in. Only `software` is supported today; the others are kept so we
+ * know what people asked for.
+ */
 export const FIELDS = [
   'software',
-  'ai_ml',
-  'data',
-  'infrastructure',
-  'security',
-  'quality',
-  'customer_engineering',
-  'management',
+  'sales_marketing',
+  'finance',
+  'healthcare',
+  'arts_media',
+  'law',
+  'education_social',
 ] as const;
 export const Field = z.enum(FIELDS);
 export type Field = z.infer<typeof Field>;
-
-export const FIELD_ROLES: Readonly<Record<Field, readonly ShortlistRole[]>> = {
-  software: ['software_engineer', 'backend', 'frontend', 'full_stack', 'mobile', 'embedded'],
-  ai_ml: ['ai_engineer', 'ml_researcher'],
-  data: ['data'],
-  infrastructure: ['devops_platform_sre'],
-  security: ['security'],
-  quality: ['qa_test'],
-  customer_engineering: ['solutions_fde'],
-  management: ['engineering_manager'],
-};
 
 /** A CV is a PDF of at most this many bytes. */
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
@@ -124,8 +114,10 @@ export const ADJUSTMENTS = YES_NO_PREFER;
 
 const money = z.number().int().min(0).max(100_000_000).nullable().optional();
 
-/** Where you live. No street address: forms rarely need one, and it is not worth keeping. */
+/** Where you live, as application forms ask it. */
 export const HomeAnswers = z.object({
+  /** One line, such as "12 Example Street, Apt 4". */
+  street: text(200),
   country: countryCode.nullable().optional(),
   city: text(100),
   region: text(100),

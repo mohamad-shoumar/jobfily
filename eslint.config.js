@@ -97,6 +97,7 @@ const CONTEXTS = [
   'shortlist',
   'tracker',
   'profile',
+  'places',
   'prepare',
   'mcp',
 ];

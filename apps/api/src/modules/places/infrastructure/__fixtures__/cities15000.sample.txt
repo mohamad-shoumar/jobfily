@@ -1,0 +1,13 @@
+# Trimmed rows of GeoNames cities15000.txt (alternate names blanked), from
+# https://download.geonames.org/export/dump/, CC BY 4.0, downloaded 2026-12-10.
+2735943	Porto	Porto		41.1485	-8.61097	P	PPLA	PT		17	1312			252687		91	Europe/Lisbon	2026-04-14
+3452925	Porto Alegre	Porto Alegre		-30.03283	-51.23019	P	PPLA	BR		23	4314902			1488252		46	America/Sao_Paulo	2026-04-13
+2267057	Lisbon	Lisbon		38.72509	-9.1498	P	PPLC	PT		14	1106			517802		68	Europe/Lisbon	2026-02-23
+3448439	São Paulo	Sao Paulo		-23.5475	-46.63611	P	PPLA	BR		27				12400232		769	America/Sao_Paulo	2026-04-13
+3093133	Łódź	Lodz		51.77058	19.47395	P	PPLA	PL		74	1061	106101		639890		214	Europe/Warsaw	2026-06-21
+3577154	Oranjestad	Oranjestad		12.52398	-70.02703	P	PPLC	AW		00				29998	5	22	America/Aruba	2024-01-10
+8469788	Dubai Marina	Dubai Marina		25.08525	55.14646	P	PPLX	AE		03				120000		-9	Asia/Dubai	2024-04-03
+2988507	Paris	Paris		48.85341	2.3488	P	PPLC	FR		11	75	751	75056	2138551		42	Europe/Paris	2026-02-23
+2970479	Paris 15 Vaugirard	Paris 15 Vaugirard		48.8412	2.3003	P	PPL	FR		11	75	751	75056	229713		47	Europe/Paris	2026-09-14
+2633352	York	York		53.95763	-1.08271	P	PPLA2	GB		ENG	Q5			156135		17	Europe/London	2023-02-25
+876130	Lumbala	Lumbala		-14.10165	21.43531	P	PPLQ	AO		14				19000		1122	Africa/Luanda	2023-11-28

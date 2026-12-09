@@ -1,9 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
-import { jobs, onboard, signIn } from './app.js';
+import { checkedValues, jobs, onboard, signIn } from './app.js';
 import { webUrl } from './mail.js';
 
-// The list comes first: once there are jobs, the filters live in a drawer behind a "Filters"
-// button that says how many are set. The public shortlist starts with the filters on the page,
+// The list comes first: on a phone, once there are jobs, the filters live in a drawer behind a
+// "Filters" button that says how many are set; a wide screen shows them beside the list. The public shortlist starts with the filters on the page,
 // since there is nothing to show before the first search.
 
 test.use({ viewport: { width: 360, height: 740 } });
@@ -30,8 +30,8 @@ test('your shortlist at 360 px: the first job shows on the first screen, the fil
   const button = filtersButton(page);
   await expect(button).toHaveAttribute('aria-expanded', 'false');
   await expect(button).toHaveAttribute('aria-haspopup', 'dialog');
-  // Onboarding saved a role and skills.
-  await expect(button).toHaveAccessibleName('Filters, 2 set');
+  // Onboarding saved the starting roles.
+  await expect(button).toHaveAccessibleName('Filters, 1 set');
   const first = jobs(page).first();
   await expect(first).toBeVisible();
   expect(
@@ -47,7 +47,9 @@ test('your shortlist at 360 px: the first job shows on the first screen, the fil
   await expect(filters(page)).toBeVisible();
 
   // A save the api refuses keeps the drawer open, with the reason in it.
-  await filters(page).getByRole('checkbox', { name: 'Software engineer' }).uncheck();
+  const roles = filters(page).getByRole('group', { name: 'Roles' });
+  for (const value of await checkedValues(roles))
+    await roles.locator(`input[value="${value}"]`).uncheck();
   await filters(page).getByRole('button', { name: 'Save filters' }).click();
   await expect(drawer(page).getByRole('alert')).toHaveText('Pick at least one role.');
   await expect(filters(page)).toBeVisible();
@@ -61,11 +63,11 @@ test('your shortlist at 360 px: the first job shows on the first screen, the fil
   await expect(drawer(page)).toBeHidden();
   await expect(button).toHaveAttribute('aria-expanded', 'false');
   await expect(button).toBeFocused();
-  await expect(button).toHaveAccessibleName('Filters, 3 set');
+  await expect(button).toHaveAccessibleName('Filters, 2 set');
   await expect(jobs(page).first()).toBeVisible();
 
   await page.reload();
-  await expect(filtersButton(page)).toHaveAccessibleName('Filters, 3 set');
+  await expect(filtersButton(page)).toHaveAccessibleName('Filters, 2 set');
   await filtersButton(page).click();
   await expect(filters(page).getByRole('checkbox', { name: 'Remote', exact: true })).toBeChecked();
   await expect(filters(page).getByRole('checkbox', { name: 'Software engineer' })).toBeChecked();
@@ -96,7 +98,7 @@ test('the public shortlist at 360 px starts with its filters on the page, and pu
   expect(await onFirstScreen(page, async () => (await first.boundingBox())!.y)).toBe(true);
 });
 
-test('on a wide screen the filters open in a drawer beside the list, and a new search there closes it', async ({
+test('on a wide screen the filters sit beside the list, with no Filters button, and a new search there updates it', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
@@ -104,19 +106,19 @@ test('on a wide screen the filters open in a drawer beside the list, and a new s
   await page.getByRole('checkbox', { name: 'Software engineer' }).check();
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(jobs(page)).toHaveCount(20);
-  await expect(filters(page)).toBeHidden();
 
-  await filtersButton(page).click();
-  await expect(drawer(page)).toBeVisible();
-  // The list stays in view beside the drawer.
-  await expect(jobs(page).first()).toBeVisible();
-  await filters(page).getByRole('combobox', { name: 'Listed within' }).selectOption('365');
-  await filters(page).getByRole('button', { name: 'Search' }).click();
-  await expect(drawer(page)).toBeHidden();
+  await expect(filtersButton(page)).toBeHidden();
+  const beside = page
+    .getByRole('region', { name: 'Filters' })
+    .getByRole('form', { name: 'Filters' });
+  await expect(beside).toBeVisible();
+  await expect(beside.getByRole('checkbox', { name: 'Software engineer' })).toBeChecked();
+  await beside.getByRole('combobox', { name: 'Listed within' }).selectOption('365');
+  await beside.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByRole('status', { name: 'Shortlist results' })).toContainText(
     'listed in the last 365 days',
   );
-  await expect(filtersButton(page)).toBeFocused();
+  await expect(jobs(page).first()).toBeVisible();
 });
 
 test('at 360 px a search the api refuses keeps the filters open, to fix', async ({ page }) => {
