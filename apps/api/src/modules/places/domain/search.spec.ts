@@ -83,6 +83,7 @@ describe('city search', () => {
     expect(search('p')).toEqual([]);
     expect(search(' p ')).toEqual([]);
     expect(search('--')).toEqual([]);
+    expect(search('ło')).toEqual(['Łódź, PL']);
   });
 
   it('gives the name as written, its region (null when it has none) and the country code', () => {

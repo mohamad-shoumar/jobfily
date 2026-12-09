@@ -24,13 +24,13 @@ describe('reading the GeoNames dump', () => {
     expect(cities.find((c) => c.name === 'Oranjestad')?.region).toBeNull();
   });
 
-  it('leaves out parts of a city (Dubai Marina, Paris 15 Vaugirard) and places no longer lived in', () => {
+  it('leaves out a part of a city (PPLX: Dubai Marina) and a place no longer lived in (PPLQ: Lumbala)', () => {
     const names = cities.map((c) => c.name);
     expect(names).not.toContain('Dubai Marina');
-    expect(names).not.toContain('Paris 15 Vaugirard');
     expect(names).not.toContain('Lumbala');
-    expect(names).toContain('Paris');
-    expect(cities).toHaveLength(8);
+    // GeoNames lists Paris's districts as towns (PPL), so they stay.
+    expect(names).toContain('Paris 15 Vaugirard');
+    expect(cities).toHaveLength(9);
   });
 
   it('orders the cities by population, largest first, so the file is the same each time', () => {

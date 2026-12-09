@@ -21,6 +21,6 @@ describe('the committed city file', () => {
       asciiName: 'Sao Paulo',
       region: 'São Paulo',
     });
-    expect(cities.find((c) => c.name === 'Paris 15 Vaugirard')).toBeUndefined();
+    expect(cities.find((c) => c.name === 'Dubai Marina')).toBeUndefined();
   });
 });
