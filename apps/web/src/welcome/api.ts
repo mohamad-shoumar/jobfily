@@ -1,4 +1,6 @@
 import {
+  type Place,
+  PlaceSearchResponse,
   ProfileResponse,
   type ProfilePatchInput,
   ResumeInfo,
@@ -34,3 +36,15 @@ export async function deleteResume(): Promise<void> {
 
 /** Where your saved CV downloads from. */
 export const RESUME_DOWNLOAD = '/api/me/resume';
+
+/** Up to eight places whose name starts with the text typed, biggest first. */
+export async function searchPlaces(
+  q: string,
+  country: string | null | undefined,
+  signal?: AbortSignal,
+): Promise<Place[]> {
+  const query = new URLSearchParams({ q });
+  if (country) query.set('country', country);
+  const res = await request(`/places?${query.toString()}`, { signal });
+  return PlaceSearchResponse.parse(await res.json()).places;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { signInNotice, tokenFromHash } from './link';
+import { inboxFor, signInNotice, tokenFromHash } from './link';
 
 const TOKEN = `${'a'.repeat(22)}.${'b'.repeat(43)}`;
 
@@ -26,5 +26,17 @@ describe('signInNotice', () => {
   it('says nothing otherwise', () => {
     expect(signInNotice('')).toBeNull();
     expect(signInNotice('?sign_in=other')).toBeNull();
+  });
+});
+
+describe('inboxFor', () => {
+  it('names the web inbox of a well-known provider', () => {
+    expect(inboxFor('sam@gmail.com')).toEqual({ name: 'Gmail', url: 'https://mail.google.com/' });
+    expect(inboxFor(' Sam@Outlook.com ')?.name).toBe('Outlook');
+  });
+
+  it('is null for any other domain', () => {
+    expect(inboxFor('sam@jobfily.example')).toBeNull();
+    expect(inboxFor('not an email')).toBeNull();
   });
 });

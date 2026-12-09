@@ -67,7 +67,7 @@ test('an assistant asks, the user signs in on the consent page and allows it, th
   await expect(consent).toContainText('Sign in first');
   const email = `e2e-mcp-${Date.now()}@example.com`;
   await consent.getByLabel('Email').fill(email);
-  await consent.getByRole('button', { name: 'Email me a sign-in link' }).click();
+  await consent.getByRole('button', { name: 'Continue with email' }).click();
   await expect(page.getByRole('status', { name: 'Sign-in' })).toContainText('Check your email');
   await page.goto(await linkFromApiLog(email));
 

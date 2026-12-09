@@ -22,7 +22,8 @@ export function StepTrail({ step }: { step: Step }) {
 }
 
 /**
- * One step: what it asks in big type, a line on why, the step's own fields, and Continue (Enter),
+ * One step: what it asks in big type, a short line under it when needed, the step's own fields,
+ * and Continue (Enter),
  * Skip when the step is optional, and Back. The heading takes the keyboard's focus as the step
  * opens, so a screen reader starts at the question.
  */
@@ -30,7 +31,6 @@ export function StepFrame({
   step,
   title,
   lead,
-  why,
   children,
   onSubmit,
   submitLabel = 'Continue',
@@ -42,8 +42,7 @@ export function StepFrame({
 }: {
   step: Step;
   title: string;
-  lead: ReactNode;
-  why: ReactNode;
+  lead?: ReactNode;
   children: ReactNode;
   onSubmit?: () => void;
   submitLabel?: string;
@@ -74,7 +73,7 @@ export function StepFrame({
           <h1 id={`step-${step}`} ref={heading} tabIndex={-1} className="welcome-title">
             {title}
           </h1>
-          <p className="lead">{lead}</p>
+          {lead && <p className="lead">{lead}</p>}
         </div>
         {children}
         {problem !== null && <Problem error={problem} />}
@@ -102,9 +101,6 @@ export function StepFrame({
           </p>
         )}
       </form>
-      <aside className="welcome-aside" aria-label="Why we ask">
-        {why}
-      </aside>
     </div>
   );
 }

@@ -10,21 +10,15 @@ import {
   type PAY_PERIODS,
   type ProfileAnswers,
   type ResumeInfo,
-  SHORTLIST_ARRANGEMENTS,
-  SHORTLIST_LEVELS,
-  SHORTLIST_ROLES,
   type TRAVEL,
   type YES_NO_PREFER,
 } from '@jobfily/shared';
 import { type ReactNode, useId, useRef, useState } from 'react';
 import { formatDay } from '../shortlist/format';
-import { ARRANGEMENT_NAMES, LEVEL_NAMES, ROLE_NAMES } from '../shortlist/form';
 import { Choice, YES_NO, ynBool, ynValue } from './Frame';
 import { COUNTRIES, countryName, timeZones } from './countries';
-import { FIELD_NAMES, type RolesForm } from './flow';
-
-const toggle = <T,>(list: readonly T[], value: T, on: boolean): T[] =>
-  on ? [...list, value] : list.filter((v) => v !== value);
+import { CityField } from './CityField';
+import { FIELD_NAMES, isSupported } from './flow';
 
 /** A labelled text box. Empty means "not answered". */
 export function TextField({
@@ -116,33 +110,37 @@ const COUNTRY_OPTIONS = COUNTRIES.map((c) => ({ value: c.code, label: c.name }))
 /* 1. Field                                                                                         */
 /* ------------------------------------------------------------------------------------------------ */
 
-/** Eight tiles; picking one is the whole step. The one saved before is marked. */
+/**
+ * Seven broad fields as radio tiles; Continue saves the one picked. The ones without jobs yet say
+ * "Coming soon".
+ */
 export function FieldTiles({
   value,
-  busy,
   onPick,
 }: {
   value: Field | null;
-  busy: boolean;
   onPick: (field: Field) => void;
 }) {
   return (
-    <ul className="tiles" aria-label="Fields">
+    <fieldset className="tiles">
+      <legend className="visually-hidden">Your field</legend>
       {FIELDS.map((f) => (
-        <li key={f}>
-          <button
-            type="button"
-            className="tile"
-            aria-pressed={value === f}
-            disabled={busy}
-            onClick={() => onPick(f)}
-          >
-            <span className="tile-name">{FIELD_NAMES[f].name}</span>
-            <span className="tile-hint">{FIELD_NAMES[f].hint}</span>
-          </button>
-        </li>
+        <label key={f} className="tile">
+          <input
+            type="radio"
+            name="field"
+            value={f}
+            checked={value === f}
+            onChange={() => onPick(f)}
+          />
+          <span className="tile-icon" aria-hidden="true">
+            {FIELD_NAMES[f].icon}
+          </span>
+          <span className="tile-name">{FIELD_NAMES[f].name}</span>
+          {!isSupported(f) && <span className="tile-soon">Coming soon</span>}
+        </label>
       ))}
-    </ul>
+    </fieldset>
   );
 }
 
@@ -257,97 +255,15 @@ export function ResumeDrop({
 }
 
 /* ------------------------------------------------------------------------------------------------ */
-/* 3. Roles                                                                                         */
-/* ------------------------------------------------------------------------------------------------ */
-
-function Chips<T extends string>({
-  legend,
-  hint,
-  values,
-  names,
-  chosen,
-  onChange,
-}: {
-  legend: string;
-  hint?: string;
-  values: readonly T[];
-  names: Record<T, string>;
-  chosen: readonly T[];
-  onChange: (chosen: T[]) => void;
-}) {
-  return (
-    <fieldset className="question">
-      <legend>
-        <span className="question-text">{legend}</span>
-        {hint && <span className="question-hint">{hint}</span>}
-      </legend>
-      <div className="chip-picks">
-        {values.map((v) => (
-          <label key={v}>
-            <input
-              type="checkbox"
-              value={v}
-              checked={chosen.includes(v)}
-              onChange={(e) => onChange(toggle(chosen, v, e.target.checked))}
-            />
-            <span>{names[v]}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-export function RolesFields({
-  form,
-  set,
-}: {
-  form: RolesForm;
-  set: (patch: Partial<RolesForm>) => void;
-}) {
-  return (
-    <div className="stack-lg">
-      <Chips
-        legend="Roles"
-        hint="Ticked from your field. One at least."
-        values={SHORTLIST_ROLES}
-        names={ROLE_NAMES}
-        chosen={form.roles}
-        onChange={(roles) => set({ roles })}
-      />
-      <Chips
-        legend="Level"
-        hint="None ticked means every level."
-        values={SHORTLIST_LEVELS}
-        names={LEVEL_NAMES}
-        chosen={form.levels}
-        onChange={(levels) => set({ levels })}
-      />
-      <Chips
-        legend="How you want to work"
-        hint="None ticked means any."
-        values={SHORTLIST_ARRANGEMENTS}
-        names={ARRANGEMENT_NAMES}
-        chosen={form.arrangements}
-        onChange={(arrangements) => set({ arrangements })}
-      />
-      <TextField
-        label="Your skills"
-        value={form.skills}
-        placeholder="TypeScript, PostgreSQL, React"
-        hint="Separated by commas. Jobs that name them come first; they hide nothing."
-        onChange={(skills) => set({ skills })}
-      />
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------------------------------------ */
-/* 4. Home                                                                                          */
+/* 3. Home                                                                                          */
 /* ------------------------------------------------------------------------------------------------ */
 
 type Home = NonNullable<ProfileAnswers['home']>;
 
+/**
+ * Where you live. Typing a city offers matching places; picking one fills the region and country
+ * too. The street address is for the forms that ask for one.
+ */
 export function HomeFields({ home, set }: { home: Home; set: (home: Home) => void }) {
   // The saved or browser's zone is always a choice, even when the browser's list leaves it out.
   const listed = timeZones();
@@ -357,6 +273,13 @@ export function HomeFields({ home, set }: { home: Home; set: (home: Home) => voi
       : listed;
   return (
     <div className="form-grid">
+      <CityField
+        value={home.city}
+        onType={(city) => set({ ...home, city })}
+        onPick={(place) =>
+          set({ ...home, city: place.city, region: place.region, country: place.country })
+        }
+      />
       <SelectField
         label="Country"
         value={home.country}
@@ -365,17 +288,20 @@ export function HomeFields({ home, set }: { home: Home; set: (home: Home) => voi
         onChange={(country) => set({ ...home, country })}
       />
       <TextField
-        label="City"
-        value={home.city}
-        autoComplete="address-level2"
-        onChange={(city) => set({ ...home, city })}
-      />
-      <TextField
         label="State or region"
         value={home.region}
         autoComplete="address-level1"
         onChange={(region) => set({ ...home, region })}
       />
+      <div className="span-all">
+        <TextField
+          label="Street address"
+          value={home.street}
+          autoComplete="street-address"
+          placeholder="12 Example Street, Apt 4"
+          onChange={(street) => set({ ...home, street })}
+        />
+      </div>
       <TextField
         label="Postal code"
         value={home.postalCode}
@@ -402,7 +328,7 @@ export function HomeFields({ home, set }: { home: Home; set: (home: Home) => voi
 }
 
 /* ------------------------------------------------------------------------------------------------ */
-/* 5. Contact                                                                                       */
+/* 4. Contact                                                                                       */
 /* ------------------------------------------------------------------------------------------------ */
 
 type Contact = NonNullable<ProfileAnswers['contact']>;
@@ -457,7 +383,7 @@ export function ContactFields({
 }
 
 /* ------------------------------------------------------------------------------------------------ */
-/* 6. Countries                                                                                     */
+/* 5. Countries                                                                                     */
 /* ------------------------------------------------------------------------------------------------ */
 
 type WorkCountries = NonNullable<ProfileAnswers['workCountries']>;
@@ -621,7 +547,7 @@ export function CountriesFields({
 }
 
 /* ------------------------------------------------------------------------------------------------ */
-/* 7. Answers                                                                                       */
+/* 6. Answers                                                                                       */
 /* ------------------------------------------------------------------------------------------------ */
 
 const NOTICE_NAMES: Record<(typeof NOTICE_PERIODS)[number], string> = {

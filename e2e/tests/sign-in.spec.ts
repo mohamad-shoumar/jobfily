@@ -14,7 +14,7 @@ test('sign in by email link, stay signed in after a reload, log out', async ({ p
   await expect(page.getByRole('link', { name: 'Continue with Google' })).toHaveCount(0);
 
   await page.getByLabel('Email').fill(email);
-  await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+  await page.getByRole('button', { name: 'Continue with email' }).click();
   await expect(page.getByRole('status', { name: 'Sign-in' })).toContainText('Check your email');
 
   const link = await linkFromApiLog(email);
@@ -41,7 +41,7 @@ test('an email link works once: opened again, it says so and signs no one in', a
   const email = `e2e-once-${Date.now()}@example.com`;
   await page.goto(webUrl);
   await page.getByLabel('Email').fill(email);
-  await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+  await page.getByRole('button', { name: 'Continue with email' }).click();
   await expect(page.getByRole('status', { name: 'Sign-in' })).toContainText('Check your email');
   const link = await linkFromApiLog(email);
 

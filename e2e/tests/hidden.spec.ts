@@ -40,7 +40,7 @@ test('signed out, the page of jobs you hid sends you to sign in and brings you b
 
   const email = `e2e-back-${Date.now()}@example.com`;
   await page.getByLabel('Email').fill(email);
-  await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+  await page.getByRole('button', { name: 'Continue with email' }).click();
   await expect(page.getByRole('status', { name: 'Sign-in' })).toContainText('Check your email');
   await page.goto(await linkFromApiLog(email));
 

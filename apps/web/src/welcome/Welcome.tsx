@@ -26,14 +26,13 @@ import {
   fileProblem,
   HomeFields,
   ResumeDrop,
-  RolesFields,
 } from './Steps';
 import {
-  filtersFrom,
+  FIELD_NAMES,
+  isSupported,
   nextStep,
   previousStep,
-  type RolesForm,
-  rolesFormFrom,
+  startingFilters,
   type Step,
   stepFrom,
   wholeNumber,
@@ -162,10 +161,10 @@ function AssistantStep() {
 }
 
 /**
- * The onboarding after the first sign-in, one question at a time: your field, your CV, the roles
- * you want (your shortlist's filters), where you live, how to reach you, the countries you would
- * work in, the answers forms ask, and connecting your own assistant. Each step saves as you leave
- * it; every step but the field and the roles can be skipped, and all of it changed later.
+ * The onboarding after the first sign-in, one question at a time: your field, your CV, where you
+ * live, how to reach you, the countries you would work in, the answers forms ask, and connecting
+ * your own assistant. Each step saves as you leave it; every step but the field can be skipped, and
+ * all of it changed later. The shortlist starts from the developer roles, changed beside the list.
  */
 export function Welcome() {
   const endOn401 = useEndOn401();
@@ -180,7 +179,7 @@ export function Welcome() {
 
   // What each step edits, until it is saved.
   const [field, setField] = useState<Field | null>(null);
-  const [roles, setRoles] = useState<RolesForm>(rolesFormFrom(null, null));
+  const [soon, setSoon] = useState<Field | null>(null);
   const [answers, setAnswers] = useState<ProfileAnswers>({});
   const [answersForm, setAnswersForm] = useState<AnswersForm>(answersFormOf({}));
 
@@ -192,7 +191,6 @@ export function Welcome() {
         setProfile(p);
         setSaved(s);
         setField(p.field);
-        setRoles(rolesFormFrom(s, p.field));
         const home = p.answers.home ?? {};
         setAnswers({
           ...p.answers,
@@ -224,6 +222,7 @@ export function Welcome() {
   function go(to: Step) {
     setProblem(null);
     setNote(null);
+    setSoon(null);
     setStep(to);
     window.history.pushState(null, '', stepPath(to));
     window.scrollTo(0, 0);
@@ -260,14 +259,18 @@ export function Welcome() {
   const back = previousStep(step);
   const onBack = back ? () => go(back) : undefined;
 
-  /** Done: marks the onboarding finished and shows the shortlist. It needs saved filters. */
+  /** A first shortlist starts from the developer roles; the filters beside it change them. */
+  const ensureFilters = async () => {
+    if (saved) return saved;
+    const first = await saveFilters(startingFilters());
+    setSaved(first);
+    return first;
+  };
+
+  /** Done: marks the onboarding finished and shows the shortlist. */
   const finish = () =>
     run(async () => {
-      if (!saved) {
-        go('roles');
-        setNote('Pick the roles you want first: your shortlist is built from them.');
-        return;
-      }
+      await ensureFilters();
       await save({ onboarded: true });
       navigate(PATHS.shortlist);
     });
@@ -284,28 +287,42 @@ export function Welcome() {
       body = (
         <StepFrame
           {...frame}
-          title="Which field do you work in?"
-          lead="Pick one. It ticks the right roles for you next; you can change them."
-          why={
-            <>
-              <h2 className="label">Why we ask</h2>
-              <p>
-                Your field decides which roles Jobfily looks for. Something else? Jobfily lists
-                software jobs only, for now.
-              </p>
-            </>
-          }
-          onSubmit={profile.field ? skip : undefined}
+          title="What do you work in?"
+          onSubmit={() => {
+            if (!field) {
+              setNote('Pick one to continue.');
+              return;
+            }
+            void run(async () => {
+              // Saved either way: it tells us which fields to add next.
+              if (field !== profile.field) await save({ field });
+              if (!isSupported(field)) {
+                setSoon(field);
+                return;
+              }
+              await ensureFilters();
+              go('cv');
+            });
+          }}
         >
           <FieldTiles
             value={field}
-            busy={busy}
             onPick={(f) => {
               setField(f);
-              if (!saved) setRoles(rolesFormFrom(null, f));
-              void saveAndNext({ field: f });
+              setSoon(null);
+              setNote(null);
             }}
           />
+          {soon && (
+            <div role="status" className="soon-note">
+              <span aria-hidden="true">🚧</span>
+              <p>
+                <strong>{FIELD_NAMES[soon].name} is coming soon.</strong>
+                <br />
+                Jobfily only has software jobs for now.
+              </p>
+            </div>
+          )}
         </StepFrame>
       );
       break;
@@ -315,16 +332,6 @@ export function Welcome() {
         <StepFrame
           {...frame}
           title="Add your CV"
-          lead="Keep it here, ready for the forms that ask for it."
-          why={
-            <>
-              <h2 className="label">What happens to it</h2>
-              <p>
-                It is stored as you send it, only for you, and deleted with your account. Jobfily
-                does not read it or send it anywhere.
-              </p>
-            </>
-          }
           onSubmit={skip}
           submitLabel={profile.resume ? 'Continue' : 'Continue without one'}
         >
@@ -354,53 +361,11 @@ export function Welcome() {
       );
       break;
 
-    case 'roles':
-      body = (
-        <StepFrame
-          {...frame}
-          title="What are you looking for?"
-          lead="Your shortlist is built from these. Change them any time from the list."
-          why={
-            <>
-              <h2 className="label">How it works</h2>
-              <p>
-                Jobs are matched on what the posting says. A job that does not say its level or
-                arrangement is kept, never dropped.
-              </p>
-            </>
-          }
-          onSubmit={() => {
-            if (roles.roles.length === 0) {
-              setNote('Pick at least one role.');
-              return;
-            }
-            void run(async () => {
-              setSaved(await saveFilters(filtersFrom(roles, saved)));
-              go('home');
-            });
-          }}
-          onSkip={saved ? skip : undefined}
-        >
-          <RolesFields form={roles} set={(patch) => setRoles((r) => ({ ...r, ...patch }))} />
-        </StepFrame>
-      );
-      break;
-
     case 'home':
       body = (
         <StepFrame
           {...frame}
           title="Where do you live?"
-          lead="Forms ask for your city and country. No street address needed."
-          why={
-            <>
-              <h2 className="label">Why we ask</h2>
-              <p>
-                Most forms ask where you are based, and remote jobs often ask your time zone. We
-                filled in the one your browser uses.
-              </p>
-            </>
-          }
           onSubmit={() => void saveAndNext({ answers: { home: answers.home ?? {} } })}
           onSkip={skip}
         >
@@ -417,13 +382,7 @@ export function Welcome() {
         <StepFrame
           {...frame}
           title="How can employers reach you?"
-          lead="The contact lines every form starts with."
-          why={
-            <>
-              <h2 className="label">Who sees this</h2>
-              <p>Only you, and the forms you choose to fill in with it.</p>
-            </>
-          }
+          lead="All optional."
           onSubmit={() => void saveAndNext({ answers: { contact: answers.contact ?? {} } })}
           onSkip={skip}
         >
@@ -440,17 +399,7 @@ export function Welcome() {
         <StepFrame
           {...frame}
           title="Where can you work?"
-          lead="The questions about work permits, answered once per country."
-          why={
-            <>
-              <h2 className="label">Why we ask</h2>
-              <p>
-                Nearly every form asks whether you may work there and whether you need a visa. A
-                wrong answer can end an application, so check each one: only a citizenship you list
-                fills in its own country.
-              </p>
-            </>
-          }
+          lead="Add each country you could work in."
           onSubmit={() =>
             void run(async () => {
               const workCountries = answers.workCountries ?? [];
@@ -491,15 +440,7 @@ export function Welcome() {
         <StepFrame
           {...frame}
           title="A few quick answers"
-          lead="The questions forms ask again and again. Answer what you like; skip the rest."
-          why={
-            <>
-              <h2 className="label">Why we ask</h2>
-              <p>
-                Answered once here, ready for every form. A blank answer is never filled in for you.
-              </p>
-            </>
-          }
+          lead="Answer what you know. Skip the rest."
           onSubmit={() => {
             const f = answersForm;
             const ask = wholeNumber(f.payText.ask);
@@ -540,16 +481,7 @@ export function Welcome() {
         <StepFrame
           {...frame}
           title="Connect your assistant"
-          lead="Ask Claude or ChatGPT about your shortlist, in your own chat, on the plan you already pay for."
-          why={
-            <>
-              <h2 className="label">What it can do</h2>
-              <p>
-                Search your shortlist, read a posting, change your filters and set jobs aside. No
-                API keys. Disconnect it any time from your account.
-              </p>
-            </>
-          }
+          lead="Ask Claude or ChatGPT about your shortlist, in your own chat."
           onSubmit={() => void finish()}
           submitLabel="See my shortlist"
           extraActions={

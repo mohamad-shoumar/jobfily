@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  filtersFrom,
+  FIELD_NAMES,
+  isSupported,
   nextStep,
   previousStep,
-  rolesFormFrom,
+  startingFilters,
   STEPS,
   stepFrom,
   wholeNumber,
@@ -35,52 +36,24 @@ describe('welcome steps', () => {
 
   it('moves forward and back, with nothing past either end', () => {
     expect(nextStep('field')).toBe('cv');
+    expect(nextStep('cv')).toBe('home');
     expect(nextStep('assistant')).toBeNull();
     expect(previousStep('cv')).toBe('field');
     expect(previousStep('field')).toBeNull();
   });
 });
 
-describe('the roles step', () => {
-  it('ticks the roles of your field when nothing is saved, and nothing else', () => {
-    expect(rolesFormFrom(null, 'ai_ml')).toEqual({
-      roles: ['ai_engineer', 'ml_researcher'],
-      levels: [],
-      arrangements: [],
-      skills: '',
-    });
-    expect(rolesFormFrom(null, null).roles).toEqual([]);
+describe('the field step', () => {
+  it('offers seven broad fields, and only software has jobs yet', () => {
+    const fields = Object.keys(FIELD_NAMES) as (keyof typeof FIELD_NAMES)[];
+    expect(fields).toHaveLength(7);
+    expect(fields.filter(isSupported)).toEqual(['software']);
   });
 
-  it('starts from your saved filters when you have some, whatever the field', () => {
-    expect(rolesFormFrom(saved, 'data')).toEqual({
-      roles: ['backend'],
-      levels: ['mid'],
-      arrangements: [],
-      skills: 'Go',
-    });
-  });
-
-  it('keeps the saved countries and date window, and reads the skills once each', () => {
-    const out = filtersFrom(
-      { roles: ['frontend'], levels: [], arrangements: ['onsite'], skills: ' React, , React,Go ' },
-      saved,
-    );
-    expect(out).toEqual({
-      roles: ['frontend'],
-      levels: [],
-      arrangements: ['onsite'],
-      skills: ['React', 'Go'],
-      countries: ['DE'],
-      remote: true,
-      postedWithinDays: 7,
-    });
-  });
-
-  it('never asks for remote jobs alone: with no countries, remote stays off', () => {
-    const form = { roles: ['qa_test' as const], levels: [], skills: '' };
-    expect(filtersFrom({ ...form, arrangements: [] }, null).remote).toBe(false);
-    expect(filtersFrom({ ...form, arrangements: ['remote'] }, null).remote).toBe(false);
+  it('starts a shortlist with the developer roles and nothing else narrowed', () => {
+    const filters = startingFilters();
+    expect(filters.roles).toContain('backend');
+    expect(filters).toMatchObject({ levels: [], arrangements: [], countries: [], remote: false });
   });
 });
 

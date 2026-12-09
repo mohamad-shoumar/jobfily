@@ -9,7 +9,7 @@ import { getMyShortlist, hideJob, saveFilters } from '../me/api';
 import { useEndOn401 } from '../session';
 import { Loading, Problem } from '../ui/states';
 import { getShortlist } from './api';
-import { FiltersButton, FiltersCard, FiltersDrawer } from './Filters';
+import { FiltersButton, FiltersCard, FiltersDrawer, FiltersPanel } from './Filters';
 import {
   EMPTY_FORM,
   fromSaved,
@@ -309,7 +309,7 @@ export function Shortlist() {
             </>
           )}
         </section>
-        <Rail signedIn={false} />
+        <Rail signedIn={false} filters={query !== null && <FiltersPanel {...formProps} />} />
       </div>
     </div>
   );
@@ -415,6 +415,16 @@ export function MyShortlist({
     });
   }
 
+  const formProps = {
+    form,
+    set: (patch: Partial<ShortlistForm>) => setForm((f) => ({ ...f, ...patch })),
+    onSubmit: (e: FormEvent) => void save(e),
+    submitLabel: 'Save filters',
+    busy: saving,
+    problem: formProblem,
+    onRetry: () => void save(),
+  };
+
   const filters: AppliedFilters = page
     ? page.filters
     : { ...saved, postedWithinDays: saved.postedWithinDays ?? DEFAULT_POSTED_WITHIN_DAYS };
@@ -444,19 +454,9 @@ export function MyShortlist({
             onRetry={() => void load(failedCursor)}
             onHide={hide}
           />
-          <FiltersDrawer
-            form={form}
-            set={(patch) => setForm((f) => ({ ...f, ...patch }))}
-            onSubmit={(e) => void save(e)}
-            submitLabel="Save filters"
-            busy={saving}
-            problem={formProblem}
-            onRetry={() => void save()}
-            open={open}
-            onClose={closeFilters}
-          />
+          <FiltersDrawer {...formProps} open={open} onClose={closeFilters} />
         </section>
-        <Rail signedIn />
+        <Rail signedIn filters={<FiltersPanel {...formProps} />} />
       </div>
     </div>
   );

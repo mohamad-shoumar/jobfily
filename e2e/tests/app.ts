@@ -11,7 +11,7 @@ import { linkFromApiLog, webUrl } from './mail.js';
 export async function signIn(page: Page, email: string): Promise<void> {
   await page.goto(webUrl());
   await page.getByLabel('Email').fill(email);
-  await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+  await page.getByRole('button', { name: 'Continue with email' }).click();
   await expect(page.getByRole('status', { name: 'Sign-in' })).toContainText('Check your email');
   await page.goto(await linkFromApiLog(email));
   await expect(header(page).getByRole('link', { name: 'Account' })).toBeVisible();
@@ -27,22 +27,15 @@ export const checkedValues = (group: Locator) =>
 export const welcome = (page: Page) => page.getByRole('region', { name: 'Welcome' });
 
 /**
- * The welcome steps the short way: the software field, no CV, only the Software engineer role with
- * two skills, every optional step skipped and no assistant; then the shortlist.
+ * The welcome steps the short way: the software field, no CV, every optional step skipped and no
+ * assistant; then the shortlist, with the starting filters.
  */
 export async function onboard(page: Page): Promise<void> {
   const steps = welcome(page);
-  await expect(steps.getByRole('heading', { name: 'Which field do you work in?' })).toBeVisible();
-  await steps.getByRole('button', { name: /^Software engineering/ }).click();
-  await steps.getByRole('button', { name: /Continue without one/ }).click();
-  const roles = steps.getByRole('group', { name: /^Roles/ });
-  // Read the ticked roles first: unticking changes which boxes a "checked" locator finds.
-  for (const value of await checkedValues(roles))
-    if (value !== 'software_engineer') await roles.locator(`input[value="${value}"]`).uncheck();
-  await expect(roles.getByRole('checkbox', { checked: true })).toHaveCount(1);
-  await expect(roles.getByRole('checkbox', { name: 'Software engineer' })).toBeChecked();
-  await steps.getByLabel('Your skills').fill('Python, Postgres');
+  await expect(steps.getByRole('heading', { name: 'What do you work in?' })).toBeVisible();
+  await steps.getByRole('radio', { name: /Software & tech/ }).check();
   await steps.getByRole('button', { name: /^Continue/ }).click();
+  await steps.getByRole('button', { name: /Continue without one/ }).click();
   for (const question of [
     'Where do you live?',
     'How can employers reach you?',
@@ -74,10 +67,16 @@ export async function hideFirst(page: Page): Promise<{ title: string; href: stri
   return { title, href };
 }
 
-/** Opens the filters drawer from its button; returns the drawer's form. */
+/**
+ * The filters form: beside the list on a wide window, else in the drawer the Filters button opens.
+ * Returns the form.
+ */
 export async function openFilters(page: Page) {
-  await page.getByRole('button', { name: /^Filters/ }).click();
-  const form = page.getByRole('dialog', { name: 'Filters' }).getByRole('form', { name: 'Filters' });
+  const button = page.getByRole('button', { name: /^Filters/ });
+  const form = (await button.isVisible())
+    ? (await button.click(),
+      page.getByRole('dialog', { name: 'Filters' }).getByRole('form', { name: 'Filters' }))
+    : page.getByRole('region', { name: 'Filters' }).getByRole('form', { name: 'Filters' });
   await expect(form).toBeVisible();
   return form;
 }

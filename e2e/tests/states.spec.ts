@@ -88,7 +88,7 @@ test('too many sign-in links: the page says to wait, from the Retry-After the ap
   );
   await page.goto(`${webUrl()}/sign-in`);
   await page.getByLabel('Email').fill('e2e-wait@example.com');
-  await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+  await page.getByRole('button', { name: 'Continue with email' }).click();
   await expect(page.getByRole('status', { name: 'Sign-in' })).toHaveText(
     'Too many tries. Please wait 5 minutes and try again.',
   );

@@ -1,4 +1,7 @@
 import './no-eval';
+import '@fontsource-variable/fraunces/opsz.css';
+import '@fontsource/atkinson-hyperlegible-next/400.css';
+import '@fontsource/atkinson-hyperlegible-next/600.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';

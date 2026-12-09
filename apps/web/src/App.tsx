@@ -6,6 +6,7 @@ import { getMe } from './identity/api';
 import { EmailLanding } from './identity/EmailLanding';
 import { peekReturnTo, saveReturnTo, takeReturnTo } from './identity/return-to';
 import { SignIn } from './identity/SignIn';
+import { SOURCE_CODE_URL } from './site';
 import { Footer } from './layout/Footer';
 import { Header } from './layout/Header';
 import { getSavedFilters } from './me/api';
@@ -82,22 +83,21 @@ function MyShortlistPage() {
 function SignInPage() {
   const returning = peekReturnTo(window.localStorage, new Date()) !== null;
   return (
-    <div className="auth-split">
-      <div className="auth-panel">
-        <p className="auth-kicker">Jobfily</p>
-        <p className="auth-line">Open developer jobs that fit you, in one short list.</p>
-        <ul className="auth-points">
-          <li>Straight from company job boards, newest first.</li>
-          <li>Your answers for application forms, kept in one place.</li>
-          <li>Ask Claude or ChatGPT about your list, on the plan you already have.</li>
-        </ul>
+    <div className="auth">
+      <div className="auth-hero">
+        <p className="auth-badge">free · open source · no password</p>
+        <h1 className="auth-line">Open source job search for developers</h1>
+        <p className="auth-sub">Fresh jobs from company boards, in one short list.</p>
       </div>
-      <div className="auth-form">
-        {returning && (
-          <p className="notice">Sign in to continue: you will come back to that page afterwards.</p>
-        )}
-        <SignIn heading="h1" />
-      </div>
+      {returning && (
+        <p className="notice">Sign in to continue: you will come back to that page afterwards.</p>
+      )}
+      <SignIn />
+      <p className="small center">
+        <a href={SOURCE_CODE_URL} target="_blank" rel="noreferrer noopener">
+          Read the source code
+        </a>
+      </p>
     </div>
   );
 }

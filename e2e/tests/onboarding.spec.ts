@@ -22,6 +22,16 @@ test('sign in by email, the welcome steps, the shortlist, set a job aside, reloa
   await signIn(page, `e2e-onboard-${Date.now()}@example.com`);
   await expect(page).toHaveURL(/\/welcome$/);
   await onboard(page);
+  // The filters beside the list: only the Software engineer role, and two skills.
+  let filters = await openFilters(page);
+  const roles = filters.getByRole('group', { name: 'Roles' });
+  // Read the ticked roles first: unticking changes which boxes a "checked" locator finds.
+  for (const value of await checkedValues(roles))
+    if (value !== 'software_engineer') await roles.locator(`input[value="${value}"]`).uncheck();
+  await roles.getByRole('checkbox', { name: 'Software engineer' }).check();
+  await filters.getByLabel('Your skills', { exact: true }).fill('Python, Postgres');
+  await filters.getByRole('button', { name: 'Save filters' }).click();
+  await expect(page.getByLabel('Your search')).toContainText('python or postgresql come first');
   await expect(jobs(page)).toHaveCount(20);
   await expect(page.getByRole('status', { name: 'Shortlist results' })).toContainText(
     'listed in the last 30 days',
@@ -48,13 +58,11 @@ test('sign in by email, the welcome steps, the shortlist, set a job aside, reloa
   expect(await links(page)).not.toContain(hidden);
   await expect(page.getByLabel('Your search')).toContainText('Software engineer jobs');
   await expect(page.getByLabel('Your search')).toContainText('python or postgresql come first');
-  const filters = await openFilters(page);
+  filters = await openFilters(page);
   await expect(filters.getByRole('checkbox', { name: 'Software engineer' })).toBeChecked();
   await expect(filters.getByLabel('Your skills', { exact: true })).toHaveValue(
     'python, postgresql',
   );
-  await page.keyboard.press('Escape');
-  await expect(filters).toBeHidden();
 
   await header(page).getByRole('link', { name: 'Account' }).click();
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
@@ -68,8 +76,16 @@ test('every welcome step saves its answers, and the account page leads back to t
   await signIn(page, `e2e-welcome-${Date.now()}@example.com`);
   const steps = welcome(page);
 
-  // 1. The field ticks its roles on the roles step.
-  await steps.getByRole('button', { name: /^AI and machine learning/ }).click();
+  // 1. The field: one without jobs yet says so and stays on the step; software moves on.
+  await expect(steps.getByRole('radio')).toHaveCount(7);
+  await steps.getByRole('button', { name: /^Continue/ }).click();
+  await expect(page.getByRole('alert')).toContainText('Pick one to continue.');
+  await steps.getByRole('radio', { name: /Finance/ }).check();
+  await steps.getByRole('button', { name: /^Continue/ }).click();
+  await expect(steps.getByRole('status')).toContainText('Finance is coming soon');
+  await expect(steps.getByRole('heading', { name: 'What do you work in?' })).toBeVisible();
+  await steps.getByRole('radio', { name: /Software & tech/ }).check();
+  await steps.getByRole('button', { name: /^Continue/ }).click();
 
   // 2. The CV: anything but a PDF is turned away; a PDF is kept, replaced and removed.
   await expect(steps.getByRole('heading', { name: 'Add your CV' })).toBeVisible();
@@ -95,25 +111,20 @@ test('every welcome step saves its answers, and the account page leads back to t
   await expect(steps.getByRole('link', { name: 'cv-final.pdf' })).toBeVisible();
   await steps.getByRole('button', { name: /^Continue/ }).click();
 
-  // 3. Roles: the field's roles are ticked; none at all is refused.
-  const roles = steps.getByRole('group', { name: /^Roles/ });
-  await expect(roles.getByRole('checkbox', { name: 'AI engineer' })).toBeChecked();
-  await expect(roles.getByRole('checkbox', { name: 'Backend' })).not.toBeChecked();
-  for (const value of await checkedValues(roles))
-    await roles.locator(`input[value="${value}"]`).uncheck();
-  await steps.getByRole('button', { name: /^Continue/ }).click();
-  await expect(page.getByRole('alert')).toContainText('Pick at least one role.');
-  await roles.getByRole('checkbox', { name: 'AI engineer' }).check();
-  await steps.getByRole('button', { name: /^Continue/ }).click();
-
-  // 4. Home: the time zone comes from the browser.
+  // 3. Home: the time zone comes from the browser; picking a city fills its country.
   await expect(steps.getByRole('heading', { name: 'Where do you live?' })).toBeVisible();
   await expect(steps.getByLabel('Time zone')).not.toHaveValue('');
-  await steps.getByLabel('Country').selectOption('PT');
-  await steps.getByLabel('City').fill('Lisbon');
+  await steps.getByRole('combobox', { name: 'City' }).fill('Lisb');
+  await steps
+    .getByRole('option', { name: /^Lisbon/ })
+    .first()
+    .click();
+  await expect(steps.getByRole('combobox', { name: 'City' })).toHaveValue('Lisbon');
+  await expect(steps.getByLabel('Country')).toHaveValue('PT');
+  await steps.getByLabel('Street address').fill('12 Example Street');
   await page.keyboard.press('Enter');
 
-  // 5. Contact: a bad phone number is refused in plain words, then saved.
+  // 4. Contact: a bad phone number is refused in plain words, then saved.
   await expect(steps.getByRole('heading', { name: 'How can employers reach you?' })).toBeVisible();
   await steps.getByLabel('Full name').fill('Sam Example');
   await steps.getByLabel('Phone').fill('call me');
@@ -123,7 +134,7 @@ test('every welcome step saves its answers, and the account page leads back to t
   await steps.getByLabel('Phone').fill('+351 210 000 000');
   await steps.getByRole('button', { name: /^Continue/ }).click();
 
-  // 6. Countries: a citizen may work there; another country asks both questions.
+  // 5. Countries: a citizen may work there; another country asks both questions.
   await expect(steps.getByRole('heading', { name: 'Where can you work?' })).toBeVisible();
   await steps.getByLabel('Add a citizenship').selectOption('PT');
   await steps.getByLabel('Add a country').selectOption('PT');
@@ -135,7 +146,7 @@ test('every welcome step saves its answers, and the account page leads back to t
   await gb.getByRole('radio', { name: 'Yes' }).check();
   await steps.getByRole('button', { name: /^Continue/ }).click();
 
-  // 7. Answers: the voluntary questions are folded away, each with "Prefer not to say".
+  // 6. Answers: the voluntary questions are folded away, each with "Prefer not to say".
   await expect(steps.getByRole('heading', { name: 'A few quick answers' })).toBeVisible();
   await steps
     .getByRole('group', { name: 'Are you 18 or over?' })
@@ -150,7 +161,7 @@ test('every welcome step saves its answers, and the account page leads back to t
   await steps.getByLabel('Gender', { exact: true }).selectOption('prefer_not');
   await steps.getByRole('button', { name: /^Continue/ }).click();
 
-  // 8. The assistant: the address to add, and whether one is connected.
+  // 7. The assistant: the address to add, and whether one is connected.
   await expect(steps.getByRole('heading', { name: 'Connect your assistant' })).toBeVisible();
   await expect(steps.getByLabel('MCP address')).toContainText('/api/mcp');
   await expect(steps.getByRole('status')).toContainText('No assistant connected yet.');
@@ -160,12 +171,12 @@ test('every welcome step saves its answers, and the account page leads back to t
   // Everything was kept: from the account page back to the steps.
   await header(page).getByRole('link', { name: 'Account' }).click();
   await page.getByRole('link', { name: 'Edit your answers' }).click();
-  await expect(steps.getByRole('button', { name: /^AI and machine learning/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(steps.getByRole('radio', { name: /Software & tech/ })).toBeChecked();
   await steps.getByRole('button', { name: /^Continue/ }).click();
   await expect(steps.getByRole('link', { name: 'cv-final.pdf' })).toBeVisible();
+  await page.goto(page.url().replace(/\?.*$/, '?step=home'));
+  await expect(steps.getByLabel('Street address')).toHaveValue('12 Example Street');
+  await expect(steps.getByLabel('Country')).toHaveValue('PT');
   await page.goto(page.url().replace(/\?.*$/, '?step=contact'));
   await expect(steps.getByLabel('Phone')).toHaveValue('+351 210 000 000');
   await expect(steps.getByLabel('GitHub')).toHaveValue('https://github.com/sam-example');
