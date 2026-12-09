@@ -40,6 +40,11 @@ test('screenshots of every page', async ({ page }) => {
   await shoot(page, 'privacy', () => expect(page.getByRole('heading', { level: 1 })).toBeVisible());
   await go('/sign-in');
   await shoot(page, 'sign-in', () => expect(page.getByLabel('Email')).toBeVisible());
+  await page.getByLabel('Email').fill(`e2e-shots-sent-${Date.now()}@gmail.com`);
+  await page.getByRole('button', { name: 'Continue with email' }).click();
+  await shoot(page, 'sign-in-sent', () =>
+    expect(page.getByRole('link', { name: 'Open Gmail' })).toBeVisible(),
+  );
   await go('/no-such-page');
   await shoot(page, 'not-found', () => expect(page.getByText('Page not found')).toBeVisible());
   await go('/oauth/consent?error=redirect_uri');
@@ -63,6 +68,8 @@ test('screenshots of every page', async ({ page }) => {
   );
   await page.keyboard.press('Escape');
 
+  // The drawer is the phone's way to the filters; a wide screen shows them beside the list.
+  await page.setViewportSize(SIZES[0]!);
   let filters = await openFilters(page);
   await shoot(page, 'filters-drawer', () => expect(filters).toBeVisible());
   await filters.getByRole('checkbox', { name: 'Software engineer' }).uncheck();
@@ -76,10 +83,11 @@ test('screenshots of every page', async ({ page }) => {
   );
 
   await page.route('**/api/shortlist?**', (route) => route.fulfill({ status: 503 }));
+  await page.setViewportSize(SIZES[0]!);
   filters = await openFilters(page);
   await filters.getByRole('button', { name: 'Search' }).click();
   await shoot(page, 'shortlist-api-down', () =>
-    expect(page.getByRole('button', { name: 'Try again' })).toBeVisible(),
+    expect(page.getByRole('button', { name: 'Try again' }).first()).toBeVisible(),
   );
   await page.unroute('**/api/shortlist?**');
   await page.keyboard.press('Escape');
@@ -87,9 +95,19 @@ test('screenshots of every page', async ({ page }) => {
   await page.setViewportSize(SIZES[1]!);
   await signIn(page, `e2e-shots-${Date.now()}@example.com`);
   await shoot(page, 'welcome-field', () =>
-    expect(page.getByRole('heading', { name: 'Which field do you work in?' })).toBeVisible(),
+    expect(page.getByRole('heading', { name: 'What do you work in?' })).toBeVisible(),
   );
-  for (const step of ['cv', 'roles', 'home', 'contact', 'countries', 'answers', 'assistant']) {
+  await page.getByRole('radio', { name: /Healthcare/ }).check();
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await shoot(page, 'welcome-field-soon', () =>
+    expect(page.getByText('Healthcare is coming soon.')).toBeVisible(),
+  );
+  await go('/welcome?step=home');
+  await page.getByRole('combobox', { name: 'City' }).fill('Beir');
+  await shoot(page, 'welcome-home-city', () =>
+    expect(page.getByRole('option', { name: /^Beirut/ })).toBeVisible(),
+  );
+  for (const step of ['cv', 'home', 'contact', 'countries', 'answers', 'assistant']) {
     await go(`/welcome?step=${step}`);
     await shoot(page, `welcome-${step}`, () =>
       expect(page.getByRole('list', { name: 'Steps' })).toBeVisible(),

@@ -28,9 +28,13 @@ describe('reading the GeoNames dump', () => {
     const names = cities.map((c) => c.name);
     expect(names).not.toContain('Dubai Marina');
     expect(names).not.toContain('Lumbala');
-    // GeoNames lists Paris's districts as towns (PPL), so they stay.
-    expect(names).toContain('Paris 15 Vaugirard');
-    expect(cities).toHaveLength(9);
+    expect(cities).toHaveLength(8);
+  });
+
+  it('leaves out a numbered district of a city in the same country (Paris 15 Vaugirard), listed as a town', () => {
+    const names = cities.map((c) => c.name);
+    expect(names).toContain('Paris');
+    expect(names).not.toContain('Paris 15 Vaugirard');
   });
 
   it('orders the cities by population, largest first, so the file is the same each time', () => {

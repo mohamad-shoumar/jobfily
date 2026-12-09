@@ -15,6 +15,12 @@ import type { City } from '../domain/city.js';
  */
 const LEFT_OUT = new Set(['PPLX', 'PPLH', 'PPLQ', 'PPLW']);
 
+/**
+ * A numbered district named after its city ("Paris 15 Vaugirard", "Marseille 01", "Lyon 03"):
+ * GeoNames lists some as towns. One whose city is in the same country is left out.
+ */
+const DISTRICT = /^(.+?) \d{2}(?: |$)/;
+
 const CREDIT =
   '# Cities with 15,000 people or more, from GeoNames (https://www.geonames.org/), CC BY 4.0.';
 const COLUMNS =
@@ -52,7 +58,12 @@ export function citiesFromGeoNames(citiesText: string, admin1Text: string): City
       population: Number.isFinite(population) ? population : 0,
     });
   }
-  return cities.sort(byPopulation);
+  const names = new Set(cities.map((c) => `${c.country}|${c.name}`));
+  const district = (c: City) => {
+    const city = DISTRICT.exec(c.name)?.[1];
+    return city !== undefined && names.has(`${c.country}|${city}`);
+  };
+  return cities.filter((c) => !district(c)).sort(byPopulation);
 }
 
 /** The committed city file's text: two comment lines, then one city per line. */

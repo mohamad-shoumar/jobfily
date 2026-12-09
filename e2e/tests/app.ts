@@ -73,10 +73,14 @@ export async function hideFirst(page: Page): Promise<{ title: string; href: stri
  */
 export async function openFilters(page: Page) {
   const button = page.getByRole('button', { name: /^Filters/ });
-  const form = (await button.isVisible())
-    ? (await button.click(),
-      page.getByRole('dialog', { name: 'Filters' }).getByRole('form', { name: 'Filters' }))
-    : page.getByRole('region', { name: 'Filters' }).getByRole('form', { name: 'Filters' });
+  const beside = page
+    .getByRole('region', { name: 'Filters' })
+    .getByRole('form', { name: 'Filters' });
+  // Waits for the page to show one or the other.
+  await expect(button.or(beside)).toBeVisible();
+  if (await beside.isVisible()) return beside;
+  await button.click();
+  const form = page.getByRole('dialog', { name: 'Filters' }).getByRole('form', { name: 'Filters' });
   await expect(form).toBeVisible();
   return form;
 }
