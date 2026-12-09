@@ -88,8 +88,9 @@ export function Privacy() {
             What you fill in after signing in: the field you work in, where you live (country, city,
             region, postal code, time zone; never a street address), your name, phone and links,
             your citizenships, the countries you would work in with your work-permit answers, your
-            work, background and pay answers, and your notes. Every answer is optional, and none is
-            filled in for you. Kept until you change it or delete your account.
+            work, background and pay answers, and your notes. Every answer is optional, and you see
+            and can change each one before it is saved. Kept until you change it or delete your
+            account.
           </dd>
 
           <dt>Voluntary answers</dt>

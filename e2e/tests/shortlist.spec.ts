@@ -73,12 +73,14 @@ test('a junior search keeps jobs whose level is not stated, and none of a higher
   await expect(page.getByRole('status', { name: 'Shortlist results' })).toContainText(
     'listed in the last 365 days',
   );
-  const metas = await jobs(page).locator('.job-meta').allTextContents();
-  // Each row's meta line is read below, so the check can fail.
-  expect(metas.length).toBeGreaterThan(0);
-  for (const text of metas) expect(text).not.toMatch(/Mid|Senior|Staff\+/);
+  await expect(jobs(page).first()).toBeVisible();
+  const rows = await jobs(page).count();
+  const levels = await jobs(page).locator('.job-level').allTextContents();
+  // The levels shown are read below, so the check can fail.
+  expect(levels.length).toBeGreaterThan(0);
+  for (const text of levels) expect(text).not.toMatch(/Mid|Senior|Staff/);
   // Some rows state no level at all: they are kept, never dropped.
-  expect(metas.some((text) => !/Entry|years|No experience/.test(text))).toBe(true);
+  expect(levels.length).toBeLessThan(rows);
 });
 
 test("a job's title opens it in a drawer: its facts, the posting's link, and Next job", async ({

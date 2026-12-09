@@ -1,5 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
-import { header, hideFirst, jobs, onboard, openFilters, signIn, welcome } from './app.js';
+import {
+  checkedValues,
+  header,
+  hideFirst,
+  jobs,
+  onboard,
+  openFilters,
+  signIn,
+  welcome,
+} from './app.js';
 
 // A new made-up user signs in by email link, goes through the welcome steps, and works through the
 // shortlist the global setup's made-up catalog gives them (pnpm seed-catalog --jobs 400).
@@ -90,7 +99,8 @@ test('every welcome step saves its answers, and the account page leads back to t
   const roles = steps.getByRole('group', { name: /^Roles/ });
   await expect(roles.getByRole('checkbox', { name: 'AI engineer' })).toBeChecked();
   await expect(roles.getByRole('checkbox', { name: 'Backend' })).not.toBeChecked();
-  for (const box of await roles.getByRole('checkbox', { checked: true }).all()) await box.uncheck();
+  for (const value of await checkedValues(roles))
+    await roles.locator(`input[value="${value}"]`).uncheck();
   await steps.getByRole('button', { name: /^Continue/ }).click();
   await expect(page.getByRole('alert')).toContainText('Pick at least one role.');
   await roles.getByRole('checkbox', { name: 'AI engineer' }).check();
@@ -132,6 +142,9 @@ test('every welcome step saves its answers, and the account page leads back to t
     .getByRole('radio', { name: 'Yes' })
     .check();
   await steps.getByLabel('Notice period').selectOption('one_month');
+  await steps.getByLabel('What you ask for').fill('45.50');
+  await steps.getByRole('button', { name: /^Continue/ }).click();
+  await expect(page.getByRole('alert')).toContainText('Pay is a whole number');
   await steps.getByLabel('What you ask for').fill('70,000');
   await steps.getByText('About you').click();
   await steps.getByLabel('Gender').selectOption('prefer_not');

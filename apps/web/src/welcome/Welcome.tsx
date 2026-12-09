@@ -446,7 +446,8 @@ export function Welcome() {
               <h2 className="label">Why we ask</h2>
               <p>
                 Nearly every form asks whether you may work there and whether you need a visa. A
-                wrong answer can end an application, so nothing here is guessed for you.
+                wrong answer can end an application, so check each one: only a citizenship you list
+                fills in its own country.
               </p>
             </>
           }
@@ -501,6 +502,13 @@ export function Welcome() {
           }
           onSubmit={() => {
             const f = answersForm;
+            const ask = wholeNumber(f.payText.ask);
+            const floor = wholeNumber(f.payText.floor);
+            const current = wholeNumber(f.payText.current);
+            if (ask === undefined || floor === undefined || current === undefined) {
+              setNote('Pay is a whole number, like 70000 or 70,000.');
+              return;
+            }
             void saveAndNext({
               answers: {
                 // The countries step keeps the contractor answer in the same group.
@@ -508,9 +516,9 @@ export function Welcome() {
                 background: f.background,
                 pay: {
                   ...f.pay,
-                  ask: wholeNumber(f.payText.ask),
-                  floor: wholeNumber(f.payText.floor),
-                  current: wholeNumber(f.payText.current),
+                  ask,
+                  floor,
+                  current,
                 },
                 voluntary: f.voluntary,
                 notes: f.notes ?? null,

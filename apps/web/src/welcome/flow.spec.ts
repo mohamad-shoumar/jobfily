@@ -72,33 +72,45 @@ describe('the roles step', () => {
       arrangements: ['onsite'],
       skills: ['React', 'Go'],
       countries: ['DE'],
-      remote: false,
+      remote: true,
       postedWithinDays: 7,
     });
   });
 
-  it('counts remote jobs when remote is ticked or no arrangement is', () => {
+  it('never asks for remote jobs alone: with no countries, remote stays off', () => {
     const form = { roles: ['qa_test' as const], levels: [], skills: '' };
-    expect(filtersFrom({ ...form, arrangements: [] }, null).remote).toBe(true);
-    expect(filtersFrom({ ...form, arrangements: ['remote', 'hybrid'] }, null).remote).toBe(true);
-    expect(filtersFrom({ ...form, arrangements: ['hybrid'] }, null).remote).toBe(false);
+    expect(filtersFrom({ ...form, arrangements: [] }, null).remote).toBe(false);
+    expect(filtersFrom({ ...form, arrangements: ['remote'] }, null).remote).toBe(false);
   });
 });
 
 describe('the countries step', () => {
-  it('puts your work countries in the filters, and leaves them when you list none', () => {
+  it('puts your work countries in the filters, with remote jobs too unless you want none', () => {
     const rows = [{ country: 'NL', authorized: false, needsSponsorship: true }];
-    expect(withWorkCountries(saved, rows).countries).toEqual(['NL']);
-    expect(withWorkCountries(saved, [])).toBe(saved);
+    const none = { ...saved, countries: [], remote: false };
+    expect(withWorkCountries(none, rows)).toMatchObject({ countries: ['NL'], remote: true });
+    const onsite = { ...none, arrangements: ['onsite' as const] };
+    expect(withWorkCountries(onsite, rows)).toMatchObject({ countries: ['NL'], remote: false });
+    expect(withWorkCountries(saved, []).countries).toEqual(['DE']);
+  });
+
+  it('sends only the filters, never the saved date of the response', () => {
+    const response = { ...saved, updatedAt: '2026-12-01T00:00:00Z' };
+    expect(Object.keys(withWorkCountries(response, []))).not.toContain('updatedAt');
   });
 });
 
 describe('pay boxes', () => {
-  it('read a whole number with thousands separators, and nothing else', () => {
+  it('read a whole number with thousands separators; blank is no answer', () => {
     expect(wholeNumber('70,000')).toBe(70000);
     expect(wholeNumber(' 85 000 ')).toBe(85000);
-    expect(wholeNumber('')).toBeNull();
-    expect(wholeNumber('lots')).toBeNull();
-    expect(wholeNumber('-5')).toBeNull();
+    expect(wholeNumber('  ')).toBeNull();
+  });
+
+  it('refuse a decimal or words, rather than reading 45.50 as 4550', () => {
+    expect(wholeNumber('45.50')).toBeUndefined();
+    expect(wholeNumber('70.000')).toBeUndefined();
+    expect(wholeNumber('lots')).toBeUndefined();
+    expect(wholeNumber('-5')).toBeUndefined();
   });
 });

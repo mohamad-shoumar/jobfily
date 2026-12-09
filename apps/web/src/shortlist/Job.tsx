@@ -92,7 +92,7 @@ export function JobRow({
           <p className="job-meta">
             <span className="job-company">{job.company}</span>
             {place && <span>{place}</span>}
-            {level && <span>{level}</span>}
+            {level && <span className="job-level">{level}</span>}
             <span>Listed {formatDay(job.listedAt)}</span>
             {job.url && (
               <span>

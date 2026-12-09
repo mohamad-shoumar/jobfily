@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // The callback passed to page.evaluate runs in the browser.
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { linkFromApiLog, webUrl } from './mail.js';
 
 /**
@@ -17,6 +17,12 @@ export async function signIn(page: Page, email: string): Promise<void> {
   await expect(header(page).getByRole('link', { name: 'Account' })).toBeVisible();
 }
 
+/** The values of the ticked boxes in a group. */
+export const checkedValues = (group: Locator) =>
+  group
+    .getByRole('checkbox', { checked: true })
+    .evaluateAll((boxes) => boxes.map((b) => (b as HTMLInputElement).value));
+
 /** The welcome steps after a first sign-in. */
 export const welcome = (page: Page) => page.getByRole('region', { name: 'Welcome' });
 
@@ -30,8 +36,9 @@ export async function onboard(page: Page): Promise<void> {
   await steps.getByRole('button', { name: /^Software engineering/ }).click();
   await steps.getByRole('button', { name: /Continue without one/ }).click();
   const roles = steps.getByRole('group', { name: /^Roles/ });
-  for (const box of await roles.getByRole('checkbox', { checked: true }).all())
-    if ((await box.getAttribute('value')) !== 'software_engineer') await box.uncheck();
+  // Read the ticked roles first: unticking changes which boxes a "checked" locator finds.
+  for (const value of await checkedValues(roles))
+    if (value !== 'software_engineer') await roles.locator(`input[value="${value}"]`).uncheck();
   await expect(roles.getByRole('checkbox', { checked: true })).toHaveCount(1);
   await expect(roles.getByRole('checkbox', { name: 'Software engineer' })).toBeChecked();
   await steps.getByLabel('Your skills').fill('Python, Postgres');

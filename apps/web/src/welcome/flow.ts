@@ -86,10 +86,16 @@ export function rolesFormFrom(saved: SavedFilters | null, field: Field | null): 
 }
 
 /**
- * The filters the roles step saves. Countries come from the countries step, so the ones saved stay.
- * Remote jobs count whenever remote is ticked, or no arrangement is.
+ * Whether remote jobs count as well as the countries: only when there are countries (with none,
+ * "remote" alone would leave out every on-site and hybrid job), and remote work is wanted, or no
+ * arrangement is ticked.
  */
+const remoteToo = (countries: readonly string[], arrangements: readonly ShortlistArrangement[]) =>
+  countries.length > 0 && (arrangements.length === 0 || arrangements.includes('remote'));
+
+/** The filters the roles step saves. Countries come from the countries step, so the ones saved stay. */
 export function filtersFrom(form: RolesForm, saved: SavedFilters | null): SavedFilters {
+  const countries = saved?.countries ?? [];
   return {
     roles: form.roles,
     levels: form.levels,
@@ -102,8 +108,8 @@ export function filtersFrom(form: RolesForm, saved: SavedFilters | null): SavedF
           .filter((s) => s !== ''),
       ),
     ],
-    countries: saved?.countries ?? [],
-    remote: form.arrangements.length === 0 || form.arrangements.includes('remote'),
+    countries,
+    remote: saved && countries.length > 0 ? saved.remote : remoteToo(countries, form.arrangements),
     postedWithinDays: saved?.postedWithinDays ?? null,
   };
 }
@@ -113,12 +119,24 @@ export function withWorkCountries(
   saved: SavedFilters,
   workCountries: NonNullable<ProfileAnswers['workCountries']>,
 ): SavedFilters {
-  if (workCountries.length === 0) return saved;
-  return { ...saved, countries: workCountries.map((c) => c.country) };
+  const countries = workCountries.map((c) => c.country);
+  return {
+    roles: saved.roles,
+    levels: saved.levels,
+    arrangements: saved.arrangements,
+    skills: saved.skills,
+    countries: countries.length > 0 ? countries : saved.countries,
+    remote: countries.length > 0 ? remoteToo(countries, saved.arrangements) : saved.remote,
+    postedWithinDays: saved.postedWithinDays,
+  };
 }
 
-/** A whole number typed in a pay box ("70,000" or "70 000"), or null when blank or not a number. */
-export function wholeNumber(text: string): number | null {
-  const digits = text.replace(/[\s,.'_]/g, '');
-  return /^\d{1,9}$/.test(digits) ? Number(digits) : null;
+/**
+ * A whole number typed in a pay box ("70,000" or "85 000"); null when blank; undefined when it is
+ * not a whole number (a decimal, or words), so the step can say so instead of dropping it.
+ */
+export function wholeNumber(text: string): number | null | undefined {
+  const digits = text.replace(/[\s,'_]/g, '');
+  if (digits === '') return null;
+  return /^\d{1,9}$/.test(digits) ? Number(digits) : undefined;
 }

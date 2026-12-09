@@ -349,7 +349,12 @@ export function RolesFields({
 type Home = NonNullable<ProfileAnswers['home']>;
 
 export function HomeFields({ home, set }: { home: Home; set: (home: Home) => void }) {
-  const zones = timeZones();
+  // The saved or browser's zone is always a choice, even when the browser's list leaves it out.
+  const listed = timeZones();
+  const zones =
+    listed && home.timeZone && !listed.includes(home.timeZone)
+      ? [home.timeZone, ...listed]
+      : listed;
   return (
     <div className="form-grid">
       <SelectField
@@ -389,7 +394,7 @@ export function HomeFields({ home, set }: { home: Home; set: (home: Home) => voi
           label="Time zone"
           value={home.timeZone}
           placeholder="Europe/Lisbon"
-          onChange={(timeZone) => set({ ...home, timeZone })}
+          onChange={(timeZone) => set({ ...home, timeZone: timeZone.trim() || null })}
         />
       )}
     </div>
@@ -781,7 +786,9 @@ export function AnswersFields({
             value={pay.currency}
             placeholder="EUR"
             hint="Three letters."
-            onChange={(currency) => p({ currency: currency.toUpperCase().slice(0, 3) })}
+            onChange={(currency) =>
+              p({ currency: currency.trim().toUpperCase().slice(0, 3) || null })
+            }
           />
           <SelectField
             label="Per"
@@ -885,7 +892,7 @@ export function AnswersFields({
             label="Date of birth"
             type="date"
             value={voluntary.dateOfBirth}
-            onChange={(dateOfBirth) => v({ dateOfBirth })}
+            onChange={(dateOfBirth) => v({ dateOfBirth: dateOfBirth || null })}
           />
           <SelectField
             label="Marital status"
