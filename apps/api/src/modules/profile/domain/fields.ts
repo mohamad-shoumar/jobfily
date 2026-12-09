@@ -4,12 +4,11 @@
  */
 export const PROFILE_FIELDS = [
   'software',
-  'ai_ml',
-  'data',
-  'infrastructure',
-  'security',
-  'quality',
-  'customer_engineering',
-  'management',
+  'sales_marketing',
+  'finance',
+  'healthcare',
+  'arts_media',
+  'law',
+  'education_social',
 ] as const;
 export type ProfileField = (typeof PROFILE_FIELDS)[number];

@@ -63,7 +63,7 @@ describe('profile use cases', () => {
   it('UpdateProfile merges the groups and sets onboarded once; another user is untouched', async () => {
     const at = (t: Date) => new UpdateProfile(profiles, resumes, fixedClock(t));
     await at(T1).execute(SAM, {
-      field: 'data',
+      field: 'finance',
       answers: { home: { city: 'Porto' }, notes: 'Hi' },
       onboarded: true,
     });
@@ -72,7 +72,7 @@ describe('profile use cases', () => {
       onboarded: true,
     });
     expect(profile).toEqual({
-      field: 'data',
+      field: 'finance',
       answers: { home: { country: 'PT' }, notes: 'Hi' },
       onboardedAt: T1,
       createdAt: T1,
