@@ -1,6 +1,7 @@
 import type { ShortlistJob } from '@jobfily/shared';
+import type { Ref } from 'react';
 import { Drawer } from '../ui/Drawer';
-import { formatDay, highlight, levelLine, notStatedLine, placeLine, reasonLine } from './format';
+import { formatDay, highlight, levelLine, placeLine } from './format';
 import { ARRANGEMENT_NAMES, ROLE_NAMES } from './form';
 
 /** The posting's link, opened in a new tab; it names the job for screen readers. */
@@ -22,29 +23,69 @@ function PostingLink({
   );
 }
 
+function CloseIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M6 6l12 12M18 6 6 18"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/** The skills of yours a job names, as chips. */
+function Skills({ job }: { job: ShortlistJob }) {
+  if (job.matchedSkills.length === 0) return null;
+  return (
+    <p aria-label="Your skills it names" className="skills">
+      <span className="skills-label">Names your skills:</span>
+      {job.matchedSkills.map((s) => (
+        <span key={s.name} className="chip">
+          {s.name}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 /**
- * One job in the list: its title (which opens the drawer), company, place, level and the posting's
- * link, why it is on the list in the posting's own words, your skills it names, what it does not
- * state, and Not for me when signed in.
+ * One job in the list: its title (which opens the drawer), then company, place, level, the day it
+ * was listed and the posting's link on one line, and the skills of yours it names. Signed in, a
+ * round button sets it aside ("not for me") at once.
  */
 export function JobRow({
   job,
   onOpen,
   onHide,
+  openRef,
+  leaving = false,
 }: {
   job: ShortlistJob;
   onOpen: () => void;
   onHide?: () => void;
+  /** Set aside, on its way out of the list. */
+  leaving?: boolean;
+  /** The title's button, so the list can move the keyboard's focus to it. */
+  openRef?: Ref<HTMLButtonElement>;
 }) {
   const place = placeLine(job.countries, job.arrangement);
   const level = levelLine(job.level, job.yearsMin);
-  const notStated = notStatedLine(job.notStated);
   return (
     <li>
-      <article aria-label={job.title} className="job-row">
+      <article aria-label={job.title} className={leaving ? 'job-row leaving' : 'job-row'}>
         <div className="job-main">
           <h3 className="job-title">
-            <button type="button" className="job-open" aria-haspopup="dialog" onClick={onOpen}>
+            <button
+              ref={openRef}
+              type="button"
+              className="job-open"
+              aria-haspopup="dialog"
+              onClick={onOpen}
+            >
               {job.title}
             </button>
           </h3>
@@ -52,50 +93,25 @@ export function JobRow({
             <span className="job-company">{job.company}</span>
             {place && <span>{place}</span>}
             {level && <span>{level}</span>}
+            <span>Listed {formatDay(job.listedAt)}</span>
             {job.url && (
               <span>
                 <PostingLink job={job}>Posting ↗</PostingLink>
               </span>
             )}
           </p>
-          <ul aria-label="Reasons" className="reasons">
-            {job.reasons.map((reason) => {
-              const { text, quote } = reasonLine(reason);
-              return (
-                <li key={reason.filter}>
-                  <span className="reason-text">{text}</span>
-                  {quote && (
-                    <>
-                      {' '}
-                      <q className="quote">{quote}</q>
-                    </>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          {job.matchedSkills.length > 0 && (
-            <p aria-label="Your skills it names" className="skills">
-              <span className="skills-label">Your skills:</span>
-              {job.matchedSkills.map((s) => (
-                <span key={s.name} className="chip">
-                  {s.name}
-                </span>
-              ))}
-            </p>
-          )}
-          {notStated && (
-            <p aria-label="Not stated" className="not-stated">
-              {notStated}
-            </p>
-          )}
+          <Skills job={job} />
         </div>
         {onHide && (
-          <div className="row-actions">
-            <button type="button" onClick={onHide}>
-              Not for me<span className="visually-hidden">: {job.title}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            className="dismiss"
+            aria-label={`Not for me: ${job.title}`}
+            title="Not for me"
+            onClick={onHide}
+          >
+            <CloseIcon />
+          </button>
         )}
       </article>
     </li>
@@ -103,9 +119,8 @@ export function JobRow({
 }
 
 /**
- * The job in a drawer: its tags, what the posting does not say, why it is on your list with the
- * posting's words, your skills, and the posting's text with those words marked. Then open the
- * posting, Not for me (signed in), and the next job.
+ * The job in a drawer: its tags, the skills of yours it names, and the posting's text with those
+ * words marked. Then open the posting, Not for me (signed in), and the next job.
  */
 export function JobDrawer({
   job,
@@ -174,51 +189,7 @@ export function JobDrawer({
               <dd>{placeLine(job.countries, null) || 'Not stated'}</dd>
             </div>
           </dl>
-          {job.notStated.length > 0 && <p className="not-stated">{notStatedLine(job.notStated)}</p>}
-
-          <section className="stack" aria-labelledby={`why-${job.id}`}>
-            <h3 id={`why-${job.id}`} className="label">
-              Why it is on your list
-            </h3>
-            <ul className="why">
-              {job.reasons.map((reason) => {
-                const { text, quote } = reasonLine(reason);
-                return (
-                  <li key={reason.filter}>
-                    <strong>{text}</strong>
-                    {quote && (
-                      <>
-                        {' · the posting says '}
-                        <q className="quote">{quote}</q>
-                      </>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-
-          {job.matchedSkills.length > 0 && (
-            <section className="stack" aria-labelledby={`skills-${job.id}`}>
-              <h3 id={`skills-${job.id}`} className="label">
-                Your skills it names
-              </h3>
-              <ul className="why">
-                {job.matchedSkills.map((s) => (
-                  <li key={s.name}>
-                    <strong>{s.name}</strong>
-                    {s.quote && (
-                      <>
-                        {' · '}
-                        <q className="quote">{s.quote}</q>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
+          <Skills job={job} />
           {job.excerpt && (
             <section className="stack" aria-labelledby={`text-${job.id}`}>
               <h3 id={`text-${job.id}`} className="label">

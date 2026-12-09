@@ -9,9 +9,27 @@ const UNKNOWN_FILTER = 'These filters could not be used. Please check them and t
 const SOMETHING_WRONG = 'Something went wrong. Please try again.';
 const UNAVAILABLE = 'Jobfily is not answering right now. Please try again in a moment.';
 
-/** A refused filter in plain words, chosen by the field the problem names ("roles: ..."). */
+/** A refused answer of the profile in plain words, chosen by its path ("answers.contact.phone"). */
+function answerMessage(path: string): string {
+  const [, group, field] = path.split('.');
+  if (field === 'phone')
+    return 'Phone numbers use digits, spaces and + ( ) -, like +44 20 7946 0000.';
+  if (field === 'linkedin' || field === 'github' || field === 'website')
+    return 'Links must be web addresses, like github.com/your-name.';
+  if (field === 'dateOfBirth') return 'Write the date like 1990-01-31.';
+  if (field === 'timeZone') return 'Pick a time zone from the list.';
+  if (group === 'pay') return 'Pay is a whole number, with a three-letter currency such as EUR.';
+  if (group === 'citizenships' || group === 'workCountries' || field === 'country')
+    return 'Pick each country from the list, once.';
+  return 'Some answers could not be saved. Please check them and try again.';
+}
+
+/** A refused filter or answer in plain words, chosen by the field the problem names ("roles: ..."). */
 export function problemMessage(problem: string): string {
-  const field = problem.split(':', 1)[0]!.split('.', 1)[0]!.trim();
+  const path = problem.split(':', 1)[0]!.trim();
+  if (path.startsWith('answers.') || path === 'answers') return answerMessage(path);
+  if (path === 'field') return 'Pick a field from the list.';
+  const field = path.split('.', 1)[0]!;
   if (field === 'roles') return 'Pick at least one role.';
   if (field === 'countries') return 'Countries are two-letter codes, like DE or GB.';
   if (field === 'skills') {

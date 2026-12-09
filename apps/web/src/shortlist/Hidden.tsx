@@ -36,7 +36,7 @@ export function Hidden() {
   return (
     <div className="stack narrow">
       <header className="page-head">
-        <h1 className="visually-hidden">Hidden jobs</h1>
+        <h1>Jobs you hid</h1>
         <p className="lead">
           Jobs you marked &ldquo;not for me&rdquo;. They stay off{' '}
           <Link to={PATHS.shortlist}>your shortlist</Link> until you show them again.

@@ -4,6 +4,7 @@ export type Route =
   | 'shortlist'
   | 'hidden'
   | 'account'
+  | 'welcome'
   | 'privacy'
   | 'sign_in'
   | 'email_landing'
@@ -16,6 +17,7 @@ export const PATHS = {
   shortlist: '/shortlist',
   hidden: '/hidden',
   account: '/account',
+  welcome: '/welcome',
   privacy: '/privacy',
   sign_in: '/sign-in',
   email_landing: '/sign-in/email',
@@ -33,13 +35,14 @@ export function routeFor(pathname: string): Route {
 }
 
 /** Pages that need a session: signed out, they send you to sign in and bring you back. */
-export const SIGNED_IN_ONLY: ReadonlySet<Route> = new Set<Route>(['hidden', 'account']);
+export const SIGNED_IN_ONLY: ReadonlySet<Route> = new Set<Route>(['hidden', 'account', 'welcome']);
 
 const TITLES: Record<Route, string | null> = {
   home: null,
   shortlist: 'Shortlist',
-  hidden: 'Hidden jobs',
+  hidden: 'Jobs you hid',
   account: 'Account',
+  welcome: 'Welcome',
   privacy: 'Privacy',
   sign_in: 'Sign in',
   email_landing: 'Signing in',

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { claudeCodeCommand, mcpUrl } from './mcp-url';
 
 /** Copies a text, and says so. Nothing happens where the browser does not allow it. */
-function CopyButton({ text, label }: { text: string; label: string }) {
+export function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button

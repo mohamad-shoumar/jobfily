@@ -9,7 +9,6 @@ import { SignIn } from './identity/SignIn';
 import { Footer } from './layout/Footer';
 import { Header } from './layout/Header';
 import { getSavedFilters } from './me/api';
-import { Onboarding } from './me/Onboarding';
 import { messageFor } from './messages';
 import { navigate, usePageTitle, usePath } from './navigation';
 import { Consent } from './oauth/Consent';
@@ -22,6 +21,7 @@ import { Hidden } from './shortlist/Hidden';
 import { MyShortlist, Shortlist } from './shortlist/Shortlist';
 import { Loading, Problem } from './ui/states';
 import { useLoad } from './ui/use-load';
+import { Welcome } from './welcome/Welcome';
 
 const isUser = (me: Me): me is MeResponse => typeof me === 'object' && me !== null;
 
@@ -52,12 +52,15 @@ function useMe() {
 }
 
 /**
- * The signed-in shortlist: onboarding until filters are saved (GET /me/filters answers 404), then
- * the shortlist. "Could not ask" never reads as "none saved": onboarding would then overwrite the
- * filters the user has.
+ * The signed-in shortlist; with no filters saved yet (GET /me/filters answers 404), the welcome
+ * steps instead. "Could not ask" never reads as "none saved": the welcome would then start over
+ * for someone who has filters.
  */
 function MyShortlistPage() {
   const { data: saved, error, loading, reload, set } = useLoad(getSavedFilters);
+  useEffect(() => {
+    if (saved === null) navigate(PATHS.welcome, { replace: true });
+  }, [saved]);
   if (error)
     return (
       <div className="state state-error">
@@ -67,20 +70,32 @@ function MyShortlistPage() {
         </button>
       </div>
     );
-  if (loading || saved === undefined) return <Loading>Loading your shortlist…</Loading>;
-  if (saved === null) return <Onboarding onSaved={set} />;
+  if (loading || saved === undefined || saved === null)
+    return <Loading>Loading your shortlist…</Loading>;
   return <MyShortlist saved={saved} onSaved={set} />;
 }
 
-/** The sign-in page; it says so when a page is waiting for you to come back to. */
+/**
+ * The sign-in page, in two halves: what Jobfily is on the left, signing in on the right (stacked on
+ * small screens). It says so when a page is waiting for you to come back to.
+ */
 function SignInPage() {
   const returning = peekReturnTo(window.localStorage, new Date()) !== null;
   return (
-    <div className="stack narrow">
-      {returning && (
-        <p className="notice">Sign in to continue: you will come back to that page afterwards.</p>
-      )}
-      <div className="card">
+    <div className="auth-split">
+      <div className="auth-panel">
+        <p className="auth-kicker">Jobfily</p>
+        <p className="auth-line">Open developer jobs that fit you, in one short list.</p>
+        <ul className="auth-points">
+          <li>Straight from company job boards, newest first.</li>
+          <li>Your answers for application forms, kept in one place.</li>
+          <li>Ask Claude or ChatGPT about your list, on the plan you already have.</li>
+        </ul>
+      </div>
+      <div className="auth-form">
+        {returning && (
+          <p className="notice">Sign in to continue: you will come back to that page afterwards.</p>
+        )}
         <SignIn heading="h1" />
       </div>
     </div>
@@ -167,6 +182,9 @@ export function App() {
       break;
     case 'account':
       content = signedInPage(me, retry, (who) => <Account me={who} />);
+      break;
+    case 'welcome':
+      content = signedInPage(me, retry, () => <Welcome />);
       break;
     case 'not_found':
       content = <NotFound />;

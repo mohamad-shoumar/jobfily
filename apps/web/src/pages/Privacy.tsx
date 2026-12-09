@@ -79,8 +79,32 @@ export function Privacy() {
           <dt>Hidden jobs</dt>
           <dd>
             Each job you mark &ldquo;not for me&rdquo;, and when. Kept so the job does not come
-            back, until you show it again on the <Link to={PATHS.hidden}>Hidden page</Link> or
-            delete your account.
+            back, until you show it again on the page <Link to={PATHS.hidden}>Jobs you hid</Link>{' '}
+            (from your account) or delete your account.
+          </dd>
+
+          <dt>Your field and answers</dt>
+          <dd>
+            What you fill in after signing in: the field you work in, where you live (country, city,
+            region, postal code, time zone; never a street address), your name, phone and links,
+            your citizenships, the countries you would work in with your work-permit answers, your
+            work, background and pay answers, and your notes. Every answer is optional, and none is
+            filled in for you. Kept until you change it or delete your account.
+          </dd>
+
+          <dt>Voluntary answers</dt>
+          <dd>
+            Only if you give them: gender, pronouns, sexual orientation, ethnicity, disability,
+            veteran status, date of birth and the other questions under &ldquo;About you&rdquo;.
+            Each has &ldquo;Prefer not to say&rdquo;. They are never used to pick or order your
+            jobs. Kept until you change them or delete your account.
+          </dd>
+
+          <dt>Your CV</dt>
+          <dd>
+            The PDF you add, as you sent it, with its file name, size and when you added it. Jobfily
+            does not read it or send it anywhere. Removing it on the welcome steps deletes it at
+            once; deleting your account deletes it too.
           </dd>
 
           <dt>Connected assistants</dt>
