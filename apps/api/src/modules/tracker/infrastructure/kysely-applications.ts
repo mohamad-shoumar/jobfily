@@ -110,13 +110,14 @@ export class KyselyApplications implements ApplicationStore {
     });
   }
 
-  async remove(userId: string, jobId: string): Promise<boolean> {
+  async remove(userId: string, jobId: string, onlyIn?: Stage): Promise<boolean> {
     if (!isUuid(userId)) return false;
     // Its answers and its Autofill run go with it (on delete cascade).
     const row = await this.db
       .deleteFrom('applications')
       .where('user_id', '=', userId)
       .where('job_id', '=', jobId)
+      .$if(onlyIn !== undefined, (q) => q.where('stage', '=', onlyIn!))
       .returning('job_id')
       .executeTakeFirst();
     return row !== undefined;

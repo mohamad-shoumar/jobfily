@@ -31,8 +31,11 @@ export interface ApplicationStore {
    * has no card for the job.
    */
   change(userId: string, jobId: string, update: (current: Card) => Card | null): Promise<boolean>;
-  /** Removes the card, its answers and its Autofill run. False when there is none. */
-  remove(userId: string, jobId: string): Promise<boolean>;
+  /**
+   * Removes the card, its answers and its Autofill run; with `onlyIn`, only a card in that stage.
+   * False when there is none to remove.
+   */
+  remove(userId: string, jobId: string, onlyIn?: Stage): Promise<boolean>;
   find(userId: string, jobId: string): Promise<StoredApplication | null>;
   /** Every card, the last changed first. */
   list(userId: string): Promise<StoredApplication[]>;

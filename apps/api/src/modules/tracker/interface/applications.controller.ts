@@ -10,10 +10,12 @@ import {
   Param,
   Patch,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
   type Application,
+  ApplicationStage,
   type ApplicationsResponse,
   MoveApplication as MoveBody,
 } from '@jobfily/shared';
@@ -80,11 +82,21 @@ export class ApplicationsController {
     return applicationResponse(result.application);
   }
 
-  /** Removes the card, with the answers kept for its job and its Autofill run. */
+  /**
+   * Removes the card, with the answers kept for its job and its Autofill run. With `?stage=`, only
+   * while it is in that stage, as the page shows it: one that has moved since is 409 `moved`.
+   */
   @Delete(':jobId')
   @HttpCode(204)
-  async remove(@SignedIn() user: CurrentUser, @Param('jobId') jobId: string): Promise<void> {
-    if ((await this.removeApplication.execute(user.userId, jobId)) === 'not_found')
-      throw notFound();
+  async remove(
+    @SignedIn() user: CurrentUser,
+    @Param('jobId') jobId: string,
+    @Query('stage') stage?: unknown,
+  ): Promise<void> {
+    const onlyIn = ApplicationStage.optional().safeParse(stage);
+    if (!onlyIn.success) throw refused(['stage: not a stage of the tracker']);
+    const result = await this.removeApplication.execute(user.userId, jobId, onlyIn.data);
+    if (result === 'not_found') throw notFound();
+    if (result === 'moved') throw new ConflictException({ error: 'moved' });
   }
 }

@@ -93,14 +93,23 @@ export class MoveApplication {
   }
 }
 
-/** Removes a card with the answers kept for its job and its Autofill run. */
+/**
+ * Removes a card with the answers kept for its job and its Autofill run. `onlyIn` is the stage the
+ * user saw it in: a card that has moved since (the extension marked it applied) is kept, `moved`.
+ */
 export class RemoveApplication {
   constructor(private readonly store: ApplicationStore) {}
 
-  async execute(userId: string, jobIdText: string): Promise<'removed' | 'not_found'> {
+  async execute(
+    userId: string,
+    jobIdText: string,
+    onlyIn?: Stage,
+  ): Promise<'removed' | 'moved' | 'not_found'> {
     const jobId = jobIdOf(jobIdText);
     if (jobId === null) return 'not_found';
-    return (await this.store.remove(userId, jobId)) ? 'removed' : 'not_found';
+    if (await this.store.remove(userId, jobId, onlyIn)) return 'removed';
+    const left = onlyIn !== undefined && (await this.store.stagesOf(userId, [jobId])).size > 0;
+    return left ? 'moved' : 'not_found';
   }
 }
 
