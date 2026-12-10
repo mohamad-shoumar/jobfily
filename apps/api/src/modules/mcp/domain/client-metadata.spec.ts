@@ -34,6 +34,10 @@ describe('client ID metadata documents', () => {
       'https://u:p@claude.ai/oauth/client.json',
       'mcp_0123456789abcdef',
       '',
+      // Forms the clients table refuses: they must be no client, never a failed save.
+      'HTTPS://claude.ai/oauth/client.json',
+      'https://claude.ai/oauth/client.json\u0000',
+      `https://claude.ai/${'a'.repeat(500)}`,
     ]) {
       expect(isMetadataDocumentUrl(id), id).toBe(false);
     }
@@ -134,6 +138,18 @@ describe('client ID metadata documents', () => {
     );
   });
 
+  it('a name cannot hide or turn around the words the consent page puts after it', () => {
+    const claude = fixture('claude') as Record<string, unknown>;
+    // Right-to-left override, isolate, zero-width space and Unicode tag characters.
+    for (const hidden of ['\u202e', '\u2067', '\u200b', '\u{e0041}']) {
+      const checked = checkMetadataDocument(CLAUDE, {
+        ...claude,
+        client_name: `Cl${hidden}aude${hidden}`,
+      });
+      expect(checked.ok && checked.client.name).toBe('Claude');
+    }
+  });
+
   it('a name with control characters is cleaned, and one longer than 100 characters refused', () => {
     const claude = fixture('claude') as Record<string, unknown>;
     const checked = checkMetadataDocument(CLAUDE, { ...claude, client_name: ' Claude\u0000\n ' });
@@ -216,6 +232,7 @@ describe('dynamic client registration (RFC 7591)', () => {
     expect(checkRegistration([claudeDcr]).ok).toBe(false);
     expect(checkRegistration({ ...claudeDcr, client_name: 'x'.repeat(101) }).ok).toBe(false);
     expect(checkRegistration({ ...claudeDcr, client_name: 42 }).ok).toBe(false);
-    expect(checkRegistration({ ...claudeDcr, client_uri: 'http://claude.ai' }).ok).toBe(false);
+    for (const uri of ['http://claude.ai', 'HTTPS://claude.ai', 'https://claude.ai/\u0000'])
+      expect(checkRegistration({ ...claudeDcr, client_uri: uri }).ok, uri).toBe(false);
   });
 });

@@ -31,6 +31,9 @@ describe('redirect URIs', () => {
       '/relative/path',
       'not a url',
       '',
+      'https://claude.ai/cb\u0000',
+      ' https://claude.ai/cb',
+      `https://claude.ai/${'a'.repeat(2000)}`,
     ]) {
       expect(acceptableRedirectUri(uri), uri).toBe(false);
     }
@@ -64,6 +67,8 @@ describe('redirect URIs', () => {
       'http://[::1]:3118/callback',
       'http://localhost.evil.example:3118/callback',
       'http://evil.example/callback',
+      'http://localhost:3118/callback#fragment',
+      'http://evil.example@localhost:3118/callback',
     ]) {
       expect(redirectUriMatches(registered, given), given).toBe(false);
     }
