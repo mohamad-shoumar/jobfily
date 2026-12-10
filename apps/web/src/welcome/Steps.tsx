@@ -18,7 +18,7 @@ import { formatDay } from '../shortlist/format';
 import { Choice, YES_NO, ynBool, ynValue } from './Frame';
 import { COUNTRIES, countryName, timeZones } from './countries';
 import { CityField } from './CityField';
-import { FIELD_NAMES, isSupported } from './flow';
+import { FIELD_NAMES } from './flow';
 
 /** A labelled text box. Empty means "not answered". */
 export function TextField({
@@ -111,8 +111,8 @@ const COUNTRY_OPTIONS = COUNTRIES.map((c) => ({ value: c.code, label: c.name }))
 /* ------------------------------------------------------------------------------------------------ */
 
 /**
- * Seven broad fields as radio tiles; Continue saves the one picked. The ones without jobs yet say
- * "Coming soon".
+ * Seven broad fields as radio tiles, all drawn alike; Continue saves the one picked. A field without
+ * jobs yet says so in a dialog on Continue (FieldSoon).
  */
 export function FieldTiles({
   value,
@@ -137,7 +137,6 @@ export function FieldTiles({
             {FIELD_NAMES[f].icon}
           </span>
           <span className="tile-name">{FIELD_NAMES[f].name}</span>
-          {!isSupported(f) && <span className="tile-soon">Coming soon</span>}
         </label>
       ))}
     </fieldset>

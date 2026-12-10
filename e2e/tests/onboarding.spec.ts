@@ -73,19 +73,70 @@ test('sign in by email, the welcome steps, the shortlist, set a job aside, reloa
 test('every welcome step saves its answers, and the account page leads back to them', async ({
   page,
 }) => {
-  await signIn(page, `e2e-welcome-${Date.now()}@example.com`);
+  const email = `e2e-welcome-${Date.now()}@example.com`;
+  await signIn(page, email);
   const steps = welcome(page);
 
-  // 1. The field: one without jobs yet says so and stays on the step; software moves on.
+  // 1. The field: every tile looks the same, with no badge.
   await expect(steps.getByRole('radio')).toHaveCount(7);
-  await steps.getByRole('button', { name: /^Continue/ }).click();
+  await expect(steps.getByText('Coming soon')).toHaveCount(0);
+  const next = steps.getByRole('button', { name: /^Continue/ });
+  await next.click();
   await expect(page.getByRole('alert')).toContainText('Pick one to continue.');
+
+  // One without jobs yet opens a dialog that offers an email; Escape closes it, back on Continue.
   await steps.getByRole('radio', { name: /Finance/ }).check();
-  await steps.getByRole('button', { name: /^Continue/ }).click();
-  await expect(steps.getByRole('status')).toContainText('Finance is coming soon');
+  await next.click();
+  const soon = page.getByRole('dialog', { name: 'Finance is coming soon' });
+  await expect(soon).toBeVisible();
+  await expect(soon).toContainText(
+    'Jobfily only has software jobs for now. Want an email when Finance jobs open?',
+  );
+  await expect(soon).toContainText(email);
+  await expect(soon.getByRole('button', { name: 'Email me when it opens' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(soon).toBeHidden();
+  await expect(next).toBeFocused();
   await expect(steps.getByRole('heading', { name: 'What do you work in?' })).toBeVisible();
+
+  // Asking says it is done; opened again, it says you already asked.
+  await next.click();
+  await soon.getByRole('button', { name: 'Email me when it opens' }).click();
+  await expect(soon).toContainText(`Done. We'll email ${email} when Finance jobs open.`);
+  await expect(soon.getByRole('button', { name: 'Close' })).toBeFocused();
+  await soon.getByRole('button', { name: 'Close' }).click();
+  await expect(soon).toBeHidden();
+  await expect(next).toBeFocused();
+  await next.click();
+  await expect(soon).toContainText('You already asked.');
+  await expect(soon.getByRole('button', { name: 'Email me when it opens' })).toHaveCount(0);
+  await soon.getByRole('button', { name: 'Close' }).click();
+  await expect(soon).toBeHidden();
+
+  // The account page shows the request, and Stop takes it back.
+  await header(page).getByRole('link', { name: 'Account' }).click();
+  const asked = page.getByText("We'll email you when Finance jobs open.");
+  await expect(asked).toBeVisible();
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect(asked).toHaveCount(0);
+  // Still gone once the page has read the profile again.
+  const reread = page.waitForResponse(
+    (r) => r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/me/profile',
+  );
+  await page.reload();
+  await reread;
+  await expect(page.getByRole('heading', { name: 'Account', level: 1 })).toBeVisible();
+  await expect(asked).toHaveCount(0);
+
+  // Back on the steps, Pick another field closes the dialog; software moves on.
+  await page.getByRole('link', { name: 'Edit your answers' }).click();
+  await expect(steps.getByRole('radio', { name: /Finance/ })).toBeChecked();
+  await next.click();
+  await expect(soon.getByRole('button', { name: 'Email me when it opens' })).toBeVisible();
+  await soon.getByRole('button', { name: 'Pick another field' }).click();
+  await expect(soon).toBeHidden();
   await steps.getByRole('radio', { name: /Software & tech/ }).check();
-  await steps.getByRole('button', { name: /^Continue/ }).click();
+  await next.click();
 
   // 2. The CV: anything but a PDF is turned away; a PDF is kept, replaced and removed.
   await expect(steps.getByRole('heading', { name: 'Add your CV' })).toBeVisible();

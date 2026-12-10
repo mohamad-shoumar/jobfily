@@ -7,6 +7,8 @@ import { useEndOn401, useSession } from '../session';
 import { Loading, Problem } from '../ui/states';
 import { formatDay } from '../shortlist/format';
 import { useLoad } from '../ui/use-load';
+import { getProfile, patchProfile } from '../welcome/api';
+import { notifyLine } from '../welcome/flow';
 import { deleteAccount, disconnect, getConnections, logOut, logOutEverywhere } from './api';
 
 type Connection = ConnectionsResponse['connections'][number];
@@ -68,6 +70,52 @@ function Connections() {
       </ul>
       {failed !== null && <Problem error={failed} />}
     </section>
+  );
+}
+
+/**
+ * The email you asked for when your field opens, with Stop to take the request back. Nothing shows
+ * when you have not asked.
+ */
+function FieldRequest() {
+  const endOn401 = useEndOn401();
+  const { data: profile, error, reload, set } = useLoad(getProfile);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [stopped, setStopped] = useState(false);
+
+  async function stop() {
+    setBusy(true);
+    setFailed(null);
+    try {
+      set(await patchProfile({ notifyWhenFieldOpens: false }));
+      setStopped(true);
+    } catch (e) {
+      endOn401(e);
+      setFailed(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error) return <Problem error={error} onRetry={reload} />;
+  const line = profile ? notifyLine(profile) : null;
+  if (!line)
+    return stopped ? (
+      <p role="status" className="muted">
+        Stopped. We won&rsquo;t email you about it.
+      </p>
+    ) : null;
+  return (
+    <div className="stack">
+      <div className="field-request">
+        <p>{line}</p>
+        <button type="button" disabled={busy} aria-busy={busy} onClick={() => void stop()}>
+          Stop
+        </button>
+      </div>
+      {failed !== null && <Problem error={failed} />}
+    </div>
   );
 }
 
@@ -155,6 +203,7 @@ export function Account({ me }: { me: MeResponse }) {
         <p className="muted">
           Your field, CV, contact lines, work permits and the answers forms ask.
         </p>
+        <FieldRequest />
         <ul className="plain-list link-list">
           <li>
             <Link to={`${PATHS.welcome}?step=field`}>Edit your answers</Link>

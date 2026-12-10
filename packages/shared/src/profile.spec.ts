@@ -124,16 +124,43 @@ describe('PATCH /me/profile', () => {
   });
 });
 
+describe('asking to be emailed when your field opens', () => {
+  it('PATCH takes notifyWhenFieldOpens as true or false, and nothing else', () => {
+    expect(ProfilePatch.parse({ notifyWhenFieldOpens: true })).toEqual({
+      notifyWhenFieldOpens: true,
+    });
+    expect(ProfilePatch.parse({ notifyWhenFieldOpens: false })).toEqual({
+      notifyWhenFieldOpens: false,
+    });
+    expect(problems({ notifyWhenFieldOpens: 'yes' })).toEqual(['notifyWhenFieldOpens']);
+    expect(problems({ notifyWhenFieldOpens: null })).toEqual(['notifyWhenFieldOpens']);
+  });
+
+  it('the profile always says whether you asked', () => {
+    const base = {
+      field: 'finance',
+      answers: {},
+      resume: null,
+      onboardedAt: null,
+      updatedAt: null,
+    };
+    expect(ProfileResponse.safeParse(base).success).toBe(false);
+    expect(
+      ProfileResponse.parse({ ...base, notifyWhenFieldOpens: true }).notifyWhenFieldOpens,
+    ).toBe(true);
+  });
+});
+
 describe('GET /me/profile', () => {
   it('reads the empty profile of a user who has saved nothing', () => {
-    expect(
-      ProfileResponse.parse({
-        field: null,
-        answers: {},
-        resume: null,
-        onboardedAt: null,
-        updatedAt: null,
-      }),
-    ).toEqual({ field: null, answers: {}, resume: null, onboardedAt: null, updatedAt: null });
+    const empty = {
+      field: null,
+      answers: {},
+      resume: null,
+      onboardedAt: null,
+      updatedAt: null,
+      notifyWhenFieldOpens: false,
+    };
+    expect(ProfileResponse.parse(empty)).toEqual(empty);
   });
 });

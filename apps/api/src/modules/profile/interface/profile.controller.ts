@@ -76,19 +76,27 @@ export class ProfileController {
   /**
    * Changes the profile (packages/shared ProfilePatch, a JSON body): each answer group given
    * replaces the saved group whole, a group left out is kept; `field` given (null included)
-   * replaces it; `onboarded: true` marks the onboarding finished, the first time only.
+   * replaces it; `onboarded: true` marks the onboarding finished, the first time only;
+   * `notifyWhenFieldOpens` asks (true) or stops asking (false) to be emailed when the field gets
+   * jobs, refused (400) while the field, as the patch leaves it, is software or none.
    */
   @Patch('profile')
   async patch(@SignedIn() user: CurrentUser, @Body() body: unknown): Promise<ProfileResponse> {
     const parsed = ProfilePatch.safeParse(body);
     if (!parsed.success) throw refused(problemsOf(parsed.error.issues));
-    const { field, answers, onboarded } = parsed.data;
+    const { field, answers, onboarded, notifyWhenFieldOpens } = parsed.data;
     const unstorable = unstorableText(answers, 'answers');
     if (unstorable.length > 0)
       throw refused(unstorable.map((path) => `${path}: a character that cannot be saved`));
-    return profileResponse(
-      await this.updateProfile.execute(user.userId, { field, answers, onboarded }),
-    );
+    const saved = await this.updateProfile.execute(user.userId, {
+      field,
+      answers,
+      onboarded,
+      notifyWhenFieldOpens,
+    });
+    if (saved === 'field_not_waiting')
+      throw refused(['notifyWhenFieldOpens: only for a field with no jobs yet']);
+    return profileResponse(saved);
   }
 
   /**

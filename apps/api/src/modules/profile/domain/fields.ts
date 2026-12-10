@@ -12,3 +12,13 @@ export const PROFILE_FIELDS = [
   'education_social',
 ] as const;
 export type ProfileField = (typeof PROFILE_FIELDS)[number];
+
+/** The fields Jobfily lists jobs in today. */
+export const SUPPORTED_FIELDS: readonly ProfileField[] = ['software'];
+
+/**
+ * Whether a field is one you can wait for: picked, and with no jobs yet. Only then can you ask to be
+ * emailed when it opens.
+ */
+export const isWaitingField = (field: ProfileField | null): field is ProfileField =>
+  field !== null && !SUPPORTED_FIELDS.includes(field);

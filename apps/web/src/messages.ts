@@ -29,6 +29,8 @@ export function problemMessage(problem: string): string {
   const path = problem.split(':', 1)[0]!.trim();
   if (path.startsWith('answers.') || path === 'answers') return answerMessage(path);
   if (path === 'field') return 'Pick a field from the list.';
+  if (path === 'notifyWhenFieldOpens')
+    return 'Emails are only for a field Jobfily has no jobs in yet. Pick your field and try again.';
   const field = path.split('.', 1)[0]!;
   if (field === 'roles') return 'Pick at least one role.';
   if (field === 'countries') return 'Countries are two-letter codes, like DE or GB.';

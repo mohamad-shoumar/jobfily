@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { applyChange, emptyProfile, mergeAnswers, type StoredProfile } from './profile.js';
+import {
+  applyChange,
+  emptyProfile,
+  mergeAnswers,
+  refuseChange,
+  type StoredProfile,
+} from './profile.js';
 
 const T0 = new Date('2026-12-03T10:00:00Z');
 const T1 = new Date('2026-12-04T10:00:00Z');
@@ -90,5 +96,85 @@ describe('applyChange', () => {
     const next = applyChange(saved(), {}, T2);
     expect(next.updatedAt).toEqual(T2);
     expect(next.createdAt).toEqual(T0);
+  });
+});
+
+describe('asking to be emailed when your field opens', () => {
+  it('a new profile has not asked', () => {
+    expect(emptyProfile(T0).fieldNotifyAt).toBeNull();
+  });
+
+  it('true sets the time; asking again keeps the first time', () => {
+    const asked = applyChange(saved({ field: 'finance' }), { notifyWhenFieldOpens: true }, T1);
+    expect(asked.fieldNotifyAt).toEqual(T1);
+    const again = applyChange(asked, { notifyWhenFieldOpens: true }, T2);
+    expect(again.fieldNotifyAt).toEqual(T1);
+  });
+
+  it('false clears it, and clearing when never asked is no change', () => {
+    const asked = saved({ field: 'finance', fieldNotifyAt: T1 });
+    expect(applyChange(asked, { notifyWhenFieldOpens: false }, T2).fieldNotifyAt).toBeNull();
+    expect(applyChange(saved(), { notifyWhenFieldOpens: false }, T2).fieldNotifyAt).toBeNull();
+  });
+
+  it('a patch that leaves it out keeps it', () => {
+    const asked = saved({ field: 'finance', fieldNotifyAt: T1 });
+    expect(applyChange(asked, { answers: { notes: 'Hi' } }, T2).fieldNotifyAt).toEqual(T1);
+  });
+
+  it('changing the field clears it, to another field or to none', () => {
+    const asked = saved({ field: 'finance', fieldNotifyAt: T1 });
+    expect(applyChange(asked, { field: 'law' }, T2).fieldNotifyAt).toBeNull();
+    expect(applyChange(asked, { field: 'software' }, T2).fieldNotifyAt).toBeNull();
+    expect(applyChange(asked, { field: null }, T2).fieldNotifyAt).toBeNull();
+  });
+
+  it('saving the same field again is not a change: the request stays', () => {
+    const asked = saved({ field: 'finance', fieldNotifyAt: T1 });
+    expect(applyChange(asked, { field: 'finance' }, T2).fieldNotifyAt).toEqual(T1);
+  });
+
+  it('a new field with true in the same patch is a new request, timed now', () => {
+    const asked = saved({ field: 'finance', fieldNotifyAt: T1 });
+    const next = applyChange(asked, { field: 'law', notifyWhenFieldOpens: true }, T2);
+    expect(next.field).toBe('law');
+    expect(next.fieldNotifyAt).toEqual(T2);
+  });
+
+  it('a request that reaches the row out of clock order is never timed before createdAt', () => {
+    const current = saved({ field: 'finance', createdAt: T1, updatedAt: T1 });
+    expect(applyChange(current, { notifyWhenFieldOpens: true }, T0).fieldNotifyAt).toEqual(T1);
+  });
+
+  describe('refuseChange', () => {
+    it('refuses true while the field is software or none: there is nothing to wait for', () => {
+      expect(refuseChange(saved({ field: 'software' }), { notifyWhenFieldOpens: true })).toBe(
+        'field_not_waiting',
+      );
+      expect(refuseChange(saved(), { notifyWhenFieldOpens: true })).toBe('field_not_waiting');
+    });
+
+    it('judges the field as the patch leaves it', () => {
+      expect(refuseChange(saved(), { field: 'finance', notifyWhenFieldOpens: true })).toBeNull();
+      expect(
+        refuseChange(saved({ field: 'finance' }), {
+          field: 'software',
+          notifyWhenFieldOpens: true,
+        }),
+      ).toBe('field_not_waiting');
+      expect(
+        refuseChange(saved({ field: 'finance' }), { field: null, notifyWhenFieldOpens: true }),
+      ).toBe('field_not_waiting');
+    });
+
+    it('accepts true for a field with no jobs yet, false always, and a patch without it', () => {
+      expect(
+        refuseChange(saved({ field: 'healthcare' }), { notifyWhenFieldOpens: true }),
+      ).toBeNull();
+      expect(
+        refuseChange(saved({ field: 'software' }), { notifyWhenFieldOpens: false }),
+      ).toBeNull();
+      expect(refuseChange(saved(), { field: 'software' })).toBeNull();
+    });
   });
 });

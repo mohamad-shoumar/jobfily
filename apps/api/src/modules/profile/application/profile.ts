@@ -1,5 +1,11 @@
 import type { Clock } from '../../../shared/clock.js';
-import { applyChange, type ProfileChange, type StoredProfile } from '../domain/profile.js';
+import {
+  applyChange,
+  type ChangeRefusal,
+  type ProfileChange,
+  refuseChange,
+  type StoredProfile,
+} from '../domain/profile.js';
 import { isPdf, sha256Of } from '../domain/resume.js';
 import type { ProfileStore } from './ports/profiles.js';
 import type { ResumeFile, ResumeInfo, ResumeStore } from './ports/resumes.js';
@@ -31,10 +37,19 @@ export class GetProfile {
   }
 }
 
+/** Thrown inside the save to roll it back, so a refused change leaves nothing, not even a new row. */
+class Refused extends Error {
+  constructor(readonly why: ChangeRefusal) {
+    super(why);
+  }
+}
+
 /**
  * Saves one PATCH: each answer group given replaces the saved one whole, a group left out is kept,
- * a field given (null included) replaces the saved one, and `onboarded` sets the date only once
- * (domain/profile.ts). The change comes checked from the interface (packages/shared ProfilePatch).
+ * a field given (null included) replaces the saved one, `onboarded` sets the date only once, and
+ * `notifyWhenFieldOpens` keeps or clears the request to be emailed (domain/profile.ts). The change
+ * comes checked from the interface (packages/shared ProfilePatch). A change the saved profile
+ * refuses (asking to be emailed about software, or about no field) saves nothing and answers why.
  */
 export class UpdateProfile {
   constructor(
@@ -43,11 +58,20 @@ export class UpdateProfile {
     private readonly clock: Clock,
   ) {}
 
-  async execute(userId: string, change: ProfileChange): Promise<ProfileView> {
+  async execute(userId: string, change: ProfileChange): Promise<ProfileView | ChangeRefusal> {
     const at = this.clock.now();
-    const profile = await this.profiles.change(userId, at, (current) =>
-      applyChange(current, change, at),
-    );
+    let profile: StoredProfile;
+    try {
+      // Judged on the row as it is held for the save, so two saves at once cannot slip past it.
+      profile = await this.profiles.change(userId, at, (current) => {
+        const why = refuseChange(current, change);
+        if (why) throw new Refused(why);
+        return applyChange(current, change, at);
+      });
+    } catch (error) {
+      if (error instanceof Refused) return error.why;
+      throw error;
+    }
     return { profile, resume: await this.resumes.info(userId) };
   }
 }

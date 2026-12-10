@@ -50,6 +50,12 @@ describe('what the page says about a failure: its own words, never the api text'
     );
   });
 
+  it('asking to be emailed about a field that has jobs is told in plain words', () => {
+    expect(problemMessage('notifyWhenFieldOpens: only for a field with no jobs yet')).toBe(
+      'Emails are only for a field Jobfily has no jobs in yet. Pick your field and try again.',
+    );
+  });
+
   it('a problem it does not know gets one fixed sentence, so no api text reaches the page', () => {
     expect(problemMessage('cursor: not a cursor from this shortlist')).toBe(
       'These filters could not be used. Please check them and try again.',

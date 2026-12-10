@@ -39,5 +39,6 @@ export function profileResponse({ profile, resume }: ProfileView): ProfileRespon
     resume: resume ? resumeResponse(resume) : null,
     onboardedAt: profile?.onboardedAt?.toISOString() ?? null,
     updatedAt: profile?.updatedAt.toISOString() ?? null,
+    notifyWhenFieldOpens: (profile?.fieldNotifyAt ?? null) !== null,
   };
 }

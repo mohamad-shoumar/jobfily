@@ -15,7 +15,14 @@ const EVIL = 'https://evil.example';
 const PDF = Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n');
 const PDF2 = Buffer.from('%PDF-1.4\n% a second CV\n%%EOF\n');
 
-const EMPTY = { field: null, answers: {}, resume: null, onboardedAt: null, updatedAt: null };
+const EMPTY = {
+  field: null,
+  answers: {},
+  resume: null,
+  onboardedAt: null,
+  updatedAt: null,
+  notifyWhenFieldOpens: false,
+};
 
 describe('the profile and CV: /me/profile and /me/resume', { timeout: 120_000 }, () => {
   let t: TestDatabase;
@@ -319,6 +326,92 @@ describe('the profile and CV: /me/profile and /me/resume', { timeout: 120_000 },
         veteran: 'no',
         pronouns: null,
       });
+    });
+  });
+
+  describe('asking to be emailed when your field opens (notifyWhenFieldOpens)', () => {
+    /** The user's profile row, read from the database: none when nothing was saved. */
+    const rowOf = async (cookie: string) => {
+      const { email } = (await http().get('/me').set('Cookie', cookie).expect(200)).body as {
+        email: string;
+      };
+      return t.db
+        .selectFrom('profiles')
+        .innerJoin('users', 'users.id', 'profiles.user_id')
+        .select('profiles.field_notify_at')
+        .where('users.email', '=', email)
+        .executeTakeFirst();
+    };
+    const askedAt = async (cookie: string) => (await rowOf(cookie))?.field_notify_at;
+
+    it('true keeps the request for a field with no jobs yet; asking again keeps the first time', async () => {
+      const cookie = await newUser();
+      const me = as(cookie);
+      await me.patch({ field: 'finance' }).expect(200);
+      const asked = ProfileResponse.parse(
+        (await me.patch({ notifyWhenFieldOpens: true }).expect(200)).body,
+      );
+      expect(asked).toMatchObject({ field: 'finance', notifyWhenFieldOpens: true });
+      const first = await askedAt(cookie);
+      expect(first).toBeInstanceOf(Date);
+      await new Promise((r) => setTimeout(r, 5));
+      await me.patch({ notifyWhenFieldOpens: true }).expect(200);
+      expect(await askedAt(cookie)).toEqual(first);
+      expect((await profileOf(cookie)).notifyWhenFieldOpens).toBe(true);
+    });
+
+    it('saving the same field again keeps it; false clears it', async () => {
+      const cookie = await newUser();
+      const me = as(cookie);
+      await me.patch({ field: 'law', notifyWhenFieldOpens: true }).expect(200);
+      await me.patch({ field: 'law', answers: { notes: 'Hi' } }).expect(200);
+      expect((await profileOf(cookie)).notifyWhenFieldOpens).toBe(true);
+      const stopped = ProfileResponse.parse(
+        (await me.patch({ notifyWhenFieldOpens: false }).expect(200)).body,
+      );
+      expect(stopped).toMatchObject({ field: 'law', notifyWhenFieldOpens: false });
+      expect(await askedAt(cookie)).toBeNull();
+    });
+
+    it('changing the field clears it, unless the same patch asks again', async () => {
+      const cookie = await newUser();
+      const me = as(cookie);
+      await me.patch({ field: 'finance', notifyWhenFieldOpens: true }).expect(200);
+      const moved = ProfileResponse.parse((await me.patch({ field: 'software' }).expect(200)).body);
+      expect(moved.notifyWhenFieldOpens).toBe(false);
+      const again = ProfileResponse.parse(
+        (await me.patch({ field: 'healthcare', notifyWhenFieldOpens: true }).expect(200)).body,
+      );
+      expect(again).toMatchObject({ field: 'healthcare', notifyWhenFieldOpens: true });
+    });
+
+    it('refuses true while the field is software or none (400 naming it), and saves nothing', async () => {
+      const fresh = await newUser();
+      const refused = await as(fresh).patch({ notifyWhenFieldOpens: true }).expect(400);
+      expect(refused.body.problems).toEqual([expect.stringMatching(/^notifyWhenFieldOpens: /)]);
+      // Not even the empty row the save would have made.
+      expect(await rowOf(fresh)).toBeUndefined();
+
+      const cookie = await newUser();
+      const me = as(cookie);
+      await me.patch({ field: 'software', answers: { notes: 'Hi' } }).expect(200);
+      await me.patch({ answers: { notes: 'Changed' }, notifyWhenFieldOpens: true }).expect(400);
+      await me.patch({ field: 'software', notifyWhenFieldOpens: true }).expect(400);
+      expect(await profileOf(cookie)).toMatchObject({
+        field: 'software',
+        answers: { notes: 'Hi' },
+        notifyWhenFieldOpens: false,
+      });
+      expect((await me.patch({ notifyWhenFieldOpens: 'yes' }).expect(400)).body.problems).toEqual([
+        expect.stringMatching(/^notifyWhenFieldOpens: /),
+      ]);
+    });
+
+    it("one user's request never shows in another's profile", async () => {
+      const cookie = await newUser();
+      const other = await newUser();
+      await as(cookie).patch({ field: 'arts_media', notifyWhenFieldOpens: true }).expect(200);
+      expect((await as(other).get().expect(200)).body).toEqual(EMPTY);
     });
   });
 

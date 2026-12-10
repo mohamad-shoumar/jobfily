@@ -100,7 +100,16 @@ test('screenshots of every page', async ({ page }) => {
   await page.getByRole('radio', { name: /Healthcare/ }).check();
   await page.getByRole('button', { name: /^Continue/ }).click();
   await shoot(page, 'welcome-field-soon', () =>
-    expect(page.getByText('Healthcare is coming soon.')).toBeVisible(),
+    expect(page.getByRole('dialog', { name: 'Healthcare is coming soon' })).toBeVisible(),
+  );
+  await page.getByRole('button', { name: 'Email me when it opens' }).click();
+  await shoot(page, 'welcome-field-soon-done', () =>
+    expect(page.getByRole('dialog')).toContainText('Done.'),
+  );
+  await page.getByRole('button', { name: 'Close' }).click();
+  await go('/account');
+  await shoot(page, 'account-field-request', () =>
+    expect(page.getByRole('button', { name: 'Stop' })).toBeVisible(),
   );
   await go('/welcome?step=home');
   await page.getByRole('combobox', { name: 'City' }).fill('Beir');
