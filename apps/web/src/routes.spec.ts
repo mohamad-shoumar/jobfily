@@ -7,6 +7,7 @@ describe('which page an address shows', () => {
     expect(routeFor('/shortlist')).toBe('shortlist');
     expect(routeFor('/hidden')).toBe('hidden');
     expect(routeFor('/account')).toBe('account');
+    expect(routeFor('/profile')).toBe('profile');
     expect(routeFor('/welcome')).toBe('welcome');
     expect(routeFor('/privacy')).toBe('privacy');
     expect(routeFor('/sign-in')).toBe('sign_in');
@@ -30,6 +31,7 @@ describe('which page an address shows', () => {
     expect(SIGNED_IN_ONLY.has('hidden')).toBe(true);
     expect(SIGNED_IN_ONLY.has('welcome')).toBe(true);
     expect(SIGNED_IN_ONLY.has('account')).toBe(true);
+    expect(SIGNED_IN_ONLY.has('profile')).toBe(true);
     expect(SIGNED_IN_ONLY.has('shortlist')).toBe(false);
     expect(SIGNED_IN_ONLY.has('home')).toBe(false);
   });
@@ -39,6 +41,7 @@ describe('page titles', () => {
   it('each page has its own title, with the app name last', () => {
     expect(titleFor('shortlist')).toBe('Shortlist · Jobfily');
     expect(titleFor('hidden')).toBe('Jobs you hid · Jobfily');
+    expect(titleFor('profile')).toBe('Your profile · Jobfily');
     expect(titleFor('welcome')).toBe('Welcome · Jobfily');
     expect(titleFor('privacy')).toBe('Privacy · Jobfily');
     expect(titleFor('not_found')).toBe('Page not found · Jobfily');
