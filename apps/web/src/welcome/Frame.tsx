@@ -76,7 +76,18 @@ export function StepFrame({
           <p className="eyebrow">
             Step {number} of {STEPS.length} · {STEP_NAMES[step]}
           </p>
-          <h1 id={`step-${step}`} ref={heading} tabIndex={-1} className="welcome-title">
+          <h1
+            id={`step-${step}`}
+            ref={heading}
+            tabIndex={-1}
+            className="welcome-title"
+            onKeyDown={(e) => {
+              // A heading does not send its form by itself. A key still held down from the step
+              // before is not a new press.
+              if (e.key === 'Enter' && !e.repeat && !busy)
+                e.currentTarget.closest('form')?.requestSubmit();
+            }}
+          >
             {title}
           </h1>
           {lead && <p className="lead">{lead}</p>}
