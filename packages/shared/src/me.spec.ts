@@ -48,6 +48,11 @@ describe('saved filters (PUT /me/filters), a JSON body', () => {
     expect(problems({ roles: ['backend'], arrangements: ['office'] })).toEqual(['arrangements.0']);
   });
 
+  it('"UK", the code people write for the United Kingdom, is saved as GB, the code jobs carry', () => {
+    const parsed = SavedFilters.parse({ roles: ['backend'], countries: ['uk', 'GB', 'DE'] });
+    expect(parsed.countries).toEqual(['GB', 'DE']);
+  });
+
   it('a date window is a whole number of days from 1 to 365', () => {
     expect(SavedFilters.parse({ roles: ['backend'], postedWithinDays: 7 }).postedWithinDays).toBe(
       7,
