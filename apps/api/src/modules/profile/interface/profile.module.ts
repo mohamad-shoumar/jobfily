@@ -10,16 +10,20 @@ import {
   UpdateProfile,
   UploadResume,
 } from '../application/profile.js';
+import { GetWorkHistory, SaveWorkHistory } from '../application/work-history.js';
 import { KyselyProfiles } from '../infrastructure/kysely-profiles.js';
 import { KyselyResumes } from '../infrastructure/kysely-resumes.js';
+import { KyselyWorkHistories } from '../infrastructure/kysely-work-histories.js';
 import { ProfileController } from './profile.controller.js';
+import { WorkHistoryController } from './work-history.controller.js';
 
 /**
- * Wiring only: the api side of /me/profile and /me/resume (SessionGuard comes from the global
- * identity module). The worker never loads it, and no MCP tool reads the profile yet (ADR 016).
+ * Wiring only: the api side of /me/profile, /me/resume and /me/work-history (SessionGuard comes from
+ * the global identity module). The worker never loads it. The use cases other contexts call are
+ * exported (ADR 016).
  */
 @Module({
-  controllers: [ProfileController],
+  controllers: [ProfileController, WorkHistoryController],
   providers: [
     {
       provide: GetProfile,
@@ -48,6 +52,17 @@ import { ProfileController } from './profile.controller.js';
       inject: [DATABASE],
       useFactory: (db: Database) => new DeleteResume(new KyselyResumes(db)),
     },
+    {
+      provide: GetWorkHistory,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new GetWorkHistory(new KyselyWorkHistories(db)),
+    },
+    {
+      provide: SaveWorkHistory,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new SaveWorkHistory(new KyselyWorkHistories(db), systemClock),
+    },
   ],
+  exports: [GetProfile, GetResume, GetWorkHistory, SaveWorkHistory],
 })
 export class ProfileModule {}

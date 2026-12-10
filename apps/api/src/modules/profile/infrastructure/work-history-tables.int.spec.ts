@@ -77,7 +77,8 @@ describe('work_histories (migration 0018) on real Postgres 16', () => {
   it('the longest history the use case accepts fits the table, however its text is escaped', async () => {
     const sam = await newUser('sam@example.com');
     const save = new SaveWorkHistory(new KyselyWorkHistories(t.db), fixedClock(T1));
-    // A quote takes two characters in JSON: 30 entries of 4,000 pass the limit, so the last one is cut to it.
+    // A quote takes two characters in JSON, so 29 entries full of them pass the limit: the last one
+    // is cut until the use case takes it.
     const entry = (quotes: number): WorkEntry => ({
       company: '"'.repeat(150),
       title: '"'.repeat(150),
@@ -88,7 +89,7 @@ describe('work_histories (migration 0018) on real Postgres 16', () => {
       description: '"'.repeat(quotes),
     });
     const history = (last: number) => ({
-      work: [...Array.from({ length: 29 }, () => entry(4000)), entry(last)],
+      work: [...Array.from({ length: 28 }, () => entry(4000)), entry(4), entry(last)],
       education: [],
     });
     let longest = 4000;
