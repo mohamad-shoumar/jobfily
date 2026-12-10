@@ -1,6 +1,6 @@
 # Deploying Jobfily
 
-One Hetzner server runs Caddy, the api and the worker with Docker Compose; the database is Neon in Frankfurt (ADR 002). Why it is built this way is [ADR 015](adr/015-images-caddy-compose.md). Everything below uses the placeholder domain `jobfily.example`.
+One Hetzner server runs Caddy, the api and the worker with Docker Compose; the database is Neon in Frankfurt (ADR 002). Why it is built this way is [ADR 015](adr/015-images-caddy-compose.md). To deploy on Render from the Blueprint instead, see [deploy-render.md](deploy-render.md). Everything below uses the placeholder domain `jobfily.example`.
 
 ```
 Internet ─► :443 Caddy (deploy/Caddyfile: HTTPS, headers, the built web app)
@@ -88,7 +88,7 @@ chmod 600 .env
 
 Fill in `DATABASE_URL` (Neon's string from step 1), `PUBLIC_BASE_URL=https://jobfily.example`, `RESEND_API_KEY` and `MAIL_FROM` (step 3b; `MAIL_SENDER=resend` is already set), and Google's two settings if you use it. Leave `NODE_ENV=production`, `TRUST_PROXY_HOPS=1` and `CATALOG_AI_TAGGER=off`, and leave `PING_ROUTE` unset. The file is ignored by git; keep a copy in a password manager.
 
-The privacy page names the hosting provider and region and the mail provider that sends sign-in links. Fill in `HOSTING` and `MAIL_PROVIDER` in `apps/web/src/site.ts` (and the contact address and source code link there, if yours differ) before you build; until then the page says they are filled in at deploy.
+The privacy page names the hosting provider and region and the mail provider that sends sign-in links, and the footer links the source code. Set them in the same file before you build: `VITE_HOSTING` (for example `Hetzner, Germany; database: Neon, Frankfurt (EU)`), `VITE_MAIL_PROVIDER` (`Resend`), `VITE_PRIVACY_CONTACT` and `VITE_SOURCE_CODE_URL` (your repository's https address). Compose passes them to the web image's build, so rebuild after changing one. Until they are set, the page says they are filled in at deploy, the contact is `privacy@jobfily.example`, and no source code link is shown.
 
 ## 6. First deploy
 
@@ -179,7 +179,7 @@ docker compose logs -f api worker
 docker compose logs --since 1h caddy
 ```
 
-The worker logs one line per board fetch, and once a day (04:30 UTC) the clean-up's `expired rows deleted: email_sign_in_tokens N, sessions N, ...`. Each container's log is capped at five files of 10 MB (json-file). Caddy writes its own events but no access log; add a `log` directive to the site in `deploy/Caddyfile` if you want one. The api logs MCP tool calls without their arguments (ADR 014).
+The worker logs one line per board fetch, and once a day (04:30 UTC) the clean-up's `expired rows deleted: email_sign_in_tokens N, sessions N, ...`. Each container's log is capped at five files of 10 MB (json-file). Caddy writes its own events but no access log; add a `log` directive to the site block in `deploy/Caddyfile` if you want one. The site's routes and headers are in `deploy/jobfily.caddy`, shared with the Render setup. The api logs MCP tool calls without their arguments (ADR 014).
 
 ## Running the same stack locally
 

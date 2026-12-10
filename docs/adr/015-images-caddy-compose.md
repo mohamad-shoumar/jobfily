@@ -1,6 +1,6 @@
 # ADR 015: Deploying with two images, Caddy and Docker Compose
 
-**Status:** accepted, 2026-12-04; updated 2026-12-06 (Resend as the mail sender, `boards import`)
+**Status:** accepted, 2026-12-04; updated 2026-12-06 (Resend as the mail sender, `boards import`); updated 2026-12-10 (the site's routes and headers moved to `deploy/jobfily.caddy`, shared with the Render setup; the Dockerfile's default stage is now Render's, ADR 017)
 
 **Context:** ADR 002 puts the api and the worker on one small Hetzner server and the database on Neon. ADR 001 runs one codebase as two processes. Something has to build the code into something a server runs, apply migrations before new code starts, serve the web app and the api under one https origin (the session cookie is first-party, and MCP clients look for the OAuth metadata at the origin's root, ADR 009 and ADR 014), and set the browser security headers. Deploying must be a short list of commands that has been proven before a server exists.
 
