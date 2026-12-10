@@ -47,6 +47,23 @@ test('at 360 px no page scrolls sideways, signed out or signed in', async ({ pag
   expect(await scrollsSideways(page), 'welcome').toBe(false);
   await onboard(page);
   expect(await scrollsSideways(page), 'your shortlist').toBe(false);
+  await jobs(page)
+    .first()
+    .getByRole('button', { name: /^Save:/ })
+    .click();
+  await expect(
+    jobs(page)
+      .first()
+      .getByRole('button', { name: /^Saved:/ }),
+  ).toBeVisible();
+  expect(await scrollsSideways(page), 'your shortlist, a job saved').toBe(false);
+  await page.goto(`${webUrl()}/tracker`);
+  await expect(page.getByRole('article')).toHaveCount(1);
+  expect(await scrollsSideways(page), 'tracker').toBe(false);
+  await page.getByRole('article').getByRole('button', { name: /^Move/ }).click();
+  expect(await scrollsSideways(page), 'tracker, the Move menu open').toBe(false);
+
+  await page.goto(`${webUrl()}/shortlist`);
   await hideFirst(page);
   expect(await scrollsSideways(page), 'your shortlist, a job hidden').toBe(false);
 
