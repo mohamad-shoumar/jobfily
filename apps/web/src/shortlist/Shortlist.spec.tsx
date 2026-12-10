@@ -250,6 +250,22 @@ describe('the filters drawer', () => {
   });
 });
 
+describe('the filters drawer, closed while a save is on its way', () => {
+  it('keeps the filters being saved, so the count and the list agree once they are', async () => {
+    const saving = later();
+    answer = (path) => (path === '/me/filters' ? saving.answer : json(page([job(1)])));
+    render(<Mine />);
+    await userEvent.click(button('Filters, 1 set'));
+    const drawer = screen.getByRole('dialog', { name: 'Filters' });
+    await userEvent.click(within(drawer).getByRole('checkbox', { name: 'Hybrid' }));
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Save filters' }));
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Cancel' }));
+    saving.give(json({ ...SAVED, arrangements: ['hybrid'] }));
+    await settled();
+    expect(button('Filters, 2 set')).toBeInTheDocument();
+  });
+});
+
 describe('the public shortlist', () => {
   it('More jobs, answering after another search, adds nothing to its list', async () => {
     const more = later();
