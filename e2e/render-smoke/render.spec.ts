@@ -157,6 +157,34 @@ test.describe('the Render web service: Caddy on PORT in front of the api, one co
   });
 });
 
+test.describe('the Render image itself', () => {
+  test("runs as the unprivileged node user, with what Render's SSH and shell need: ~/.ssh (0700) and an account that is not locked", () => {
+    const s = renderStack();
+    const said = dockerOk([
+      'run',
+      '--rm',
+      '--entrypoint',
+      'sh',
+      s.image,
+      '-c',
+      'id -un; stat -c "%a %U" /home/node/.ssh',
+    ]);
+    expect(said.trim().split('\n')).toEqual(['node', '700 node']);
+    const shadow = dockerOk([
+      'run',
+      '--rm',
+      '--user',
+      'root',
+      '--entrypoint',
+      'sh',
+      s.image,
+      '-c',
+      'grep ^node: /etc/shadow | cut -d: -f2',
+    ]);
+    expect(shadow.trim()).toBe('*');
+  });
+});
+
 test.describe('the Render worker: the same image, `jobfily worker`', () => {
   test('the worker starts from the render image and is live in the queue with its job loops', async () => {
     const worker = `${renderStack().name}-worker`;
