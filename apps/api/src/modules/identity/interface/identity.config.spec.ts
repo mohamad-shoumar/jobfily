@@ -164,6 +164,16 @@ describe('loadIdentityConfig', () => {
     ]);
   });
 
+  it('reads an empty Google setting as not set, as a host that asks for every value may leave them blank', () => {
+    expect(
+      loadIdentityConfig({ NODE_ENV: 'test', GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' })
+        .google,
+    ).toBeNull();
+    expect(
+      variablesOf({ NODE_ENV: 'test', GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: '' }),
+    ).toEqual(['GOOGLE_CLIENT_SECRET']);
+  });
+
   it('never puts a value in the error', () => {
     try {
       loadIdentityConfig({
