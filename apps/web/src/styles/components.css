@@ -579,6 +579,7 @@
 
 .job-title {
   font-size: var(--text-lg);
+  overflow-wrap: anywhere;
 }
 
 /* The title opens the job's drawer: a button that reads as a heading. */
@@ -638,6 +639,12 @@
 .dismiss:hover {
   border-color: var(--border);
   color: var(--text);
+}
+
+.job-problem {
+  color: var(--danger);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
 .job-meta {
@@ -730,12 +737,24 @@
   font-size: var(--text-sm);
 }
 
-/* The button stays in view at the bottom of the rail while its filters scroll. */
-.filters-form.in-rail > button[type='submit'] {
+/*
+ * The button stays in view at the bottom of the rail while its filters scroll, with the reason a
+ * search or save was refused above it.
+ */
+.rail-foot {
   position: sticky;
   bottom: calc(-1 * var(--space-5));
   margin-inline: calc(-1 * var(--space-5));
   margin-bottom: calc(-1 * var(--space-5));
+  background: var(--surface-sunken);
+}
+
+.rail-foot .state-error {
+  margin: var(--space-3);
+}
+
+.rail-foot > button[type='submit'] {
+  width: 100%;
   border-radius: 0;
   border: 0;
   border-top: 1px solid var(--line);
@@ -799,6 +818,7 @@
 
 .drawer-head h2 {
   font-size: var(--text-2xl);
+  overflow-wrap: anywhere;
 }
 
 .drawer-close {
@@ -827,6 +847,15 @@
 
 .drawer-foot .grow {
   flex: 1 1 12rem;
+}
+
+.drawer-foot .state-error {
+  flex: 1 0 100%;
+}
+
+/* Under a very long title the job keeps room to read: the whole drawer scrolls instead. */
+.drawer > .drawer-body {
+  min-height: 12rem;
 }
 
 /* ---------- Modal dialogs: a small box in the middle of the dimmed page ---------- */
