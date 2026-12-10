@@ -93,6 +93,7 @@ test('every welcome step saves its answers, and the account page leads back to t
     'Jobfily only has software jobs for now. Want an email when Finance jobs open?',
   );
   await expect(soon).toContainText(email);
+  await expect(soon.getByRole('button', { name: 'Email me when it opens' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(soon).toBeHidden();
   await expect(next).toBeFocused();
@@ -102,6 +103,7 @@ test('every welcome step saves its answers, and the account page leads back to t
   await next.click();
   await soon.getByRole('button', { name: 'Email me when it opens' }).click();
   await expect(soon).toContainText(`Done. We'll email ${email} when Finance jobs open.`);
+  await expect(soon.getByRole('button', { name: 'Close' })).toBeFocused();
   await soon.getByRole('button', { name: 'Close' }).click();
   await expect(soon).toBeHidden();
   await expect(next).toBeFocused();

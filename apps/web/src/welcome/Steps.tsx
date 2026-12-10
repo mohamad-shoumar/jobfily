@@ -111,8 +111,8 @@ const COUNTRY_OPTIONS = COUNTRIES.map((c) => ({ value: c.code, label: c.name }))
 /* ------------------------------------------------------------------------------------------------ */
 
 /**
- * Seven broad fields as radio tiles; Continue saves the one picked. The ones without jobs yet say
- * "Coming soon".
+ * Seven broad fields as radio tiles, all drawn alike; Continue saves the one picked. A field without
+ * jobs yet says so in a dialog on Continue (FieldSoon).
  */
 export function FieldTiles({
   value,
