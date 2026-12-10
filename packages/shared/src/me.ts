@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import {
+  MAX_FILTER_CHOICES,
+  MAX_FILTER_COUNTRIES,
   MAX_POSTED_WITHIN_DAYS,
   ShortlistArrangement,
   ShortlistLevel,
@@ -17,10 +19,11 @@ import {
 export const MAX_SAVED_SKILLS = 50;
 
 /** A JSON list: each item once, in the order given. */
-const uniqueList = <T extends z.ZodType<string>>(item: T, max?: number) => {
-  const array = z.array(item);
-  return (max === undefined ? array : array.max(max)).transform((items) => [...new Set(items)]);
-};
+const uniqueList = <T extends z.ZodType<string>>(item: T, max = MAX_FILTER_CHOICES) =>
+  z
+    .array(item)
+    .max(max)
+    .transform((items) => [...new Set(items)]);
 
 /**
  * PUT /me/filters (a JSON body) and GET /me/filters: one saved set of filters per user, the same
@@ -31,6 +34,7 @@ export const SavedFilters = z.object({
   roles: z
     .array(ShortlistRole)
     .min(1, 'pick at least one role (data rule 8)')
+    .max(MAX_FILTER_CHOICES)
     .transform((items) => [...new Set(items)]),
   levels: uniqueList(ShortlistLevel).default([]),
   /** ISO 3166-1 alpha-2 codes, in any case; stored upper case. */
@@ -41,7 +45,7 @@ export const SavedFilters = z.object({
         .transform((s) => s.trim().toUpperCase())
         .pipe(z.string().regex(/^[A-Z]{2}$/, 'a two-letter country code')),
     )
-    .max(250)
+    .max(MAX_FILTER_COUNTRIES)
     .transform((items) => [...new Set(items)])
     .default([]),
   remote: z.boolean().default(false),
