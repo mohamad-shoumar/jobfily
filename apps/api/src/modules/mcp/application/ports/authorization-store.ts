@@ -97,6 +97,6 @@ export interface AuthorizationStore {
   /** Revokes the grant: every token it issued stops working. False when it was revoked already. */
   revokeGrant(grantId: string, reason: RevokeReason, now: Date): Promise<boolean>;
 
-  /** Adds one to a rate-limit window and gives back its count (one atomic upsert). */
-  count(scope: LimitScope, keyHash: Buffer, windowStart: Date): Promise<number>;
+  /** Adds `by` (one by default) to a rate-limit window and gives back its count (one atomic upsert). */
+  count(scope: LimitScope, keyHash: Buffer, windowStart: Date, by?: number): Promise<number>;
 }

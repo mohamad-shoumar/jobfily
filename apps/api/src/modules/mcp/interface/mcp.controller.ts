@@ -102,7 +102,10 @@ export class McpController {
         });
     };
 
-    const limited = await this.limit.execute(principal.connectionId);
+    const limited = await this.limit.execute(
+      principal.connectionId,
+      Math.max(1, messagesOf(req.body).length),
+    );
     if (!limited.ok) {
       refused();
       return refuse(res, 429, 'Too many requests', {

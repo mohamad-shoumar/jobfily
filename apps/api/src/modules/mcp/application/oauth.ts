@@ -448,7 +448,10 @@ export class AuthenticateBearer {
   }
 }
 
-/** The per-connection rate limit on /mcp: counted per grant, so rotating tokens does not reset it. */
+/**
+ * The per-connection rate limit on /mcp: counted per grant, so rotating tokens does not reset it, and
+ * per message, so a batch of 100 counts as 100.
+ */
 export class CountConnectionRequest {
   constructor(
     private readonly store: AuthorizationStore,
@@ -457,6 +460,7 @@ export class CountConnectionRequest {
 
   async execute(
     connectionId: string,
+    messages = 1,
   ): Promise<{ ok: true } | { ok: false; retryAfterSeconds: number }> {
     const now = this.clock.now();
     const limit = MCP_LIMITS.connection;
@@ -464,6 +468,7 @@ export class CountConnectionRequest {
       'connection',
       sha256(connectionId),
       windowStart(now, limit.windowMs),
+      messages,
     );
     return hits > limit.max
       ? { ok: false, retryAfterSeconds: retryAfterSeconds(now, limit.windowMs) }

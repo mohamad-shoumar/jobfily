@@ -192,9 +192,9 @@ export class MemoryMcp implements McpClients, AuthorizationStore, Connections {
     return true;
   }
 
-  async count(scope: LimitScope, keyHash: Buffer, windowStart: Date) {
+  async count(scope: LimitScope, keyHash: Buffer, windowStart: Date, by = 1) {
     const key = `${scope}|${hex(keyHash)}|${windowStart.toISOString()}`;
-    const n = (this.hits.get(key) ?? 0) + 1;
+    const n = (this.hits.get(key) ?? 0) + by;
     this.hits.set(key, n);
     return n;
   }
