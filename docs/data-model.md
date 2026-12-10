@@ -82,18 +82,31 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 - Hiding a job takes no reason and no note (ADR 005): `POST /me/jobs/:id/hide` takes no fields, and the hidden jobs list shows the job and when it was hidden. Migration 0009 stored a reason from a short list and an optional note; migration 0013 dropped both columns and their CHECKs, keeping every row, so no hidden job came back. Hiding a job again writes nothing (rule 3) and keeps the first time it was hidden. Jobs are never deleted, so the job reference is a plain foreign key.
 - `GET /me/shortlist` reads the hidden job ids through `userScoped` and passes them to the query as the jobs to leave out. An anti-join on `hidden_jobs` inside the raw shortlist SQL measured the same (below), but a raw query cannot run on `userScoped`, so it would be a second exception to rule 7.
 
-**The profile and the CV (migrations 0014, 0015, 0016, ADR 016)**
+**The profile, the CV and the work history (migrations 0014, 0015, 0016, 0018, ADR 016)**
 
-| Table    | One row per            | Main columns                                                                                                           | Indexes               |
-| -------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| profiles | user who saved any     | field (from a fixed list, or none), answers (`jsonb`, by group), onboarded_at, field_notify_at, created_at, updated_at | user_id (primary key) |
-| resumes  | user who uploaded a CV | file_name (1-200 characters), size_bytes (1 to 5 MB), sha256 (32 bytes), content (the PDF itself), uploaded_at         | user_id (primary key) |
+| Table          | One row per            | Main columns                                                                                                           | Indexes               |
+| -------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| profiles       | user who saved any     | field (from a fixed list, or none), answers (`jsonb`, by group), onboarded_at, field_notify_at, created_at, updated_at | user_id (primary key) |
+| resumes        | user who uploaded a CV | file_name (1-200 characters), size_bytes (1 to 5 MB), sha256 (32 bytes), content (the PDF itself), uploaded_at         | user_id (primary key) |
+| work_histories | user who saved one     | work, education (`jsonb` lists, in the user's order), updated_at                                                       | user_id (primary key) |
 
 - Both are per-user tables (rules 1, 6, 7): `user_id references users on delete cascade` is the primary key, and both are in `USER_SCOPED_TABLES`. Deleting the account deletes the answers and the CV.
 - `profiles.answers` holds the groups of `packages/shared` `ProfileAnswers` (home, contact, citizenships, workCountries, work, background, pay, voluntary, notes). A group never saved is absent: nothing is filled in by default, and blank means Prepare leaves the question for the user. A PATCH replaces each group it names whole and keeps the others; the row is held (`for update`) while it is written, so two saves at once keep each other's groups. The database refuses answers that are not a JSON object or are over 32 KB.
 - `profiles.field` is a broad field of work: `software`, `sales_marketing`, `finance`, `healthcare`, `arts_media`, `law` or `education_social`. Only `software` is supported today; the others are kept so we know what people asked for. Its CHECK list equals `FIELDS` in `packages/shared`, compared by a test. Migration 0015 replaced 0014's developer-only list (`ai_ml`, `data`, `infrastructure`, `security`, `quality`, `customer_engineering`, `management`) and turned each of those into `software`; its down clears the new fields other than `software` to null. `onboarded_at` is set once, by the first PATCH with `onboarded: true`, and never moved.
 - `profiles.field_notify_at` is when the user asked to be emailed once their field gets jobs (`notifyWhenFieldOpens` on `PATCH /me/profile`), null when they have not. It is only for a field with no jobs yet: the api refuses asking (400 naming `notifyWhenFieldOpens`) while the field, as the patch leaves it, is `software` or none, and a CHECK refuses the same. Asking again keeps the first time (rule 3); `false` clears it; a patch that changes the field to another value clears it, unless the same patch asks again, which is a new request timed then. Saving the same field again changes nothing. The profile answers only whether you asked (`notifyWhenFieldOpens: true`), never when. It is on the profile row, so deleting the account deletes it (rule 1). Migration 0016 added it; its down drops it.
-- `resumes` holds the PDF as uploaded, always `application/pdf`, so there is no content-type column. The database refuses a `size_bytes` that is not the content's own length. Reading the CV's details (`GET /me/profile`) never selects `content`. No text is read from the PDF yet (ADR 016).
+- `resumes` holds the PDF as uploaded, always `application/pdf`, so there is no content-type column. The database refuses a `size_bytes` that is not the content's own length. Reading the CV's details (`GET /me/profile`) never selects `content`. Its text is read only when asked for and never stored (ADR 016).
+- `work_histories` holds the jobs and schools forms ask for (`packages/shared` `WorkHistory`: at most 30 and 15), replaced whole by `PUT /me/work-history`. The database refuses a value that is not a list, `work` over 256 KB and `education` over 64 KB; the api counts the same way first, so a long history gets a 400 and not an error. Saving the same lists again changes nothing (rule 3).
+
+**Saved answers (migration 0019, ADR 016)**
+
+| Table               | One row per                            | Main columns                                          | Indexes                                     |
+| ------------------- | -------------------------------------- | ----------------------------------------------------- | ------------------------------------------- |
+| saved_answers       | question a user answered for every job | user, question_key, question, answer, updated_at      | (user_id, question_key) primary key         |
+| application_answers | question a user answered for one job   | user, job, question_key, question, answer, updated_at | (user_id, job_id, question_key) primary key |
+
+- Both are per-user tables (rules 1, 6, 7). `question_key` is `questionKey` of `packages/shared`, so one question asked in two spellings is one row; it is never empty.
+- `application_answers` belongs to the job's card (`applications`) and goes with it.
+- At most 300 answers for every job and 100 a job (`MAX_SAVED_ANSWERS`, `MAX_JOB_ANSWERS`), counted in the transaction that saves them, after it locks the user's row or the card. An answer saved again as it was keeps its date (rule 3).
 
 **The MCP server's OAuth (migration 0010, ADR 014)**
 
@@ -137,7 +150,6 @@ A used refresh token revokes its connection when it comes back, so a connection'
 | Table                                   | Main columns                                                                 |
 | --------------------------------------- | ---------------------------------------------------------------------------- |
 | profile facts                           | the user's facts and CV bullets, read from the stored CV (ADR 016)           |
-| answer_bank                             | question, answer, profile facts used                                         |
 | user_jobs                               | seen / saved ("not for me" is `hidden_jobs`, above)                          |
 | applications                            | stage, how Applied was confirmed, dates                                      |
 | form_questions                          | per posting: the application form's questions (json), fetched_at             |
