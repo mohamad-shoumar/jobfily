@@ -208,6 +208,15 @@ describe('email sign-in, sessions and account deletion over HTTP (ADR 009, eval 
       await me('jobfily_session=short').expect(401);
     });
 
+    it('a browser keeps no copy of your own answers, so signing out on a shared computer leaves none behind', async () => {
+      const cookie = await signIn('shared@example.com');
+      // Any case: Express matches "/ME/profile" to the same route.
+      for (const path of ['/me', '/me/profile', '/me/connections', '/ME/profile?x=1']) {
+        const res = await request(app.getHttpServer()).get(path).set('Cookie', cookie).expect(200);
+        expect(res.headers['cache-control'], path).toBe('no-store');
+      }
+    });
+
     it('logs out: POST /auth/logout revokes the session and clears the cookie', async () => {
       const cookie = await signIn('logout@example.com');
       const res = await http()
