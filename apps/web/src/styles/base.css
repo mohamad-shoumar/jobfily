@@ -102,6 +102,11 @@ q {
   outline-offset: 2px;
 }
 
+/* The page itself takes focus only to keep the keyboard's place: nothing to press, so no ring. */
+main:focus {
+  outline: none;
+}
+
 /*
  * Buttons are pills. Outlined by default; .primary is the one main action (dark ink), .quiet a
  * text-only action inside a row or a notice, .danger only for deleting.
