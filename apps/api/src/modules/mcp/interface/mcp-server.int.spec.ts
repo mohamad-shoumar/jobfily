@@ -494,6 +494,44 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       );
     });
 
+    it('a body the scope check could not read never runs a tool: a read-only token with an odd Content-Type changes nothing', async () => {
+      const { access_token } = await connectRaw(graceCookie, 'shortlist:read');
+      const before = data(await call(grace, 'get_filters'));
+      const save = {
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: { name: 'set_filters', arguments: { roles: ['embedded'] } },
+      };
+      // A no-break space beside the media type: the api's JSON parser passes the body over, and the
+      // MCP transport, which trims it, would read and run the body itself.
+      for (const type of ['application/json\u00a0', 'application/json\u00a0;', 'text/plain']) {
+        const res = await post(save, { ...bearer(access_token), 'content-type': type });
+        expect([400, 415], JSON.stringify(type)).toContain(res.status);
+      }
+      expect(data(await call(grace, 'get_filters'))).toEqual(before);
+    });
+
+    it('each message of a batch counts against the 120 a minute, so a batch is no way around the limit', async () => {
+      const { access_token } = await connectRaw(graceCookie);
+      const second = new Date().getUTCSeconds();
+      if (second > 50) await new Promise((r) => setTimeout(r, (61 - second) * 1000));
+      const batch = (n: number) =>
+        Array.from({ length: n }, (_, id) => ({
+          jsonrpc: '2.0',
+          id,
+          method: 'tools/call',
+          params: { name: 'get_filters', arguments: {} },
+        }));
+      const first = await post(batch(100), bearer(access_token));
+      expect(first.status).toBe(200);
+      expect((await first.json()) as unknown[]).toHaveLength(100);
+      expect((await post(batch(20), bearer(access_token))).status).toBe(200);
+      const over = await post(batch(2), bearer(access_token));
+      expect(over.status).toBe(429);
+      expect(Number(over.headers.get('retry-after'))).toBeGreaterThan(0);
+    }, 30_000);
+
     it('a connection over 120 requests in a minute gets 429 with Retry-After', async () => {
       const { access_token } = await connectRaw(graceCookie);
       const grant = await t.db
