@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { signIn } from '../app.js';
+import { signIn, welcome } from '../app.js';
 import { linkFromApiLog, webUrl } from '../mail.js';
 import { expect, test } from './fixture.js';
 
@@ -111,6 +111,8 @@ test('without the extension the account page says nothing about it, and the cons
   page,
 }) => {
   await signIn(page, `e2e-noext-${Date.now()}@example.com`);
+  // A new account has no saved filters, and Chrome logs that 404. The welcome steps come after it.
+  await expect(welcome(page)).toBeVisible();
   const said: string[] = [];
   page.on('console', (message) => said.push(message.text()));
   page.on('pageerror', (error) => said.push(error.message));
