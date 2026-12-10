@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { focusIfLost } from './focus';
 
 /**
  * A panel that slides over the page from the right (full width on a phone), as a modal dialog: the
@@ -21,6 +22,8 @@ export function Drawer({
   footer?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const pressedOutside = useRef(false);
   const titleId = useId();
 
   useEffect(() => {
@@ -35,6 +38,11 @@ export function Drawer({
     }
   }, [open]);
 
+  // What it shows changed, and the button that had the keyboard's focus is gone.
+  useEffect(() => {
+    if (open) focusIfLost(close.current);
+  }, [open, title]);
+
   return (
     <dialog
       ref={dialog}
@@ -44,16 +52,26 @@ export function Drawer({
         event.preventDefault();
         onClose();
       }}
+      onMouseDown={(event) => {
+        pressedOutside.current = event.target === dialog.current;
+      }}
       onClick={(event) => {
-        // A click on the dialog itself, not its content, is a click on the dimmed page.
-        if (event.target === dialog.current) onClose();
+        // A click on the dialog itself, not its content, is a click on the dimmed page; one that
+        // began inside (selecting text, released outside) is not.
+        if (event.target === dialog.current && pressedOutside.current) onClose();
       }}
     >
       {open && (
         <>
           <header className="drawer-head">
             <h2 id={titleId}>{title}</h2>
-            <button type="button" className="drawer-close" aria-label="Close" onClick={onClose}>
+            <button
+              ref={close}
+              type="button"
+              className="drawer-close"
+              aria-label="Close"
+              onClick={onClose}
+            >
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
                 <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" />
               </svg>
