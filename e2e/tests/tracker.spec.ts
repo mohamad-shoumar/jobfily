@@ -200,10 +200,25 @@ test('a session that ends on the tracker goes to sign-in and comes back to it', 
   await expect(page.getByRole('status', { name: 'Sign-in' })).toContainText('Check your email');
   await page.goto(await linkFromApiLog(email));
   await expect(page).toHaveURL(`${webUrl()}/tracker`);
+});
 
+test('a session that ends while the app is open: the tracker’s load and a move both go to sign-in', async ({
+  page,
+}) => {
+  await newUser(page, 'tracker-401-load');
+  await saveNth(page, 0);
   await page.context().clearCookies();
-  await page.reload();
+  await header(page).getByRole('link', { name: 'Tracker' }).click();
   await expect(page).toHaveURL(`${webUrl()}/sign-in`);
+
+  await newUser(page, 'tracker-401-move');
+  const title = await saveNth(page, 0);
+  await openTracker(page);
+  await expect(card(page, title)).toBeVisible();
+  await page.context().clearCookies();
+  await card(page, title).getByRole('button', { name: 'Mark applied' }).click();
+  await expect(page).toHaveURL(`${webUrl()}/sign-in`);
+  await expect(page.getByRole('main')).toContainText('you will come back');
 });
 
 test.describe('on a phone', () => {
