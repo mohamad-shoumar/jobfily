@@ -148,7 +148,9 @@ export class McpController {
       void server.close();
     });
     await server.connect(transport);
-    await transport.handleRequest(req, res, req.body);
+    // null, never undefined: with no parsed body the transport would read the request itself and run
+    // tool calls the scope check above never saw (its Content-Type test is looser than Express's).
+    await transport.handleRequest(req, res, req.body ?? null);
     for (const tool of calls) {
       const at = ran.indexOf(tool);
       if (at !== -1) {
