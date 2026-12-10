@@ -89,7 +89,7 @@ React with no router or UI library. `src/routes.ts` maps each path to a page (`/
 - **States.** Pages that load data show loading, empty (the shortlist names the filters to loosen, `shortlist/format.ts`) and error states with Try again (`src/ui/`).
 - **Phones.** Below the shortlist layout's breakpoint (60rem) the filters fold behind a Filters button that says how many are set and opens them in place (`shortlist/FiltersToggle.tsx`, a real button with `aria-expanded`); the signed-in shortlist starts folded, the public one folds after a search, and on wide screens CSS hides the button and the filters always show.
 - **Styling.** Plain CSS files bundled by Vite (`src/styles/`): design tokens as custom properties, light and dark by `prefers-color-scheme`, a system font stack. The CSP (`style-src 'self'`, ADR 015) allows no inline styles, so there are no `style` attributes.
-- **Deploy facts** the privacy page shows (hosting, mail provider, contact) are in `src/site.ts`.
+- **Deploy facts** the privacy page and footer show (hosting, mail provider, contact, source code link) come from build-time values (`VITE_HOSTING`, `VITE_MAIL_PROVIDER`, `VITE_PRIVACY_CONTACT`, `VITE_SOURCE_CODE_URL`), read in `src/site.ts`; unset, the page says they are not filled in, the contact is a placeholder and no source code link is shown (`layout/SourceCodeLink.tsx`).
 
 ## The MCP server (`mcp`)
 
@@ -110,9 +110,13 @@ Assistant ─► POST /api/oauth/token (code + PKCE verifier) ─► access toke
 - `infrastructure/`: Kysely stores; `HttpsMetadataFetcher`, which fetches metadata documents from public https addresses only (checked at DNS lookup), with no redirects, in 5 s and 64 KB.
 - `interface/`: `WellKnownController`, `OAuthController` (`/oauth/...`), `ConnectionsController` (`/me/connections`), `McpController` (`/mcp`: Origin, bearer, limit, scope, then the SDK's Streamable HTTP transport, stateless), and `mcp-tools.ts`, the six tools over the shortlist's use cases. Each tool call is logged with user, client, tool, time and outcome.
 
-The web server routes `/api/*` to the api without its prefix and the two `/.well-known/oauth-*` paths to the api as they are (`apps/web/vite.config.ts` in development, `deploy/Caddyfile` in production). The consent page is the web app's `/oauth/consent`.
+The web server routes `/api/*` to the api without its prefix and the two `/.well-known/oauth-*` paths to the api as they are (`apps/web/vite.config.ts` in development, `deploy/jobfily.caddy` in production). The consent page is the web app's `/oauth/consent`.
 
 ## Production
+
+Two ways to run it, from one `Dockerfile` and one copy of the site's Caddy routes and headers (`deploy/jobfily.caddy`, imported by `deploy/Caddyfile` and `deploy/Caddyfile.render`).
+
+### Docker Compose on one server
 
 One server runs four containers with Docker Compose (`deploy/compose.yml`, ADR 015); Postgres is Neon (ADR 002). Steps: [deploy.md](deploy.md).
 
@@ -124,10 +128,27 @@ Browser, MCP client ─► Caddy :443 (web image: deploy/Caddyfile + the built w
                        migrate (same app image, once per deploy, before api and worker) ─┘
 ```
 
-- **Two images from one `Dockerfile`:** `app` (the api's build, the SQL migrations, production dependencies; non-root; `api`, `worker`, `migrate`, `api-health`, `worker-health`) and `web` (Caddy with the built web app).
-- **Caddy** terminates HTTPS (automatic certificates), sets `X-Forwarded-For` (the api runs with `TRUST_PROXY_HOPS=1`), writes api answers through without holding them, and adds the security headers to every response: HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy` and a CSP with no inline code and `frame-ancestors 'none'`. `index.html` is never cached without a check; hashed files under `/assets/` are cached for a year.
+- **Two images from one `Dockerfile`:** `app` (the api's build, the SQL migrations, production dependencies; non-root; `api`, `worker`, `migrate`, `api-health`, `worker-health`) and `web` (Caddy with the built web app), built by name (`--target`).
+- **Caddy** terminates HTTPS (automatic certificates), sends the api one `X-Forwarded-For` address, the one it was reached from (the api runs with `TRUST_PROXY_HOPS=1`), writes api answers through without holding them, and adds the security headers to every response: HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy` and a CSP with no inline code and `frame-ancestors 'none'`. `index.html` is never cached without a check; hashed files under `/assets/` are cached for a year.
 - **Health:** the api's container checks `/health` with the database up; the worker's checks that the newest worker on its host is live in pg-boss's instance registry and running its job loops (`modules/platform/application/worker-health.ts`).
 - **Proof:** `pnpm test:smoke` (`e2e/smoke/`) runs the same images and compose file with a local Postgres and checks all of this through Caddy, a browser included.
+
+### Render
+
+A Blueprint (`render.yaml`, ADR 017) in Frankfurt: a web service, a background worker and Render Postgres 16 with no outside access. Steps: [deploy-render.md](deploy-render.md).
+
+```
+Visitor ─► Cloudflare ─► Render's load balancer (HTTPS) ─► jobfily-web, one container:
+                                                            Caddy :PORT (deploy/Caddyfile.render)
+                                                              └─ /api/*, /.well-known/oauth-* ─► api 127.0.0.1:3000 ─┐
+jobfily-worker (same image, `jobfily worker`) ────────────────────────────────────────────────────────────────────┼─► Render Postgres
+pre-deploy on both services: `jobfily migrate up` (a Postgres advisory lock: two at once are safe) ─────────────────┘   (private network)
+```
+
+- **One image:** the Dockerfile's last stage, `render` (Render builds the last stage): the `app` image plus Caddy, `Caddyfile.render` and the built web app. Its command, `deploy/render-start.sh`, runs Caddy and the api together; when either ends, the container exits so Render restarts it, and SIGTERM reaches both.
+- **The api listens on `127.0.0.1` only** (`LISTEN_HOST`), so nothing on Render's private network reaches it without Caddy.
+- **Client IP:** Caddy trusts Render's private addresses only, reads `CF-Connecting-IP` from them (else `X-Forwarded-For` right to left), and sends the api that one address; the api runs with `TRUST_PROXY_HOPS=1`.
+- **Proof:** `pnpm test:render-smoke` (`e2e/render-smoke/`) builds the default stage, runs it as the Blueprint does against a local Postgres with a stand-in for Render's proxies, and checks the routes, headers, migrations, worker, client IP and process handling.
 
 ## Domain
 

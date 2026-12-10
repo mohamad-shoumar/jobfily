@@ -1,0 +1,122 @@
+# Jobfily on Render, as a Blueprint (ADR 017). Step by step: docs/deploy-render.md.
+#
+#   jobfily-web     Docker web service: Caddy on Render's PORT in front of the api on 127.0.0.1:3000,
+#                   one container (deploy/render-start.sh, deploy/Caddyfile.render). Render
+#                   terminates HTTPS in front of it.
+#   jobfily-worker  Docker background worker: the same image, `jobfily worker`.
+#   jobfily-db      Render Postgres 16, reachable on Render's private network only.
+#
+# Both services build the Dockerfile's last stage (`render`): Render has no field to pick another.
+# Every field used here is in https://render.com/docs/blueprint-spec.
+
+envVarGroups:
+  # Settings both services share. A group may hold plain values only: the database URL and the
+  # values asked for at creation (sync: false) are set on each service below.
+  - name: jobfily-shared
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Sign-in links go out through Resend (ADR 009); the api refuses to start in production
+      # without RESEND_API_KEY and MAIL_FROM.
+      - key: MAIL_SENDER
+        value: resend
+      # The AI tagger needs the Claude Code CLI signed in where the worker runs; the image has none.
+      - key: CATALOG_AI_TAGGER
+        value: 'off'
+      # The api sees one proxy: Caddy in its own container, which sends it a single X-Forwarded-For
+      # address worked out from Render's headers (deploy/Caddyfile.render).
+      - key: TRUST_PROXY_HOPS
+        value: '1'
+      # PING_ROUTE stays unset: POST /queue/ping is a local demo route with no auth.
+
+services:
+  - type: web
+    name: jobfily-web
+    runtime: docker
+    region: frankfurt
+    # Starter: 0.5 CPU, 512 MB (plan ID 0.5c-512mb). A pre-deploy command needs a paid plan.
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # The image's own command (CMD) starts Caddy and the api; no dockerCommand.
+    # Applies the SQL migrations in a separate instance before the new build goes live; if it fails,
+    # the deploy fails and the running build keeps serving. Two at once (this and the worker's) are
+    # safe: the second waits for the first's lock and then has nothing to do.
+    preDeployCommand: jobfily migrate up
+    # Through Caddy to the api: 200 once both are up.
+    healthCheckPath: /api/health
+    # Deploy a commit only once its GitHub checks (CI) have passed.
+    autoDeployTrigger: checksPass
+    buildFilter:
+      ignoredPaths:
+        - docs/**
+        - '**/*.md'
+        - evals/**
+    envVars:
+      - fromGroup: jobfily-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jobfily-db
+          property: connectionString
+      # Asked for when the Blueprint is created (sync: false), never stored in this file.
+      # The public origin, e.g. https://jobfily.example: email links, Google's redirect, the OAuth
+      # issuer, and the only Origin the api accepts state changes from.
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      # An address on the domain verified in Resend, e.g. Jobfily <sign-in@jobfily.example>.
+      - key: MAIL_FROM
+        sync: false
+      # "Continue with Google": both or neither; leave both empty to turn it off.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      # What the privacy page says (apps/web/src/site.ts). Render passes each service variable to the
+      # Docker build as a build argument; the Dockerfile reads only the VITE_* ones it declares.
+      # VITE_PRIVACY_CONTACT and VITE_SOURCE_CODE_URL are added in the dashboard
+      # (docs/deploy-render.md); until then the page shows the placeholder contact and no source link.
+      - key: VITE_HOSTING
+        value: Render, Frankfurt (EU)
+      - key: VITE_MAIL_PROVIDER
+        value: Resend
+
+  - type: worker
+    name: jobfily-worker
+    runtime: docker
+    region: frankfurt
+    # Starter: 0.5 CPU, 512 MB (plan ID 0.5c-512mb).
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: jobfily worker
+    # The two services deploy on their own. With its own pre-deploy migrate, the worker's new code
+    # never starts on a schema older than it expects, whichever service deploys first.
+    preDeployCommand: jobfily migrate up
+    # Stopping lets running jobs finish; pg-boss hands back any that do not.
+    maxShutdownDelaySeconds: 60
+    autoDeployTrigger: checksPass
+    buildFilter:
+      ignoredPaths:
+        - docs/**
+        - '**/*.md'
+        - evals/**
+    envVars:
+      - fromGroup: jobfily-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jobfily-db
+          property: connectionString
+
+databases:
+  - name: jobfily-db
+    databaseName: jobfily
+    user: jobfily
+    region: frankfurt
+    # Basic-1gb: 0.5 CPU, 1 GB (plan ID 0.5c-1g). Paid, so it has point-in-time recovery.
+    plan: basic-1gb
+    postgresMajorVersion: '16'
+    # No address on the internet may connect; the services use the private network. To load the
+    # boards list from your computer, see docs/deploy-render.md.
+    ipAllowList: []

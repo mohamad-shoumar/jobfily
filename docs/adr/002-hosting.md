@@ -1,6 +1,6 @@
 # ADR 002: Neon Postgres and one small server
 
-**Status:** accepted, 2026-11-29
+**Status:** accepted, 2026-11-29; Render with Render Postgres is a second way to deploy, ADR 017
 
 **Context:** one Postgres holds jobs, users, the queue and agent checkpoints. An API and a worker need somewhere to run, on a small budget.
 

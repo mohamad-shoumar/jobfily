@@ -11,7 +11,7 @@ Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/eval
   - `apps/web`: React + Vite.
   - `packages/shared`: zod schemas shared by api and web.
   - `e2e`: Playwright.
-- Postgres 16 (Neon in production), Kysely with plain SQL migrations (ADR 011), and pg-boss as the queue in the same database (ADR 003).
+- Postgres 16 (Neon with Docker Compose, Render Postgres on Render; ADRs 002, 015, 017), Kysely with plain SQL migrations (ADR 011), and pg-boss as the queue in the same database (ADR 003).
 
 ## Architecture (CI enforces it, see `eslint.config.js` and `src/architecture.spec.ts`)
 

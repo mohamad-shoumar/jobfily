@@ -1,10 +1,11 @@
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sql } from 'kysely';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database.js';
-import { MigrationFilesError, migrateDown, migrateToLatest } from './migrator.js';
+import { createDatabase } from './database.js';
+import { MIGRATIONS_DIR, MigrationFilesError, migrateDown, migrateToLatest } from './migrator.js';
 
 async function tableExists(t: TestDatabase, table: string): Promise<boolean> {
   const { rows } = await sql<{
@@ -64,5 +65,42 @@ describe('migrations', () => {
       '0001_b.down.sql': 'select 1;',
     });
     await expect(migrateToLatest(t.db, dir)).rejects.toThrow(/0001/);
+  });
+
+  // A deploy may start two `migrate up` at once (a host that runs it before each service's deploy,
+  // or a person running it by hand during one). Each is its own process with its own connection.
+  async function twoMigrators(url: string, dir?: string): Promise<void> {
+    const first = createDatabase(url, { max: 1, queryTimeoutMs: null });
+    const second = createDatabase(url, { max: 1, queryTimeoutMs: null });
+    try {
+      await Promise.all([migrateToLatest(first, dir), migrateToLatest(second, dir)]);
+    } finally {
+      await Promise.all([first.destroy(), second.destroy()]);
+    }
+  }
+
+  it('two migrate runs at once on a new database both succeed, and each migration is applied once', async () => {
+    t = await createTestDatabase({ migrate: false });
+    await twoMigrators(t.url);
+    const shipped = (await readdir(MIGRATIONS_DIR)).filter((f) => f.endsWith('.up.sql')).length;
+    const { rows } = await sql<{ name: string; n: number }>`
+      select name, count(*)::int as n from kysely_migration group by name`.execute(t.db);
+    expect(rows).toHaveLength(shipped);
+    expect(rows.every((r) => r.n === 1)).toBe(true);
+    expect(await tableExists(t, 'app_meta')).toBe(true);
+  });
+
+  it('a second migrate run waits for a slow first one instead of running its migrations again', async () => {
+    t = await createTestDatabase({ migrate: false });
+    // Run twice, the create table would fail the second time: the lock is what keeps both green.
+    const dir = await migrationsDir({
+      '0001_slow.up.sql': 'select pg_sleep(1);\ncreate table slow_table (id int);',
+      '0001_slow.down.sql': 'drop table slow_table;',
+    });
+    await twoMigrators(t.url, dir);
+    expect(await tableExists(t, 'slow_table')).toBe(true);
+    const { rows } = await sql<{ n: number }>`
+      select count(*)::int as n from kysely_migration where name = '0001_slow'`.execute(t.db);
+    expect(rows[0]!.n).toBe(1);
   });
 });

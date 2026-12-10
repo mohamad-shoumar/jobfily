@@ -52,4 +52,12 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...valid, TRUST_PROXY_HOPS: '-1' })).toThrow(/TRUST_PROXY_HOPS/);
     expect(() => loadConfig({ ...valid, TRUST_PROXY_HOPS: 'all' })).toThrow(/TRUST_PROXY_HOPS/);
   });
+
+  it('listens on every interface unless LISTEN_HOST names one address, such as the loopback behind a proxy in the same container', () => {
+    expect(loadConfig(valid).listenHost).toBeUndefined();
+    expect(loadConfig({ ...valid, LISTEN_HOST: '127.0.0.1' }).listenHost).toBe('127.0.0.1');
+    expect(loadConfig({ ...valid, LISTEN_HOST: '::1' }).listenHost).toBe('::1');
+    expect(() => loadConfig({ ...valid, LISTEN_HOST: 'not an address' })).toThrow(/LISTEN_HOST/);
+    expect(() => loadConfig({ ...valid, LISTEN_HOST: '' })).toThrow(/LISTEN_HOST/);
+  });
 });

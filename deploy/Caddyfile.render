@@ -1,0 +1,33 @@
+# Caddy inside Jobfily's Render web service (ADR 017): the same site as deploy/Caddyfile (the routes
+# and headers are jobfily.caddy), but behind Render's proxy, which terminates HTTPS. Caddy listens on
+# plain http at Render's PORT; the api listens on 127.0.0.1:3000 in the same container
+# (deploy/render-start.sh starts both).
+{
+	# Nothing may change this config at run time, and nothing is written to disk.
+	admin off
+	persist_config off
+	# Render holds the certificate; Caddy serves http only, and never redirects to https itself.
+	auto_https off
+	# Render sends SIGKILL 30 s after SIGTERM: stop waiting for open connections (a long MCP
+	# answer) after 10 s, so Caddy is gone well before that.
+	grace_period 10s
+
+	servers {
+		# Who the visitor is (the per-IP sign-in and /oauth/authorize limits count by it).
+		# Every request reaches the container from Render's proxy, at a private address. Render's
+		# traffic passes through Cloudflare first, which sets CF-Connecting-IP to the address that
+		# connected to it, replacing any value the visitor sent. So from a private address Caddy
+		# believes CF-Connecting-IP; without it, X-Forwarded-For read right to left, taking the first
+		# address that is not private. A request from anywhere else is counted by its own address.
+		# Checked after each deploy: docs/deploy-render.md, "Check the client IP".
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+	}
+}
+
+import jobfily.caddy
+
+:{$PORT} {
+	import jobfily
+}

@@ -5,7 +5,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:e2e": "playwright test",
-    "test:smoke": "playwright test -c playwright.smoke.config.ts"
+    "test:smoke": "playwright test -c playwright.smoke.config.ts",
+    "test:render-smoke": "playwright test -c playwright.render.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

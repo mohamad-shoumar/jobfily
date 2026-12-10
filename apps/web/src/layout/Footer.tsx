@@ -1,6 +1,7 @@
 import { Link } from '../navigation';
 import { PATHS } from '../routes';
 import { SOURCE_CODE_URL } from '../site';
+import { SourceCodeLink } from './SourceCodeLink';
 
 export function Footer() {
   return (
@@ -9,9 +10,7 @@ export function Footer() {
         <span>Jobfily: open-source job search for developers.</span>
         <nav aria-label="Footer" className="footer-nav">
           <Link to={PATHS.privacy}>Privacy</Link>
-          <a href={SOURCE_CODE_URL} rel="noreferrer noopener">
-            Source code
-          </a>
+          <SourceCodeLink url={SOURCE_CODE_URL}>Source code</SourceCodeLink>
         </nav>
       </div>
     </footer>
