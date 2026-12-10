@@ -120,6 +120,8 @@ export function App() {
   usePageTitle(route);
   const [me, setMe, retry] = useMe();
   const [notice, setNotice] = useState<(Notice & { path: string }) | null>(null);
+  // Said once: it is gone when you leave the page it was for.
+  if (notice && notice.path !== path) setNotice(null);
 
   // An older "#/shortlist" or "#/" address opens its page.
   useEffect(() => {
@@ -201,7 +203,7 @@ export function App() {
       </a>
       <Header me={me} />
       <main id="main" className="site-main">
-        {notice && notice.path === path && (
+        {notice && (
           <p role="status" aria-label={notice.label} className="notice notice-success">
             {notice.text}
           </p>
