@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FIELD_NAMES,
+  filtersForCountries,
   isSupported,
   nextStep,
   notifyLine,
@@ -68,6 +69,29 @@ describe('the countries step', () => {
     const onsite = { ...none, arrangements: ['onsite' as const] };
     expect(withWorkCountries(onsite, rows)).toMatchObject({ countries: ['NL'], remote: false });
     expect(withWorkCountries(saved, []).countries).toEqual(['DE']);
+  });
+
+  it('keeps the filters with your work countries as you change them, until you pick other countries there', () => {
+    const rows = (...codes: string[]) => codes.map((country) => ({ country }));
+    const fromSteps = { ...saved, countries: ['PT', 'ES'], remote: true };
+    // A country added or swapped on a second visit reaches the shortlist too, in any order.
+    expect(filtersForCountries(fromSteps, rows('ES', 'PT'), rows('ES', 'PT', 'GB'))).toMatchObject({
+      countries: ['ES', 'PT', 'GB'],
+      remote: true,
+    });
+    // The last one taken away: no country is asked for any more.
+    expect(filtersForCountries(fromSteps, rows('PT', 'ES'), [])).toMatchObject({
+      countries: [],
+      remote: false,
+    });
+    // Nothing chosen yet: the first countries go in.
+    const none = { ...saved, countries: [], remote: false };
+    expect(filtersForCountries(none, [], rows('NL'))?.countries).toEqual(['NL']);
+    // Countries set in the filters themselves stay as they are.
+    expect(filtersForCountries(saved, rows('PT'), rows('PT', 'GB'))).toBeNull();
+    // Nothing to change.
+    expect(filtersForCountries(none, [], [])).toBeNull();
+    expect(filtersForCountries(fromSteps, rows('PT', 'ES'), rows('PT', 'ES'))).toBeNull();
   });
 
   it('sends only the filters, never the saved date of the response', () => {
