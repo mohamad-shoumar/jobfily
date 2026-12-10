@@ -61,7 +61,7 @@ test('save a job from the shortlist, mark it applied, move it on, and remove it'
   );
 
   // With the keyboard alone: open the menu, go to Interviewing, pick it.
-  await applied.getByRole('button', { name: 'Move' }).press('Enter');
+  await applied.getByRole('button', { name: /^Move/ }).press('Enter');
   const interviewing = applied.getByRole('button', { name: 'Interviewing' });
   await expect(interviewing).toBeVisible();
   await page.keyboard.press('Tab');
@@ -89,7 +89,7 @@ test('save a job from the shortlist, mark it applied, move it on, and remove it'
   await kept.getByRole('button', { name: 'Remove' }).click();
   await expect(kept).toContainText('cannot be undone');
   await kept.getByRole('button', { name: 'Keep' }).click();
-  await expect(kept.getByRole('button', { name: 'Move' })).toBeVisible();
+  await expect(kept.getByRole('button', { name: /^Move/ })).toBeVisible();
   await kept.getByRole('button', { name: 'Remove' }).click();
   await kept.getByRole('button', { name: 'Yes, remove' }).click();
   await expect(card(page, title)).toHaveCount(0);
@@ -219,7 +219,7 @@ test.describe('on a phone', () => {
       'aria-pressed',
       'true',
     );
-    await card(page, title).getByRole('button', { name: 'Move' }).tap();
+    await card(page, title).getByRole('button', { name: /^Move/ }).tap();
     await card(page, title).getByRole('button', { name: 'Rejected' }).tap();
     await expect(card(page, title)).toBeHidden();
     await stages.getByRole('button', { name: 'Rejected 1' }).tap();

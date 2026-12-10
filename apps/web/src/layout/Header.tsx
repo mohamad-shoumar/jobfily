@@ -3,7 +3,7 @@ import { PATHS } from '../routes';
 import type { Me } from '../session';
 
 /**
- * The app's name, the shortlist as one big word, and Account or Sign in.
+ * The app's name, the pages as big words (the tracker once signed in), and Account or Sign in.
  */
 export function Header({ me }: { me: Me }) {
   const signedIn = typeof me === 'object' && me !== null;
@@ -20,6 +20,13 @@ export function Header({ me }: { me: Me }) {
                 Shortlist
               </Link>
             </li>
+            {signedIn && (
+              <li>
+                <Link to={PATHS.tracker} className="tab">
+                  Tracker
+                </Link>
+              </li>
+            )}
           </ul>
         </nav>
       </div>

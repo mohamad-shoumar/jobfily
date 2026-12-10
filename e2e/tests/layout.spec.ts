@@ -62,6 +62,11 @@ test('at 360 px no page scrolls sideways, signed out or signed in', async ({ pag
   expect(await scrollsSideways(page), 'tracker').toBe(false);
   await page.getByRole('article').getByRole('button', { name: /^Move/ }).click();
   expect(await scrollsSideways(page), 'tracker, the Move menu open').toBe(false);
+  for (const width of [480, 620, 800, 1024]) {
+    await page.setViewportSize({ width, height: 740 });
+    expect(await scrollsSideways(page), `the Move menu at ${width} px`).toBe(false);
+  }
+  await page.setViewportSize({ width: 360, height: 740 });
 
   await page.goto(`${webUrl()}/shortlist`);
   await hideFirst(page);

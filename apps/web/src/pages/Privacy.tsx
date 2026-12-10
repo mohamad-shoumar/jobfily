@@ -83,6 +83,14 @@ export function Privacy() {
             (from your account) or delete your account.
           </dd>
 
+          <dt>Your tracker</dt>
+          <dd>
+            Each job you save: the stage you put it in, when you saved and applied to it, and the
+            answers and form questions kept for that job. Kept until you remove the job from your{' '}
+            <Link to={PATHS.tracker}>tracker</Link>, hide it while it is only saved, or delete your
+            account.
+          </dd>
+
           <dt>Your field and answers</dt>
           <dd>
             What you fill in after signing in: the field you work in, where you live (street address
