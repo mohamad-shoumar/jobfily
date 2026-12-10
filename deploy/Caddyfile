@@ -1,5 +1,7 @@
-# Caddy in front of Jobfily (ADR 015): HTTPS, the routing apps/web/vite.config.ts does in development,
-# the built web app, and the security headers. Settings come from the environment:
+# Caddy in front of Jobfily with Docker Compose (ADR 015): HTTPS, the routing apps/web/vite.config.ts
+# does in development, the built web app, and the security headers. The site's routes and headers
+# are in jobfily.caddy, shared with the Render setup (Caddyfile.render, ADR 017). Settings come from
+# the environment:
 #   SITE_ADDRESS  the public address, e.g. jobfily.example (Caddy gets and renews its certificate).
 #                 A localhost address gets a certificate from Caddy's own local CA instead.
 #   API_UPSTREAM  where the api listens; api:3000 in deploy/compose.yml.
@@ -8,67 +10,10 @@
 	skip_install_trust
 }
 
-# Security headers on every response. Applied as the response is written (defer), so each replaces
-# any copy the api set: every response carries each header once.
-(security_headers) {
-	header {
-		defer
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "no-referrer"
-		Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
-		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-		-Server
-		-Via
-	}
-}
+import jobfily.caddy
 
+# Caddy is the edge here: no trusted_proxies are configured, so the client IP is the address Caddy
+# was reached from, and any X-Forwarded-For the client sent is dropped (jobfily.caddy, to_api).
 {$SITE_ADDRESS} {
-	# Compression, except on the MCP endpoint, whose answers may arrive bit by bit (Streamable HTTP).
-	@compress not path /api/mcp
-	encode @compress zstd gzip
-
-	import security_headers
-
-	# The api, without the /api prefix. Caddy sets X-Forwarded-For to the address it was reached
-	# from and drops any value the client sent (no trusted_proxies are configured), so the api's
-	# TRUST_PROXY_HOPS=1 reads the real client IP.
-	handle_path /api/* {
-		reverse_proxy {$API_UPSTREAM:api:3000} {
-			# Write every chunk through at once: never hold a streamed answer back.
-			flush_interval -1
-		}
-	}
-
-	# OAuth discovery for MCP clients, at the origin's root and with the path unchanged (ADR 014).
-	handle /.well-known/oauth-authorization-server {
-		reverse_proxy {$API_UPSTREAM:api:3000}
-	}
-	handle /.well-known/oauth-protected-resource* {
-		reverse_proxy {$API_UPSTREAM:api:3000}
-	}
-
-	# Hashed build files never change under one name: cache them for a year. A missing one is a
-	# 404, never the app's page.
-	handle /assets/* {
-		root * /srv
-		@found file
-		header @found Cache-Control "public, max-age=31536000, immutable"
-		file_server
-	}
-
-	# Everything else is the web app. Client routes (/sign-in/email, /oauth/consent) are real
-	# paths, so a path with no file gets index.html, which is checked again on every visit.
-	handle {
-		root * /srv
-		header Cache-Control "no-cache"
-		try_files {path} /index.html
-		file_server
-	}
-
-	# Errors Caddy answers itself (a missing build file, the api not reachable) carry the headers too.
-	handle_errors {
-		import security_headers
-		respond "{err.status_code} {err.status_text}" {err.status_code}
-	}
+	import jobfily
 }

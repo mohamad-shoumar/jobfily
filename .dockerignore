@@ -31,4 +31,7 @@ e2e
 # The deploy folder: only what the images copy.
 deploy
 !deploy/Caddyfile
+!deploy/Caddyfile.render
+!deploy/jobfily.caddy
 !deploy/entrypoint.sh
+!deploy/render-start.sh

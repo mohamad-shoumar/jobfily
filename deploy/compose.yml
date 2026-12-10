@@ -63,7 +63,16 @@ services:
 
   caddy:
     image: jobfily-web:${JOBFILY_TAG:-latest}
-    build: { context: .., target: web }
+    build:
+      context: ..
+      target: web
+      # What the privacy page and footer show (apps/web/src/site.ts), from deploy/.env; unset, the
+      # page says they are not filled in and no source code link is shown.
+      args:
+        VITE_HOSTING: ${VITE_HOSTING:-}
+        VITE_MAIL_PROVIDER: ${VITE_MAIL_PROVIDER:-}
+        VITE_PRIVACY_CONTACT: ${VITE_PRIVACY_CONTACT:-}
+        VITE_SOURCE_CODE_URL: ${VITE_SOURCE_CODE_URL:-}
     restart: unless-stopped
     depends_on:
       api: { condition: service_healthy }
