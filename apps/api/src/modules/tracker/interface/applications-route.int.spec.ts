@@ -92,12 +92,12 @@ describe('the tracker: /me/applications', { timeout: 120_000 }, () => {
     await http().put(`/me/applications/${calder}`).set('Origin', APP).expect(401);
     await http().patch(`/me/applications/${calder}`).set('Origin', APP).send({}).expect(401);
     await http().delete(`/me/applications/${calder}`).set('Origin', APP).expect(401);
-    for (const method of ['put', 'patch', 'delete'] as const)
-      await http()
-        [method](`/me/applications/${calder}`)
-        .set('Cookie', cookie)
-        .set('Origin', 'https://evil.example')
-        .expect(403);
+    for (const change of [
+      http().put(`/me/applications/${calder}`),
+      http().patch(`/me/applications/${calder}`),
+      http().delete(`/me/applications/${calder}`),
+    ])
+      await change.set('Cookie', cookie).set('Origin', 'https://evil.example').expect(403);
     expect(await me.list()).toEqual([]);
   });
 

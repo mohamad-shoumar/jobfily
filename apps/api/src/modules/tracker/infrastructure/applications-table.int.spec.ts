@@ -23,9 +23,8 @@ describe('the applications table (migration 0017) on real Postgres 16', () => {
   beforeAll(async () => {
     t = await createTestDatabase();
     db = t.db as AnyDb;
-    [{ jobId }] = (await storeTuneJobs(t.db, [{ id: CALDER, postedAt: T0, firstSeen: T0 }])) as [
-      { jobId: string },
-    ];
+    const [job] = await storeTuneJobs(t.db, [{ id: CALDER, postedAt: T0, firstSeen: T0 }]);
+    jobId = job!.jobId;
   });
   afterAll(async () => {
     await t?.destroy();
