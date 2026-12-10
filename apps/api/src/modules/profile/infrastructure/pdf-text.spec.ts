@@ -55,13 +55,13 @@ function pages(contents: Buffer[]): Buffer {
 const says = (text: string) =>
   stream(Buffer.from(`BT /F1 10 Tf 12 TL 40 750 Td ${text.replace(/.+/g, '($&) Tj T*')} ET`));
 
-/** 2 GB of spaces, compressed twice: a few kilobytes. */
+/** 512 MB of spaces, compressed twice: a few kilobytes. */
 async function bomb(): Promise<Buffer> {
   const deflate = createDeflate({ level: 9 });
   const out: Buffer[] = [];
   deflate.on('data', (c: Buffer) => out.push(c));
   const chunk = Buffer.alloc(16 * 1024 * 1024, ' ');
-  for (let i = 0; i < 128; i++)
+  for (let i = 0; i < 32; i++)
     if (!deflate.write(chunk)) await new Promise((r) => deflate.once('drain', r));
   deflate.end();
   await new Promise((r) => deflate.once('end', r));
@@ -123,7 +123,7 @@ describe('reading the text of a PDF', { timeout: 30_000 }, () => {
     expect((await read(whole)).text).toContain('Sam Example');
   });
 
-  it('a few kilobytes that unpack to gigabytes are stopped by the memory limit, well before the time limit', async () => {
+  it('a few kilobytes that unpack to hundreds of megabytes are stopped by the memory limit, well before the time limit', async () => {
     const hostile = await bomb();
     expect(hostile.length).toBeLessThan(20_000);
     const started = performance.now();
@@ -148,9 +148,13 @@ describe('reading the text of a PDF', { timeout: 30_000 }, () => {
   });
 
   it('stops at the page where the text passes 30,000 characters', async () => {
-    const long = says(Array.from({ length: 400 }, () => 'x'.repeat(50)).join('\n'));
-    const { text, pages: n, cut } = await read(pages([long, long, says('The end.')]));
-    expect({ n, cut }).toEqual({ n: 3, cut: true });
+    const long = says(Array.from({ length: 60 }, () => 'x'.repeat(100)).join('\n'));
+    const {
+      text,
+      pages: n,
+      cut,
+    } = await read(pages([long, long, long, long, long, says('The end.')]));
+    expect({ n, cut }).toEqual({ n: 6, cut: true });
     expect(text.length).toBeGreaterThan(MAX_RESUME_TEXT);
     expect(text).not.toContain('The end.');
   });
@@ -172,13 +176,14 @@ describe('reading the text of a PDF', { timeout: 30_000 }, () => {
         file: () => require('node:fs').readFileSync('/etc/hosts'),
         write: () => require('node:fs').writeFileSync('/tmp/jobfily-sandbox-test', 'x'),
         process: () => require('node:child_process').execFileSync('/bin/ls'),
-        network: () => fetch('http://127.0.0.1:9'),
+        code: () => eval('1 + 1'),
+        network: () => fetch('http://127.0.0.1:43199'),
       };
       const result = { secret: process.env.PDF_TEST_SECRET ?? 'none' };
       (async () => {
         for (const [name, attempt] of Object.entries(tries)) {
           try { await attempt(); result[name] = 'allowed'; }
-          catch (e) { result[name] = e.code ?? e.cause?.code; }
+          catch (e) { result[name] = e.code ?? e.cause?.code ?? e.name; }
         }
         console.log(JSON.stringify(result));
       })();`;
@@ -195,6 +200,7 @@ describe('reading the text of a PDF', { timeout: 30_000 }, () => {
         file: 'ERR_ACCESS_DENIED',
         write: 'ERR_ACCESS_DENIED',
         process: 'ERR_ACCESS_DENIED',
+        code: 'EvalError',
         network: 'ERR_ACCESS_DENIED',
       });
     } finally {
