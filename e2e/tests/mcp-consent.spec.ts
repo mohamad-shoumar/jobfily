@@ -82,6 +82,13 @@ test('an assistant asks, the user signs in on the consent page and allows it, th
     consent.getByRole('list', { name: 'What it can do' }).getByRole('listitem'),
   ).toHaveCount(2);
 
+  // The api down for a moment: the page says so, and Try again brings the choice back.
+  await page.route('**/api/oauth/requests/*/approve', (route) => route.fulfill({ status: 503 }));
+  await consent.getByRole('button', { name: 'Allow' }).click();
+  await expect(page.getByRole('alert')).toContainText('not answering right now');
+  await page.unroute('**/api/oauth/requests/*/approve');
+  await page.getByRole('button', { name: 'Try again' }).click();
+
   await consent.getByRole('button', { name: 'Allow' }).click();
   await expect.poll(() => callback?.searchParams.get('code') ?? null).toMatch(/^jfc_/);
   expect(callback!.searchParams.get('state')).toBe(state);
