@@ -75,10 +75,31 @@ describe('profile use cases', () => {
       field: 'finance',
       answers: { home: { country: 'PT' }, notes: 'Hi' },
       onboardedAt: T1,
+      fieldNotifyAt: null,
       createdAt: T1,
       updatedAt: T2,
     });
     expect(await profiles.find(ALEX)).toBeNull();
+  });
+
+  it('UpdateProfile keeps a request to be emailed for a field with no jobs yet', async () => {
+    const view = await new UpdateProfile(profiles, resumes, fixedClock(T1)).execute(SAM, {
+      field: 'finance',
+      notifyWhenFieldOpens: true,
+    });
+    expect(view).toMatchObject({ profile: { field: 'finance', fieldNotifyAt: T1 } });
+  });
+
+  it('UpdateProfile refuses a request to be emailed about software, and saves nothing of the patch', async () => {
+    const update = new UpdateProfile(profiles, resumes, fixedClock(T1));
+    expect(
+      await update.execute(SAM, {
+        field: 'software',
+        answers: { notes: 'Hi' },
+        notifyWhenFieldOpens: true,
+      }),
+    ).toBe('field_not_waiting');
+    expect(await profiles.find(SAM)).toBeNull();
   });
 
   it('UpdateProfile answers with the CV the user already has', async () => {

@@ -373,12 +373,17 @@ describe('email sign-in, sessions and account deletion over HTTP (ADR 009, eval 
           .set('Origin', APP)
           .send({ reason: 'other', note: `hidden by ${owner}` })
           .expect(204);
-        // The profile and the CV (migration 0014).
+        // The profile, with a request to be emailed when the field opens, and the CV (0014, 0016).
         await http()
           .patch('/me/profile')
           .set('Cookie', c)
           .set('Origin', APP)
-          .send({ field: 'finance', answers: { notes: `profile of ${owner}` }, onboarded: true })
+          .send({
+            field: 'finance',
+            answers: { notes: `profile of ${owner}` },
+            onboarded: true,
+            notifyWhenFieldOpens: true,
+          })
           .expect(200);
         await http()
           .put('/me/resume')
@@ -453,6 +458,7 @@ describe('email sign-in, sessions and account deletion over HTTP (ADR 009, eval 
           field: 'finance',
           answers: { notes: 'profile of other.user@example.com' },
           resume: { fileName: 'cv.pdf' },
+          notifyWhenFieldOpens: true,
         },
       );
     });

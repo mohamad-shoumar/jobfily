@@ -118,6 +118,33 @@ describe('profiles and resumes (migration 0014) on real Postgres 16', () => {
       await expectRefused(insertProfile('6f1c1d2e-0000-4000-8000-000000000001'), FOREIGN_KEY);
     });
 
+    it('a request to be emailed when the field opens: none by default, only for a field with no jobs yet, never before the row', async () => {
+      const { id } = await insertUser();
+      await insertProfile(id, { field: 'finance' });
+      const askedAt = async () =>
+        (
+          await db
+            .selectFrom('profiles')
+            .select('field_notify_at')
+            .where('user_id', '=', id)
+            .executeTakeFirstOrThrow()
+        ).field_notify_at as Date | null;
+      expect(await askedAt()).toBeNull();
+      const ask = (overrides: Row) =>
+        db.updateTable('profiles').set(overrides).where('user_id', '=', id).execute();
+      await ask({ field_notify_at: T1 });
+      expect(await askedAt()).toEqual(T1);
+      await expectRefused(
+        ask({ field_notify_at: new Date(T0.getTime() - 1) }),
+        CHECK,
+        'profiles_field_notify_at_check',
+      );
+      await expectRefused(ask({ field: 'software' }), CHECK, 'profiles_field_notify_field_check');
+      await expectRefused(ask({ field: null }), CHECK, 'profiles_field_notify_field_check');
+      await ask({ field: 'software', field_notify_at: null });
+      expect(await askedAt()).toBeNull();
+    });
+
     it('the field CHECK list equals FIELDS in packages/shared and PROFILE_FIELDS', async () => {
       const { rows } = await sql<{ def: string }>`
         select pg_get_constraintdef(c.oid) as def from pg_constraint c
@@ -171,6 +198,16 @@ describe('profiles and resumes (migration 0014) on real Postgres 16', () => {
   });
 
   describe('the repositories', () => {
+    it('change() saves and reads back the request to be emailed', async () => {
+      const { id } = await insertUser();
+      const profiles = new KyselyProfiles(t.db);
+      const saved = await profiles.change(id, T1, (current) =>
+        applyChange(current, { field: 'healthcare', notifyWhenFieldOpens: true }, T1),
+      );
+      expect(saved.fieldNotifyAt).toEqual(T1);
+      expect((await profiles.find(id))?.fieldNotifyAt).toEqual(T1);
+    });
+
     it('change() makes the row the first time, and two changes at once keep both groups', async () => {
       const { id } = await insertUser();
       const profiles = new KyselyProfiles(t.db);
@@ -234,6 +271,28 @@ describe('profiles and resumes (migration 0014) on real Postgres 16', () => {
     await migrateToLatest(db);
     for (const table of TABLES) expect(await exists(table), table).toBe(true);
   });
+  it('migration 0016 goes down to 0015, dropping the requests, and up again', async () => {
+    const { id } = await insertUser();
+    await insertProfile(id, { field: 'law', field_notify_at: T1 });
+    const migrator = new Migrator({ db, provider: new SqlFileMigrationProvider(MIGRATIONS_DIR) });
+    expect((await migrator.migrateTo('0015_profile_fields_of_work')).error).toBeUndefined();
+    const hasColumn = async () =>
+      (
+        await sql<{ n: number }>`
+          select count(*)::int as n from information_schema.columns
+          where table_name = 'profiles' and column_name = 'field_notify_at'`.execute(db)
+      ).rows[0]!.n === 1;
+    expect(await hasColumn()).toBe(false);
+    await migrateToLatest(db);
+    expect(await hasColumn()).toBe(true);
+    const row = await db
+      .selectFrom('profiles')
+      .select(['field', 'field_notify_at'])
+      .where('user_id', '=', id)
+      .executeTakeFirstOrThrow();
+    expect(row).toEqual({ field: 'law', field_notify_at: null });
+  });
+
   it('migration 0015 maps every old developer field to software; its down clears the new ones', async () => {
     const migrator = new Migrator({ db, provider: new SqlFileMigrationProvider(MIGRATIONS_DIR) });
     expect((await migrator.migrateTo('0014_profiles')).error).toBeUndefined();

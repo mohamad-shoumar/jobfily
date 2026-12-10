@@ -38,6 +38,7 @@ describe('profileResponse', () => {
       resume: null,
       onboardedAt: null,
       updatedAt: null,
+      notifyWhenFieldOpens: false,
     });
     const withCv = profileResponse({
       profile: null,
@@ -56,6 +57,7 @@ describe('profileResponse', () => {
         field: 'finance',
         answers: { notes: 'Hi' },
         onboardedAt: T1,
+        fieldNotifyAt: T1,
         createdAt: T0,
         updatedAt: T1,
       },
@@ -67,7 +69,23 @@ describe('profileResponse', () => {
       resume: null,
       onboardedAt: T1.toISOString(),
       updatedAt: T1.toISOString(),
+      notifyWhenFieldOpens: true,
     });
     expect(ProfileResponse.parse(body)).toEqual(body);
+  });
+
+  it('says only whether you asked to be emailed, never when', () => {
+    const body = profileResponse({
+      profile: {
+        field: 'law',
+        answers: {},
+        onboardedAt: null,
+        fieldNotifyAt: null,
+        createdAt: T0,
+        updatedAt: T1,
+      },
+      resume: null,
+    });
+    expect(body.notifyWhenFieldOpens).toBe(false);
   });
 });
