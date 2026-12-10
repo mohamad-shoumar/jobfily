@@ -5,3 +5,7 @@ export * from './me.js';
 export * from './mcp.js';
 export * from './profile.js';
 export * from './places.js';
+export * from './work-history.js';
+export * from './questions.js';
+export * from './autofill.js';
+export * from './tracker.js';
