@@ -8,6 +8,8 @@ const DEV_APP_ORIGIN = 'http://localhost:5173';
 const ADDRESS = '[^\\s@<>"]+@[^\\s@<>"]+\\.[^\\s@<>"]+';
 const MAIL_FROM = new RegExp(`^(?:${ADDRESS}|(?:"[^"\\r\\n]+"|[^"<>\\r\\n]+) <${ADDRESS}>)$`);
 
+const blankIsUnset = (value: unknown) => (value === '' ? undefined : value);
+
 const Schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -19,8 +21,9 @@ const Schema = z
     MAIL_SENDER: z.enum(['log', 'resend']).optional(),
     RESEND_API_KEY: z.string().optional(),
     MAIL_FROM: z.string().optional(),
-    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
-    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    // Empty is the same as not set: a host that asks for every value at setup may leave them blank.
+    GOOGLE_CLIENT_ID: z.preprocess(blankIsUnset, z.string().min(1).optional()),
+    GOOGLE_CLIENT_SECRET: z.preprocess(blankIsUnset, z.string().min(1).optional()),
   })
   .superRefine((env, ctx) => {
     const production = env.NODE_ENV === 'production';

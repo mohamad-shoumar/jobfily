@@ -9,6 +9,8 @@ const Schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // Reverse proxies in front of the api whose X-Forwarded-For is believed. 0: the client's own address.
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  // The one address the api listens on; unset, every interface.
+  LISTEN_HOST: z.union([z.ipv4(), z.ipv6()]).optional(),
 });
 
 export interface AppConfig {
@@ -21,6 +23,12 @@ export interface AppConfig {
    * so a client cannot choose its own IP.
    */
   trustProxyHops: number;
+  /**
+   * The address the api listens on, or undefined for every interface. Behind a proxy in the same
+   * container (the Render image) it is the loopback, so nothing else can reach the api without the
+   * proxy, whose X-Forwarded-For the api believes.
+   */
+  listenHost: string | undefined;
 }
 
 /** Thrown at start when the environment is wrong. Holds variable names only, never their values. */
@@ -43,5 +51,6 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     port: parsed.data.PORT,
     nodeEnv: parsed.data.NODE_ENV,
     trustProxyHops: parsed.data.TRUST_PROXY_HOPS,
+    listenHost: parsed.data.LISTEN_HOST,
   };
 }
