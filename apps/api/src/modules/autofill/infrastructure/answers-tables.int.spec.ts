@@ -1,0 +1,140 @@
+import { sql } from 'kysely';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createTestDatabase, type TestDatabase } from '../../../testing/test-database.js';
+import type { KeyedAnswer } from '../domain/answers.js';
+import { KyselyJobAnswers, KyselySavedAnswers } from './kysely-answers.js';
+
+const T1 = new Date('2026-12-04T10:00:00Z');
+const T2 = new Date('2026-12-05T10:00:00Z');
+const answer = (key: string, text = 'Yes'): KeyedAnswer => ({
+  key,
+  question: key.toUpperCase(),
+  answer: text,
+});
+
+describe('saved_answers and application_answers (migration 0019) on real Postgres 16', () => {
+  let t: TestDatabase;
+  let jobs: string[];
+  let sam: string;
+  let alex: string;
+
+  beforeAll(async () => {
+    t = await createTestDatabase();
+    const { rows } = await sql<{ id: string }>`
+      with company as (insert into companies (name) values ('Example') returning id)
+      insert into jobs (company_id, title, role, tagger_version, dedup_key)
+      select id, 'Backend Engineer', 'backend', 'code-v1', 'example|backend engineer|' || n
+      from company, generate_series(1, 2) n returning id`.execute(t.db);
+    jobs = rows.map((r) => r.id);
+  });
+  afterAll(async () => {
+    await t?.destroy();
+  });
+  beforeEach(async () => {
+    await sql`truncate users cascade`.execute(t.db);
+    const { rows } = await sql<{ id: string }>`
+      insert into users (email) values ('sam@example.com'), ('alex@example.com') returning id`.execute(
+      t.db,
+    );
+    [sam, alex] = rows.map((r) => r.id) as [string, string];
+  });
+  const card = (userId: string, jobId: string) =>
+    sql`insert into applications (user_id, job_id, stage, saved_at, stage_changed_at)
+      values (${userId}, ${jobId}, 'saved', ${T1}, ${T1})`.execute(t.db);
+
+  it('refuses an empty key, question or answer, and ones over their length', async () => {
+    const insert = (key: string, question: string, text: string) =>
+      sql`insert into saved_answers (user_id, question_key, question, answer, updated_at)
+        values (${sam}, ${key}, ${question}, ${text}, ${T1})`
+        .execute(t.db)
+        .then(
+          () => 'accepted',
+          (e: { code?: string }) => e.code,
+        );
+    const CHECK = '23514';
+    expect(await insert('', 'Q', 'A')).toBe(CHECK);
+    expect(await insert('q', '', 'A')).toBe(CHECK);
+    expect(await insert('q', 'Q', '')).toBe(CHECK);
+    expect(await insert('q'.repeat(501), 'Q', 'A')).toBe(CHECK);
+    expect(await insert('q', 'Q'.repeat(1001), 'A')).toBe(CHECK);
+    expect(await insert('q', 'Q', 'A'.repeat(5001))).toBe(CHECK);
+    expect(await insert('q', 'Q', 'A')).toBe('accepted');
+  });
+
+  describe('answers for all jobs', () => {
+    it('are kept by question key, listed by question, and changed in place', async () => {
+      const store = new KyselySavedAnswers(t.db);
+      const first = await store.save(sam, [answer('notice period'), answer('gpa', '3.9')], T1, 10);
+      expect(first.full).toEqual([]);
+      const second = await store.save(
+        sam,
+        [answer('notice period', 'One month'), answer('gpa', '3.9')],
+        T2,
+        10,
+      );
+      expect(second.saved.map((a) => a.updatedAt)).toEqual([T2, T1]);
+      expect(await store.list(sam)).toEqual([
+        { key: 'gpa', question: 'GPA', answer: '3.9', updatedAt: T1 },
+        { key: 'notice period', question: 'NOTICE PERIOD', answer: 'One month', updatedAt: T2 },
+      ]);
+      expect(await store.list(alex)).toEqual([]);
+      expect(await store.delete(alex, 'gpa')).toBe(false);
+      expect(await store.delete(sam, 'gpa')).toBe(true);
+      expect(await store.delete(sam, 'gpa')).toBe(false);
+    });
+
+    it('several are saved together or not at all', async () => {
+      const store = new KyselySavedAnswers(t.db);
+      const bad = { ...answer('too long'), answer: 'x'.repeat(5001) };
+      await expect(store.save(sam, [answer('gpa'), bad], T1, 10)).rejects.toThrow();
+      expect(await store.list(sam)).toEqual([]);
+    });
+
+    it('saves at once never pass the limit between them', async () => {
+      const store = new KyselySavedAnswers(t.db);
+      const results = await Promise.all(
+        Array.from({ length: 8 }, (_, i) =>
+          store.save(sam, [answer(`a ${i}`), answer(`b ${i}`)], T1, 5),
+        ),
+      );
+      expect(await store.list(sam)).toHaveLength(5);
+      expect(results.flatMap((r) => r.saved)).toHaveLength(5);
+      expect(results.flatMap((r) => r.full)).toHaveLength(11);
+    });
+  });
+
+  describe("one job's answers", () => {
+    it("need the job's card, are that job's only, and go when the card goes", async () => {
+      const store = new KyselyJobAnswers(t.db);
+      const [one, two] = jobs as [string, string];
+      expect(await store.save(sam, one, [answer('why us')], T1, 10)).toBeNull();
+      await card(sam, one);
+      await card(sam, two);
+      await card(alex, one);
+      expect((await store.save(sam, one, [answer('why us')], T1, 10))!.saved).toHaveLength(1);
+      expect(await store.list(sam, one)).toEqual([
+        { key: 'why us', question: 'WHY US', answer: 'Yes', updatedAt: T1 },
+      ]);
+      expect(await store.list(sam, two)).toEqual([]);
+      expect(await store.list(alex, one)).toEqual([]);
+      await sql`delete from applications where user_id = ${sam} and job_id = ${one}`.execute(t.db);
+      expect(await store.list(sam, one)).toEqual([]);
+    });
+
+    it('a job that does not exist has no card', async () => {
+      const store = new KyselyJobAnswers(t.db);
+      expect(await store.save(sam, '999999', [answer('why us')], T1, 10)).toBeNull();
+    });
+
+    it('saves at once never pass the limit between them', async () => {
+      const store = new KyselyJobAnswers(t.db);
+      await card(sam, jobs[0]!);
+      await Promise.all(
+        Array.from({ length: 6 }, (_, i) =>
+          store.save(sam, jobs[0]!, [answer(`a ${i}`), answer(`b ${i}`)], T1, 5),
+        ),
+      );
+      expect(await store.list(sam, jobs[0]!)).toHaveLength(5);
+    });
+  });
+});
