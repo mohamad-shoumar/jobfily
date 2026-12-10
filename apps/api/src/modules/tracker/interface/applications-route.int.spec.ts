@@ -111,6 +111,17 @@ describe('the tracker: /me/applications', { timeout: 120_000 }, () => {
     expect((await me.remove(calder).expect(404)).body).toEqual({ error: 'not_found' });
   });
 
+  it('DELETE ?stage=saved removes a card only while it is still saved (409 moved), so an old page never drops one past it', async () => {
+    await me.save(calder).expect(200);
+    await me.move(calder, { stage: 'applied' }).expect(200);
+    expect((await me.remove(`${calder}?stage=saved`).expect(409)).body).toEqual({ error: 'moved' });
+    expect((await me.list()).map((c) => c.stage)).toEqual(['applied']);
+    await me.remove(`${calder}?stage=ghosted`).expect(400);
+    await me.remove(`${masterborn}?stage=saved`).expect(404);
+    await me.remove(`${calder}?stage=applied`).expect(204);
+    expect(await me.list()).toEqual([]);
+  });
+
   it('PATCH moves the card; applied from the web app is the user saying so', async () => {
     await me.save(calder).expect(200);
     const applied = Application.parse(
