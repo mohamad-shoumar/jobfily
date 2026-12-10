@@ -138,4 +138,8 @@ test('screenshots of every page', async ({ page }) => {
   await shoot(page, 'account', () =>
     expect(page.getByRole('button', { name: 'Log out', exact: true })).toBeVisible(),
   );
+  await go('/profile');
+  await page.getByRole('button', { name: 'Add a job' }).click();
+  await page.getByRole('button', { name: 'Save work history' }).click();
+  await shoot(page, 'profile', () => expect(page.getByText('Enter the company.')).toBeVisible());
 });
