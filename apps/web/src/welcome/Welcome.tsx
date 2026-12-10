@@ -218,7 +218,12 @@ export function Welcome({ me }: { me: MeResponse }) {
 
   // The browser's back and forward buttons move between steps.
   useEffect(() => {
-    const onPop = () => setStep(stepFrom(window.location.search));
+    const onPop = () => {
+      setProblem(null);
+      setNote(null);
+      setSoon(null);
+      setStep(stepFrom(window.location.search));
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -283,7 +288,7 @@ export function Welcome({ me }: { me: MeResponse }) {
     return <Problem error={loadProblem} onRetry={() => setAttempt((a) => a + 1)} />;
   if (!profile) return <Loading>Loading…</Loading>;
 
-  const frame = { step, busy, problem, onBack };
+  const frame = { step, busy, problem, note, onBack };
 
   let body;
   switch (step) {
@@ -336,6 +341,7 @@ export function Welcome({ me }: { me: MeResponse }) {
             onFile={(file) => {
               const why = fileProblem(file);
               if (why) {
+                setProblem(null);
                 setNote(why);
                 return;
               }
@@ -483,7 +489,7 @@ export function Welcome({ me }: { me: MeResponse }) {
           onSubmit={() => void finish()}
           submitLabel="See my shortlist"
           extraActions={
-            <button type="button" className="quiet" onClick={() => void finish()}>
+            <button type="button" className="quiet" disabled={busy} onClick={() => void finish()}>
               I&rsquo;ll do this later
             </button>
           }
@@ -497,11 +503,6 @@ export function Welcome({ me }: { me: MeResponse }) {
   return (
     <section aria-label="Welcome" className="welcome">
       <StepTrail step={step} />
-      {note && (
-        <p role="alert" className="notice notice-warning">
-          {note}
-        </p>
-      )}
       {body}
       {step === 'field' && (
         <FieldSoon

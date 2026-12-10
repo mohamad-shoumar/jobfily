@@ -36,6 +36,7 @@ export function StepFrame({
   submitLabel = 'Continue',
   busy = false,
   problem = null,
+  note = null,
   onSkip,
   onBack,
   extraActions,
@@ -49,6 +50,8 @@ export function StepFrame({
   submitLabel?: string;
   busy?: boolean;
   problem?: unknown;
+  /** What to put right before Continue works. */
+  note?: string | null;
   onSkip?: () => void;
   onBack?: () => void;
   extraActions?: ReactNode;
@@ -79,6 +82,11 @@ export function StepFrame({
           {lead && <p className="lead">{lead}</p>}
         </div>
         {children}
+        {note && (
+          <p role="alert" className="notice notice-warning">
+            {note}
+          </p>
+        )}
         {problem !== null && <Problem error={problem} />}
         <div className="step-actions">
           {onSubmit && (
@@ -94,12 +102,12 @@ export function StepFrame({
           )}
           {extraActions}
           {onSkip && (
-            <button type="button" className="quiet" onClick={onSkip}>
+            <button type="button" className="quiet" onClick={onSkip} disabled={busy}>
               Skip for now
             </button>
           )}
           {onBack && (
-            <button type="button" className="quiet back" onClick={onBack}>
+            <button type="button" className="quiet back" onClick={onBack} disabled={busy}>
               <span aria-hidden="true">←</span> Back
             </button>
           )}
