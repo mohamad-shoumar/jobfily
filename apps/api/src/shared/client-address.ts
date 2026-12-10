@@ -1,12 +1,11 @@
-import { isIP } from 'node:net';
-
 /**
  * What a per-IP limit counts by: an IPv4 address itself; an IPv6 address's /64, because one home or
  * server gets that whole block and could otherwise take a new address for every request. An IPv4
  * address written as IPv6 (::ffff:a.b.c.d) is the IPv4 one. Text that is no address is kept as it is.
  */
 export function addressToCount(ip: string): string {
-  if (isIP(ip) !== 6 || ip.includes('%')) return ip;
+  // A bracketed host the URL parser takes is an IPv6 address; one with a zone (%en0) is not taken.
+  if (!ip.includes(':') || !URL.canParse(`http://[${ip}]/`)) return ip;
   // The URL parser writes every form of an address one way: "2001:db8:1:2::1", lower case.
   const [head = '', tail] = new URL(`http://[${ip}]/`).hostname.slice(1, -1).split('::');
   const start = head === '' ? [] : head.split(':');
