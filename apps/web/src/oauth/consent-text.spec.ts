@@ -39,7 +39,8 @@ describe('the consent page text', () => {
   it('a request the server would not send on says why, from a fixed list only', () => {
     expect(consentError('client')).toMatch(/app asking is unknown/);
     expect(consentError('redirect_uri')).toMatch(/address it did not register/);
-    expect(consentError('<script>alert(1)</script>')).toBe(consentError('anything else'));
+    for (const other of ['<script>alert(1)</script>', 'constructor', '__proto__'])
+      expect(consentError(other)).toBe(consentError('anything else'));
   });
 
   it('the page knows when another site shows it in a frame, so it never offers Allow there (clickjacking)', () => {
