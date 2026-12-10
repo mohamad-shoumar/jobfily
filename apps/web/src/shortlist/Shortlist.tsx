@@ -381,7 +381,7 @@ export function Shortlist() {
                 {...formProps}
                 open={open}
                 onClose={() => {
-                  setForm(searched);
+                  if (!searching) setForm(searched);
                   setFormProblem(null);
                   closeFilters();
                 }}
@@ -558,7 +558,7 @@ export function MyShortlist({
             open={open}
             onClose={() => {
               // Closed without saving: back to the filters in use.
-              setForm(fromSaved(saved));
+              if (!saving) setForm(fromSaved(saved));
               setFormProblem(null);
               closeFilters();
             }}
