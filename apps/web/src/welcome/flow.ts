@@ -177,5 +177,5 @@ export function filtersForCountries(
 export function wholeNumber(text: string): number | null | undefined {
   const digits = text.replace(/[\s,'_]/g, '');
   if (digits === '') return null;
-  return /^\d{1,9}$/.test(digits) ? Number(digits) : undefined;
+  return /^\d{1,11}$/.test(digits) ? Number(digits) : undefined;
 }
