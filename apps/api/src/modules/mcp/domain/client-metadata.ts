@@ -1,4 +1,5 @@
 import { acceptableRedirectUri } from './redirect-uri.js';
+import { withoutHidden } from './untrusted-text.js';
 
 /** What this server keeps of a client: shown on the consent page and checked on each request. */
 export interface ClientMetadata {
@@ -29,16 +30,21 @@ const fail = (
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
-/** Control characters out, outer spaces trimmed. */
 // eslint-disable-next-line no-control-regex
-const clean = (text: string) => text.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+const CONTROL = /[\u0000-\u001f\u007f]/;
+const CONTROLS = new RegExp(CONTROL, 'g');
 
+/** A name in one line: control and hidden characters out, outer spaces trimmed. */
+const clean = (text: string) => withoutHidden(text.replace(CONTROLS, '')).trim();
+
+/** An https URL as the clients table keeps one: written "https://", short, no control character. */
 function httpsUrl(value: string): boolean {
-  try {
-    return new URL(value).protocol === 'https:' && value.length <= MAX_URI;
-  } catch {
-    return false;
-  }
+  return (
+    value.startsWith('https://') &&
+    value.length <= MAX_URI &&
+    !CONTROL.test(value) &&
+    URL.canParse(value)
+  );
 }
 
 /** The fields a registration and a metadata document share, checked the same way. */
@@ -108,14 +114,9 @@ export function checkRegistration(body: unknown): ClientCheck {
  * or user info (draft-ietf-oauth-client-id-metadata-document section 3).
  */
 export function isMetadataDocumentUrl(clientId: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(clientId);
-  } catch {
-    return false;
-  }
+  if (!httpsUrl(clientId)) return false;
+  const url = new URL(clientId);
   return (
-    url.protocol === 'https:' &&
     url.pathname !== '/' &&
     !url.search &&
     !url.hash &&
