@@ -46,6 +46,12 @@ const list = <T extends z.ZodType<string>>(item: T, map: (s: string) => string =
     return [...new Set(items)];
   }, z.array(item));
 
+/** A country's code as jobs carry it: capitals, and "UK", which people write, is GB. */
+export const countryCode = (text: string): string => {
+  const code = text.trim().toUpperCase();
+  return code === 'UK' ? 'GB' : code;
+};
+
 const wholeNumber = (min: number, max: number, fallback: number) =>
   z.preprocess(
     (value) => (value === undefined || value === '' ? fallback : Number(value)),
@@ -67,9 +73,7 @@ export const ShortlistQuery = z.object({
   ),
   levels: list(ShortlistLevel),
   /** ISO 3166-1 alpha-2 codes of the countries you can work in. */
-  countries: list(z.string().regex(/^[A-Z]{2}$/, 'a two-letter country code'), (s) =>
-    s.toUpperCase(),
-  ),
+  countries: list(z.string().regex(/^[A-Z]{2}$/, 'a two-letter country code'), countryCode),
   /** You take remote jobs too: with no countries, any remote job. */
   remote: z.preprocess(
     (value) => (value === undefined || value === '' ? 'false' : value),

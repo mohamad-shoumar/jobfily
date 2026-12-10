@@ -8,6 +8,7 @@ import {
   SHORTLIST_LEVELS,
   SHORTLIST_ROLES,
   SavedFilters,
+  countryCode,
 } from '@jobfily/shared';
 import { z } from 'zod';
 import { ShortlistRefused } from '../../shortlist/application/get-shortlist.js';
@@ -157,8 +158,7 @@ export function buildMcpServer(
         limit?: number;
         countries?: string[];
       } & Record<string, unknown>;
-      if (overrides.countries)
-        overrides.countries = overrides.countries.map((c) => c.toUpperCase());
+      if (overrides.countries) overrides.countries = overrides.countries.map(countryCode);
       let mine;
       try {
         mine = await services.getMyShortlist.execute(user, {
