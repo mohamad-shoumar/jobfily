@@ -3,7 +3,10 @@ import {
   FIELD_NAMES,
   isSupported,
   nextStep,
+  notifyLine,
   previousStep,
+  soonText,
+  soonView,
   startingFilters,
   STEPS,
   stepFrom,
@@ -85,5 +88,50 @@ describe('pay boxes', () => {
     expect(wholeNumber('70.000')).toBeUndefined();
     expect(wholeNumber('lots')).toBeUndefined();
     expect(wholeNumber('-5')).toBeUndefined();
+  });
+});
+
+describe('a field with no jobs yet: the coming-soon dialog', () => {
+  const profile = (
+    field: 'finance' | 'law' | 'software' | null,
+    notifyWhenFieldOpens: boolean,
+  ) => ({
+    field,
+    notifyWhenFieldOpens,
+  });
+
+  it('offers the email until you asked for this field', () => {
+    expect(soonView(profile('finance', false), 'finance', false)).toBe('offer');
+    // A request for another field is not one for this field.
+    expect(soonView(profile('law', true), 'finance', false)).toBe('offer');
+  });
+
+  it('says it is done right after you ask, and that you already asked when you come back', () => {
+    expect(soonView(profile('finance', true), 'finance', true)).toBe('done');
+    expect(soonView(profile('finance', true), 'finance', false)).toBe('asked');
+  });
+
+  it('names the field and the address the email would go to', () => {
+    const offer = soonText('finance', 'ada@jobfily.example', 'offer');
+    expect(offer.heading).toBe('Finance is coming soon');
+    expect(offer.text).toBe(
+      'Jobfily only has software jobs for now. Want an email when Finance jobs open?',
+    );
+    expect(soonText('arts_media', 'ada@jobfily.example', 'done').text).toBe(
+      "Done. We'll email ada@jobfily.example when Arts & media jobs open.",
+    );
+    expect(soonText('law', 'ada@jobfily.example', 'asked').text).toBe(
+      "You already asked. We'll email ada@jobfily.example when Law jobs open.",
+    );
+  });
+});
+
+describe('the account page line about your field', () => {
+  it('shows only when you asked, naming the field', () => {
+    expect(notifyLine({ field: 'healthcare', notifyWhenFieldOpens: true })).toBe(
+      "We'll email you when Healthcare jobs open.",
+    );
+    expect(notifyLine({ field: 'healthcare', notifyWhenFieldOpens: false })).toBeNull();
+    expect(notifyLine({ field: null, notifyWhenFieldOpens: true })).toBeNull();
   });
 });
