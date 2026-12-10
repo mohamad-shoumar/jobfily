@@ -63,6 +63,12 @@ describe('saved filters (PUT /me/filters), a JSON body', () => {
     );
   });
 
+  it('a list longer than its limit is one problem, so a huge body never gets a huge answer', () => {
+    const wrong = Array.from({ length: 45_000 }, () => 1);
+    for (const field of ['roles', 'levels', 'countries', 'arrangements', 'skills'])
+      expect(problems({ roles: ['backend'], [field]: wrong }), field).toEqual([field]);
+  });
+
   it('refuses more than 50 skills, or a skill name longer than 60 characters', () => {
     const many = Array.from({ length: 51 }, (_, i) => `skill${i}`);
     expect(problems({ roles: ['backend'], skills: many })).toEqual(['skills']);

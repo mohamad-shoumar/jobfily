@@ -512,6 +512,22 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       expect(data(await call(grace, 'get_filters'))).toEqual(before);
     });
 
+    it('a list far over its limit is refused in a short answer, not one line per item', async () => {
+      const wrong = Array.from({ length: 20_000 }, () => 1);
+      const res = await post(
+        {
+          jsonrpc: '2.0',
+          id: 5,
+          method: 'tools/call',
+          params: { name: 'set_filters', arguments: { roles: wrong, countries: wrong } },
+        },
+        bearer((await connectRaw(graceCookie)).access_token),
+      );
+      const answer = await res.text();
+      expect(answer).toContain('"isError":true');
+      expect(answer.length).toBeLessThan(5_000);
+    });
+
     it('each message of a batch counts against the 120 a minute, so a batch is no way around the limit', async () => {
       const { access_token } = await connectRaw(graceCookie);
       const second = new Date().getUTCSeconds();
