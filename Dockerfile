@@ -91,8 +91,12 @@ COPY --from=caddy-binary /caddy /usr/local/bin/caddy
 COPY deploy/Caddyfile.render deploy/jobfily.caddy /etc/caddy/
 COPY --from=web-build /repo/apps/web/dist /srv
 COPY deploy/render-start.sh /usr/local/bin/jobfily-render-web
-# Fail the build if the web app is missing or the Caddyfile does not load.
-RUN chmod 0755 /usr/local/bin/jobfily-render-web \
+# Render's SSH and dashboard shell, for a Docker image, need the user the app runs as to have a
+# ~/.ssh folder (0700) and an account that is not locked: '*' allows no password, as for root.
+# Then the build fails if the web app is missing or the Caddyfile does not load.
+RUN install -d -m 0700 -o node -g node /home/node/.ssh \
+  && usermod -p '*' node \
+  && chmod 0755 /usr/local/bin/jobfily-render-web \
   && test -f /srv/index.html \
   && PORT=10000 caddy validate --config /etc/caddy/Caddyfile.render --adapter caddyfile > /dev/null 2>&1 \
   && rm -rf /tmp/caddy
