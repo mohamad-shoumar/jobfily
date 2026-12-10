@@ -98,7 +98,7 @@ The code is the `identity` module (`apps/api/src/modules/identity/`); the tables
 
 **Client IP.**
 
-- The per-IP limit uses Express's `req.ip`.
+- The per-IP limit uses Express's `req.ip`. An IPv6 client is counted by its /64 (`src/shared/client-address.ts`), the block one connection gets, or it could take a new address for every request; the MCP limits per IP count the same way.
 - With `TRUST_PROXY_HOPS=0` (the default), `X-Forwarded-For` is ignored, so a client cannot pick its own IP.
 - Behind a reverse proxy, set it to the number of proxies. Otherwise every request counts as the proxy's IP.
 

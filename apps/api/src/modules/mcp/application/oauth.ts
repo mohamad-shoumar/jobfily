@@ -1,3 +1,4 @@
+import { addressToCount } from '../../../shared/client-address.js';
 import type { Clock } from '../../../shared/clock.js';
 import {
   type AuthorizationParams,
@@ -64,7 +65,11 @@ export class StartAuthorization {
     // Counted before the client is resolved, so a refused request fetches no metadata document.
     const now = this.clock.now();
     const limit = MCP_LIMITS.authorize;
-    const hits = await this.store.count('authorize', sha256(ip), windowStart(now, limit.windowMs));
+    const hits = await this.store.count(
+      'authorize',
+      sha256(addressToCount(ip)),
+      windowStart(now, limit.windowMs),
+    );
     if (hits > limit.max)
       return { kind: 'rate_limited', retryAfterSeconds: retryAfterSeconds(now, limit.windowMs) };
 
