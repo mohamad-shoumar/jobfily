@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ConsentResponse } from '@jobfily/shared';
-import { clientLine, consentError, framed } from './consent-text';
+import { type ConsentResponse, EXTENSION_REDIRECT_URI } from '@jobfily/shared';
+import { clientLine, consentError, framed, isExtension } from './consent-text';
 
 const claude: ConsentResponse = {
   client: {
@@ -34,6 +34,14 @@ describe('the consent page text', () => {
         client: { id: 'jfm_x', kind: 'registered', name: null, uri: null, domain: null },
       }),
     ).toBe('An app that gave no name');
+  });
+
+  it('the Jobfily extension is known by where its answer goes, never by the name a client gives', () => {
+    expect(isExtension({ ...claude, redirectUri: EXTENSION_REDIRECT_URI })).toBe(true);
+    expect(isExtension({ ...claude, redirectUri: `${EXTENSION_REDIRECT_URI}/x` })).toBe(false);
+    expect(
+      isExtension({ ...claude, client: { ...claude.client, name: 'Jobfily extension' } }),
+    ).toBe(false);
   });
 
   it('a request the server would not send on says why, from a fixed list only', () => {
