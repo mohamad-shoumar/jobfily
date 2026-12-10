@@ -10,10 +10,12 @@ import {
   UpdateProfile,
   UploadResume,
 } from '../application/profile.js';
+import { GetResumeText } from '../application/resume-text.js';
 import { GetWorkHistory, SaveWorkHistory } from '../application/work-history.js';
 import { KyselyProfiles } from '../infrastructure/kysely-profiles.js';
 import { KyselyResumes } from '../infrastructure/kysely-resumes.js';
 import { KyselyWorkHistories } from '../infrastructure/kysely-work-histories.js';
+import { ChildProcessPdfText } from '../infrastructure/pdf-text.js';
 import { ProfileController } from './profile.controller.js';
 import { WorkHistoryController } from './work-history.controller.js';
 
@@ -53,6 +55,13 @@ import { WorkHistoryController } from './work-history.controller.js';
       useFactory: (db: Database) => new DeleteResume(new KyselyResumes(db)),
     },
     {
+      // One reader for the process, so one PDF is read at a time.
+      provide: GetResumeText,
+      inject: [DATABASE],
+      useFactory: (db: Database) =>
+        new GetResumeText(new KyselyResumes(db), new ChildProcessPdfText()),
+    },
+    {
       provide: GetWorkHistory,
       inject: [DATABASE],
       useFactory: (db: Database) => new GetWorkHistory(new KyselyWorkHistories(db)),
@@ -63,6 +72,6 @@ import { WorkHistoryController } from './work-history.controller.js';
       useFactory: (db: Database) => new SaveWorkHistory(new KyselyWorkHistories(db), systemClock),
     },
   ],
-  exports: [GetProfile, GetResume, GetWorkHistory, SaveWorkHistory],
+  exports: [GetProfile, GetResume, GetResumeText, GetWorkHistory, SaveWorkHistory],
 })
 export class ProfileModule {}
