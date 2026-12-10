@@ -96,6 +96,7 @@ const CONTEXTS = [
   'identity',
   'shortlist',
   'tracker',
+  'autofill',
   'profile',
   'places',
   'prepare',

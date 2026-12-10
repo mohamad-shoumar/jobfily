@@ -23,6 +23,11 @@ export const USER_SCOPED_TABLES: Readonly<Record<string, string>> = {
   mcp_authorization_codes: 'user_id',
   profiles: 'user_id',
   resumes: 'user_id',
+  applications: 'user_id',
+  work_histories: 'user_id',
+  saved_answers: 'user_id',
+  application_answers: 'user_id',
+  autofill_runs: 'user_id',
 };
 
 /** A per-user query that does not filter on its user. It is never sent to the database. */

@@ -41,6 +41,11 @@ describe('userScoped: every per-user query filters on its user (data rule 7)', (
       mcp_authorization_codes: 'user_id',
       profiles: 'user_id',
       resumes: 'user_id',
+      applications: 'user_id',
+      work_histories: 'user_id',
+      saved_answers: 'user_id',
+      application_answers: 'user_id',
+      autofill_runs: 'user_id',
     });
   });
 

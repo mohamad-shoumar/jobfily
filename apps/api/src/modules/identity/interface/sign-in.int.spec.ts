@@ -394,6 +394,25 @@ describe('email sign-in, sessions and account deletion over HTTP (ADR 009, eval 
           .send(Buffer.from('%PDF-1.7\n%%EOF\n'))
           .expect(200);
       }
+      // The tracker, the work history, the saved answers and an Autofill run (0017, 0018, 0019).
+      for (const owner of [email, 'other.user@example.com']) {
+        const user = sql`(select id from users where email = ${owner})`;
+        const at = new Date();
+        await sql`insert into applications (user_id, job_id, stage, saved_at, stage_changed_at)
+          values (${user}, ${jobId}, 'saved', ${at}, ${at})`.execute(t.db);
+        await sql`insert into work_histories (user_id, work, updated_at)
+          values (${user}, ${JSON.stringify([{ company: owner }])}, ${at})`.execute(t.db);
+        await sql`insert into saved_answers (user_id, question_key, question, answer, updated_at)
+          values (${user}, 'email', 'Email', ${owner}, ${at})`.execute(t.db);
+        await sql`insert into application_answers
+            (user_id, job_id, question_key, question, answer, updated_at)
+          values (${user}, ${jobId}, 'why us', 'Why us?', ${owner}, ${at})`.execute(t.db);
+        await sql`insert into autofill_runs
+            (user_id, job_id, state, filled, total, needs_you, started_at, updated_at)
+          values (${user}, ${jobId}, 'filled', 1, 2, ${JSON.stringify([owner])}, ${at}, ${at})`.execute(
+          t.db,
+        );
+      }
       // An assistant connected over MCP: a connection with its tokens, and a code not yet traded.
       await connectAssistant(cookie, true);
       await connectAssistant(cookie, false);
