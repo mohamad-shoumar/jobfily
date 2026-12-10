@@ -79,6 +79,10 @@ describe('the countries step', () => {
       countries: ['ES', 'PT', 'GB'],
       remote: true,
     });
+    // Remote jobs turned off in the filters stay off.
+    expect(
+      filtersForCountries({ ...fromSteps, remote: false }, rows('PT', 'ES'), rows('PT'))?.remote,
+    ).toBe(false);
     // The last one taken away: no country is asked for any more.
     expect(filtersForCountries(fromSteps, rows('PT', 'ES'), [])).toMatchObject({
       countries: [],

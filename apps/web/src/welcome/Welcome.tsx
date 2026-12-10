@@ -30,6 +30,7 @@ import {
   ResumeDrop,
 } from './Steps';
 import {
+  filtersForCountries,
   isSupported,
   nextStep,
   previousStep,
@@ -37,7 +38,6 @@ import {
   type Step,
   stepFrom,
   wholeNumber,
-  withWorkCountries,
 } from './flow';
 
 /** The address of a step; kept in the address bar so a reload stays on it. */
@@ -397,7 +397,7 @@ export function Welcome({ me }: { me: MeResponse }) {
           onSubmit={() =>
             void run(async () => {
               const workCountries = answers.workCountries ?? [];
-              await save({
+              const updated = await patchProfile({
                 answers: {
                   citizenships: answers.citizenships ?? [],
                   workCountries,
@@ -408,8 +408,12 @@ export function Welcome({ me }: { me: MeResponse }) {
                 },
               });
               // The shortlist looks in these countries, unless you set countries yourself.
-              if (saved && saved.countries.length === 0 && workCountries.length > 0)
-                setSaved(await saveFilters(withWorkCountries(saved, workCountries)));
+              const filters =
+                saved &&
+                filtersForCountries(saved, profile.answers.workCountries ?? [], workCountries);
+              if (filters) setSaved(await saveFilters(filters));
+              // Last, so that after a failed save of the filters, Continue tries them again.
+              setProfile(updated);
               go('answers');
             })
           }

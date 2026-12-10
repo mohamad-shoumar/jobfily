@@ -147,6 +147,29 @@ export function withWorkCountries(
   };
 }
 
+const codesOf = (rows: readonly { country: string }[]) => rows.map((r) => r.country);
+const sameCodes = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((code) => b.includes(code));
+
+/**
+ * The filters to save after the countries step, or null to leave them alone. They follow your work
+ * countries, `before` the step and `after` it, unless the filters name other countries: you picked
+ * those beside the shortlist yourself.
+ */
+export function filtersForCountries(
+  saved: SavedFilters,
+  before: NonNullable<ProfileAnswers['workCountries']>,
+  after: NonNullable<ProfileAnswers['workCountries']>,
+): SavedFilters | null {
+  const codes = codesOf(after);
+  const follows = saved.countries.length === 0 || sameCodes(saved.countries, codesOf(before));
+  if (!follows || sameCodes(saved.countries, codes)) return null;
+  const filters = withWorkCountries(saved, after);
+  if (codes.length === 0) return { ...filters, countries: [], remote: false };
+  // Whether remote jobs count too is yours to change; only the first countries set it.
+  return saved.countries.length === 0 ? filters : { ...filters, remote: saved.remote };
+}
+
 /**
  * A whole number typed in a pay box ("70,000" or "85 000"); null when blank; undefined when it is
  * not a whole number (a decimal, or words), so the step can say so instead of dropping it.
