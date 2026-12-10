@@ -1,9 +1,10 @@
 import type { HiddenJobsResponse } from '@jobfily/shared';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getHiddenJobs, unhideJob } from '../me/api';
 import { Link } from '../navigation';
 import { PATHS } from '../routes';
 import { useEndOn401 } from '../session';
+import { focusIfLost } from '../ui/focus';
 import { Loading, Problem } from '../ui/states';
 import { useLoad } from '../ui/use-load';
 import { formatDay } from './format';
@@ -17,13 +18,25 @@ export function Hidden() {
   const [busy, setBusy] = useState<string | null>(null);
   const [shown, setShown] = useState<string | null>(null);
   const [failed, setFailed] = useState<unknown>(null);
+  const list = useRef<HTMLUListElement>(null);
+  // Where the last job shown again was: the keyboard goes on to the one that took its place.
+  const [gap, setGap] = useState<{ at: number } | null>(null);
+
+  useEffect(() => {
+    if (!gap) return;
+    const buttons = list.current?.querySelectorAll('button') ?? [];
+    focusIfLost(buttons[Math.min(gap.at, buttons.length - 1)]);
+  }, [gap]);
 
   async function showAgain(job: HiddenJob) {
+    if (busy !== null) return;
     setBusy(job.id);
     setFailed(null);
+    setShown(null);
     try {
       await unhideJob(job.id);
       set((jobs ?? []).filter((j) => j.id !== job.id));
+      setGap({ at: (jobs ?? []).indexOf(job) });
       setShown(job.title);
     } catch (e) {
       endOn401(e);
@@ -56,7 +69,7 @@ export function Hidden() {
       ) : jobs.length === 0 ? (
         <p className="state-empty muted">You have not hidden any jobs.</p>
       ) : (
-        <ul aria-label="Hidden jobs" className="job-list">
+        <ul ref={list} aria-label="Hidden jobs" className="job-list">
           {jobs.map((job) => (
             <li key={job.id}>
               <article aria-label={job.title} className="job-row">
@@ -70,7 +83,8 @@ export function Hidden() {
                 <div className="row-actions">
                   <button
                     type="button"
-                    disabled={busy !== null}
+                    aria-label={`Show again: ${job.title}`}
+                    aria-disabled={busy !== null}
                     aria-busy={busy === job.id}
                     onClick={() => void showAgain(job)}
                   >
