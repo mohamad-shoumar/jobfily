@@ -2,6 +2,7 @@ import { type DynamicModule, Module } from '@nestjs/common';
 import type { AppConfig } from './config/config.js';
 import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { AutofillModule } from './modules/autofill/interface/autofill.module.js';
 import type { IdentityConfig } from './modules/identity/interface/identity.config.js';
 import {
   IdentityModule,
@@ -33,6 +34,7 @@ export class ApiModule {
         IdentityModule.forRoot(identity, identityOverrides),
         ShortlistModule,
         ProfileModule,
+        AutofillModule,
         PlacesModule,
         // The MCP server and its authorization server: the api process only, never the worker.
         McpModule.forRoot(identity.appOrigin, mcpOverrides),
