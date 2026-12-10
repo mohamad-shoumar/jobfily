@@ -41,10 +41,16 @@ function secureHeaders(app: INestApplication): void {
   // Express says "X-Powered-By: Express" by default, which tells a scanner what to try.
   app.getHttpAdapter().getInstance().disable('x-powered-by');
   app.use(
-    (_req: unknown, res: { setHeader(name: string, value: string): void }, next: () => void) => {
+    (
+      req: { url: string },
+      res: { setHeader(name: string, value: string): void },
+      next: () => void,
+    ) => {
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('X-Frame-Options', 'DENY');
       res.setHeader('Referrer-Policy', 'no-referrer');
+      // A person's own answers: without this the browser's cache still holds them after signing out.
+      if (/^\/me(?:[/?]|$)/i.test(req.url)) res.setHeader('Cache-Control', 'no-store');
       next();
     },
   );
