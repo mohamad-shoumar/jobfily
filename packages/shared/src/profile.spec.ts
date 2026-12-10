@@ -114,6 +114,14 @@ describe('PATCH /me/profile', () => {
     ]);
   });
 
+  it('takes a year of pay in a currency of small units, up to ten billion', () => {
+    const pay = { currency: 'VND', period: 'year', ask: 1_200_000_000 };
+    expect(problems({ answers: { pay } })).toEqual([]);
+    expect(problems({ answers: { pay: { ...pay, ask: 10_000_000_001 } } })).toEqual([
+      'answers.pay.ask',
+    ]);
+  });
+
   it('takes pay as whole numbers with a currency code', () => {
     const parsed = ProfilePatch.parse({
       answers: { pay: { currency: 'eur', period: 'year', ask: 70000 } },

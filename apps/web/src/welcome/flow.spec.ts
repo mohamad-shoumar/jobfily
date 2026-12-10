@@ -109,6 +109,8 @@ describe('pay boxes', () => {
     expect(wholeNumber('70,000')).toBe(70000);
     expect(wholeNumber(' 85 000 ')).toBe(85000);
     expect(wholeNumber('  ')).toBeNull();
+    // A year's pay in Vietnamese dong.
+    expect(wholeNumber('1,200,000,000')).toBe(1_200_000_000);
   });
 
   it('refuse a decimal or words, rather than reading 45.50 as 4550', () => {
