@@ -358,9 +358,9 @@ export interface McpRateLimitsTable {
 }
 
 /**
- * One user's profile (migrations 0014, 0015): the broad field they work in and the answers
- * application forms ask, grouped as packages/shared ProfileAnswers. A group never saved is absent
- * from `answers`.
+ * One user's profile (migrations 0014, 0015, 0016): the broad field they work in, the answers
+ * application forms ask, grouped as packages/shared ProfileAnswers, and when they asked to be
+ * emailed once their field gets jobs. A group never saved is absent from `answers`.
  */
 export interface ProfilesTable {
   user_id: string;
@@ -368,6 +368,8 @@ export interface ProfilesTable {
   /** Read back parsed; written as JSON text. */
   answers: ColumnType<Record<string, unknown>, string | undefined, string>;
   onboarded_at: Timestamp | null;
+  /** Null unless they asked; only for a field with no jobs yet (a CHECK). */
+  field_notify_at: Timestamp | null;
   created_at: Timestamp;
   updated_at: Timestamp;
 }

@@ -5,12 +5,20 @@ import type { ProfileStore } from '../application/ports/profiles.js';
 import type { ProfileField } from '../domain/fields.js';
 import { emptyProfile, type StoredProfile } from '../domain/profile.js';
 
-const COLUMNS = ['field', 'answers', 'onboarded_at', 'created_at', 'updated_at'] as const;
+const COLUMNS = [
+  'field',
+  'answers',
+  'onboarded_at',
+  'field_notify_at',
+  'created_at',
+  'updated_at',
+] as const;
 
 interface Row {
   field: ProfileField | null;
   answers: Record<string, unknown>;
   onboarded_at: Date | null;
+  field_notify_at: Date | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -19,6 +27,7 @@ const stored = (r: Row): StoredProfile => ({
   field: r.field,
   answers: r.answers,
   onboardedAt: r.onboarded_at,
+  fieldNotifyAt: r.field_notify_at,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
@@ -44,7 +53,7 @@ export class KyselyProfiles implements ProfileStore {
   /**
    * In one transaction: makes the row when there is none (an empty profile, created at `at`), holds
    * it (for update), and writes what `update` makes of it. A second change waits for the first, so
-   * it reads the first's groups and keeps them.
+   * it reads the first's groups and keeps them. When `update` throws, the transaction rolls back.
    */
   async change(
     userId: string,
@@ -77,6 +86,7 @@ export class KyselyProfiles implements ProfileStore {
           field: next.field,
           answers: JSON.stringify(next.answers),
           onboarded_at: next.onboardedAt,
+          field_notify_at: next.fieldNotifyAt,
           updated_at: next.updatedAt,
         })
         .where('user_id', '=', userId)

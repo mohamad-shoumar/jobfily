@@ -248,11 +248,16 @@ export type ProfileAnswersInput = z.input<typeof ProfileAnswers>;
  * PATCH /me/profile (a JSON body): the parts to change. Each answer group given replaces the saved
  * group whole; a group left out is kept. `onboarded: true` marks the onboarding finished. A field
  * it does not know is dropped.
+ *
+ * `notifyWhenFieldOpens: true` asks for one email when your field gets jobs; `false` takes that
+ * back. It is only for a field Jobfily has no jobs in yet: asking while the field is software or
+ * none is refused. Changing the field takes the request back, unless the same patch asks again.
  */
 export const ProfilePatch = z.object({
   field: Field.nullable().optional(),
   answers: ProfileAnswers.optional(),
   onboarded: z.literal(true).optional(),
+  notifyWhenFieldOpens: z.boolean().optional(),
 });
 export type ProfilePatch = z.infer<typeof ProfilePatch>;
 export type ProfilePatchInput = z.input<typeof ProfilePatch>;
@@ -272,5 +277,7 @@ export const ProfileResponse = z.object({
   resume: ResumeInfo.nullable(),
   onboardedAt: z.string().nullable(),
   updatedAt: z.string().nullable(),
+  /** Whether you asked to be emailed when your field gets jobs. */
+  notifyWhenFieldOpens: z.boolean(),
 });
 export type ProfileResponse = z.infer<typeof ProfileResponse>;

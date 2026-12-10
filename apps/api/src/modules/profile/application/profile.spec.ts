@@ -1,11 +1,18 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fixedClock } from '../../../shared/clock.js';
-import type { StoredProfile } from '../domain/profile.js';
+import type { ChangeRefusal, StoredProfile } from '../domain/profile.js';
 import { emptyProfile } from '../domain/profile.js';
 import { sha256Of } from '../domain/resume.js';
 import type { ProfileStore } from './ports/profiles.js';
 import type { ResumeFile, ResumeInfo, ResumeStore } from './ports/resumes.js';
-import { DeleteResume, GetProfile, GetResume, UpdateProfile, UploadResume } from './profile.js';
+import {
+  DeleteResume,
+  GetProfile,
+  GetResume,
+  type ProfileView,
+  UpdateProfile,
+  UploadResume,
+} from './profile.js';
 
 const T1 = new Date('2026-12-04T10:00:00Z');
 const T2 = new Date('2026-12-05T10:00:00Z');
@@ -44,6 +51,12 @@ class MemoryResumes implements ResumeStore {
 
 const PDF = Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
 
+/** A save that was not refused. */
+function saved(result: ProfileView | ChangeRefusal): ProfileView {
+  if (typeof result === 'string') throw new Error(`refused: ${result}`);
+  return result;
+}
+
 describe('profile use cases', () => {
   let profiles: MemoryProfiles;
   let resumes: MemoryResumes;
@@ -67,10 +80,12 @@ describe('profile use cases', () => {
       answers: { home: { city: 'Porto' }, notes: 'Hi' },
       onboarded: true,
     });
-    const { profile } = await at(T2).execute(SAM, {
-      answers: { home: { country: 'PT' } },
-      onboarded: true,
-    });
+    const { profile } = saved(
+      await at(T2).execute(SAM, {
+        answers: { home: { country: 'PT' } },
+        onboarded: true,
+      }),
+    );
     expect(profile).toEqual({
       field: 'finance',
       answers: { home: { country: 'PT' }, notes: 'Hi' },
@@ -107,7 +122,7 @@ describe('profile use cases', () => {
       fileName: 'cv.pdf',
       content: PDF,
     });
-    const view = await new UpdateProfile(profiles, resumes, fixedClock(T2)).execute(SAM, {});
+    const view = saved(await new UpdateProfile(profiles, resumes, fixedClock(T2)).execute(SAM, {}));
     expect(view.resume).toEqual({ fileName: 'cv.pdf', sizeBytes: PDF.length, uploadedAt: T1 });
   });
 
