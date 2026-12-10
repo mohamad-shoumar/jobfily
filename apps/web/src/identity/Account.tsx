@@ -152,8 +152,8 @@ function DeleteAccount() {
   return (
     <div className="confirm" role="group" aria-label="Delete account">
       <p>
-        This deletes your account, your saved filters, your answers and CV, the jobs you hid and
-        every connected assistant, at once. It cannot be undone.
+        This deletes your account, your saved filters, your answers, work history and CV, the jobs
+        you hid and every connected assistant, at once. It cannot be undone.
       </p>
       <div className="actions">
         <button
@@ -207,6 +207,10 @@ export function Account({ me }: { me: MeResponse }) {
         <ul className="plain-list link-list">
           <li>
             <Link to={`${PATHS.welcome}?step=field`}>Edit your answers</Link>
+          </li>
+          <li>
+            <Link to={PATHS.profile}>Work history and saved answers</Link>
+            <span className="muted"> · the jobs, schools and answers forms ask for</span>
           </li>
           <li>
             <Link to={PATHS.hidden}>Jobs you hid</Link>

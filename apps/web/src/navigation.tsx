@@ -30,6 +30,40 @@ export function navigate(to: string, { replace = false } = {}): void {
   window.dispatchEvent(new Event(CHANGE));
 }
 
+/** How many parts of the page hold changes not saved yet. */
+let unsavedParts = 0;
+
+/** Whether the page may be left: yes with everything saved, else the user is asked. */
+const mayLeave = () =>
+  unsavedParts === 0 ||
+  window.confirm('You have changes that are not saved. Leave this page and lose them?');
+
+/**
+ * Asks before the page is left while `unsaved`: by a link of the app, the browser's Back and Forward,
+ * or closing the tab. The app's own redirects (navigate) never ask.
+ */
+export function useLeaveWarning(unsaved: boolean): void {
+  useEffect(() => {
+    if (!unsaved) return;
+    const { pathname, search } = window.location;
+    const onClose = (event: BeforeUnloadEvent) => event.preventDefault();
+    const onBack = (event: PopStateEvent) => {
+      if (window.location.pathname === pathname || mayLeave()) return;
+      // The browser has already changed the address: put it back, and tell no one.
+      event.stopImmediatePropagation();
+      window.history.pushState(null, '', pathname + search);
+    };
+    unsavedParts += 1;
+    window.addEventListener('beforeunload', onClose);
+    window.addEventListener('popstate', onBack, { capture: true });
+    return () => {
+      unsavedParts -= 1;
+      window.removeEventListener('beforeunload', onClose);
+      window.removeEventListener('popstate', onBack, { capture: true });
+    };
+  }, [unsaved]);
+}
+
 /** A link to a page of this app. A plain click stays in the app; any other opens as usual. */
 export function Link({
   to,
@@ -47,7 +81,7 @@ export function Link({
     )
       return;
     event.preventDefault();
-    navigate(to);
+    if (mayLeave()) navigate(to);
   }
   const current = window.location.pathname === to ? 'page' : undefined;
   return <a href={to} aria-current={current} {...props} onClick={onClick} />;
