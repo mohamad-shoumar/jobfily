@@ -184,7 +184,7 @@ export function App() {
       content = signedInPage(me, retry, (who) => <Account me={who} />);
       break;
     case 'welcome':
-      content = signedInPage(me, retry, () => <Welcome />);
+      content = signedInPage(me, retry, (who) => <Welcome me={who} />);
       break;
     case 'not_found':
       content = <NotFound />;

@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useEffect, useRef } from 'react';
+import { type FormEvent, type ReactNode, type Ref, useEffect, useRef } from 'react';
 import { Problem } from '../ui/states';
 import { STEP_NAMES, STEPS, type Step } from './flow';
 
@@ -39,6 +39,7 @@ export function StepFrame({
   onSkip,
   onBack,
   extraActions,
+  submitRef,
 }: {
   step: Step;
   title: string;
@@ -51,6 +52,8 @@ export function StepFrame({
   onSkip?: () => void;
   onBack?: () => void;
   extraActions?: ReactNode;
+  /** Continue itself, so a dialog it opened can give it the keyboard back. */
+  submitRef?: Ref<HTMLButtonElement>;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -79,7 +82,13 @@ export function StepFrame({
         {problem !== null && <Problem error={problem} />}
         <div className="step-actions">
           {onSubmit && (
-            <button type="submit" className="primary" disabled={busy} aria-busy={busy}>
+            <button
+              type="submit"
+              className="primary"
+              disabled={busy}
+              aria-busy={busy}
+              ref={submitRef}
+            >
               {submitLabel} <span aria-hidden="true">→</span>
             </button>
           )}

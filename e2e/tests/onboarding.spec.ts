@@ -117,9 +117,13 @@ test('every welcome step saves its answers, and the account page leads back to t
   await expect(asked).toBeVisible();
   await page.getByRole('button', { name: 'Stop' }).click();
   await expect(asked).toHaveCount(0);
+  // Still gone once the page has read the profile again.
+  const reread = page.waitForResponse(
+    (r) => r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/me/profile',
+  );
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Log out', exact: true })).toBeVisible();
+  await reread;
+  await expect(page.getByRole('heading', { name: 'Account', level: 1 })).toBeVisible();
   await expect(asked).toHaveCount(0);
 
   // Back on the steps, Pick another field closes the dialog; software moves on.

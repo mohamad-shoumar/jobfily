@@ -91,7 +91,10 @@ export function Privacy() {
             your work, background and pay answers, and your notes. Every answer is optional, and you
             see and can change each one before it is saved. Kept until you change it or delete your
             account. The city you type is looked up in a list of places on Jobfily&rsquo;s own
-            server (from GeoNames) to offer matches; that search is not kept.
+            server (from GeoNames) to offer matches; that search is not kept. If you ask to be
+            emailed when your field opens, the field you picked is kept with your email address so
+            we can tell you once when that field opens; you can stop it on your{' '}
+            <Link to={PATHS.account}>account page</Link>.
           </dd>
 
           <dt>Voluntary answers</dt>

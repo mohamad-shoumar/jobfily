@@ -1,11 +1,12 @@
 import type {
   Field,
+  MeResponse,
   ProfileAnswers,
   ProfilePatchInput,
   ProfileResponse,
   SavedFiltersResponse,
 } from '@jobfily/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getConnections } from '../identity/api';
 import { getSavedFilters, saveFilters } from '../me/api';
 import { navigate } from '../navigation';
@@ -16,6 +17,7 @@ import { useEndOn401 } from '../session';
 import { Loading, Problem } from '../ui/states';
 import { deleteResume, getProfile, patchProfile, RESUME_DOWNLOAD, uploadResume } from './api';
 import { browserTimeZone } from './countries';
+import { FieldSoon } from './FieldSoon';
 import { StepFrame, StepTrail } from './Frame';
 import {
   type AnswersForm,
@@ -28,7 +30,6 @@ import {
   ResumeDrop,
 } from './Steps';
 import {
-  FIELD_NAMES,
   isSupported,
   nextStep,
   previousStep,
@@ -165,8 +166,9 @@ function AssistantStep() {
  * live, how to reach you, the countries you would work in, the answers forms ask, and connecting
  * your own assistant. Each step saves as you leave it; every step but the field can be skipped, and
  * all of it changed later. The shortlist starts from the developer roles, changed beside the list.
+ * A field with no jobs yet opens a dialog that offers an email, to `me`'s address, when it opens.
  */
-export function Welcome() {
+export function Welcome({ me }: { me: MeResponse }) {
   const endOn401 = useEndOn401();
   const [step, setStep] = useState<Step>(() => stepFrom(window.location.search));
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
@@ -179,7 +181,9 @@ export function Welcome() {
 
   // What each step edits, until it is saved.
   const [field, setField] = useState<Field | null>(null);
+  // The field the coming-soon dialog is open for; null when it is closed.
   const [soon, setSoon] = useState<Field | null>(null);
+  const fieldContinue = useRef<HTMLButtonElement>(null);
   const [answers, setAnswers] = useState<ProfileAnswers>({});
   const [answersForm, setAnswersForm] = useState<AnswersForm>(answersFormOf({}));
 
@@ -288,6 +292,7 @@ export function Welcome() {
         <StepFrame
           {...frame}
           title="What do you work in?"
+          submitRef={fieldContinue}
           onSubmit={() => {
             if (!field) {
               setNote('Pick one to continue.');
@@ -309,20 +314,9 @@ export function Welcome() {
             value={field}
             onPick={(f) => {
               setField(f);
-              setSoon(null);
               setNote(null);
             }}
           />
-          {soon && (
-            <div role="status" className="soon-note">
-              <span aria-hidden="true">🚧</span>
-              <p>
-                <strong>{FIELD_NAMES[soon].name} is coming soon.</strong>
-                <br />
-                Jobfily only has software jobs for now.
-              </p>
-            </div>
-          )}
         </StepFrame>
       );
       break;
@@ -505,6 +499,16 @@ export function Welcome() {
         </p>
       )}
       {body}
+      {step === 'field' && (
+        <FieldSoon
+          field={soon}
+          email={me.email}
+          profile={profile}
+          onSaved={setProfile}
+          onClose={() => setSoon(null)}
+          returnFocus={fieldContinue}
+        />
+      )}
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import type {
   Field,
   ProfileAnswers,
+  ProfileResponse,
   SavedFilters,
   ShortlistArrangement,
   ShortlistRole,
@@ -41,6 +42,47 @@ export const FIELD_NAMES: Record<Field, { name: string; icon: string }> = {
 
 /** Whether Jobfily lists jobs in this field yet. */
 export const isSupported = (field: Field): boolean => field === 'software';
+
+/** Whether you asked to be emailed, and about which field: the profile's two parts that say so. */
+type FieldRequest = Pick<ProfileResponse, 'field' | 'notifyWhenFieldOpens'>;
+
+/**
+ * What the coming-soon dialog shows for a field with no jobs yet: the offer of an email, "done"
+ * right after you asked, or that you already asked, when you open it again for the same field.
+ */
+export type SoonView = 'offer' | 'done' | 'asked';
+
+export function soonView(profile: FieldRequest, field: Field, justAsked: boolean): SoonView {
+  if (profile.field !== field || !profile.notifyWhenFieldOpens) return 'offer';
+  return justAsked ? 'done' : 'asked';
+}
+
+/** The coming-soon dialog's heading and sentence, naming the field and where the email would go. */
+export function soonText(
+  field: Field,
+  email: string,
+  view: SoonView,
+): { heading: string; text: string } {
+  const name = FIELD_NAMES[field].name;
+  const heading = `${name} is coming soon`;
+  switch (view) {
+    case 'offer':
+      return {
+        heading,
+        text: `Jobfily only has software jobs for now. Want an email when ${name} jobs open?`,
+      };
+    case 'done':
+      return { heading, text: `Done. We'll email ${email} when ${name} jobs open.` };
+    case 'asked':
+      return { heading, text: `You already asked. We'll email ${email} when ${name} jobs open.` };
+  }
+}
+
+/** The account page's line about your request to be emailed; null when you have not asked. */
+export function notifyLine(profile: FieldRequest): string | null {
+  if (!profile.notifyWhenFieldOpens || profile.field === null) return null;
+  return `We'll email you when ${FIELD_NAMES[profile.field].name} jobs open.`;
+}
 
 /** The roles a new shortlist starts with; the filters beside the list change them. */
 export const STARTING_ROLES: readonly ShortlistRole[] = [

@@ -74,6 +74,7 @@
   --scrim: rgb(40 40 40 / 45%);
   --shadow: 0 1px 2px rgb(60 56 54 / 8%);
   --shadow-drawer: -12px 0 32px rgb(60 56 54 / 18%);
+  --shadow-modal: 0 12px 40px rgb(60 56 54 / 22%);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -101,6 +102,7 @@
     --scrim: rgb(0 0 0 / 60%);
     --shadow: none;
     --shadow-drawer: -12px 0 32px rgb(0 0 0 / 45%);
+    --shadow-modal: 0 12px 40px rgb(0 0 0 / 50%);
   }
 }
 
