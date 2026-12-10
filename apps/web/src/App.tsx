@@ -6,6 +6,7 @@ import { getMe } from './identity/api';
 import { EmailLanding } from './identity/EmailLanding';
 import { peekReturnTo, saveReturnTo, takeReturnTo } from './identity/return-to';
 import { SignIn } from './identity/SignIn';
+import { SourceCodeLink } from './layout/SourceCodeLink';
 import { SOURCE_CODE_URL } from './site';
 import { Footer } from './layout/Footer';
 import { Header } from './layout/Header';
@@ -93,11 +94,13 @@ function SignInPage() {
         <p className="notice">Sign in to continue: you will come back to that page afterwards.</p>
       )}
       <SignIn />
-      <p className="small center">
-        <a href={SOURCE_CODE_URL} target="_blank" rel="noreferrer noopener">
-          Read the source code
-        </a>
-      </p>
+      {SOURCE_CODE_URL !== null && (
+        <p className="small center">
+          <SourceCodeLink url={SOURCE_CODE_URL} newTab>
+            Read the source code
+          </SourceCodeLink>
+        </p>
+      )}
     </div>
   );
 }
