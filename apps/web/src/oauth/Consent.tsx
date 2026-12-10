@@ -1,20 +1,22 @@
 import { useEffect, useState } from 'react';
 import type { ConsentResponse } from '@jobfily/shared';
+import { finishConnecting } from '../extension/extension';
 import { unreachable } from '../http';
 import { saveReturnTo } from '../identity/return-to';
 import { SignIn } from '../identity/SignIn';
+import { Link } from '../navigation';
 import { PATHS } from '../routes';
 import { type Me, useSession } from '../session';
 import { Loading, Problem } from '../ui/states';
 import { answerConsent, getConsent } from './api';
-import { clientLine, consentError, framed } from './consent-text';
+import { clientLine, consentError, extensionFinished, framed, isExtension } from './consent-text';
 
 /** The consent page's address (the authorization server sends the browser here). */
 export const CONSENT_PATH = PATHS.consent;
 
 /**
- * An assistant asks to use the account (ADR 014). Signed out: sign in first, then come back here.
- * Signed in: who asks, where the browser goes next, what it may do, and Allow or Deny.
+ * An assistant, or the Jobfily extension, asks to use the account (ADR 014). Signed out: sign in
+ * first, then come back here. Signed in: who asks, where the browser goes next, what it may do, and Allow or Deny.
  */
 export function Consent({ me }: { me: Me }) {
   const { retry } = useSession();
@@ -24,6 +26,7 @@ export function Consent({ me }: { me: Me }) {
   const [view, setView] = useState<ConsentResponse | null | undefined>(undefined);
   const [failed, setFailed] = useState<unknown>(null);
   const [sending, setSending] = useState(false);
+  const [finished, setFinished] = useState<string | null>(null);
 
   useEffect(() => {
     if (error !== null || !me || me === 'failed') return;
@@ -40,6 +43,8 @@ export function Consent({ me }: { me: Me }) {
     try {
       const next = await answerConsent(requestId, choice);
       if (next === null) setView(null);
+      else if (view && isExtension(view))
+        setFinished(extensionFinished(await finishConnecting(next)));
       else window.location.assign(next);
     } catch (e) {
       setFailed(e);
@@ -66,7 +71,7 @@ export function Consent({ me }: { me: Me }) {
     return (
       <section aria-label="Connect an assistant" className="stack narrow">
         <p className="notice">
-          An assistant asks to use your Jobfily account. Sign in first; you will come back here.
+          An app asks to use your Jobfily account. Sign in first; you will come back here.
         </p>
         <SignIn />
       </section>
@@ -83,11 +88,28 @@ export function Consent({ me }: { me: Me }) {
       </section>
     );
 
+  if (finished !== null)
+    return (
+      <section aria-label="Connect an assistant" className="stack narrow">
+        <h1>Jobfily extension</h1>
+        <p role="status">{finished}</p>
+        <p>
+          <Link to={PATHS.account}>Your account</Link>
+        </p>
+      </section>
+    );
+
+  const extension = isExtension(view);
   return (
     <section aria-label="Connect an assistant" className="stack narrow card">
-      <h1>Connect {view.client.name ?? 'an app'} to Jobfily?</h1>
+      <h1>
+        {extension
+          ? 'Connect the Jobfily extension?'
+          : `Connect ${view.client.name ?? 'an app'} to Jobfily?`}
+      </h1>
       <p className="break">
-        <strong>{clientLine(view)}</strong> asks to use your Jobfily account ({me.email}).
+        <strong>{extension ? 'The Jobfily extension in this browser' : clientLine(view)}</strong>{' '}
+        asks to use your Jobfily account ({me.email}).
       </p>
       <p>It will be able to:</p>
       <ul aria-label="What it can do">
@@ -95,9 +117,11 @@ export function Consent({ me }: { me: Me }) {
           <li key={s.scope}>{s.description}</li>
         ))}
       </ul>
-      <p className="break">
-        After you choose, you go back to <strong>{view.redirectHost}</strong>.
-      </p>
+      {!extension && (
+        <p className="break">
+          After you choose, you go back to <strong>{view.redirectHost}</strong>.
+        </p>
+      )}
       {view.loopbackOnly && (
         <p role="note" className="notice notice-warning">
           This app runs on your own computer. Allow it only if you started this connection yourself
