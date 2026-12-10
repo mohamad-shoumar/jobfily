@@ -299,7 +299,12 @@ export class IssueTokens {
 
     const issued = this.newTokens(now);
     const grantId = await this.store.redeemCode(sha256(code), issued.tokens, now);
-    if (grantId === null) return fail('invalid_grant', 'the code was used already');
+    if (grantId === null) {
+      // Another request traded this code between the read and the write: a reuse, like the one above.
+      const raced = await this.store.findCode(sha256(code));
+      if (raced?.grantId) await this.store.revokeGrant(raced.grantId, 'code_reuse', now);
+      return fail('invalid_grant', 'the code was used already');
+    }
     return answer(issued, stored.scopes);
   }
 
