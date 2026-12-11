@@ -15,7 +15,7 @@ import { attachToJobs } from './attach-jobs.js';
 import type { AiTagJob } from './ports/ai-tag-queue.js';
 import type { CatalogStore } from './ports/catalog-store.js';
 import type { DaySpend, Settlement, SpendLedger } from './ports/spend-ledger.js';
-import type { ModelUsage } from './ports/tag-model.js';
+import { ModelUnavailableError, type ModelUsage } from './ports/tag-model.js';
 
 /**
  * What one posting may cost before its calls run, held against the day's cap. The tune set's average
@@ -53,6 +53,8 @@ export type AiTagOutcome =
       /** False when the tags came out the same as the stored ones (nothing written). */
       written: boolean;
       fallback: AiFallback | null;
+      /** Why, when there is a fallback. */
+      fallbackDetail: string | null;
       verdictChanged: boolean;
       costUsd: number;
       day: string;
@@ -91,6 +93,7 @@ export function chargeFor(
  *   from the stored ones (data rule 3).
  * - Before a call, the posting's share of the day is reserved; over the cap there is no call, the
  *   code tags stay with the reason, and the job is queued again for 00:00 UTC the next day.
+ * - A model no call can reach (ModelUnavailableError) is thrown on, with nothing written or charged.
  * - When the model's role turns a posting into a developer posting, or out of one, its verdict follows.
  * - The posting's job follows in the same transaction (attach-jobs.ts): a developer posting with no
  *   job is attached, with the text the job carries; a job whose posting's tags changed is brought up
@@ -120,16 +123,20 @@ export class AiTagPosting {
     });
     if (reservation === null) return this.defer(job, now, current!.stored);
 
-    let result: AiTagResult | undefined;
+    let result: AiTagResult;
     try {
       result = await tagger.tag(job.input);
-    } finally {
-      // A tagger that throws (a bug: it catches every model failure) is still charged its reservation.
-      const settlement = result
-        ? chargeFor(result, reservation.amountUsd)
-        : chargeFor({ fallback: 'model_error', calls: [] }, reservation.amountUsd);
-      await ledger.settle(reservation.id, settlement, clock.now());
+    } catch (error) {
+      // Any other throw is a bug (the tagger catches failed calls): the call may have been billed.
+      if (error instanceof ModelUnavailableError) await ledger.release(reservation.id);
+      else {
+        const settlement = chargeFor({ fallback: 'model_error', calls: [] }, reservation.amountUsd);
+        await ledger.settle(reservation.id, settlement, clock.now());
+      }
+      throw error;
     }
+    const charge = chargeFor(result, reservation.amountUsd);
+    await ledger.settle(reservation.id, charge, clock.now());
     const next: StoredTags = {
       contentHash: job.contentHash,
       tags: forStorage(result.tags),
@@ -145,8 +152,9 @@ export class AiTagPosting {
       outcome: 'tagged',
       written: write.written,
       fallback: result.fallback,
+      fallbackDetail: result.fallbackDetail,
       verdictChanged: write.verdictChanged,
-      costUsd: chargeFor(result, reservation.amountUsd).costUsd,
+      costUsd: charge.costUsd,
       day,
     };
   }

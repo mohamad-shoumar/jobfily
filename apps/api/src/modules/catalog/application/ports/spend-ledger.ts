@@ -42,5 +42,7 @@ export interface SpendLedger {
   }): Promise<Reservation | null>;
   /** Replaces a reservation with what the calls cost. */
   settle(reservationId: string, settlement: Settlement, at: Date): Promise<void>;
+  /** Takes an open reservation back: the model was never asked. */
+  release(reservationId: string): Promise<void>;
   total(day: string): Promise<DaySpend>;
 }
