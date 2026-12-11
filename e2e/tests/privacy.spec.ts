@@ -24,12 +24,25 @@ test('the privacy page is linked from the footer and the sign-in page, and says 
     'Your CV',
     'Your work history',
     'Saved answers',
+    'Your tracker',
+    'Autofill runs',
     'Connected assistants',
   ])
     await expect(main).toContainText(stored);
   await expect(main).toContainText('tell you once when that field opens');
   await expect(main).toContainText('only when an assistant you connected asks for it');
   await expect(main).toContainText('An assistant never gets your voluntary answers');
+  await expect(main).toContainText('moves it to Closed');
+
+  const extension = main.getByRole('region', { name: 'The browser extension' });
+  await expect(extension).toContainText('only in the tabs it opens itself');
+  await expect(extension).toContainText('before you press Submit');
+  await expect(extension).toContainText('never what is written in the form');
+  for (const permission of ['storage', 'scripting', 'notifications', 'alarms', 'other job sites'])
+    await expect(extension).toContainText(permission);
+  await expect(extension).toContainText('It never submits');
+  await expect(extension).toContainText('Removing it from your browser does not disconnect it');
+
   await expect(main).toContainText('never sold');
   await expect(main).toContainText('Delete account');
   await expect(main.getByRole('link', { name: 'privacy@jobfily.example' })).toHaveAttribute(
