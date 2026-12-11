@@ -55,6 +55,14 @@ describe('another account signed in from another tab', () => {
     expect(screen.queryByRole('button', { name: /for good/ })).toBeNull();
   });
 
+  it('switching back to the tab counts as coming back', async () => {
+    open('/account');
+    await screen.findByText('Signed in as sam@example.com');
+    answers['GET /me'] = signedInAs('alex@example.com');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(await screen.findByText('Signed in as alex@example.com')).toBeInTheDocument();
+  });
+
   it('coming back as the same account, or while the api is down, changes nothing', async () => {
     open('/account');
     await userEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
