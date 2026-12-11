@@ -173,7 +173,7 @@ export class IdentityModule {
       global: true,
       controllers,
       providers,
-      exports: [SessionGuard, ResolveSession, IDENTITY_SETTINGS],
+      exports: [SessionGuard, ResolveSession, GetAccount, IDENTITY_SETTINGS],
     };
   }
 }
