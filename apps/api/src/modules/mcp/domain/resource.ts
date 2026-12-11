@@ -9,6 +9,8 @@
 export interface McpEndpoints {
   issuer: string;
   resource: string;
+  /** The other resource: the routes the Jobfily extension calls (ADR 018). */
+  autofillResource: string;
   resourceMetadata: string;
   authorizationServerMetadata: string;
   authorization: string;
@@ -20,11 +22,13 @@ export interface McpEndpoints {
 }
 
 export const RESOURCE_PATH = '/api/mcp';
+export const AUTOFILL_RESOURCE_PATH = '/api/autofill';
 
 export function mcpEndpoints(appOrigin: string): McpEndpoints {
   return {
     issuer: appOrigin,
     resource: `${appOrigin}${RESOURCE_PATH}`,
+    autofillResource: `${appOrigin}${AUTOFILL_RESOURCE_PATH}`,
     resourceMetadata: `${appOrigin}/.well-known/oauth-protected-resource${RESOURCE_PATH}`,
     authorizationServerMetadata: `${appOrigin}/.well-known/oauth-authorization-server`,
     authorization: `${appOrigin}/api/oauth/authorize`,
@@ -36,7 +40,7 @@ export function mcpEndpoints(appOrigin: string): McpEndpoints {
 }
 
 /**
- * Whether a `resource` value names this server. Scheme and host compare in any case and a default
+ * Whether a `resource` value names this one of the server's two resources. Scheme and host compare in any case and a default
  * port or one trailing slash is the same resource (the MCP spec asks servers to accept those); any
  * other difference, a query or a fragment is another resource.
  */

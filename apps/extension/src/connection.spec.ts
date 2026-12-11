@@ -62,6 +62,8 @@ describe("the extension's connection to an account", () => {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
     expect(url.searchParams.get('code_challenge')).toBe(Buffer.from(digest).toString('base64url'));
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(url.searchParams.get('scope')).toBe('autofill');
+    expect(url.searchParams.get('resource')).toBe(`${ORIGIN}/api/autofill`);
     expect(url.toString()).not.toContain(verifier);
     expect(traded.get('code')).toBe('jfc_1');
     expect(await connection.accessToken()).toBe('jfa_1');

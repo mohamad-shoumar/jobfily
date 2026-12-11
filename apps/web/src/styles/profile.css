@@ -1,0 +1,161 @@
+/* The profile page: work history and saved answers. */
+
+.field-error {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--danger);
+}
+
+[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+textarea {
+  resize: vertical;
+}
+
+.ask-assistant {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+}
+
+.ask-assistant q {
+  font-weight: 600;
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding-top: var(--space-2);
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.history-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.history-entry > .stack {
+  padding: 0 var(--space-2) var(--space-2) 0;
+}
+
+.history-entry-head,
+.answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.history-entry-name {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.history-entry-buttons,
+.answer-buttons {
+  display: flex;
+  flex: none;
+}
+
+/* On a phone the buttons go under the text: their words line up with it. */
+@media (max-width: 40rem) {
+  .history-entry-buttons,
+  .answer-buttons {
+    flex: 1 1 100%;
+    margin-left: calc(-1 * var(--space-3));
+  }
+}
+
+.ask-assistant .quiet {
+  border-color: var(--border);
+}
+
+button.icon {
+  min-width: var(--control-height);
+  padding-inline: 0;
+}
+
+fieldset.field > legend {
+  margin-bottom: var(--space-1);
+}
+
+/* Month beside year, the month wider: "September" must fit at a phone's width. */
+.month-field {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-2);
+}
+
+.month-field select {
+  padding-inline: var(--space-3) var(--space-1);
+}
+
+.check-line {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  cursor: pointer;
+}
+
+/* Save stays in sight while there is something to save. */
+.save-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.save-bar.waiting {
+  position: sticky;
+  bottom: 0;
+  padding-bottom: var(--space-3);
+}
+
+/* A field the keyboard reaches is never under the bar. */
+.history :is(input, select, textarea, button) {
+  scroll-margin-bottom: 8rem;
+}
+
+.answer-list {
+  border-top: 1px solid var(--line);
+}
+
+.answer {
+  align-items: flex-start;
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.answer-text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.answer > form {
+  flex: 1;
+  gap: var(--space-2);
+}

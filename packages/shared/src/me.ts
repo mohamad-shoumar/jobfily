@@ -4,11 +4,13 @@ import {
   MAX_FILTER_COUNTRIES,
   MAX_POSTED_WITHIN_DAYS,
   ShortlistArrangement,
+  ShortlistJob,
   ShortlistLevel,
   ShortlistQuery,
   ShortlistResponse,
   ShortlistRole,
 } from './shortlist.js';
+import { ApplicationStage } from './tracker.js';
 
 /**
  * The signed-in user's own shortlist things, under /me: the saved filters, the jobs they marked
@@ -69,8 +71,13 @@ export type SavedFiltersResponse = z.infer<typeof SavedFiltersResponse>;
 export const ShortlistOverrides = ShortlistQuery.partial();
 export type ShortlistOverrides = z.infer<typeof ShortlistOverrides>;
 
+/** A job on your own shortlist: `stage` is where it stands on your tracker, absent when it has no card. */
+export const MyShortlistJob = ShortlistJob.extend({ stage: ApplicationStage.optional() });
+export type MyShortlistJob = z.infer<typeof MyShortlistJob>;
+
 /** GET /me/shortlist: the page, the filters it applied, and saved skills the registry no longer has. */
 export const MyShortlistResponse = ShortlistResponse.extend({
+  jobs: z.array(MyShortlistJob),
   filters: SavedFilters.omit({ postedWithinDays: true }).extend({ postedWithinDays: z.number() }),
   /** Saved skills the skill registry has since retired: left out of the ranking, named here. */
   retiredSkills: z.array(z.string()),

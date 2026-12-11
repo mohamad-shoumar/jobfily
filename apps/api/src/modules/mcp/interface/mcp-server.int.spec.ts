@@ -21,6 +21,7 @@ import {
 import { createTestDatabase, type TestDatabase } from '../../../testing/test-database.js';
 import { storeTuneJobs, tunePosting } from '../../../testing/tune-catalog.js';
 import { sha256 } from '../domain/hash.js';
+import { ASSISTANT_SCOPES } from '../domain/scopes.js';
 
 // The MCP server and its authorization server through the real NestJS api on real Postgres, behind
 // the app origin's routing (/api, /.well-known), with the SDK's own client over Streamable HTTP. The
@@ -157,7 +158,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       const res = await post(toolsList);
       expect(res.status).toBe(401);
       expect(res.headers.get('www-authenticate')).toBe(
-        `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/api/mcp", scope="shortlist:read shortlist:write"`,
+        `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/api/mcp", scope="${ASSISTANT_SCOPES.join(' ')}"`,
       );
     });
 
@@ -168,7 +169,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       expect(body).toMatchObject({
         resource: `${origin}/api/mcp`,
         authorization_servers: [origin],
-        scopes_supported: ['shortlist:read', 'shortlist:write'],
+        scopes_supported: [...ASSISTANT_SCOPES],
         bearer_methods_supported: ['header'],
       });
     });
@@ -186,7 +187,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
         grant_types_supported: ['authorization_code', 'refresh_token'],
         code_challenge_methods_supported: ['S256'],
         token_endpoint_auth_methods_supported: ['none'],
-        scopes_supported: ['shortlist:read', 'shortlist:write'],
+        scopes_supported: [...ASSISTANT_SCOPES],
       });
       expect(body).toMatchObject({
         client_id_metadata_document_supported: true,
@@ -417,7 +418,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       const newest = before.connections[0]!;
       expect(newest).toMatchObject({
         clientName: 'Raw client',
-        scopes: ['shortlist:read', 'shortlist:write'],
+        scopes: [...ASSISTANT_SCOPES],
       });
       // Another user disconnecting it is "not found", like a connection that does not exist.
       const theirs = await fetch(`${origin}/api/me/connections/${newest.id}`, {
@@ -490,7 +491,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       );
       expect(write.status).toBe(403);
       expect(write.headers.get('www-authenticate')).toBe(
-        `Bearer error="insufficient_scope", error_description="hide_job needs shortlist:write", resource_metadata="${origin}/.well-known/oauth-protected-resource/api/mcp", scope="shortlist:read shortlist:write"`,
+        `Bearer error="insufficient_scope", error_description="hide_job needs shortlist:write", resource_metadata="${origin}/.well-known/oauth-protected-resource/api/mcp", scope="${ASSISTANT_SCOPES.join(' ')}"`,
       );
     });
 

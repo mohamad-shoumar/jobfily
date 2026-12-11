@@ -9,6 +9,12 @@ const UNKNOWN_FILTER = 'These filters could not be used. Please check them and t
 const SOMETHING_WRONG = 'Something went wrong. Please try again.';
 const UNAVAILABLE = 'Jobfily is not answering right now. Please try again in a moment.';
 
+/** Refusals the api names by a code. */
+const CODES: Record<string, string> = {
+  hidden: 'You marked this job "not for me". Show it again from your account page first.',
+  moved: 'This job has moved on your tracker since. Reload the page to see where it is.',
+};
+
 /** A refused answer of the profile in plain words, chosen by its path ("answers.contact.phone"). */
 function answerMessage(path: string): string {
   const [, group, field] = path.split('.');
@@ -24,6 +30,19 @@ function answerMessage(path: string): string {
   return 'Some answers could not be saved. Please check them and try again.';
 }
 
+/** A refused work history or saved answer in plain words; null for any other path. */
+function profilePageMessage(problem: string, path: string): string | null {
+  if (problem === 'question: about one company only')
+    return 'This answer is about one company, so it cannot be saved for every job.';
+  if (path === 'question' || path === 'answer')
+    return 'This answer could not be saved. Please check it and try again.';
+  if (problem === 'work: too much text')
+    return 'Your jobs have more text than Jobfily can keep. Please shorten the descriptions.';
+  if (/^(work|education)(\.|$)/.test(path))
+    return 'Some of your work history could not be saved. Please check it and try again.';
+  return null;
+}
+
 /** A refused filter or answer in plain words, chosen by the field the problem names ("roles: ..."). */
 export function problemMessage(problem: string): string {
   const path = problem.split(':', 1)[0]!.trim();
@@ -31,6 +50,8 @@ export function problemMessage(problem: string): string {
   if (path === 'field') return 'Pick a field from the list.';
   if (path === 'notifyWhenFieldOpens')
     return 'Emails are only for a field Jobfily has no jobs in yet. Pick your field and try again.';
+  const profilePage = profilePageMessage(problem, path);
+  if (profilePage) return profilePage;
   const field = path.split('.', 1)[0]!;
   if (field === 'roles') return 'Pick at least one role.';
   if (field === 'countries') return 'Countries are two-letter codes, like DE or GB.';
@@ -66,7 +87,9 @@ export function messageFor(error: unknown): string {
         ? UNKNOWN_FILTER
         : [...new Set(error.problems.map(problemMessage))].join(' ');
     default:
-      return SOMETHING_WRONG;
+      return error.code !== null && Object.hasOwn(CODES, error.code)
+        ? CODES[error.code]!
+        : SOMETHING_WRONG;
   }
 }
 

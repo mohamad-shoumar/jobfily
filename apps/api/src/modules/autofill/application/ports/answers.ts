@@ -1,0 +1,32 @@
+import type { KeyedAnswer, StoredAnswer } from '../../domain/answers.js';
+
+/** What one save did: every answer now kept, and the new questions left out because it was full. */
+export interface SaveOutcome {
+  saved: StoredAnswer[];
+  full: KeyedAnswer[];
+}
+
+/**
+ * Port, per user (data rule 7): every method takes the user's id first and touches only their rows.
+ * A save writes all its answers together, under one lock, so saves at once never pass `max`.
+ */
+export interface SavedAnswerStore {
+  /** By question. */
+  list(userId: string): Promise<StoredAnswer[]>;
+  save(userId: string, answers: KeyedAnswer[], at: Date, max: number): Promise<SaveOutcome>;
+  /** Whether there was one to delete. */
+  delete(userId: string, key: string): Promise<boolean>;
+}
+
+/** The same for the answers of one job, which belong to the job's card in the tracker. */
+export interface JobAnswerStore {
+  list(userId: string, jobId: string): Promise<StoredAnswer[]>;
+  /** Null when the user has no card for the job. */
+  save(
+    userId: string,
+    jobId: string,
+    answers: KeyedAnswer[],
+    at: Date,
+    max: number,
+  ): Promise<SaveOutcome | null>;
+}

@@ -17,10 +17,12 @@ import { Consent } from './oauth/Consent';
 import { Home } from './pages/Home';
 import { NotFound } from './pages/NotFound';
 import { Privacy } from './pages/Privacy';
+import { Profile } from './profile/Profile';
 import { legacyPath, PATHS, routeFor, SIGNED_IN_ONLY } from './routes';
 import { type Me, type Notice, type Session, SessionContext } from './session';
 import { Hidden } from './shortlist/Hidden';
 import { MyShortlist, Shortlist } from './shortlist/Shortlist';
+import { Tracker } from './tracker/Tracker';
 import { Loading, Problem } from './ui/states';
 import { useLoad } from './ui/use-load';
 import { Welcome } from './welcome/Welcome';
@@ -180,11 +182,17 @@ export function App() {
     case 'shortlist':
       content = me === null ? <Shortlist /> : signedInPage(me, retry, () => <MyShortlistPage />);
       break;
+    case 'tracker':
+      content = signedInPage(me, retry, () => <Tracker />);
+      break;
     case 'hidden':
       content = signedInPage(me, retry, () => <Hidden />);
       break;
     case 'account':
       content = signedInPage(me, retry, (who) => <Account me={who} />);
+      break;
+    case 'profile':
+      content = signedInPage(me, retry, () => <Profile />);
       break;
     case 'welcome':
       content = signedInPage(me, retry, (who) => <Welcome me={who} />);

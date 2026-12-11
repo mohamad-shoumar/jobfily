@@ -8,7 +8,7 @@ export const RETURN_TO_KEY = 'jobfily.oauth.returnTo';
 
 const CONSENT_PATH = /^\/oauth\/consent\?request=jfq_[A-Za-z0-9_-]{43}$/;
 const CONSENT_LIFETIME_MS = 10 * 60 * 1000;
-const PAGES = new Set(['/shortlist', '/hidden', '/account', '/welcome']);
+const PAGES = new Set(['/shortlist', '/tracker', '/hidden', '/account', '/profile', '/welcome']);
 const PAGE_LIFETIME_MS = 15 * 60 * 1000;
 
 /** How long a path may be kept; null for one that is never given back. */

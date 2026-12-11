@@ -47,6 +47,30 @@ test('at 360 px no page scrolls sideways, signed out or signed in', async ({ pag
   expect(await scrollsSideways(page), 'welcome').toBe(false);
   await onboard(page);
   expect(await scrollsSideways(page), 'your shortlist').toBe(false);
+  const answered = page.waitForResponse((r) => r.request().method() === 'PUT' && r.ok());
+  await jobs(page)
+    .first()
+    .getByRole('button', { name: /^Save:/ })
+    .click();
+  await answered;
+  await expect(
+    jobs(page)
+      .first()
+      .getByRole('button', { name: /^Saved:/ }),
+  ).toBeVisible();
+  expect(await scrollsSideways(page), 'your shortlist, a job saved').toBe(false);
+  await page.goto(`${webUrl()}/tracker`);
+  await expect(page.getByRole('article')).toHaveCount(1);
+  expect(await scrollsSideways(page), 'tracker').toBe(false);
+  await page.getByRole('article').getByRole('button', { name: /^Move/ }).click();
+  expect(await scrollsSideways(page), 'tracker, the Move menu open').toBe(false);
+  for (const width of [480, 620, 800, 1024]) {
+    await page.setViewportSize({ width, height: 740 });
+    expect(await scrollsSideways(page), `the Move menu at ${width} px`).toBe(false);
+  }
+  await page.setViewportSize({ width: 360, height: 740 });
+
+  await page.goto(`${webUrl()}/shortlist`);
   await hideFirst(page);
   expect(await scrollsSideways(page), 'your shortlist, a job hidden').toBe(false);
 

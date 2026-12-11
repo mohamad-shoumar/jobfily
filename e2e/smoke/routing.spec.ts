@@ -93,7 +93,7 @@ test.describe('Caddy in front of the app', () => {
     });
     expect(res.status()).toBe(401);
     expect(res.headers()['www-authenticate']).toBe(
-      `Bearer resource_metadata="${baseUrl}/.well-known/oauth-protected-resource/api/mcp", scope="shortlist:read shortlist:write"`,
+      `Bearer resource_metadata="${baseUrl}/.well-known/oauth-protected-resource/api/mcp", scope="shortlist:read shortlist:write applications:read applications:write profile:read profile:write"`,
     );
   });
 

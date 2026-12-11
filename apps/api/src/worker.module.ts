@@ -10,6 +10,7 @@ import {
 import type { PlatformConfig } from './modules/platform/interface/platform.config.js';
 import { PlatformWorkerModule } from './modules/platform/interface/platform-worker.module.js';
 import { ShortlistWorkerModule } from './modules/shortlist/interface/shortlist-worker.module.js';
+import { TrackerWorkerModule } from './modules/tracker/interface/tracker-worker.module.js';
 
 /** The background process: same codebase, no HTTP server (ADR 001). Runs the queue handlers. */
 @Module({})
@@ -27,6 +28,7 @@ export class WorkerModule {
         PlatformWorkerModule.forRoot(platform),
         CatalogWorkerModule.forRoot(catalog),
         ShortlistWorkerModule,
+        TrackerWorkerModule,
       ],
     };
   }

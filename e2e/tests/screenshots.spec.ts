@@ -126,6 +126,78 @@ test('screenshots of every page', async ({ page }) => {
   await onboard(page);
   await hideFirst(page);
   await shoot(page, 'shortlist-signed-in', () => expect(jobs(page)).toHaveCount(19));
+  // The tracker: empty, then with a card in every state a card can be in.
+  await go('/tracker');
+  await shoot(page, 'tracker-empty', () =>
+    expect(page.getByRole('region', { name: 'No jobs yet' })).toBeVisible(),
+  );
+  await go('/shortlist');
+  const SAVED = 11;
+  for (let i = 0; i < SAVED; i++) {
+    const row = jobs(page).nth(i);
+    await row.getByRole('button', { name: /^Save:/ }).click();
+    await expect(row.getByRole('button', { name: /^Saved:/ })).toBeVisible();
+  }
+  await shoot(page, 'shortlist-saved', () => expect(jobs(page).first()).toContainText('Saved'));
+  const opened = (await jobs(page).first().getByRole('heading').textContent())!.trim();
+  await jobs(page).first().getByRole('button', { name: opened, exact: true }).click();
+  await shoot(page, 'job-drawer-saved', () =>
+    expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible(),
+  );
+  // Days ago, answers and reasons come only with time or from the extension: set on the way back.
+  await page.route('**/api/me/applications', async (route) => {
+    const response = await route.fetch();
+    const { applications } = (await response.json()) as { applications: object[] };
+    const states = [
+      { answers: [{ question: 'Why do you want to work with us?', answer: 'The product.' }] },
+      { jobStatus: 'closed', url: null },
+      { title: `${'Staff Software Engineer, '.repeat(5)}Platform` },
+      { stage: 'applied' },
+      { stage: 'applied' },
+      { stage: 'interviewing' },
+      { stage: 'rejected' },
+      { stage: 'rejected' },
+      { stage: 'closed', closedReason: 'no_reply' },
+      { stage: 'closed', closedReason: 'not_interested' },
+      { stage: 'closed', closedReason: 'job_closed' },
+    ];
+    await route.fulfill({
+      response,
+      json: {
+        applications: applications.map((a, i) => {
+          const state: { stage?: string; answers?: object[] } = states[i] ?? {};
+          const applied = state.stage !== undefined;
+          return {
+            ...a,
+            ...(applied && { appliedAt: '2026-10-03T10:00:00.000Z', appliedHow: 'by_hand' }),
+            ...state,
+            answers: (state.answers ?? []).map((x) => ({
+              ...x,
+              updatedAt: '2026-10-03T10:00:00.000Z',
+            })),
+          };
+        }),
+      },
+    });
+  });
+  await page.setViewportSize(SIZES[1]!);
+  await go('/tracker');
+  for (const name of [/^Rejected/, /^Closed/])
+    await page.getByRole('heading', { name }).getByRole('button').click();
+  await page.getByText(/^1 answer for/).click();
+  await shoot(page, 'tracker', () => expect(page.getByRole('article')).not.toHaveCount(0));
+  await page.setViewportSize(SIZES[1]!);
+  await page.getByRole('button', { name: /^Move/ }).first().click();
+  await shoot(page, 'tracker-move', () =>
+    expect(page.getByRole('button', { name: 'Closed (not interested)' })).toBeVisible(),
+  );
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Remove' }).first().click();
+  await shoot(page, 'tracker-remove', () =>
+    expect(page.getByRole('button', { name: 'Yes, remove' })).toBeVisible(),
+  );
+  await page.unroute('**/api/me/applications');
+
   await go('/hidden');
   await shoot(page, 'hidden', () =>
     expect(page.getByRole('button', { name: 'Show again' })).toBeVisible(),
@@ -138,4 +210,8 @@ test('screenshots of every page', async ({ page }) => {
   await shoot(page, 'account', () =>
     expect(page.getByRole('button', { name: 'Log out', exact: true })).toBeVisible(),
   );
+  await go('/profile');
+  await page.getByRole('button', { name: 'Add a job' }).click();
+  await page.getByRole('button', { name: 'Save work history' }).click();
+  await shoot(page, 'profile', () => expect(page.getByText('Enter the company.')).toBeVisible());
 });

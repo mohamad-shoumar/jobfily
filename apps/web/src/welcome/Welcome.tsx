@@ -8,6 +8,7 @@ import type {
 } from '@jobfily/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getConnections } from '../identity/api';
+import { isAssistant } from '../identity/connections';
 import { getSavedFilters, saveFilters } from '../me/api';
 import { navigate } from '../navigation';
 import { claudeCodeCommand, mcpUrl } from '../pages/mcp-url';
@@ -70,7 +71,7 @@ function AssistantStatus() {
     () =>
       getConnections().then(
         ({ connections }) => {
-          const live = connections.filter((c) => !c.expired);
+          const live = connections.filter((c) => !c.expired && isAssistant(c));
           setNames(live.map((c) => c.clientName ?? 'An assistant'));
           setState(live.length > 0 ? 'connected' : 'none');
         },

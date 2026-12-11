@@ -1,5 +1,7 @@
+import { McpScope } from '@jobfily/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  ASSISTANT_SCOPES,
   MCP_SCOPES,
   SCOPE_DESCRIPTIONS,
   TOOL_SCOPES,
@@ -10,18 +12,24 @@ import {
 } from './scopes.js';
 
 describe('MCP scopes', () => {
-  it('there are two: reading the shortlist, and changing filters and hidden jobs', () => {
-    expect([...MCP_SCOPES]).toEqual(['shortlist:read', 'shortlist:write']);
+  it('assistants have six, the extension one of its own, and each says in plain words what it allows', () => {
+    expect([...ASSISTANT_SCOPES]).toEqual([
+      'shortlist:read',
+      'shortlist:write',
+      'applications:read',
+      'applications:write',
+      'profile:read',
+      'profile:write',
+    ]);
+    expect([...MCP_SCOPES]).toEqual([...ASSISTANT_SCOPES, 'autofill']);
+    expect(McpScope.options).toEqual([...MCP_SCOPES]);
     for (const scope of MCP_SCOPES) expect(SCOPE_DESCRIPTIONS[scope].length).toBeGreaterThan(10);
+    expect(SCOPE_DESCRIPTIONS.autofill).toMatch(/^Fill application forms/);
   });
 
-  it('no scope asked for means every scope (the consent page lists each one)', () => {
-    expect(parseScope(undefined)).toEqual({
-      ok: true,
-      scopes: ['shortlist:read', 'shortlist:write'],
-    });
-    expect(parseScope('')).toEqual({ ok: true, scopes: ['shortlist:read', 'shortlist:write'] });
-    expect(parseScope('   ')).toEqual({ ok: true, scopes: ['shortlist:read', 'shortlist:write'] });
+  it('no scope asked for means every scope an assistant may have, never autofill', () => {
+    for (const none of [undefined, '', '   '])
+      expect(parseScope(none)).toEqual({ ok: true, scopes: [...ASSISTANT_SCOPES] });
   });
 
   it('a scope list is space-separated, each scope once, in a fixed order', () => {
@@ -38,6 +46,7 @@ describe('MCP scopes', () => {
   it('a scope this server does not know is refused, naming it', () => {
     expect(parseScope('shortlist:read admin')).toEqual({ ok: false, unknown: ['admin'] });
     expect(parseScope('openid email')).toEqual({ ok: false, unknown: ['openid', 'email'] });
+    expect(parseScope('shortlist:read autofill')).toEqual({ ok: false, unknown: ['autofill'] });
   });
 
   it('a request is allowed only when every scope it needs was granted', () => {
