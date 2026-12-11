@@ -187,19 +187,27 @@ Assistants connected before keep working, with the shortlist tools only; for the
 ## 9. Rolling back
 
 - **No new migrations in the bad release:** open the service, **Deploys**, and click **Rollback** on the last good deploy. Do it for both services. A rollback from the dashboard turns off automatic deploys for that service; turn them back on in **Settings** once the fix is pushed.
-- **The bad release added migrations:** undo them first, while the new build is still running (only it has their `down` files). In `jobfily-worker`, **Shell**, run `jobfily migrate down` once per migration the release added; then roll back both services as above.
+- **The bad release added migrations:** still go back with **Rollback**, and leave the database as it is. Migrations only add (step 8), so the previous build runs on the newer schema. `jobfily migrate down` deletes the new tables with all that users saved in them: it is the last choice, never the first. The steps are below.
 - **Data went wrong:** restore the database (next step).
 
 ### Back from the release with the tracker, work history and Autofill
 
-Undoing its migrations deletes every user's tracker, work history, saved answers and fills, and the extension's connections; assistants keep the shortlist permissions and lose the new ones for good. So prefer a fix pushed on top, and undo only when that cannot wait:
+Best is a fix pushed on top. When that cannot wait, there are two ways.
+
+**Keep the data (the safe way).** The previous api and worker run on the new tables and do not use them, so users' trackers, work histories and saved answers wait in the database for the next release:
+
+1. **Rollback** both services to their last deploy before the release, and change nothing in the database.
+2. If a service's rollback or deploy stops at `previously executed migration 0017_applications is missing`, it ran the previous build's `jobfily migrate up`, which refuses a database with migrations it does not know (Render's docs do not say whether a rollback runs the pre-deploy command). Nothing is lost, and the running build keeps serving. Clear **Pre-Deploy Command** in that service's **Settings**, then use **Manual Deploy**, **Deploy a specific commit** with the previous release's commit.
+3. Before the next release, put the command back (`jobfily migrate up`, as in `render.yaml`) and turn automatic deploys on again.
+
+Meanwhile the previous account page cannot show the list of connections of a user who connected the extension, or an assistant with the new permissions; **Log out everywhere** still ends them. A profile with a pay figure over 100 million shows its pay step blank; the figures stay stored unless the user saves that step again.
+
+**Undo the migrations (deletes data).** This deletes every user's tracker, work history, saved answers and fills, and the extension's connections; assistants keep the shortlist permissions and lose the new ones for good, also after you upgrade again. Only when the new tables themselves are the problem:
 
 1. Create an export of `jobfily-db` and download it.
 2. Turn off automatic deploys for both services (**Settings**), or the next push migrates up again.
-3. In `jobfily-worker`, **Shell**, while the new build still runs, run `jobfily migrate down` exactly four times (0020, 0019, 0018, 0017). Each prints `migrate down: done`; a fifth would undo one of the previous release's. Until step 4 is done, the tracker, the profile's work history and Autofill answer with errors.
+3. In `jobfily-worker`, **Shell**, while the new build still runs (only it has the `down` files), run `jobfily migrate down` exactly four times (0020, 0019, 0018, 0017). Each prints `migrate down: done`; a fifth would undo one of the previous release's. From the first one until step 4 is done, the shortlist, the tracker, the profile's work history and Autofill answer signed-in users with errors.
 4. **Rollback** both services to their last deploy before the release.
-
-Without step 3, the previous build's `jobfily migrate up` refuses the database (`previously executed migration 0017_applications is missing`), so a deploy of the older commit fails at that step and the running build keeps serving. The previous api itself does run on the new tables.
 
 ## 10. Backups
 
