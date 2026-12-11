@@ -362,7 +362,9 @@ describe('yes or no about the right to work', () => {
     // To tick a statement is to sign it, in a way.
     expect(box('I do not require sponsorship', AVA)).toBeNull();
     expect(box('I am a US citizen', AVA)).toBeNull();
+    expect(box("I'm authorized to work in the US", AVA)).toBeNull();
     expect(box('I am over 18 years old', {})).toBeNull();
+    expect(box('I am willing to relocate', {})).toBeNull();
     expect(box('Are you over 18 years old?', {})).toEqual({ checked: true });
     expect(box('I am authorized to work in the US', AVA)).toBeNull();
   });
