@@ -1,4 +1,4 @@
-import { questionKey } from '@jobfily/shared';
+import { plainWords } from '@jobfily/shared';
 
 /**
  * Countries as forms write them. The names come from the browser (Intl.DisplayNames, in the languages
@@ -157,14 +157,14 @@ function load(): Names {
     .map((entry) => [entry.slice(0, 2), entry.slice(3).split('/')] as const);
   for (const [code, words] of entries) {
     nationalities.set(code, words);
-    for (const word of words) byNationality.set(questionKey(word), code);
+    for (const word of words) byNationality.set(plainWords(word), code);
   }
   const doubtful = new Set<string>();
   for (const language of LANGUAGES)
     for (const style of language === 'en' ? (['long', 'short'] as const) : (['long'] as const)) {
       const regions = new Intl.DisplayNames([language], { type: 'region', style });
       for (const [code] of entries) {
-        const name = questionKey(regions.of(code) ?? '');
+        const name = plainWords(regions.of(code) ?? '');
         if (name === '' || name === code.toLowerCase()) continue;
         if ((byName.get(name) ?? code) !== code) doubtful.add(name);
         byName.set(name, code);
@@ -192,12 +192,12 @@ export function countryName(code: string): string {
 export function countryOfOption(option: string): string | null {
   const { byName, byNationality, nationalities } = load();
   const plain = option.replace(/\+[\d\s-]+/g, ' ').trim();
-  const key = questionKey(plain);
+  const key = plainWords(plain);
   const found = byName.get(key) ?? byNationality.get(key);
   if (found) return found;
   if (/^[A-Z]{2}$/.test(plain)) return nationalities.has(plain) ? plain : null;
   // "United Kingdom (UK)", "Germany (Deutschland)".
-  const short = questionKey(plain.replace(/\([^)]*\)/g, ' '));
+  const short = plainWords(plain.replace(/\([^)]*\)/g, ' '));
   return short === key ? null : (byName.get(short) ?? null);
 }
 

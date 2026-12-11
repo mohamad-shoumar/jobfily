@@ -3,25 +3,72 @@
  * same on both sides.
  */
 
-/**
- * The key two askings of one question share: case, accents, punctuation, spacing and a "required" or
- * "optional" mark do not matter. Empty when the text holds no letter or digit.
- */
-export function questionKey(question: string): string {
-  return question
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
+// Control characters (except tab and line breaks), and what shows as nothing: zero-width spaces and
+// joiners, soft hyphens, direction marks, tag characters.
+// eslint-disable-next-line no-control-regex
+const INVISIBLE =
+  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]|\p{Default_Ignorable_Code_Point}/gu;
+
+/** The text as a person sees it: a word with a hidden character in it is that word. */
+export const withoutInvisible = (text: string) => text.replace(INVISIBLE, '');
+
+/** Lower case, with one space for each run of `other`, and no "required" or "optional" mark. */
+const spaced = (text: string, other: RegExp) =>
+  text
     .toLowerCase()
     .replace(/\((?:required|optional)\)|[*✱]/g, ' ')
     .replace(/['’]/g, '')
-    .replace(/[^\p{L}\p{N}+#]+/gu, ' ')
-    .trim()
-    .slice(0, 500);
+    .replace(other, ' ')
+    .trim();
+
+/**
+ * Only the words of a text, to look for words in it: no case, accents, punctuation or currency. Two
+ * different questions can have the same words: what is the same question is for questionKey to say.
+ */
+export const plainWords = (text: string): string =>
+  spaced(withoutInvisible(text).normalize('NFKD').replace(/\p{M}/gu, ''), /[^\p{L}\p{N}+#]+/gu);
+
+/** The longest key (a CHECK in the database). */
+const MAX_KEY = 500;
+
+/** 53 bits of a text as 11 characters (cyrb53): enough to tell questions apart, not to keep secrets. */
+function digest(text: string): string {
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const unit = text.charCodeAt(i);
+    a = Math.imul(a ^ unit, 2654435761);
+    b = Math.imul(b ^ unit, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36).padStart(11, '0');
+}
+
+/**
+ * The key two askings of one question share: case, punctuation, spacing, invisible characters, a
+ * "required" or "optional" mark and the accents on Latin letters do not matter. What changes the
+ * question stays: a currency, "<", ">", "%", and the marks of other scripts, which make other words.
+ * A question too long for a key ends in a digest of all of it. Empty when the text holds no letter
+ * or digit.
+ *
+ * Saved answers are stored under it (docs/data-model.md): changing it loses the ones it moves.
+ */
+export function questionKey(question: string): string {
+  const key = spaced(
+    withoutInvisible(question)
+      .normalize('NFKD')
+      .replace(/(?<=[\p{Script=Latin}\p{N}]\p{M}*)\p{M}+/gu, '')
+      .replace(/[\p{Sc}<>≤≥%]/gu, ' $& '),
+    /[^\p{L}\p{M}\p{N}\p{Sc}<>≤≥%+#]+/gu,
+  );
+  if (!/[\p{L}\p{N}]/u.test(key)) return '';
+  return key.length <= MAX_KEY ? key : `${key.slice(0, MAX_KEY - 12)} ${digest(key)}`;
 }
 
 /** A company's name without its legal form: "Example Labs, Inc." → "example labs". */
 function companyKey(name: string): string {
-  return questionKey(name).replace(
+  return plainWords(name).replace(
     /(?: (?:inc|llc|ltd|limited|gmbh|ag|bv|b v|sa|sas|srl|plc|corp|corporation|co|company|oy|ab|as))+$/,
     '',
   );
@@ -43,10 +90,13 @@ const US_THE_COMPANY = /\b[Uu]s\b/;
  * names the company.
  */
 export function isAboutCompany(question: string, answer: string, company: string): boolean {
-  const asked = questionKey(question);
-  if (US_THE_COMPANY.test(question) || ABOUT_COMPANY.some((pattern) => pattern.test(asked)))
+  const asked = plainWords(question);
+  if (
+    US_THE_COMPANY.test(withoutInvisible(question)) ||
+    ABOUT_COMPANY.some((pattern) => pattern.test(asked))
+  )
     return true;
   const name = companyKey(company);
   if (name === '') return false;
-  return ` ${asked} `.includes(` ${name} `) || ` ${questionKey(answer)} `.includes(` ${name} `);
+  return ` ${asked} `.includes(` ${name} `) || ` ${plainWords(answer)} `.includes(` ${name} `);
 }

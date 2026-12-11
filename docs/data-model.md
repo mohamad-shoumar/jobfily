@@ -104,7 +104,7 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 | saved_answers       | question a user answered for every job | user, question_key, question, answer, updated_at      | (user_id, question_key) primary key         |
 | application_answers | question a user answered for one job   | user, job, question_key, question, answer, updated_at | (user_id, job_id, question_key) primary key |
 
-- Both are per-user tables (rules 1, 6, 7). `question_key` is `questionKey` of `packages/shared`, so one question asked in two spellings is one row; it is never empty.
+- Both are per-user tables (rules 1, 6, 7). `question_key` is `questionKey` of `packages/shared`, so one question asked in two spellings is one row, and two that differ in a currency, `<`, `>`, `%` or a word of any script are two; it is never empty. The keys are stored, so a change to `questionKey` after the first release with these tables needs a migration that writes them again.
 - `application_answers` belongs to the job's card (`applications`) and goes with it.
 - At most 300 answers for every job and 100 a job (`MAX_SAVED_ANSWERS`, `MAX_JOB_ANSWERS`), counted in the transaction that saves them, after it locks the user's row or the card. An answer saved again as it was keeps its date (rule 3).
 

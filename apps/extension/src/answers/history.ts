@@ -1,4 +1,4 @@
-import { questionKey, type AutofillPlan } from '@jobfily/shared';
+import { plainWords, type AutofillPlan } from '@jobfily/shared';
 import type { Answer } from '../form/types';
 import { bandOf, byName, isChoice, isText, only, text, yesNo } from './options';
 import { core, wordSet, type Ask } from './wording';
@@ -28,7 +28,7 @@ const LEVELS: [Level, RegExp][] = [
 ];
 /** A degree's level, when the words name one only. */
 function levelOf(degree: string): Level | null {
-  const key = questionKey(degree.replace(/['’]s\b/g, 's'));
+  const key = plainWords(degree.replace(/['’]s\b/g, 's'));
   const found = LEVELS.filter(([, words]) => words.test(key)).map(([level]) => level);
   const levels = found.includes('mba') ? found.filter((level) => level !== 'master') : found;
   return levels.length === 1 ? levels[0]! : null;
@@ -45,12 +45,12 @@ const DEGREE_WORDS =
   university undergraduate postgraduate graduate completed`);
 /** An option that names a degree and nothing else: not "Some college", "Bachelor’s (in progress)". */
 function isDegree(option: string): boolean {
-  const key = questionKey(option.replace(/['’]s\b/g, 's'));
+  const key = plainWords(option.replace(/['’]s\b/g, 's'));
   const rest = LEVELS.reduce((left, [, words]) => left.replace(new RegExp(words, 'g'), ' '), key);
   return rest.split(' ').every((word) => word === '' || DEGREE_WORDS.has(word));
 }
 const subjectOf = (degree: string) =>
-  SUBJECTS.find(([, words]) => words.test(questionKey(degree)))?.[0] ?? null;
+  SUBJECTS.find(([, words]) => words.test(plainWords(degree)))?.[0] ?? null;
 
 /** The form's own name for a degree: the exact one, or its level. */
 function degreeOption(options: string[], degree: string): Answer | null {
@@ -77,9 +77,9 @@ function monthOption(options: string[], month: number): Answer | null {
       const name = new Intl.DateTimeFormat(language, { month: style }).format(
         new Date(2024, month - 1, 1),
       );
-      named.add(questionKey(name));
+      named.add(plainWords(name));
     }
-  return only(options, (option) => named.has(questionKey(option)));
+  return only(options, (option) => named.has(plainWords(option)));
 }
 
 /** A month of a row: "07/2020", its parts, or its first day. */
@@ -226,7 +226,7 @@ export function experience(ask: Ask): Answer | null {
   if (!YEARS.test(asked) || !asked.split(' ').every((word) => YEAR_WORDS.has(word))) return null;
   const { work } = ask.plan.workHistory;
   const counts = work.filter((job) => {
-    const title = questionKey(job.title);
+    const title = plainWords(job.title);
     return DEVELOPS.test(title) && !TRAINS.test(title);
   });
   // Whether a year as a baker or an intern counts is for them to say, when it would change the answer.
@@ -255,7 +255,7 @@ const finished = (school: School, today: Date) =>
   school.end !== null && monthIndex(school.end) <= thisMonth(today);
 
 export function education(ask: Ask): Answer | null {
-  if (/\bhigh school\b/.test(questionKey(ask.field.section ?? ''))) return null;
+  if (/\bhigh school\b/.test(plainWords(ask.field.section ?? ''))) return null;
   const schools = ask.plan.workHistory.education;
   const done = schools.filter((school) => finished(school, ask.today));
   const label = core(ask.ask);

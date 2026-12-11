@@ -1,4 +1,4 @@
-import { questionKey, type AutofillPlan } from '@jobfily/shared';
+import { plainWords, type AutofillPlan } from '@jobfily/shared';
 import type { Answer } from '../form/types';
 import { countryName, countryOfOption, countryOption } from './countries';
 import { isChoice, isText, only, text, yesNo } from './options';
@@ -39,7 +39,7 @@ function names(plan: AutofillPlan) {
   const full = plan.answers.contact?.fullName?.trim().replace(/\s+/g, ' ') ?? null;
   const split = full ? splitName(full) : { first: null, last: null };
   const saved = (label: RegExp) =>
-    plan.savedAnswers.find((kept) => label.test(core(questionKey(kept.question))))?.answer.trim() ??
+    plan.savedAnswers.find((kept) => label.test(core(plainWords(kept.question))))?.answer.trim() ??
     null;
   let first = split.first ?? saved(FIRST);
   let last = split.last ?? (full?.includes(' ') ? saved(LAST) : null);
@@ -51,13 +51,12 @@ function names(plan: AutofillPlan) {
 /** Somebody else's details, or a signature. */
 const NOT_THE_USER =
   /\b(?:references?|referees?|referrals?|emergency|guardians?|parents?|mothers?|fathers?|maiden|next of kin|spouses?|partners?|dependants?|dependents?|children|family|relatives?|recruiters?|manager|supervisor|signature)\b/;
-export const isSomebodyElses = (ask: Ask) =>
-  NOT_THE_USER.test(questionKey(ask.field.section ?? ''));
+export const isSomebodyElses = (ask: Ask) => NOT_THE_USER.test(plainWords(ask.field.section ?? ''));
 /** A label that asks for something else than the kind of field the company took for it. */
 const ANOTHER_PLACE =
   /\b(?:prefer\w*|desired|work|office|contract|appl(?:y|ying|ied)|birth|born|citizenship|nationality|employers?|company|stud(?:y|ied)|school|university)\b/;
 const asksAnother = (question: string) => {
-  const key = questionKey(question);
+  const key = plainWords(question);
   return NOT_THE_USER.test(key) || (ANOTHER_PLACE.test(key) && !/^preferred\b.*\bname$/.test(key));
 };
 /** What the site says the field is for, unless the label says otherwise: "Emergency contact phone". */
@@ -67,14 +66,14 @@ export const meaningOf = ({ field }: Ask) => (asksAnother(field.question) ? null
 const ANOTHERS =
   /\b(?:previous|past|former|last|current) employers?\b|\b(?:employment|work|job) history\b|\b(?:work|professional) experience$|\b(?:education|school|university)\b/;
 export const isOfAnEmployer = ({ field, ask }: Ask) =>
-  ANOTHERS.test(questionKey(field.section ?? '')) && !/\byour?\b/.test(ask);
+  ANOTHERS.test(plainWords(field.section ?? '')) && !/\byour?\b/.test(ask);
 
 /** A name asked for in a form about a disability or being a veteran, or under a promise, signs it. */
 const SIGNED =
   /\b(?:self identif\w*|disabilit\w+|veterans?|acknowledge?ments?|agreements?|certifications?|declarations?|consents?|statements?)\b/;
 
 export function name(ask: Ask): Answer | null {
-  if (!isText(ask) || SIGNED.test(questionKey(ask.field.section ?? ''))) return null;
+  if (!isText(ask) || SIGNED.test(plainWords(ask.field.section ?? ''))) return null;
   const label = core(ask.ask);
   const meaning = meaningOf(ask);
   const { full, first, last } = names(ask.plan);
@@ -191,17 +190,17 @@ function placeOption(ask: Ask): Answer | null {
   const { city, region, country } = ask.plan.answers.home ?? {};
   if (!country) return null;
   const within = (option: string, name: string | null | undefined) =>
-    name ? ` ${questionKey(option)} `.includes(` ${questionKey(name)} `) : false;
+    name ? ` ${plainWords(option)} `.includes(` ${plainWords(name)} `) : false;
   return (
     only(ask.options, (option) => {
       const [first = '', ...rest] = option.split(/\s*[,(]\s*/);
       const others = rest.map((part) => part.replace(/\)$/, ''));
       // "London, ON" is not London, England.
       return (
-        questionKey(first) === questionKey(city ?? '-') &&
+        plainWords(first) === plainWords(city ?? '-') &&
         others.every(
           (part) =>
-            countryOfOption(part) === country || questionKey(part) === questionKey(region ?? '-'),
+            countryOfOption(part) === country || plainWords(part) === plainWords(region ?? '-'),
         )
       );
     }) ??
