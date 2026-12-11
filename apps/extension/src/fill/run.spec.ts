@@ -65,6 +65,13 @@ describe('a run after each page', () => {
     expect(after).toMatchObject({ state: 'failed', failure, applied: false });
   });
 
+  it('is ready for review when a page without questions follows the form’s pages', () => {
+    const first = afterPage(run, page({ hasNext: true }), { ...at, goingOn: true });
+    const last = afterPage(first, page({ page: 'no_form', questions: [], total: 0 }), at);
+    expect(last).toMatchObject({ state: 'filled', failure: null, hasNext: false });
+    expect(last.pages).toHaveLength(1);
+  });
+
   it('waits for the user on a bot check', () => {
     expect(afterPage(run, page({ page: 'bot_check' }), at).state).toBe('needs_check');
   });
