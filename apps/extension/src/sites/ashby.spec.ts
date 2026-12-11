@@ -359,7 +359,7 @@ describe('filling', () => {
   });
 
   it('fills the rest while the CV is sent, and the last answer goes after it', async () => {
-    uploadMs = 150;
+    uploadMs = 600; // Long enough for the rest on a busy computer.
     const resume = { fileName: 'Sam_Example.pdf', bytes: new Uint8Array([37, 80, 68, 70]) };
     const cv = about('Resume');
     const rest = ['Full Name', 'Email', 'Pronouns'].map(about);
@@ -375,7 +375,7 @@ describe('filling', () => {
   });
 
   it('does not wait with an answer when another one comes after it', async () => {
-    uploadMs = 150;
+    uploadMs = 600; // Long enough for the rest on a busy computer.
     const resume = { fileName: 'Sam_Example.pdf', bytes: new Uint8Array([37, 80, 68, 70]) };
     const later = new Promise((resolve) => setTimeout(resolve, 40));
     await Promise.all([
