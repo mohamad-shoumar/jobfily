@@ -6,7 +6,7 @@ import { ask, openPage } from '../sites/open-page';
 import type { Answers } from './answer';
 import { type FillOptions, fillPage } from './fill-page';
 import { LEFT, LEFT_REQUIRED, clearHighlights } from './highlight';
-import type { Answer, PageResult, ResumeFile } from './types';
+import type { Answer, Field, PageResult, ResumeFile, Site } from './types';
 
 const resume: ResumeFile = {
   fileName: 'Sam_Example.pdf',
@@ -213,6 +213,64 @@ describe('while a page is filled', () => {
     await run(BREEZY, { onProgress: (page) => seen.push(page.filled) });
     expect(seen.length).toBe(8);
     expect(seen.at(-1)).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('fields are filled side by side only on a site that says it takes them so', () => {
+  /** A site of three questions that notes how many fills run at once. */
+  const site = (overlaps: boolean | undefined) => {
+    let running = 0;
+    const most = { atOnce: 0 };
+    const values = new Map<string, string>();
+    const field = (id: string): Field => ({
+      id,
+      question: id,
+      kind: 'text',
+      required: true,
+      options: [],
+      meaning: null,
+      row: null,
+      section: null,
+      userOnly: false,
+      element: document.createElement('input'),
+    });
+    const fields = ['One', 'Two', 'Three', 'Last'].map(field);
+    const done: string[] = [];
+    const three: Site = {
+      ...general,
+      name: 'three',
+      ...(overlaps !== undefined && { overlaps }),
+      ready: () => Promise.resolve('form'),
+      fields: () => fields,
+      read: ({ id }) => (values.has(id) ? [values.get(id)!] : []),
+      order: ({ id }) => (id === 'Last' ? 1 : 0),
+      next: () => null,
+      fill: async ({ id }, answer) => {
+        running += 1;
+        most.atOnce = Math.max(most.atOnce, running);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        if (answer.kind === 'text') values.set(id, answer.text);
+        running -= 1;
+        done.push(id);
+        return { ok: true };
+      },
+    };
+    return { three, most, done };
+  };
+  const all = Object.fromEntries(['One', 'Two', 'Three', 'Last'].map((id) => [id, text('x')]));
+  const options = { signal: AbortSignal.timeout(5000), now: Date.now, answers: knowing(all) };
+
+  it('together, but a later order still waits', async () => {
+    const { three, most, done } = site(true);
+    expect(await fillPage(three, PLAN, resume, options)).toMatchObject({ filled: 4, total: 4 });
+    expect(most.atOnce).toBe(3);
+    expect(done.at(-1)).toBe('Last');
+  });
+
+  it('one at a time otherwise', async () => {
+    const { three, most } = site(undefined);
+    expect(await fillPage(three, PLAN, resume, options)).toMatchObject({ filled: 4, total: 4 });
+    expect(most.atOnce).toBe(1);
   });
 });
 

@@ -41,6 +41,17 @@ describe('waiting on a page', () => {
     expect(performance.now() - start).toBeLessThan(1500);
   });
 
+  it('short waits are kept in a hidden tab, whose timers come a second late or more', async () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval'] });
+    const start = performance.now();
+    await quiet(40, 5000);
+    expect(await until(() => null, 60)).toBeNull();
+    expect(performance.now() - start).toBeGreaterThanOrEqual(99);
+    vi.useRealTimers();
+    hidden.mockRestore();
+  });
+
   it('a turn lets the page’s own code run first', async () => {
     let ran = false;
     void Promise.resolve().then(() => (ran = true));
