@@ -68,6 +68,11 @@ test('THE EXTENSION NEVER SUBMITS: a form of two pages, walked to its end', asyn
   expect(sites.attempts).toEqual([]);
 });
 
+test('the copies below are of every site Jobfily fills', () => {
+  const sites = new Set(realForms().map(({ name }) => name.split('/')[0]));
+  expect([...sites].sort()).toEqual(['ashby', 'general', 'greenhouse', 'lever', 'workable']);
+});
+
 for (const { name, address, pages } of realForms())
   test(`THE EXTENSION NEVER SUBMITS: a copy of a real page, ${name}`, async ({
     connected: browser,
