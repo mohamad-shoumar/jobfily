@@ -77,6 +77,8 @@ export class Fills {
   }
 
   private async open(run: Run, beside?: Beside): Promise<unknown> {
+    // Told at once, before anything can fail: only a fill's start puts the job on the tracker.
+    const told = this.report(run.id);
     let job: AutofillPlan['job'];
     try {
       ({ job } = await this.prepare(run).plan);
@@ -93,7 +95,7 @@ export class Fills {
     }
     await this.runs.change(run.id, (r) => ({ ...r, tabId }));
     // The tab may have loaded before its id was written down.
-    await Promise.all([this.pageLoaded(tabId), this.report(run.id)]);
+    await Promise.all([this.pageLoaded(tabId), told]);
   }
 
   /** A page opened in some tab: ours gets the content script, which then asks what to do (hello). */
