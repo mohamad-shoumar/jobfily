@@ -102,3 +102,40 @@ test('Tab leaves the city and closes its list', async () => {
   await expect(welcome(page).getByLabel('Country')).toBeFocused();
   await expect(city).toHaveValue('Par');
 });
+
+test('when the shortlist could not be given your countries, nothing you answered is lost and Continue tries again', async () => {
+  const page = await openStep('countries', 'Where can you work?');
+  const api = `${webUrl()}/api/me`;
+  const put = await page.request.put(`${api}/filters`, {
+    headers: { origin: webUrl() },
+    data: { roles: ['backend'], levels: [], arrangements: [], skills: [], countries: [] },
+  });
+  expect(put.status()).toBe(200);
+  await page.reload();
+  await welcome(page).getByLabel('Add a country').selectOption('PT');
+  await welcome(page)
+    .getByRole('checkbox', { name: /contractor/ })
+    .check();
+  await page.route('**/api/me/filters', (route) => route.fulfill({ status: 503 }));
+  await next(page).click();
+  await expect(page.getByRole('alert')).toContainText('not answering right now');
+  await page.unroute('**/api/me/filters');
+
+  // Skipped for now: the answers step, which saves the same group, keeps the contractor answer.
+  await welcome(page).getByRole('button', { name: 'Skip for now' }).click();
+  await next(page).click();
+  await expect(heading(page, 'Connect your assistant')).toBeVisible();
+  const profile = (await (await page.request.get(`${api}/profile`)).json()) as {
+    answers: { work: { contractorOk: boolean | null } };
+  };
+  expect(profile.answers.work.contractorOk).toBe(true);
+
+  await page.goBack();
+  await page.goBack();
+  await next(page).click();
+  await expect(heading(page, 'A few quick answers')).toBeVisible();
+  const filters = (await (await page.request.get(`${api}/filters`)).json()) as {
+    countries: string[];
+  };
+  expect(filters.countries).toEqual(['PT']);
+});
