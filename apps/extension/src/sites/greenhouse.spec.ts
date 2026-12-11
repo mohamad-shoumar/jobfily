@@ -322,6 +322,14 @@ describe('order', () => {
     expect(greenhouse.order(phone!)).toBeLessThan(greenhouse.order(country!));
   });
 
+  it('gives the CV last: what is filled while it is sent can take it off the form', () => {
+    open('gitlab-8962191002');
+    const fields = greenhouse.fields();
+    const cv = fields.find((f) => f.meaning === 'resume')!;
+    for (const other of fields.filter((f) => f !== cv))
+      expect(greenhouse.order(other)).toBeLessThan(greenhouse.order(cv));
+  });
+
   it('searches the city and the schools beside the other fields', () => {
     const beside = (page: string) => {
       open(page);
