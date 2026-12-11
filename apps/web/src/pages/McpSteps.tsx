@@ -31,9 +31,17 @@ export function McpSteps() {
     <div className="stack">
       <p>
         Jobfily is a remote MCP server with its own sign-in. Add it to your assistant and sign in
-        once: it can search your shortlist, read a job&rsquo;s ad, change your filters and hide
-        jobs, on the plan you already pay for. No API keys.
+        once, on the plan you already pay for. No API keys. Then you can ask it to:
       </p>
+      <ul className="steps">
+        <li>search your shortlist, read a job&rsquo;s ad, change your filters and hide jobs;</li>
+        <li>save jobs to your tracker and move them, say to applied;</li>
+        <li>read your CV and fill in your work history from it;</li>
+        <li>
+          draft answers for a job&rsquo;s application form. Autofill, the browser extension, fills
+          them in; you check them and submit.
+        </li>
+      </ul>
       <div className="copy-row">
         <code aria-label="MCP address" className="code-box">
           {url}

@@ -10,7 +10,13 @@ import { formatDay } from '../shortlist/format';
 import { useLoad } from '../ui/use-load';
 import { getProfile, patchProfile } from '../welcome/api';
 import { notifyLine } from '../welcome/flow';
-import { type Connection, connectionName, expiredLine, isAssistant } from './connections';
+import {
+  type Connection,
+  accessLine,
+  connectionName,
+  expiredLine,
+  isAssistant,
+} from './connections';
 import { deleteAccount, disconnect, getConnections, logOut, logOutEverywhere } from './api';
 
 const listConnections = async (): Promise<Connection[]> => (await getConnections()).connections;
@@ -52,6 +58,7 @@ function Connections() {
               <strong>{connectionName(c)}</strong>
               <span className="muted"> · connected {formatDay(c.connectedAt)}</span>
               {c.expired && <span className="connection-expired">{expiredLine(c)}</span>}
+              {accessLine(c) && <span className="connection-note">{accessLine(c)}</span>}
             </span>
             <button
               type="button"

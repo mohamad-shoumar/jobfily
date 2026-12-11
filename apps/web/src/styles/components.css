@@ -486,6 +486,12 @@
   font-weight: 600;
 }
 
+.connection-note {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
 /* ---------- Shortlist: list and side rail ---------- */
 
 .shortlist {

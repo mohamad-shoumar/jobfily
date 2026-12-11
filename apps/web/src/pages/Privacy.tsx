@@ -146,6 +146,16 @@ export function Privacy() {
             access token an hour and a refresh token 30 days. A disconnected assistant&rsquo;s
             record is kept until you delete your account; its old tokens no longer work.
           </dd>
+          <dd>
+            When you ask it something, it can read your shortlist, filters and tracker, the
+            questions of a job&rsquo;s form with the answers kept for that job, your work history
+            and the text of your CV, with the name and contact details in it. It can change your
+            filters, hide jobs, save and move jobs on your tracker, save answers for a job and
+            replace your work history. What it reads goes to the company that runs it (Anthropic for
+            Claude, OpenAI for ChatGPT), under that company&rsquo;s terms. An assistant never gets
+            your voluntary answers, your other answers from the welcome steps, or the answers you
+            saved for every job.
+          </dd>
 
           <dt>Server logs</dt>
           <dd>

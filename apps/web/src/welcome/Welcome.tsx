@@ -488,7 +488,7 @@ export function Welcome({ me }: { me: MeResponse }) {
         <StepFrame
           {...frame}
           title="Connect your assistant"
-          lead="Ask Claude or ChatGPT about your shortlist, in your own chat."
+          lead="In your own chat, Claude or ChatGPT can search your shortlist, keep your tracker, fill in your work history from your CV and draft answers for a job’s form."
           onSubmit={() => void finish()}
           submitLabel="See my shortlist"
           extraActions={
