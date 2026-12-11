@@ -1,6 +1,6 @@
 import { bar, openForm, SITE } from './autofill.js';
 import { expect, test } from './fixture.js';
-import { NOTICE, onePage, WHY } from './forms.js';
+import { firstOfTwo, NOTICE, onePage, WHY } from './forms.js';
 
 // The bar for a user on the keyboard, on a small or zoomed window, and on a form in a dialog.
 
@@ -52,15 +52,14 @@ test('in a window of 1280 at 400% zoom the bar starts folded, with the count on 
   account,
   sites,
 }) => {
-  const small = { width: 320, height: 256 };
-  // The tab has its size before its form is there.
-  let sized = (): void => {};
-  const ready = new Promise<void>((go) => (sized = go));
-  sites.serve({ [`${SITE}/small`]: () => ready.then(() => onePage()) });
-  sites.nextFormsAre(`${SITE}/small`);
+  sites.serve({ [`${SITE}/step1`]: firstOfTwo('/step2'), [`${SITE}/step2`]: onePage() });
+  sites.nextFormsAre(`${SITE}/step1`);
   const form = await openForm(browser, account.newJob());
-  await form.setViewportSize(small);
-  sized();
+  await expect(bar(form)).toContainText('press Next yourself');
+  // The next page opens in a tab that has this size from the start.
+  await form.setViewportSize({ width: 320, height: 256 });
+  await form.getByRole('button', { name: 'Next' }).click();
+  await expect(form).toHaveURL(`https://${SITE}/step2`);
   const folded = bar(form).getByRole('button', { name: 'Show Jobfily' });
   await expect(folded).toHaveText('Jobfily: 2 need you');
   const over = (await bar(form).boundingBox())!;
