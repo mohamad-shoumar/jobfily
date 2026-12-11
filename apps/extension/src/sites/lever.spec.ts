@@ -340,7 +340,35 @@ describe('the CV reader', () => {
   });
 });
 
+describe('a city search that never answers', () => {
+  it('is given up after the first try, and the city is left for the user', async () => {
+    vi.useFakeTimers();
+    open('mulberry');
+    document.querySelector<HTMLElement>('.resume-upload-working')!.style.display = 'none';
+    const searches = vi.fn();
+    document.querySelector('#location-input')!.addEventListener('keydown', searches);
+    const place = { city: 'London', region: 'England', country: 'GB' };
+    const filled = lever.fill(
+      ask(lever, 'Current location'),
+      { kind: 'text', text: 'London, England', place },
+      null,
+    );
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(await Promise.race([filled, 'still at it'])).toEqual({ ok: false, why: 'no_option' });
+    expect(searches).toHaveBeenCalledTimes(1);
+    expect(sent('location')).toEqual(['']);
+    vi.useRealTimers();
+  });
+});
+
 describe('order', () => {
+  it('has as long for the city as for the CV, which it waits for', () => {
+    open('keyloop');
+    const { overlaps } = lever;
+    const longer = lever.fields().filter((f) => typeof overlaps === 'function' && overlaps(f));
+    expect(longer.map((f) => f.meaning)).toEqual(['location']);
+  });
+
   it('asks first what shows other questions, and last the CV, with the location beside it', () => {
     open('keyloop');
     const order = (words: string) => lever.order(ask(lever, words));
