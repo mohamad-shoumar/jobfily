@@ -58,6 +58,8 @@ const jobPaysIn = (currency: string, { job }: AutofillPlan) =>
 export function isPaidThere(question: string, answer: string, plan: AutofillPlan): boolean {
   const [currency, ...others] = new Set(plan.job.countries.map(currencyOf));
   const written = `${question} ${answer}`;
+  // A bare "$" is an American one, also for a job in Canada.
+  if (/(?<![A-Z])\$/.test(written) && currency !== 'USD') return false;
   if (new RegExp(CODES.source, 'i').test(question)) return true;
   return others.length === 0 && !!currency && sameCurrency(written, currency, plan) === true;
 }
@@ -213,9 +215,9 @@ const NOTICE_BAND = wordSet(
   'notice period tag tage tagen woche wochen monat monate monaten of a in',
 );
 const NONE =
-  /^(?:(?:none|keine|no notice(?: period)?(?: required)?|available|verfugbar|start|can start|i can start|sofort|immediate(?:ly)?|now|right away|asap)(?: |$))+$/;
+  /^(?:(?:none|keine|(?:i (?:do not|dont) have a|i have no|no) notice(?: period)?(?: required)?|immediate joiner|available|verfugbar|start|can start|i can start|sofort|immediate(?:ly)?|now|right away|asap)(?: |$))+$/;
 /** The days an option of a notice period stands for. */
-function daysOf(option: string): Band | null {
+function daysOf(option: string): (Band & { inMonths?: boolean }) | null {
   const key = questionKey(option);
   if (NONE.test(key) && !/^(?:(?:i )?(?:can )?start|available|verfugbar)$/.test(key))
     return { low: 0, high: 0 };
@@ -226,16 +228,20 @@ function daysOf(option: string): Band | null {
   const low = band.low * unit;
   // "Less than 1 month" stops short of "4 weeks".
   const whole = Number.isInteger(band.high) || band.high === Infinity;
-  return { low, high: whole ? band.high * unit : band.high * unit - 2 };
+  return { low, high: whole ? band.high * unit : band.high * unit - 2, inMonths: unit === 30 };
 }
 
 /**
  * The option a notice falls in. Of "within 1 month" and "within 3 months" it is the shorter; "three
  * months or more" needs an option as open as that.
  */
-function noticeOption(options: string[], { low, high }: Band): Answer | null {
+function noticeOption(options: string[], notice: Notice): Answer | null {
   const fitting = options.flatMap((option) => {
     const band = daysOf(option);
+    // One month is not "more than 1 month", though it may be 31 days.
+    const months = notice === 'one_month' ? 30 : notice === 'two_months' ? 60 : null;
+    const { low, high } =
+      band?.inMonths && months ? { low: months, high: months } : NOTICE[notice].days;
     const fits =
       band !== null &&
       band.low <= (high === Infinity ? low : high) &&
@@ -265,12 +271,14 @@ export function start(ask: Ask): Answer | null {
   const free = mayStart(ask);
   if (aboutStart && !free) return null;
 
+  // "When does your notice start?" asks for a day nobody gave.
+  if (/^when\b.*\bnotice\b|\bnotice (?:period )?(?:start|begin|end)s?\b/.test(asked)) return null;
   const { days, length, wait } = NOTICE[notice];
   const language = languageOf(asked);
   if (ask.field.kind === 'date')
     return wait && !aboutNotice ? { kind: 'date', date: firstDay(ask.today, wait) } : null;
   if (ask.field.kind === 'choice' || ask.field.kind === 'multi_choice')
-    return noticeOption(ask.options, days);
+    return noticeOption(ask.options, notice);
   const unit = asked.match(/\bhow many (day|week|month)s\b|\b(day|week|month)s\b/);
   if (unit) {
     const size = UNITS[(unit[1] ?? unit[2]) as keyof typeof UNITS];
@@ -303,6 +311,7 @@ const livesThere = ({ plan }: Ask) => {
 const RELOCATE_WORDS =
   wordSet(`${READY} relocate relocating relocation moving move currently located based
   live living in COUNTRY HOMECITY work office`);
+const RELOCATE_AGAIN = wordSet(`${READY} relocate relocating relocation moving move`);
 /** Moving to this job's country, where the user would work: "the right job" is not in any other. */
 function wouldWorkThere({ plan, named }: Ask): boolean {
   const { workCountries, home } = plan.answers;
@@ -322,14 +331,17 @@ export function relocate(ask: Ask): Answer | null {
   const destination = asked.match(/\brelocat\w+ to (?:the )?(.+)$/)?.[1];
   const around = destination ? asked.replace(destination, ' ') : asked;
   const known = !destination || isPlace(destination, ask);
-  // "Would you have to?" asks where they live.
-  if (!known || /\b(?:not|have to|need to)\b/.test(asked)) return null;
+  // "Would you have to?" and "Would you be relocating?" ask where they live, or what they plan.
+  if (!known || /\b(?:not|have to|need to|be relocating|are you considering)\b/.test(asked))
+    return null;
   if (!saysOnly(around.replace(/\s+/g, ' '), RELOCATE_WORDS)) return null;
-  if (ready) return yesNo(ask, !destination || wouldWorkThere(ask) || null, RELOCATE_WORDS);
+  // "Are you in Spain, or willing to relocate?" names where to all the same.
+  const isAnywhere = !destination && ask.named.length === 0;
+  if (ready) return yesNo(ask, isAnywhere || wouldWorkThere(ask) || null, RELOCATE_AGAIN);
   // "No" is wrong for someone who lives there already.
-  const mayLiveThere = /\b(?:located|based|live|living)\b/.test(around);
+  const mayLiveThere = /\b(?:located|based|live|living|or|currently|in)\b/.test(around);
   const isFar = livesThere(ask) === false && !/\b(?:HOMECITY|EUROPE|europe|region)\b/.test(asked);
-  return yesNo(ask, (!destination || isFar) && !mayLiveThere ? false : null, RELOCATE_WORDS);
+  return yesNo(ask, (!destination || isFar) && !mayLiveThere ? false : null, RELOCATE_AGAIN);
 }
 
 const ONSITE_WORDS =
@@ -337,6 +349,7 @@ const ONSITE_WORDS =
   offices onsite site person hybrid basis model environment setup schedule arrangement days day week
   times time x2 x3 x4 x5 per every each daily 1 2 3 4 5 one two three four five full once twice least
   PLACE HOMECITY COUNTRY currently required`);
+const ONSITE_AGAIN = wordSet(`${READY} work working come office offices onsite on site`);
 const PLACE =
   /\b(?:in|from|at|our|the|to|is)\s+((?:\p{Lu}[\p{L}.']+)(?:(?:,\s+|\s|-)\p{Lu}[\p{L}.']+)*)/gu;
 /** The places a text names, each in the plain form: "dublin ohio". */
@@ -344,7 +357,7 @@ const placesIn = (written: string) =>
   [...written.matchAll(PLACE)].map(([, named = '']) => questionKey(named));
 /** More than the two or three days a week that "hybrid" means, or a promise. */
 const A_LOT =
-  /\b(?:(?:x ?)?[45]|four|five) ?(?:x|days?|times?)\b|\b(?:x[45]|[45]x)\b|\b(?:full|daily|commit\w*|every ?day|each day)\b/;
+  /\b(?:(?:x ?)?[4-7]|four|five|six|seven) ?(?:x\b|(?:\w+ ){0,2}(?:days?|times?)\b)|\b(?:x[45]|[45]x)\b|\b(?:full|fully|daily|commit\w*|every ?day|each (?:\w+ )?day|every (?:\w+ )?day|always|permanently|(?:all|whole|entire) (?:the )?(?:\w+ )?(?:week|days|time))\b/;
 export function onsite(ask: Ask): Answer | null {
   const { plan } = ask;
   const fine = plan.answers.work?.onsite;
@@ -356,7 +369,7 @@ export function onsite(ask: Ask): Answer | null {
   for (const word of places.flatMap((place) => place.split(' ')))
     rest = ` ${rest} `.replace(` ${word} `, ' PLACE ').trim();
   if (!saysOnly(rest, ONSITE_WORDS)) return null;
-  if (!fine) return yesNo(ask, false, ONSITE_WORDS);
+  if (!fine) return yesNo(ask, false, ONSITE_AGAIN);
   if (A_LOT.test(questionKey(ask.whole))) return null;
   // Whether they *can* depends on the city, which only some questions name.
   const { city, region, country } = plan.answers.home ?? {};
@@ -371,21 +384,22 @@ export function onsite(ask: Ask): Answer | null {
     (named.length + ask.named.length === 0 && !/\b(?:able|can|will)\b/.test(asked));
   const elsewhere =
     !named.every(isOwn) || [...ask.named, ...ask.around].some(({ code }) => code !== country);
-  return yesNo(ask, (livesThere(ask) && near && !elsewhere) || null, ONSITE_WORDS);
+  return yesNo(ask, (livesThere(ask) && near && !elsewhere) || null, ONSITE_AGAIN);
 }
 
 const TRAVEL_WORDS =
   wordSet(`${READY} travel travelling traveling occasionally occasional sometimes up 10 15
   20 25 30 40 50 60 70 75 80 90 100 time your business work`);
+const TRAVEL_AGAIN = wordSet(`${READY} travel travelling traveling`);
 export function travel(ask: Ask): Answer | null {
   const fine = ask.plan.answers.work?.travel;
   if (!fine || !/\btravel\w*\b/.test(ask.ask) || !isOffer(ask.ask)) return null;
   // "Travel to work" is the way there every day.
   if (!saysOnly(ask.ask, TRAVEL_WORDS) || /\btravel\w* to (?:your )?work\b/.test(ask.ask))
     return null;
-  if (fine === 'none') return yesNo(ask, false, TRAVEL_WORDS);
+  if (fine === 'none') return yesNo(ask, false, TRAVEL_AGAIN);
   const share = Math.max(0, ...(ask.ask.match(/\b\d+\b/g) ?? []).map(Number));
-  return yesNo(ask, share === 0 || (fine === 'often' && share <= 50) ? true : null, TRAVEL_WORDS);
+  return yesNo(ask, share === 0 || (fine === 'often' && share <= 50) ? true : null, TRAVEL_AGAIN);
 }
 
 const CONTRACTOR_WORDS = wordSet(

@@ -20,15 +20,17 @@ const CV = /^(?:(?:upload|attach) )?(?:resume(?: cv)?|cv(?: resume)?|curriculum 
 
 type Topic = (ask: Ask) => Answer | null;
 /** What employers and schools have as well: "Phone", "City", "Start date". */
-const OF_ANYONE: Topic[] = [name, contact, phoneCountry, home, start];
+const OF_ANYONE: Topic[] = [name, contact, link, phoneCountry, home, start];
 const PROFILE: Topic[] = [
-  ...[link, residence, permission, permittedCountries, citizenship],
+  ...[residence, permission, permittedCountries, citizenship],
   ...[pay, relocate, onsite, travel, contractor],
   ...[voluntary, adult, clearance, adjustments],
 ];
 const HISTORY: Topic[] = [currentJob, experience, education];
 /** "I am a citizen" beside a lone box: to tick it is to sign it, in a way. */
-const STATEMENT = /^(?:i|im|ive|my) /;
+const STATEMENT = /^(?:i|im|ive|my|(?:please )?(?:confirm|verify|certify|state)) /;
+/** "Answer No if you need sponsorship": what yes and no mean is not what the question says. */
+const INSTRUCTED = /\b(?:answer|select|choose|say|enter|tick|check|put)\s+["“'‘]?(?:yes|no)\b/i;
 /** Questions about the past, which only look like those about what the user would do. */
 const PAST = /^(?:have|had|did|were|has|was) (?:you|your)\b/;
 
@@ -82,7 +84,8 @@ export function answerFor(
   if (field.meaning === 'cover_letter' || isStatement) return null;
 
   // Two questions in one field have no one answer, unless the second is the first in another language.
-  const isOne = asks.length === 1 || /\?\s+\/\s/.test(field.question);
+  const isOne =
+    (asks.length === 1 || /\?\s+\/\s/.test(field.question)) && !INSTRUCTED.test(field.question);
   const found = isOne ? agreed(asks.map(known)) : null;
   if (found) return found;
   const saved = keptForAll(first);

@@ -1,8 +1,18 @@
 import type { AutofillPlan } from '@jobfily/shared';
 import type { Answer } from '../form/types';
-import { isSo, read, type Reading, type Standing, type Truth } from './claims';
+import { isSo, read, type Claim, type Reading, type Standing, type Truth } from './claims';
 import { countryName, countryOfOption, inEU } from './countries';
-import { answerWord, isChoice, isDecline, isText, lead, only, text, yesNo } from './options';
+import {
+  answerWord,
+  isChoice,
+  isDecline,
+  isText,
+  lead,
+  only,
+  partsOf,
+  text,
+  yesNo,
+} from './options';
 import { core, plain, withoutExamples, type Ask } from './wording';
 
 /** May the user work there, do they need a visa, and which passports they hold. */
@@ -81,10 +91,7 @@ function verdict(reading: Reading, there: Standing, ask: Ask): Truth {
   const so = isSo(reading, there);
   // "Are you on a visa?" is about the country they are in.
   const atHome = there.countries.every((country) => country === ask.plan.answers.home?.country);
-  if (!so && about.includes('holds') && !atHome && ask.named.length === 0) return null;
-  // A permit for one country of the EU is none for the others.
-  const wholeEU = ask.ask.includes('EUROPE') && !about.includes('person') && !there.free;
-  return wholeEU && there.authorized ? null : so;
+  return !so && about.includes('holds') && !atHome && ask.named.length === 0 ? null : so;
 }
 
 /** "I do", "I will not": the answer word again. */
@@ -94,16 +101,54 @@ const ECHO =
 const NOT_SAID =
   /\b(?:unknown|unsure|not sure|dont know|do not know|discuss)\b|^(?:(?:i )?(?:have |hold )?(?:an? )?other\b.*|none of (?:the above|these)|n a|not applicable)$/;
 
+/** Words that join two statements: "a citizen with a visa", but not "now and in the future". */
+const JOINS =
+  /\b(?:but|as|because|since|while|with)\b|\band\b(?!\s+(?:or|in (?:the )?future|later)\b)/i;
+/** What only someone with a visa asks for; "obtain, extend or renew" is for everyone. */
+const HAS_ONE = /\b(?:transfer\w*|renew\w*|exten[ds]\w*|continu\w+|maintain\w*|remain)\b/;
+const ONLY_PLACES = /^(?:(?:in|for|within|of|to|the|or) |COUNTRY(?: |$)|EUROPE(?: |$))+$/;
+
+/** Whether one part of an option is so: "I have an H-1B". */
+function partIsSo(part: string, there: Standing, plan: AutofillPlan): Truth {
+  const { text: said, named } = plain(part, plan);
+  const reading = read(said, named, there.countries);
+  if (reading.claims.length === 0) {
+    // "(UK)" repeats where; "currently in the UK" says more.
+    const repeats = ONLY_PLACES.test(`${said} `) && !reading.unsure;
+    return repeats && (there.free || !said.includes('EUROPE')) ? true : null;
+  }
+  const so = isSo(reading, there);
+  if (so && HAS_ONE.test(said) && !/\bobtain\b/.test(said)) return null;
+  const [{ about, what, not: denied }, ...others] = reading.claims as [Claim, ...Claim[]];
+  if (others.length > 0) return so;
+  // "Sponsored" says they have a visa; "sponsorship" that they need one.
+  if (about === 'sponsored' && /\bsponsored\b/.test(said)) return null;
+  // True of a citizen too, but it reads as if they may not work.
+  if (denied && about === 'holds' && there.free) return null;
+  return denied && what === 'RESIDENT' ? null : so;
+}
+
+/** Whether every part of a text is so. */
+function allSo(text: string, there: Standing, plan: AutofillPlan): Truth {
+  const parts = partsOf(text, JOINS);
+  const truths = parts.map((part) => partIsSo(part, there, plan));
+  // "A citizen, a resident, or a refugee" lists people, of whom the user may be one.
+  if (truths.includes(false)) return parts.length > 1 && /,.*\bor\b/i.test(text) ? null : false;
+  return truths.length === 0 || truths.includes(null) ? null : true;
+}
+
 /** Whether an option is so: its yes or no, and all it says after it. */
 function optionIsSo(option: string, value: Truth, there: Standing, plan: AutofillPlan): Truth {
   const { says, rest } = answerWord(withoutExamples(option));
-  const { text: said, named } = plain(rest, plan);
+  const { text: said } = plain(rest, plan);
   if (isDecline(option) || NOT_SAID.test(said)) return false;
   const answers = says === null ? true : value === null ? null : says === value;
   const echo = said.match(ECHO);
   if (said === '' || (echo && ((echo[1] ?? echo[2] ?? null) === null) === says)) return answers;
-  const reading = read(said, named, there.countries);
-  const adds = isSo(reading, there);
+  // "Citizen/resident" is one of the two; "not a citizen / resident" may be either.
+  const adds = allSo(rest.replace(/\s*\/\s*/g, ' or '), there, plan);
+  const isDenied = /^(?:i am |im )?(?:not|non|no)\b/.test(said) && rest.includes('/');
+  if (isDenied && adds !== allSo(rest.replace(/\//g, ','), there, plan)) return null;
   // "No, I need a visa" may be meant by someone whose answer is yes, for now.
   if (answers === false) return adds ? null : false;
   return adds === false ? false : answers && adds;

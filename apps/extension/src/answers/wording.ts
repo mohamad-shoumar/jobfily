@@ -80,10 +80,16 @@ function withoutCompany(text: string, company: string): string {
   );
 }
 
+/** "Un-authorized", "in-eligible", "un able": one word each, which says the opposite. */
+const TURNED =
+  /\b(?:(un|dis|mis)\s?[-–]\s?|(in)\s?[-–]\s?(?=able|authori|elig|capab|entitled|permitted)|(un|in)\s(?=able|authori|elig|entitled|permitted|restricted|willing))/giu;
+
 /** A text in the plain form, with the countries it names. */
 export function plain(text: string, plan: AutofillPlan): { text: string; named: Named[] } {
   const home = questionKey(plan.answers.home?.city ?? '');
-  const key = questionKey(spellOut(withoutCompany(text, plan.job.company)))
+  const key = questionKey(
+    spellOut(withoutCompany(text.replace(TURNED, '$1$2$3'), plan.job.company)),
+  )
     .replace(/\bthiscompany\b/g, 'COMPANY')
     .replace(/\beuropean union\b/g, 'EUROPE');
   const { named, rest } = countriesIn(key, plan.job.countries);

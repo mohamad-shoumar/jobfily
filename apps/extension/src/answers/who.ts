@@ -1,7 +1,7 @@
 import { questionKey, type AutofillPlan } from '@jobfily/shared';
 import type { Answer } from '../form/types';
 import { countryName, countryOfOption, countryOption } from './countries';
-import { isChoice, isText, only, text, yesNo } from './options';
+import { isChoice, isText, only, partsOf, text, yesNo } from './options';
 import { core, isPlace, saysOnly, wordSet, type Ask } from './wording';
 
 /** Who the user is, how to reach them, and where they live. */
@@ -50,28 +50,31 @@ function names(plan: AutofillPlan) {
 
 /** Somebody else's details, or a signature. */
 const NOT_THE_USER =
-  /\b(?:references?|referees?|referrals?|emergency|guardians?|parents?|mothers?|fathers?|maiden|next of kin|spouses?|partners?|dependants?|dependents?|children|family|relatives?|recruiters?|manager|supervisor|signature)\b/;
+  /\b(?:references?|refer(?:r\w+|ees?)|emergency|guardians?|parents?|mothers?|fathers?|maiden|next of kin|spouses?|partners?|dependants?|dependents?|children|family|relatives?|recruiters?|manager|supervisor|signature)\b/;
 export const isSomebodyElses = (ask: Ask) =>
   NOT_THE_USER.test(questionKey(ask.field.section ?? ''));
 /** A label that asks for something else than the kind of field the company took for it. */
 const ANOTHER_PLACE =
-  /\b(?:prefer\w*|desired|work|office|contract|appl(?:y|ying|ied)|birth|born|citizenship|nationality|employers?|company|stud(?:y|ied)|school|university)\b/;
+  /\b(?:prefer\w*|desired|want|wish|like|interested|mov(?:e|ing)|relocat\w+|travel\w*|visit\w*|work\w*|job|role|position|office|contract|appl(?:y|ying|ied)|birth\w*|born|citizenship|nationality|previous\w*|former|past|other|another|employers?|company|client|stud(?:y|ied)|school|university|country code)\b/;
 const asksAnother = (question: string) => {
   const key = questionKey(question);
   return NOT_THE_USER.test(key) || (ANOTHER_PLACE.test(key) && !/^preferred\b.*\bname$/.test(key));
 };
 /** What the site says the field is for, unless the label says otherwise: "Emergency contact phone". */
 export const meaningOf = ({ field }: Ask) => (asksAnother(field.question) ? null : field.meaning);
+/** A section about where they want to go, where "City" is not their own. */
+const WANTED_PLACE =
+  /\b(?:desired|prefer\w*|wanted|target|would you like|want to|relocat\w+|(?:work|job|office|role) location)\b(?!.*\bauthori[sz]ation\b)/;
 
 /** The details of an employer or a school, unless the label says "you". */
 const ANOTHERS =
-  /\b(?:previous|past|former|last|current) employers?\b|\b(?:employment|work|job) history\b|\b(?:work|professional) experience$|\b(?:education|school|university)\b/;
+  /\bemployers?\b|\b(?:work|job) history\b|\b(?:work|professional) experience$|\b(?:employment|education|school|university)\b|^(?:(?:current|previous|last|most recent) )?(?:company|organi[sz]ation|job|position)(?: (?:\d+|details|information))?$/;
 export const isOfAnEmployer = ({ field, ask }: Ask) =>
   ANOTHERS.test(questionKey(field.section ?? '')) && !/\byour?\b/.test(ask);
 
 /** A name asked for in a form about a disability or being a veteran, or under a promise, signs it. */
 const SIGNED =
-  /\b(?:self identif\w*|disabilit\w+|veterans?|acknowledge?ments?|agreements?|certifications?|declarations?|consents?|statements?)\b/;
+  /\b(?:self identif\w*|disabilit\w+|veterans?|acknowledge?\w*|agree\w*|certif\w+|declar\w+|consents?|statements?|sign(?:ed|ature|atures)?(?! (?:up|in))|arbitration|terms|conditions|polic(?:y|ies)|authori[sz]ations?|attest\w*|affirm\w*|background check|cc 305|waivers?|release|disclosures?|notice)\b/;
 
 export function name(ask: Ask): Answer | null {
   if (!isText(ask) || SIGNED.test(questionKey(ask.field.section ?? ''))) return null;
@@ -205,7 +208,19 @@ function placeOption(ask: Ask): Answer | null {
         )
       );
     }) ??
-    only(ask.options, (option) => within(option, region) && within(option, countryName(country))) ??
+    only(
+      ask.options,
+      (option) =>
+        within(option, region) &&
+        within(option, countryName(country)) &&
+        // "Texas - Houston, United States" is not for someone in Austin.
+        partsOf(option, /\//).every((part) =>
+          [city, region, countryName(country)].some(
+            (own) =>
+              countryOfOption(part) === country || questionKey(part) === questionKey(own ?? '-'),
+          ),
+        ),
+    ) ??
     countryAnswer(ask, country)
   );
 }
@@ -220,6 +235,7 @@ function countryAnswer(ask: Ask, code: string): Answer | null {
 export function home(ask: Ask): Answer | null {
   const home = ask.plan.answers.home;
   if (!home || ask.field.meaning === 'phone_country') return null;
+  if (WANTED_PLACE.test(questionKey(ask.field.section ?? ''))) return null;
   const label = core(ask.ask.replace(/HOMECITY|COUNTRY|EUROPE/g, 'elsewhere'));
   const { kind } = ask.field;
   const meaning = meaningOf(ask);
