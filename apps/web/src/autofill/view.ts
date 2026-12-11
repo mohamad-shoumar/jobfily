@@ -38,7 +38,7 @@ const FAILURES: Record<AutofillFailure, { status: string; offer?: View['offer'] 
     status:
       'The extension may not fill forms on this site. Allow other job sites in its options, then retry.',
   },
-  tab_closed: { status: 'The form’s tab was closed before it was filled.' },
+  tab_closed: { status: 'You closed or left the form before it was filled.' },
   unexpected: { status: 'Something went wrong while filling the form.' },
 };
 

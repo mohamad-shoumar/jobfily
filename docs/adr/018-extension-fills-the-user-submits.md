@@ -28,7 +28,11 @@
 | The Jobfily address; `*.greenhouse.io`, `jobs.lever.co`, `jobs.eu.lever.co`, `jobs.ashbyhq.com`, `apply.workable.com` | the api, and the forms: every board in the catalog is on one of these four job sites                                                                                                                                                                                              |
 | Any other https site: **optional**                                                                                    | some companies show the form on their own site. Off until the user clicks "Allow on other job sites" in the extension's options; Chrome then asks once, for all https sites, and the same page takes it back. A fill that needs it ends as `no_access` and says where to allow it |
 
-Whatever it is allowed, it puts its script only in the tabs it opened after a click on Autofill.
+Whatever it is allowed, it puts its script only in the tabs it opened after a click on Autofill, and there the plan and the CV go only to the job's own form, since the user can lead that tab anywhere. The service worker decides it from the page's address (`fill/place.ts`):
+
+- On the four job sites: only a page of this job's posting, by the posting's id. The list of jobs a closed posting leads to is read for its notice and given nothing.
+- On any other site: the page the tab opened first. After that, the page a click on a button of the form led to within a minute, on the same site.
+- Any other page gets nothing, and the bar is not shown on it. While the run waits for a sign-in, a check, a form or the next page, the bar there offers "Continue filling", and only the user's click on it makes that page the form. On another posting of the four job sites it offers nothing.
 
 It does not ask for `tabs` or `webNavigation`, which Chrome words as "Read your browsing history", and a test of the manifest keeps it so.
 
@@ -76,7 +80,7 @@ Greenhouse, Lever, Ashby and Workable each have an adapter that knows their mark
 | `needs_check` | the page wants to know the user is human                                                                  |
 | `failed`      | with why: `job_closed`, `no_form`, `sign_in_needed`, `timed_out`, `no_access`, `tab_closed`, `unexpected` |
 
-**Continue filling** in the form's tab goes on from where it stopped, after the user signed in, passed a check or opened the form.
+**Continue filling** in the form's tab goes on from where it stopped, after the user signed in, passed a check, opened the form or loaded it again. The next page of a form is filled by itself once the user has pressed Next. Autofill on a job whose form is still open goes on in that tab, and after a submit that is not settled yet it asks about that one first. A fill whose tab is led away from the form ends as `tab_closed`.
 
 | Limit                                                                  | Value                                                                                                                                    |
 | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -87,7 +91,7 @@ Greenhouse, Lever, Ashby and Workable each have an adapter that knows their mark
 | waiting for the site's thank-you page after the user's click on Submit | 30 s, then it asks                                                                                                                       |
 | one connection's requests                                              | 120 a minute                                                                                                                             |
 
-A job is marked applied on the user's own click on Submit followed by the site's thank-you page, or on their "Yes" when asked; never by the extension's guess.
+A job is marked applied on the user's own click on Submit followed by the site's thank-you page, both on the run's own form, or on their "Yes" when asked; never by the extension's guess. Another job applied to in the same tab says nothing about it.
 
 ## How it signs in
 
