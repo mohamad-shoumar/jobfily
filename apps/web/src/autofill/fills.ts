@@ -218,7 +218,7 @@ export class Fills {
       [...before.keys(), ...this.clicks.keys()].map((id) => [id, this.viewOf(id)]),
     );
     this.known = new Map(cards.map((card) => [card.jobId, knownOf(card)]));
-    const news: [string, string | null][] = [];
+    const news: [title: string, status: string | null][] = [];
     for (const [id, { title, run, saved }] of this.known) {
       const asked = this.clicks.get(id);
       if (run?.updatedAt !== before.get(id)?.run?.updatedAt) this.newsAt = Date.now();
@@ -229,7 +229,8 @@ export class Fills {
       }
       const was = views.get(id);
       const now = this.viewOf(id);
-      if (saved && was && !now.busy && now.status !== was.status) news.push([title, now.status]);
+      if (saved && was && now.status !== null && !now.busy && now.status !== was.status)
+        news.push([title, now.status]);
     }
     for (const [id, asked] of this.clicks)
       if (WAITING.has(asked.click) && Date.now() - asked.at >= AUTOFILL_SILENT_SECONDS * 1000) {
