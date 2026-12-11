@@ -219,6 +219,8 @@ describe('running an Autofill', () => {
     expect(await start()).toBe('started');
     expect(chrome.tabs).toEqual([]);
     expect(last()).toMatchObject({ state: 'failed', failure: 'job_closed' });
+    // Only a fill that starts puts the job on the tracker, so its start is told first.
+    expect(reports.map(({ report }) => report.state)).toEqual(['filling', 'failed']);
     expect([...chrome.notices.values()][0]?.title).toBe('This job is closed');
   });
 
