@@ -289,7 +289,7 @@ test('without the extension: the steps to load it, from the keyboard, with this 
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Install the extension' });
   await expect(dialog).toContainText('never submits');
-  await expect(dialog).toContainText(`JOBFILY_ORIGIN=${webUrl()}`);
+  await expect(dialog).toContainText(new RegExp(`JOBFILY_ORIGIN='?${webUrl()}`));
   await expect(dialog).toContainText('Load unpacked');
   await expect(button(row, `Save: ${title}`), 'nothing was saved').toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -340,7 +340,7 @@ for (const [name, userAgent, words] of [
     test.use({ userAgent });
 
     test('the button says it cannot run here, and why', async ({ page }) => {
-      await newUser(page, name.replace(' ', '-'));
+      await newUser(page, name.replace(' ', '-').toLowerCase());
       const row = jobs(page).first();
       await button(row, `${words}: ${await titleOf(row)}`).click();
       const dialog = page.getByRole('dialog', { name: words });

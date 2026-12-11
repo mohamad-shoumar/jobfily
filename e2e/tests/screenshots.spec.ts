@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
+import type { AutofillReport } from '../../packages/shared/src/autofill.js';
 import { hideFirst, jobs, onboard, openConsent, openFilters, signIn } from './app.js';
+import { asked, installExtension, report } from './autofill-stand-in.js';
 import { webUrl } from './mail.js';
 
 // Screenshots of every page at a phone's and a laptop's width, light and dark, for a person to look
@@ -214,4 +216,51 @@ test('screenshots of every page', async ({ page }) => {
   await page.getByRole('button', { name: 'Add a job' }).click();
   await page.getByRole('button', { name: 'Save work history' }).click();
   await shoot(page, 'profile', () => expect(page.getByText('Enter the company.')).toBeVisible());
+});
+
+test('screenshots of Autofill', async ({ page, browser }) => {
+  await installExtension(page);
+  const email = `e2e-shots-autofill-${Date.now()}@example.com`;
+  await signIn(page, email);
+  await onboard(page);
+  await page.setViewportSize(SIZES[1]!);
+  const runs: Partial<AutofillReport>[] = [
+    { state: 'filled', filled: 14, total: 17, needsYou: ['Notice period?', 'Why us?', 'Pronouns'] },
+    { state: 'filled', filled: 9, total: 9 },
+    { state: 'failed', failure: 'job_closed' },
+    { state: 'failed', failure: 'sign_in_needed' },
+    { state: 'failed', failure: 'no_access' },
+    { state: 'needs_check' },
+  ];
+  for (const [i, run] of runs.entries()) {
+    const row = jobs(page).nth(i);
+    const kept = page.waitForResponse((r) => r.request().method() === 'PUT' && r.ok());
+    await row.getByRole('button', { name: /^Autofill: / }).click();
+    await kept;
+    await report(email, (await asked(page)).at(-1)!, run);
+  }
+  const ready = () => expect(page.getByText('Solve the check on the page').first()).toBeVisible();
+  await shoot(page, 'autofill-shortlist', ready);
+  for (const i of [0, 2, 6]) {
+    const title = (await jobs(page).nth(i).getByRole('heading').textContent())!.trim();
+    await jobs(page).nth(i).getByRole('heading').getByRole('button').click();
+    await shoot(page, `autofill-drawer-${i}`, () =>
+      expect(page.getByRole('dialog', { name: title, exact: true })).toBeVisible(),
+    );
+    await page.keyboard.press('Escape');
+  }
+  await page.goto(`${webUrl()}/tracker`);
+  await shoot(page, 'autofill-tracker', ready);
+
+  const without = await browser.newPage();
+  await signIn(without, `e2e-shots-no-extension-${Date.now()}@example.com`);
+  await onboard(without);
+  await jobs(without)
+    .first()
+    .getByRole('button', { name: /^Autofill: / })
+    .click();
+  await shoot(without, 'autofill-install', () =>
+    expect(without.getByRole('dialog', { name: 'Install the extension' })).toBeVisible(),
+  );
+  await without.close();
 });
