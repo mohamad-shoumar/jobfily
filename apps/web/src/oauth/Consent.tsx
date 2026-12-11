@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ConsentResponse } from '@jobfily/shared';
 import { finishConnecting } from '../extension/extension';
-import { unreachable } from '../http';
+import { isFailure, unreachable } from '../http';
 import { saveReturnTo } from '../identity/return-to';
 import { SignIn } from '../identity/SignIn';
 import { Link } from '../navigation';
@@ -29,10 +29,16 @@ export function Consent({ me }: { me: Me }) {
   const [sending, setSending] = useState(false);
   const [finished, setFinished] = useState<string | null>(null);
 
+  // The session may have ended since: asked again, the page shows its own sign-in.
+  const fail = useCallback(
+    (e: unknown) => (isFailure(e, 'signed_out') ? retry() : setFailed(e)),
+    [retry],
+  );
+
   useEffect(() => {
     if (error !== null || !me || me === 'failed') return;
-    getConsent(requestId).then(setView, setFailed);
-  }, [error, me, requestId, attempt]);
+    getConsent(requestId).then(setView, fail);
+  }, [error, me, requestId, attempt, fail]);
 
   useEffect(() => {
     if (me === null && error === null)
@@ -48,7 +54,7 @@ export function Consent({ me }: { me: Me }) {
         setFinished(extensionFinished(await finishConnecting(next)));
       else window.location.assign(next);
     } catch (e) {
-      setFailed(e);
+      fail(e);
       setSending(false);
     }
   }
@@ -93,7 +99,8 @@ export function Consent({ me }: { me: Me }) {
       <section aria-label="Connect an assistant" className="stack narrow">
         <h1>Connect an assistant</h1>
         <p role="alert">
-          This request has expired or was already answered. Start again from your assistant.
+          This request has expired or was already answered. Start again from your assistant, or from
+          your account page for the extension.
         </p>
       </section>
     );
