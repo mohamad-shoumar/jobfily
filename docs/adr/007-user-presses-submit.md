@@ -1,6 +1,6 @@
 # ADR 007: The user submits every application; no extension in the first version
 
-**Status:** accepted, 2026-11-28; updated 2026-12-03 (no Chrome extension)
+**Status:** accepted, 2026-11-28; updated 2026-12-03 (no Chrome extension). The part about the extension was replaced on 2026-12-11 by [ADR 018](018-extension-fills-the-user-submits.md): an extension fills the form. Jobfily still never submits and never gets past bot checks.
 
 **Context:** how do applications get sent? Some tools submit from their own servers through rotating addresses, retrying until the site's CAPTCHA passes. A Chrome extension that fills forms adds a second install after sign-up, which is a lot to ask before the product has proved itself.
 

@@ -108,6 +108,16 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 - `application_answers` belongs to the job's card (`applications`) and goes with it.
 - At most 300 answers for every job and 100 a job (`MAX_SAVED_ANSWERS`, `MAX_JOB_ANSWERS`), counted in the transaction that saves them, after it locks the user's row or the card. An answer saved again as it was keeps its date (rule 3).
 
+**Filling forms (migration 0019, ADR 018)**
+
+| Table         | One row per                         | Main columns                                                                                                                                                               | Indexes                       |
+| ------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| autofill_runs | job whose form the extension filled | state (`filling`, `needs_check`, `filled`, `failed`), failure, filled, total, needs_you (`jsonb`: questions left), questions (`jsonb`: the form's), started_at, updated_at | (user_id, job_id) primary key |
+
+- A per-user table (rules 1, 6, 7) that belongs to the job's card and goes with it. Its CHECK lists equal `AUTOFILL_STATES` and `AUTOFILL_FAILURES` in `packages/shared`, compared by a test.
+- Only the last fill is kept. A report changes the row while it holds the card; "filling" after a run ended starts a new one with a new `started_at`, and `questions` stays until a report gives them again (`modules/autofill/domain/run.ts`).
+- It holds questions, never answers. The database refuses `needs_you` over 128 KB, `questions` over 1 MB, and a failure on a run that did not fail.
+
 **The tracker (migration 0017)**
 
 | Table        | One row per                             | Main columns                                                                                                                                  | Indexes                                                                    |
@@ -136,6 +146,7 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 - The authorization store finds who holds a code or token by its hash, before any user id is known, so it runs on the plain handle like identity's sign-in store (rule 7's exceptions). The user's own list of connections, disconnecting one and logging out everywhere run on `userScoped`.
 - A code is used once and kept, used, until it expires, so a second use is recognised (and revokes the grant it made). A refresh token is used once and kept, used, until it expires, so its reuse is recognised (and revokes its grant). Expired tokens of a grant are deleted when it rotates; expired consent requests and codes when new ones are written; rate-limit windows over a day old when a new window starts. The daily clean-up (below) deletes what is left behind.
 - `mcp_rate_limits.scope` is `connection`, `registration` or, since migration 0012, `authorize` (authorization requests per client IP, ADR 014).
+- `scopes` lists hold `MCP_SCOPES`: the six an assistant may have, and `autofill`, the extension's own (migration 0020, ADR 018). Its down takes the new ones off every connection and drops a connection left with none. `resource` says which of the server's two resources a connection is for, and its tokens work only there.
 - CHECK lists for `kind`, `revoked_reason`, the token `kind`, the limit `scope` and every `scopes` list equal the TypeScript constants (`modules/mcp/domain/vocabulary.ts`, `scopes.ts`), compared by a test.
 
 **Expired rows (the worker's daily clean-up)**
