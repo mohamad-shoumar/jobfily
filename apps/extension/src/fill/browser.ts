@@ -46,20 +46,24 @@ export const chromeBrowser: Browser = {
   },
 
   async inject(tabId) {
-    try {
-      await chrome.scripting.executeScript({
-        target: { tabId },
-        world: 'MAIN',
-        func: holdScriptedSubmits,
-        args: [FILLING],
-      });
-      await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
-      return 'in';
-    } catch {
-      const tab = await chrome.tabs.get(tabId).catch(() => null);
-      if (tab?.status !== 'complete') return 'loading';
-      // A page's address is shown only where the extension is allowed.
-      return tab.url === undefined ? 'no_access' : 'broken';
+    for (let tries = 3; ; tries--) {
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId },
+          world: 'MAIN',
+          func: holdScriptedSubmits,
+          args: [FILLING],
+        });
+        await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+        return 'in';
+      } catch {
+        const tab = await chrome.tabs.get(tabId).catch(() => null);
+        if (tab?.status !== 'complete') return 'loading';
+        // A page that sends the browser on by script goes away in the middle: the next one is there.
+        if (tries > 1) continue;
+        // A page's address is shown only where the extension is allowed.
+        return tab.url === undefined ? 'no_access' : 'broken';
+      }
     }
   },
 
