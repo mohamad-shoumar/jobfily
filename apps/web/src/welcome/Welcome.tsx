@@ -234,8 +234,7 @@ export function Welcome({ me }: { me: MeResponse }) {
     setNote(null);
     setSoon(null);
     setStep(to);
-    window.history.pushState(null, '', stepPath(to));
-    window.scrollTo(0, 0);
+    navigate(stepPath(to));
   }
 
   async function run(work: () => Promise<void>) {
