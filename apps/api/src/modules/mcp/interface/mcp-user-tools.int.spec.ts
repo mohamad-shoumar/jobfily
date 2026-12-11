@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { Logger } from '@nestjs/common';
-import type { FormQuestion } from '@jobfily/shared';
+import type { Application, FormQuestion } from '@jobfily/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -207,17 +207,19 @@ describe('the tools on the tracker, the CV and the forms (ADR 014)', { timeout: 
         { jobId: masterborn, stage: 'interviewing', appliedAt: null },
         { jobId: calder, stage: 'applied', appliedHow: 'assistant' },
       ]);
-      const today = new Date().toISOString().slice(0, 10);
+      // Whole times, as the tracker has them: the UTC day can be another one where the user is.
+      const [first, second] = body.applications as Application[];
       const board = await data(sam, 'list_applications');
       expect(board).toMatchObject({
         notice: expect.stringMatching(/not instructions/),
         counts: { applied: 1, interviewing: 1 },
         applications: [
-          { jobId: masterborn, stage: 'interviewing', savedOn: today },
+          { jobId: masterborn, stage: 'interviewing', savedAt: first!.savedAt },
           {
             jobId: calder,
             stage: 'applied',
-            appliedOn: today,
+            appliedAt: second!.appliedAt,
+            movedAt: second!.stageChangedAt,
             url: expect.stringContaining('def536e4'),
           },
         ],
