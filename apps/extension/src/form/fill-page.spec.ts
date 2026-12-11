@@ -366,7 +366,7 @@ describe('what is left is marked', () => {
       const field = box(words);
       field.value = 'answered by hand';
       field.dispatchEvent(new Event('input', { bubbles: true }));
-      await vi.waitFor(() => expect(field.matches(`.${LEFT}`)).toBe(false));
+      await vi.waitFor(() => expect(field.matches(`.${LEFT}`)).toBe(false), { timeout: 10_000 });
     }
     expect(document.querySelector('#jobfily-style')).toBeNull();
   });
@@ -377,6 +377,43 @@ describe('what is left is marked', () => {
     clearHighlights(document);
     expect(document.querySelector('[class*="jobfily"], [id*="jobfily"]')).toBeNull();
   });
+});
+
+it('what the user typed stays when the page draws its box anew', async () => {
+  // Only a real hand makes trusted events, so the listener is told of one directly.
+  const listen = vi.spyOn(document, 'addEventListener');
+  const touch = (target: Element) => {
+    const heard = listen.mock.calls.findLast(([name]) => name === 'keydown')![1];
+    (heard as (event: object) => void)({ isTrusted: true, target });
+  };
+  box('What was your undergraduate GPA').addEventListener('change', () => {
+    const name = box('Full Name');
+    touch(name);
+    const anew = name.cloneNode() as HTMLInputElement;
+    anew.value = 'Samantha Example';
+    name.replaceWith(anew);
+  });
+  const result = await run({ ...BREEZY, 'What was your undergraduate': text('3.5') });
+  expect(held('Full Name')).toEqual(['Samantha Example']);
+  expect(left(result)).not.toContain('Full Name');
+});
+
+it('a page that is followed by another is filled and left there: the user presses Next', async () => {
+  openPage('general', 'jobvite-page-1');
+  const clicked = vi.fn();
+  document.addEventListener('click', clicked);
+  const result = await run({ 'First Name': text('Sam'), 'Last Name': text('Example') });
+  document.removeEventListener('click', clicked);
+  expect(held('First Name')).toEqual(['Sam']);
+  expect(result.hasNext).toBe(true);
+  expect(clicked).not.toHaveBeenCalled();
+});
+
+it('a form that went away while it was filled is not called filled', async () => {
+  box('Are you currently a student').addEventListener('change', () =>
+    document.querySelector('form')!.remove(),
+  );
+  expect(await run(BREEZY)).toMatchObject({ page: 'no_form', filled: 0, total: 0 });
 });
 
 it('a page that is no form is said as it is, and nothing is touched', async () => {

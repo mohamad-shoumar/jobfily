@@ -1,4 +1,4 @@
-import { AUTOFILL_FAILURES, AUTOFILL_STATES, FormQuestion } from '@jobfily/shared';
+import { AUTOFILL_FAILURES, AUTOFILL_STATES, AutofillPlan, FormQuestion } from '@jobfily/shared';
 import { z } from 'zod';
 
 /**
@@ -27,6 +27,14 @@ export const Run = z.object({
   company: z.string(),
   /** Null until the form's tab is open, and once it is closed. */
   tabId: z.number().nullable(),
+  /** Which posting it is, on which job site; null until Jobfily has said. */
+  posting: AutofillPlan.shape.job.pick({ ats: true, externalId: true }).nullable(),
+  /** The address of the last page in the tab that was the run's own (place.ts). */
+  form: z.string().nullable(),
+  /** A page of the form was read: from here on, only the user leads the tab to another site. */
+  begun: z.boolean(),
+  /** The tab shows a page that is not the run's. */
+  away: z.boolean(),
   state: z.enum(AUTOFILL_STATES),
   failure: z.enum(AUTOFILL_FAILURES).nullable(),
   /** Goes up with each Continue filling: the page fills once for each. */
@@ -64,13 +72,15 @@ export type Typed = z.infer<typeof Typed>;
 export const Note = z.object({
   /** The user's own click on the form's submit button. */
   clickedAt: z.number().nullable(),
+  /** The user's last click on a button of the form: the page it leads to is the form's too. */
+  wentAt: z.number().nullable(),
+  /** They said that the submit did not go through. The site may still say that it did. */
+  denied: z.boolean(),
   /** Answers to offer to save. */
   typed: z.array(Typed),
   /** The user is done typing: offer now. */
   ready: z.boolean(),
   /** Answers already saved or turned down here: not offered again. */
   settled: z.array(z.string()),
-  /** The form's pages (pageKey) whose Next was pressed, so that the walk cannot go in circles. */
-  walked: z.array(z.string()),
 });
 export type Note = z.infer<typeof Note>;

@@ -1,6 +1,7 @@
 import { type AutofillPlan, SaveAnswers } from '@jobfily/shared';
 import { z } from 'zod';
 import type { PageResult } from '../form/types';
+import type { Place } from './place';
 import type { Run } from './stored';
 
 /**
@@ -9,8 +10,8 @@ import type { Run } from './stored';
  */
 const about = { run: z.string() };
 export const ToWorker = z.discriminatedUnion('type', [
-  /** A page opened in a run's tab: whose is it? Answer: Run, or null. */
-  z.object({ type: z.literal('hello') }),
+  /** A page opened in a run's tab, led to by the page `from`: whose is it? Null: not the run's. */
+  z.object({ type: z.literal('hello'), from: z.string() }),
   /** What to fill with. Answer: Material, or null when Jobfily did not give it. */
   z.object({ type: z.literal('material'), ...about }),
   /** Still at work. */
@@ -19,14 +20,15 @@ export const ToWorker = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('page'),
     ...about,
-    goingOn: z.boolean(),
     result: z.custom<PageResult>((value) => typeof value === 'object' && value !== null),
   }),
+  /** The page became another job's while it was filled. */
+  z.object({ type: z.literal('left'), ...about }),
   /** The filler broke. */
   z.object({ type: z.literal('broken'), ...about }),
   z.object({ type: z.literal('continue'), ...about }),
-  /** The site's success page followed the user's click, or the user says it went through. Answer: whether Jobfily knows. */
-  z.object({ type: z.literal('applied'), ...about }),
+  /** The site's success page followed the user's click, or the user says it went through (`said`). Answer: whether Jobfily knows. */
+  z.object({ type: z.literal('applied'), ...about, said: z.boolean().optional() }),
   z.object({ type: z.literal('not_applied'), ...about }),
   /** Answer: how many Jobfily kept and refused; null when it could not be asked. */
   z.object({ type: z.literal('save'), ...about, answers: SaveAnswers }),
@@ -47,10 +49,11 @@ export interface Kept {
 }
 
 export interface Answers {
-  hello: Run | null;
+  hello: { run: Run; place: Place } | null;
   material: Material | null;
   progress: null;
   page: null;
+  left: null;
   broken: null;
   continue: null;
   applied: boolean;

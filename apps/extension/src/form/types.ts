@@ -5,7 +5,7 @@ import type { AutofillPlan, FormQuestion } from '@jobfily/shared';
  *   sites/    one adapter per job site, and a general one: finds the form's questions, and sets a value
  *             in a way that site accepts. Knows nothing about the user.
  *   answers/  decides the answer to a question from the user's plan. Knows nothing about pages.
- *   form/     goes through a page: asks for the answers, fills, reads back, and walks to the next page.
+ *   form/     goes through a page: asks for the answers, fills, and reads back.
  */
 
 /**
@@ -138,7 +138,10 @@ export interface Site {
    * the other fields of its order are filled; those of a higher order wait until it is done.
    */
   order(field: Field): number;
-  /** The button to the form's next page; null on the last or only page. Never one that submits. */
+  /**
+   * The button that seems to lead to the form's next page, for the user to press: we never do, as no
+   * page says for sure that it does not send. Null where the form can be sent.
+   */
   next(): HTMLElement | null;
   /** The button that submits, only to notice the user's own click on it. */
   submit(): HTMLElement | null;

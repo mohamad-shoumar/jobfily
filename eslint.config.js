@@ -169,6 +169,31 @@ const SHARED_IMPORTS = INNER(
   },
 );
 
+/**
+ * The extension's only way to click a button is press(), which refuses one that could submit the
+ * application (apps/extension/src/form/safety.ts).
+ */
+const NO_CLICK = [
+  "CallExpression[callee.property.name='click']",
+  "CallExpression[callee.name='fire'][arguments.1.value='click']",
+].map((selector) => ({
+  selector,
+  message: 'Click a button with press() (form/safety.ts): it refuses one that could submit.',
+}));
+/** These click what is no button: a radio, a checkbox, a list's text box, or an option of an open list. */
+const CLICKS_NO_BUTTON = [
+  'form/safety.ts', // press() itself
+  'sites/ashby.ts',
+  'sites/ashby-page.ts',
+  'sites/ashby-schools.ts',
+  'sites/greenhouse.ts',
+  'sites/workable.ts',
+  'sites/workable-page.ts',
+  'sites/workable-rows.ts',
+  'sites/general/fill.ts',
+  'sites/general/list.ts',
+].map((file) => `apps/extension/src/${file}`);
+
 /** What each layer may not import, in every context. interface/ may import everything. */
 const LAYER_IMPORTS = {
   domain: INNER(...OUTER('application', 'infrastructure', 'interface')),
@@ -229,6 +254,11 @@ export default tseslint.config(
     // systemClock is the one place that reads the clock; every other rule still holds here.
     files: ['apps/api/src/shared/clock.ts'],
     rules: { 'no-restricted-syntax': ['error', ...HIDDEN_GLOBALS, ...RUNTIME_IMPORT] },
+  },
+  {
+    files: ['apps/extension/src/**/*.ts'],
+    ignores: CLICKS_NO_BUTTON,
+    rules: { 'no-restricted-syntax': ['error', ...NO_CLICK] },
   },
   {
     // Tests may import and call anything; the layer rules guard production code.

@@ -74,7 +74,13 @@ export function meaningOfName(name: string): Meaning | null {
   return known ?? BY_NAME.get(all.filter((word) => !NOISE.test(word)).join(' ')) ?? null;
 }
 
-export function meaningOf(box: Element): Meaning | null {
+/** Questions about somebody else, or a reason: the box may be named "email" or "contact_name". */
+const ASKS_ELSE =
+  /^(?:who|whom|whose|why)\b|\b(?:vouch|referees?|references?|referr(?:ed|er|al)|recommended|emergency|notify|next of kin|spouse|guardian|(?:manager|supervisor|parent|partner|colleague)(?:['’]?s)?)\b/i;
+
+/** What the markup says the box is, unless its question clearly asks for something else. */
+export function meaningOf(box: Element, question: string): Meaning | null {
+  if (ASKS_ELSE.test(question)) return null;
   const token = box.getAttribute('autocomplete')?.trim().toLowerCase().split(/\s+/).at(-1) ?? '';
   const said = Object.hasOwn(AUTOCOMPLETE, token) ? AUTOCOMPLETE[token] : undefined;
   if (said) return said;
@@ -88,13 +94,15 @@ export function meaningOf(box: Element): Meaning | null {
 const RESUME =
   /\b(?:resume|résumé|cv|curriculum|vitae|lebenslauf|currículum|hoja de vida|życiorys)\b/i;
 const COVER = /cover|motivation|anschreiben|lettre|carta|brief\b|personligt/i;
+const NOT_THE_CV = /\b(?:not|except|other than|besides|without)\b/i;
 /** A box that reads a CV to fill the form is not where the CV is handed in. */
 const READS_IT = /autofill|auto-fill|import|parse|fill (?:in|out)/i;
 
 /** Which file a file box is for, from its question first: markup names are often a builder's. */
 export function fileMeaning(box: Element, question: string): Meaning | null {
-  const named = meaningOf(box);
+  const named = meaningOf(box, question);
   if (COVER.test(question) || named === 'cover_letter') return 'cover_letter';
   if (READS_IT.test(question)) return null;
+  if (RESUME.test(question) && NOT_THE_CV.test(question.split(RESUME)[0]!)) return null;
   return RESUME.test(question) || named === 'resume' ? 'resume' : null;
 }

@@ -5,7 +5,7 @@ import { afterPage, cleanQuestions, counts, fail, newRun, refill, toReport } fro
 import { words } from './words';
 
 const NOW = Date.parse('2026-12-11T09:00:00Z');
-const at = { origin: 'https://forms.example', goingOn: false, now: NOW };
+const at = 'https://forms.example';
 const ask = (question: string) => ({
   question,
   kind: 'text' as const,
@@ -26,10 +26,9 @@ const run = newRun('r1', '42', NOW);
 
 describe('a run after each page', () => {
   it('adds up the pages of a form, and the last one ends it', () => {
-    const first = afterPage(run, page({ hasNext: true }), { ...at, goingOn: true });
-    expect(first.state).toBe('filling');
+    const first = afterPage(run, page({ hasNext: true }), at);
     const second = afterPage(
-      first,
+      refill(first, NOW),
       page({ filled: 5, total: 5, needsYou: [], questions: [ask('City'), ask('Street')] }),
       at,
     );
@@ -46,6 +45,18 @@ describe('a run after each page', () => {
     );
     expect(counts(again)).toEqual({ filled: 3, total: 3 });
     expect(words(again).title).toBe('Ready for you to review and submit');
+  });
+
+  it('with a page to come says who presses Next, and never that the form is ready', () => {
+    const first = afterPage(run, page({ filled: 3, needsYou: [], hasNext: true }), at);
+    expect(words(first)).toEqual({
+      title: 'This page is filled',
+      next: 'Check it and press Next yourself; the next page is filled when it opens.',
+    });
+    expect(toReport(first).needsYou).toEqual(['The next page of the form']);
+    expect(words(afterPage(run, page({ hasNext: true }), at)).next).toContain(
+      'press Next yourself',
+    );
   });
 
   it('says how many questions are left', () => {
@@ -66,7 +77,7 @@ describe('a run after each page', () => {
   });
 
   it('is ready for review when a page without questions follows the form’s pages', () => {
-    const first = afterPage(run, page({ hasNext: true }), { ...at, goingOn: true });
+    const first = afterPage(run, page({ hasNext: true }), at);
     const last = afterPage(first, page({ page: 'no_form', questions: [], total: 0 }), at);
     expect(last).toMatchObject({ state: 'filled', failure: null, hasNext: false });
     expect(last.pages).toHaveLength(1);

@@ -1,7 +1,7 @@
 import { type AnswerInput, isAboutCompany, questionKey, type SaveAnswers } from '@jobfily/shared';
 import type { Field, Site } from '../form/types';
 import type { Typed } from '../fill/stored';
-import { savable } from './savable';
+import { looksLikeId, savable } from './savable';
 
 /** One answer, to know it again. */
 export const answerKey = (a: AnswerInput) => `${questionKey(a.question)}\n${a.answer}`;
@@ -52,9 +52,8 @@ export class TypedAnswers {
       if (answer === '' || answer.length > 5000 || question.length > 1000) return [];
       if (this.known.has(answerKey({ question, answer }))) return [];
       const aboutCompany = isAboutCompany(question, answer, this.company);
-      return [
-        { question, answer, aboutCompany, group: aboutCompany ? 'company' : 'all', save: true },
-      ];
+      const group = aboutCompany ? 'company' : 'all';
+      return [{ question, answer, aboutCompany, group, save: !looksLikeId(answer) }];
     });
   }
 
@@ -73,7 +72,9 @@ export function merge(before: Typed[], now: Typed[], onPage: Set<string>, settle
   const here = now.map((t) => {
     const was = chosen.get(questionKey(t.question));
     if (!was) return t;
-    return { ...t, save: was.save, group: t.aboutCompany ? ('company' as const) : was.group };
+    // Half of a number does not look like one yet.
+    const save = was.save && (t.save || t.answer === was.answer);
+    return { ...t, save, group: t.aboutCompany ? ('company' as const) : was.group };
   });
   const done = new Set(settled);
   return [...earlier, ...here].filter((t) => !done.has(answerKey(t)));

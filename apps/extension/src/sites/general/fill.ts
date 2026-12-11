@@ -1,8 +1,10 @@
 import type { Answer, FillResult, ResumeFile } from '../../form/types';
+import { sameNumber } from '../../form/read-back';
+import { press } from '../../form/safety';
 import { quiet, turn, until } from '../../form/wait';
 import { pickOption, pickPlaceFrom, readList } from './list';
 import { fire, setValue } from './set';
-import { sameText } from './text';
+import { whichIs } from './text';
 import { drawn, textOf } from './visible';
 import {
   type DateFormat,
@@ -101,7 +103,12 @@ async function fillText(
 ): Promise<FillResult> {
   // Never a cut answer: one that is too long is the user's to shorten.
   if (box.maxLength > 0 && text.length > box.maxLength) return REFUSED;
-  if (dialCode === null) return put(box, text);
+  if (dialCode === null) {
+    const result = await put(box, text);
+    if (field.meaning !== 'phone' || !result.ok || sameNumber(text, box.value)) return result;
+    await put(box, ''); // Cut by the box's own format: a number that does not work.
+    return REFUSED;
+  }
   const code = /\+(\d{1,4})/.exec(shownDialCode(dialCode))?.[1];
   const digits = text.replace(/\D/g, '');
   if (code === undefined || !text.trim().startsWith('+')) return put(box, text);
@@ -141,7 +148,7 @@ function written(date: string, format: DateFormat): string {
 
 async function select(box: HTMLSelectElement, wanted: string[]): Promise<FillResult> {
   const options = realOptions(box);
-  const picked = wanted.map((text) => options.find((option) => sameText(option.text, text)));
+  const picked = wanted.map((text) => options[whichIs(options.map(textOfOption), text) ?? -1]);
   if (picked.length === 0 || picked.some((option) => option === undefined)) return NO_OPTION;
   if (box.multiple) for (const option of options) option.selected = picked.includes(option);
   else box.selectedIndex = picked[0]!.index;
@@ -153,7 +160,7 @@ async function select(box: HTMLSelectElement, wanted: string[]): Promise<FillRes
 }
 
 async function tick(boxes: HTMLInputElement[], wanted: string[]): Promise<FillResult> {
-  const picked = wanted.map((text) => boxes.find((box) => sameText(choiceText(box), text)));
+  const picked = wanted.map((text) => boxes[whichIs(boxes.map(choiceText), text) ?? -1]);
   if (picked.length === 0 || picked.some((box) => box === undefined)) return NO_OPTION;
   for (const box of boxes) {
     const want = picked.includes(box);
@@ -176,7 +183,9 @@ async function click(box: HTMLInputElement): Promise<void> {
   await turn();
   if (box.checked === want) return;
   const shell = box.closest('[role="radio"], [role="checkbox"]');
-  if (shell) fire(shell, 'click');
+  // Some pages draw it as a button, and one without a type submits.
+  if (shell instanceof HTMLButtonElement) press(shell);
+  else if (shell) fire(shell, 'click');
   await until(() => (box.checked === want ? true : null), 1000);
 }
 

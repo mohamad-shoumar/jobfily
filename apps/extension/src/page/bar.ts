@@ -16,6 +16,8 @@ export interface View {
   offering: boolean;
   /** One line about the last thing done: "Saved 2 answers." */
   said: string;
+  /** The page was loaded again since it was filled. */
+  again: boolean;
 }
 
 export interface BarEvents {
@@ -30,6 +32,7 @@ export interface BarEvents {
 
 const MARGIN = 12;
 const MAX_LEFT = 8;
+const SMALL = 480;
 
 const STYLES = `
 :host { all: initial; }
@@ -69,7 +72,8 @@ export class Bar {
   private readonly box = el('section', { className: 'bar top-right' });
   private readonly status = el('div', { className: 'status' });
   private readonly rest = el('div');
-  private folded = false;
+  /** Open, unless the window is so small (a phone's, or zoomed in on) that it would hide the form. */
+  private folded = innerWidth < SMALL;
   private shown = '';
   private readonly ends = new AbortController();
 
@@ -77,6 +81,8 @@ export class Bar {
     private readonly on: BarEvents,
     /** The form's buttons, which must stay free. */
     private readonly keepFree: () => (HTMLElement | null)[],
+    /** Where it is put: what lies outside an open modal dialog cannot be clicked. */
+    private readonly home: () => Element = () => document.documentElement,
   ) {
     const root = this.host.attachShadow({ mode: 'open' });
     const sheet = new CSSStyleSheet();
@@ -95,14 +101,38 @@ export class Bar {
     addEventListener('resize', move, { signal });
   }
 
+  private asked = false;
   show(view: View): void {
-    if (!this.host.isConnected) document.documentElement.append(this.host);
+    // A question does not stay behind the folded bar.
+    if (view.run.asking && !this.asked) this.folded = false;
+    this.asked = view.run.asking;
+    this.putHome();
     // Drawn again only when something changed: a drawn-again button loses the keyboard's place.
     const now = JSON.stringify([view, this.folded]);
     if (now === this.shown) return this.place();
     this.shown = now;
     redraw(this.box, () => this.draw(view));
     this.place();
+  }
+
+  /** The last thing said here. */
+  say(title: string, line: string): void {
+    this.ends.abort();
+    this.status.replaceChildren(el('b', { textContent: title }), el('p', {}, line));
+    const close = button('✕', () => this.host.remove());
+    close.className = 'close';
+    close.setAttribute('aria-label', 'Hide Jobfily');
+    this.box.classList.remove('folded');
+    this.box.replaceChildren(
+      el('header', {}, el('span', { textContent: 'Jobfily' }), close),
+      this.status,
+    );
+    this.putHome();
+  }
+
+  private putHome(): void {
+    const home = this.home();
+    if (this.host.parentNode !== home) home.append(this.host);
   }
 
   hide(): void {
@@ -118,19 +148,23 @@ export class Bar {
   private draw(view: View): void {
     const { run } = view;
     this.box.classList.toggle('folded', this.folded);
-    const fold = button(this.folded ? 'Jobfily' : '✕', () => {
+    const left = run.applied || run.state === 'filling' ? [] : view.left;
+    const count = left.length > 0 ? `: ${left.length} need${left.length === 1 ? 's' : ''} you` : '';
+    const fold = button(this.folded ? `Jobfily${count}` : '✕', () => {
       this.folded = !this.folded;
       this.show(view);
     });
     fold.className = 'close';
     fold.dataset.key = 'fold';
-    fold.setAttribute('aria-label', this.folded ? 'Show Jobfily' : 'Hide Jobfily');
+    fold.setAttribute('aria-label', this.folded ? `Show Jobfily${count}` : 'Hide Jobfily');
     fold.setAttribute('aria-expanded', String(!this.folded));
     if (this.folded) return this.box.replaceChildren(fold);
 
     const { title, next } = run.applied
       ? { title: 'Applied', next: 'Jobfily has marked this job as applied.' }
-      : words(run);
+      : view.again
+        ? { title: 'This page was loaded again', next: 'Click Continue filling to fill it.' }
+        : words(run);
     const line = view.said || next;
     if (this.status.textContent !== title + line)
       this.status.replaceChildren(el('b', { textContent: title }), el('p', {}, line));
@@ -138,9 +172,8 @@ export class Bar {
     const canGoOn =
       !run.applied &&
       (run.state === 'needs_check' ||
-        (run.state === 'filled' && run.hasNext) ||
+        (run.state === 'filled' && (run.hasNext || view.again)) ||
         (run.state === 'failed' && run.failure !== 'job_closed' && run.failure !== 'no_access'));
-    const left = run.applied || run.state === 'filling' ? [] : view.left;
     this.rest.replaceChildren(
       ...[
         left.length > 0 &&

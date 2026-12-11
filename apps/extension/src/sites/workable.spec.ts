@@ -399,6 +399,26 @@ describe('the list of jobs', () => {
     expect(first[0]!.section).toBe('Experience');
   });
 
+  it('a list that holds an entry this fill did not add is the user’s: nothing is asked or changed', async () => {
+    const entry = `<li><div data-ui="group"><dl><dd data-ui="title"><span>Staff Engineer</span></dd>
+      <dd data-ui="period"><span>March 2024 - Present</span></dd></dl>
+      <a data-ui="edit-section"></a></div></li>`;
+    $('div[data-ui="experience"]')!.insertAdjacentHTML('beforeend', `<ul>${entry}</ul>`);
+    pressed = [];
+    await workable.openRows({ work: 2, education: 0 });
+    expect(ofJobs()).toEqual([]);
+    expect(pressed).toEqual([]);
+  });
+
+  it('goes on with the entries it added itself', async () => {
+    for (const f of ofJobs())
+      if (answerTo(f) && f.row!.index === 1) void workable.fill(f, answerTo(f)!, null);
+    await vi.waitFor(() => expect(shown()).toEqual([ENTRIES[1]]));
+    await workable.openRows({ work: 2, education: 0 });
+    const title = ofJobs().filter((f) => f.meaning === 'job_title');
+    expect(title.map((f) => workable.read(f))).toEqual([[], ['Engineer']]);
+  });
+
   it('enters all answers of a job together, the newest job on top', async () => {
     pressed = [];
     const results = await Promise.all(

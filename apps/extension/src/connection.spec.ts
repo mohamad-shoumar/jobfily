@@ -106,7 +106,7 @@ describe("the extension's connection to an account", () => {
   it('says when the user refused, and stays unconnected', async () => {
     const url = await connection.begin();
     expect(await connection.finish(answerTo(url, { error: 'access_denied' }))).toBe('denied');
-    expect(await connection.connected()).toBe(false);
+    expect(await connection.accessToken()).toBeNull();
   });
 
   it('refreshes once when several callers need a token at the same time: a refresh token works once', async () => {
@@ -131,10 +131,24 @@ describe("the extension's connection to an account", () => {
     now += 3600 * 1000;
     answers.push(() => new Response('bad gateway', { status: 502 }));
     await expect(connection.accessToken()).rejects.toThrow(/502/);
-    expect(await connection.connected()).toBe(true);
     answers.push(() => Response.json({ error: 'invalid_grant' }, { status: 400 }));
     expect(await connection.accessToken()).toBeNull();
-    expect(await connection.connected()).toBe(false);
+    expect(store.kept.size).toBe(0);
+  });
+
+  it('a token Jobfily refused is replaced though its hour is not over, once for all who were refused', async () => {
+    await connect();
+    answers.push(() => tokens(2));
+    expect(
+      await Promise.all([connection.accessToken('jfa_1'), connection.accessToken('jfa_1')]),
+    ).toEqual(['jfa_2', 'jfa_2']);
+  });
+
+  it('a connection ended at Jobfily is forgotten as soon as its token is refused', async () => {
+    await connect();
+    answers.push(() => Response.json({ error: 'invalid_grant' }, { status: 400 }));
+    expect(await connection.accessToken('jfa_1')).toBeNull();
+    expect(store.kept.size).toBe(0);
   });
 
   it('connecting again ends the connection it replaces', async () => {

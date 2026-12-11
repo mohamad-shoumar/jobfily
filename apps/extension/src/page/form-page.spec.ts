@@ -4,9 +4,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { Answers, ToWorker } from '../fill/messages';
 import { newRun } from '../fill/run';
 import type { PageKind } from '../form/types';
-import { walkForm } from '../form/walk';
+import { fillPage } from '../form/fill-page';
 import { general } from '../sites/general';
 import { addBrowserParts } from '../sites/general/browser-parts';
+import { nextTask } from '../sites/dom';
 import { openPage } from '../sites/open-page';
 import { FormPage } from './form-page';
 
@@ -37,7 +38,20 @@ const added = () =>
   [...document.documentElement.children].filter((el) => !['HEAD', 'BODY'].includes(el.tagName));
 
 beforeAll(addBrowserParts);
-beforeEach(() => openPage('general', 'breezy'));
+beforeEach(() => {
+  openPage('general', 'breezy');
+  // The page's waits pass when the test says so, however busy the computer is.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+});
+
+/** Lets the page work, with no time passing for its timers, until `done`. */
+async function settled(done: () => boolean) {
+  while (!done()) await nextTask();
+}
+/** What is under way but waits for no timer comes to its end. */
+async function quiet() {
+  for (let i = 0; i < 20; i++) await nextTask();
+}
 
 /** A run's page, whose site says what the page is when the test says so. */
 async function open() {
@@ -46,12 +60,15 @@ async function open() {
   const told: ToWorker['type'][] = [];
   const send = async <M extends ToWorker>(message: M) => {
     told.push(message.type);
-    const answers: Partial<Answers> = { hello: run, material: { plan, resume: null } };
+    const answers: Partial<Answers> = {
+      hello: { run, place: 'own' },
+      material: { plan, resume: null },
+    };
     return (answers[message.type as keyof Answers] ?? null) as Answers[M['type']] | null;
   };
   await FormPage.open({
     site: { ...general, ready: () => new Promise((resolve) => (ready = resolve)) },
-    walk: walkForm,
+    fillPage,
     send,
     store: {
       get: async () => ({}),
@@ -60,34 +77,44 @@ async function open() {
       onChange: () => undefined,
     },
     now: Date.now,
+    lost: () => false,
   });
-  await vi.waitFor(() => expect(told).toContain('material'));
+  await settled(() => told.includes('material'));
+  await quiet();
   return { ready: (kind: PageKind) => ready(kind), told };
 }
-afterEach(() => added().forEach((element) => element.remove()));
+afterEach(() => {
+  vi.useRealTimers();
+  added().forEach((element) => element.remove());
+});
 
 // A page that sends the browser on by script has no form either, and is gone a moment later.
 it('a page without a form is told only once it has stood for a moment', async () => {
   const { ready, told } = await open();
   ready('no_form');
-  await new Promise((resolve) => setTimeout(resolve, 600));
+  await vi.advanceTimersByTimeAsync(900);
+  await quiet();
   expect(told).not.toContain('page');
-  await vi.waitFor(() => expect(told).toContain('page'), { timeout: 3000 });
+  await vi.advanceTimersByTimeAsync(200);
+  await settled(() => told.includes('page'));
 });
 
 describe('the bar', () => {
   // A site that takes over the page its server sent draws all of it anew when something was added.
   it('comes only once the form is ready', async () => {
     const { ready, told } = await open();
-    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(added()).toEqual([]);
     ready('form');
-    await vi.waitFor(() => expect(told).toContain('page'));
+    await settled(() => told.includes('page'));
     expect(added()).toHaveLength(1);
   });
 
   it('does not wait for a form that stays away', async () => {
     await open();
-    await vi.waitFor(() => expect(added()).toHaveLength(1), { timeout: 3000 });
+    await vi.advanceTimersByTimeAsync(900);
+    expect(added()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(200);
+    await quiet();
+    expect(added()).toHaveLength(1);
   });
 });

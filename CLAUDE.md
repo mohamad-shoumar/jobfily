@@ -33,7 +33,7 @@ Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/eval
 ## The extension (`apps/extension`, map and rules in its README)
 
 - `fill/` is one run in the service worker, `form/` one page, `sites/` one adapter per job site plus a general one, `answers/` what to answer, `page/` what the user sees in the form's tab. `sites/` knows nothing about the user and `answers/` nothing about pages; `form/types.ts` is the contract between them.
-- **Every click on a button goes through `press()`** (`form/safety.ts`), which refuses one that could submit. Never focus a field or send Enter.
+- **Every click on a button goes through `press()`** (`form/safety.ts`), which refuses one that could submit, and Next and Continue: the user presses those. Never focus a field or send Enter.
 - **Never a guess.** An answer is what the user saved, or the question is left for them. Consents, signatures and person checks are always left. A new answer rule comes with the real questions it must answer and those it must leave (`answers/__fixtures__/questions.jsonl`).
 - **Adding a job site:** the seven steps in `apps/extension/README.md`. Its tests run on saved copies of its real forms.
 - **No permission is added** without a line on why in `manifest.ts`, ADR 018 and the privacy page.
@@ -63,7 +63,7 @@ Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/eval
 
 ## Database
 
-- Migrations are `apps/api/src/database/migrations/NNNN_name.up.sql` plus a `.down.sql`. Every up has a down, and the number is unique. Use the number you were assigned.
+- Migrations are `apps/api/src/database/migrations/NNNN_name.up.sql` plus a `.down.sql`. Every up has a down, and the number is unique. Take the next free one.
 - `database/schema.ts` (the Kysely types) changes in the same commit as the migration.
 - Data rules (`docs/data-model.md`), in short:
   - Every per-user table has `user_id ... references users on delete cascade`, and its main index leads with `user_id` (rules 1, 6).
@@ -94,13 +94,13 @@ pnpm --filter @jobfily/extension test:unit
 pnpm test:e2e               # builds the api and the web app first; needs Docker and Chromium
 ```
 
-## Working as one of several parallel agents
+## When several branches are worked on at once
 
-- Stay inside the folders your brief names. Use only the migration number you were given.
-- Don't add dependencies without saying so in your report, because a lockfile change conflicts with other agents.
+- Work in a git worktree of your own, and keep to the folders your task is about. Agree on migration numbers first: each is used once.
+- Say so in the pull request when you add a dependency: a changed lockfile conflicts with the other branches.
 - **Shell commands:**
   - Run them in the foreground only.
   - Set the Bash tool `timeout` to 600000 for install, test and build.
   - Wrap long ones as `perl -e 'alarm 500; exec @ARGV' <cmd> > LOG 2>&1` and read the log.
-  - Integration tests start Postgres containers; run them through the lock so agents take turns: `perl scripts/int-lock.pl pnpm test:integration > LOG 2>&1` (from the repo root).
+  - Integration tests start Postgres containers; run them through the lock so worktrees take turns: `perl scripts/int-lock.pl pnpm test:integration > LOG 2>&1` (from the repo root).
 - **Finish** with `pnpm lint`, `pnpm typecheck`, and the unit and integration tests green. Commit on your branch with the red commit before the green one.

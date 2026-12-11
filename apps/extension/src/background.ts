@@ -1,5 +1,6 @@
 import {
   EXTENSION_NEWS,
+  type ExtensionAccount,
   type ExtensionAutofill,
   type ExtensionConnect,
   type ExtensionFinished,
@@ -8,6 +9,7 @@ import {
 } from '@jobfily/shared';
 import { JobfilyApi } from './api';
 import { ORIGIN, openConnection } from './chrome';
+import { CONNECTION } from './connection';
 import { chromeBrowser, listens } from './fill/browser';
 import { type Beside, Fills } from './fill/fills';
 import { ToWorker } from './fill/messages';
@@ -23,28 +25,33 @@ const sessionOpen = chrome.storage.session.setAccessLevel({
   accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS',
 });
 
-const api = new JobfilyApi(ORIGIN, async () => (await connection).accessToken(), fetch);
+const api = new JobfilyApi(
+  ORIGIN,
+  async (refused) => (await connection).accessToken(refused),
+  fetch,
+);
 const fills = new Fills(new Runs(sessionStore), api, chromeBrowser, formAddress, Date.now);
 
 async function answer(
   request: ExtensionRequest,
   beside?: Beside,
-): Promise<ExtensionHello | ExtensionConnect | ExtensionFinished | ExtensionAutofill> {
+): Promise<
+  ExtensionHello | ExtensionAccount | ExtensionConnect | ExtensionFinished | ExtensionAutofill
+> {
   const jobfily = await connection;
   switch (request.type) {
     case 'hello':
-      return {
-        version: chrome.runtime.getManifest().version,
-        connected: await jobfily.connected(),
-      };
+      return { version: chrome.runtime.getManifest().version };
+    case 'account':
+      return { connected: (await api.account()) === request.email };
     case 'connect':
       return { url: await jobfily.begin() };
     case 'finish_connecting':
       return { result: await jobfily.finish(request.url) };
     case 'autofill': {
       await sessionOpen;
-      // Answered at once; the form opens and fills after it.
-      const { result } = await fills.start(request.jobId, beside).catch(() => ({
+      // The form opens and fills after the answer.
+      const { result } = await fills.start(request.jobId, request.email, beside).catch(() => ({
         result: 'failed' as const,
       }));
       return { result };
@@ -88,9 +95,16 @@ chrome.tabs.onUpdated.addListener((tabId, { status }) => {
   if (status !== undefined) void fills.pageLoaded(tabId);
 });
 chrome.tabs.onRemoved.addListener((tabId) => void fills.tabClosed(tabId));
+chrome.tabs.onReplaced.addListener((tabId, old) => void fills.tabReplaced(old, tabId));
 chrome.alarms.onAlarm.addListener(({ name }) => void fills.alarm(name));
 chrome.notifications.onClicked.addListener((id) => void fills.noticeClicked(id, null));
 chrome.notifications.onButtonClicked.addListener((id, n) => void fills.noticeClicked(id, n));
+chrome.storage.local.onChanged.addListener(({ [CONNECTION]: changed }) => {
+  // A refresh keeps the client id; each connecting has a new one.
+  const clientId = (kept: unknown) => (kept as { clientId?: string } | undefined)?.clientId;
+  if (changed?.oldValue && clientId(changed.oldValue) !== clientId(changed.newValue))
+    void fills.forgetAll();
+});
 chrome.storage.session.onChanged.addListener((changes) => {
   for (const [key, { oldValue, newValue }] of Object.entries(changes)) {
     const clickedAt = Note.safeParse(newValue).data?.clickedAt ?? null;

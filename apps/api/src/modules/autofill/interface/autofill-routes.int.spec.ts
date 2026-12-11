@@ -199,6 +199,14 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
     });
   });
 
+  it('GET /autofill/account: whose extension this is', async () => {
+    const theirs = async (user: User) =>
+      (await asExtension(user, 'get', '/autofill/account').expect(200)).body as { email: string };
+    const me = (await api.as(sam.cookie)('get', '/me').expect(200)).body as { email: string };
+    expect(await theirs(sam)).toEqual({ email: me.email });
+    expect((await theirs(alex)).email).not.toBe(me.email);
+  });
+
   it("GET /autofill/resume: the user's own CV, kept in no cache; 404 without one", async () => {
     await api
       .as(sam.cookie)('put', '/me/resume')
@@ -383,6 +391,7 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
     /** Every route, with a body it takes. */
     const routes = (jobId: string): [Method, string, object | undefined][] => [
       ['get', `/autofill/jobs/${jobId}`, undefined],
+      ['get', '/autofill/account', undefined],
       ['get', '/autofill/resume', undefined],
       ['put', `/autofill/jobs/${jobId}/run`, FILLING],
       ['post', `/autofill/jobs/${jobId}/answers`, answers],

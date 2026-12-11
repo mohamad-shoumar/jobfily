@@ -1,8 +1,9 @@
 import type { AutofillFailure, AutofillPlan, ExtensionAutofill } from '@jobfily/shared';
-import { type JobfilyApi, NotConnected } from '../api';
+import { type JobfilyApi, NotConnected, Refused } from '../api';
 import type { Browser } from './browser';
 import { type Answers, type Kept, type Material, type ToWorker } from './messages';
 import { toBase64 } from './base64';
+import type { PageResult } from '../form/types';
 import {
   afterPage,
   cleanQuestions,
@@ -15,14 +16,18 @@ import {
   SENT_LIMIT_MS,
   toReport,
 } from './run';
+import { type Place, placeOf, wentOn } from './place';
 import { alone, type Runs } from './runs';
-import type { Run } from './stored';
+import type { Note, Run } from './stored';
 import { jobName, offerTitle, WENT_THROUGH, words } from './words';
 
 /** A long page says it is still at work this often: Jobfily calls a run silent for 2 minutes failed. */
 const REPORT_EVERY_MS = 45_000;
+/** What Jobfily could not be told is told again after this long: the shortest alarm Chrome gives. */
+const TELL_AGAIN_MS = 30_000;
 
 const FILL = 'fill:';
+const TELL = 'tell:';
 const SENT = 'sent:';
 const ASK = 'ask:';
 
@@ -52,12 +57,24 @@ export class Fills {
     private readonly now: () => number,
   ) {}
 
-  /** Starts a job's fill, from nothing. The form opens after the answer. */
+  /**
+   * Starts a job's fill, from nothing, for the account signed in on the page that asks. The form opens
+   * after the answer.
+   */
   async start(
     jobId: string,
+    email: string,
     beside?: Beside,
   ): Promise<{ result: ExtensionAutofill['result']; done: Promise<unknown> }> {
-    if (!(await this.api.connected())) return { result: 'not_connected', done: Promise.resolve() };
+    const asked = this.get(jobId);
+    const refused = await asked.plan.then(
+      (plan) => (plan.email === email ? null : 'not_connected'),
+      (error) => (error instanceof NotConnected ? 'not_connected' : 'failed'),
+    );
+    if (refused) return { result: refused, done: Promise.resolve() };
+    const open = (await this.runs.all()).find((run) => run.jobId === jobId);
+    if (open && !isFilling(open, this.now()) && (await this.goBackTo(open)))
+      return { result: 'started', done: Promise.resolve() };
     let busy = false;
     let before: Run | null = null;
     const run = await this.runs.put(jobId, (old) => {
@@ -72,8 +89,27 @@ export class Fills {
     }
     await this.browser.alarm(FILL + run.id, run.deadline);
     if (before) await this.leave(before);
-    this.prepare(run);
+    this.prepared.set(run.id, asked);
     return { result: 'started', done: this.open(run, beside) };
+  }
+
+  /**
+   * Autofill on a job whose form is still open, or whose submit is not settled yet: goes on there
+   * instead of starting over, which would lose what the user did. False when there is nothing left.
+   */
+  private async goBackTo(run: Run): Promise<boolean> {
+    if (run.applied) return false;
+    const note = await this.runs.note(run.id);
+    if (note.clickedAt !== null) {
+      if (run.tabId !== null) await this.browser.front(run.tabId);
+      await this.ask(run.id);
+      if (run.tabId === null) await this.browser.openOptions();
+      await this.report(run.id);
+      return true;
+    }
+    if (run.state === 'failed' || (await this.placeNow(run, note)) !== 'own') return false;
+    await this.continueFilling(run.id);
+    return true;
   }
 
   private async open(run: Run, beside?: Beside): Promise<unknown> {
@@ -85,7 +121,12 @@ export class Fills {
     } catch {
       return this.failed(run.id, 'unexpected');
     }
-    await this.runs.change(run.id, (r) => ({ ...r, title: job.title, company: job.company }));
+    await this.runs.change(run.id, (r) => ({
+      ...r,
+      title: job.title,
+      company: job.company,
+      posting: { ats: job.ats, externalId: job.externalId },
+    }));
     if (job.status === 'closed') return this.failed(run.id, 'job_closed');
     let tabId: number;
     try {
@@ -103,13 +144,30 @@ export class Fills {
     const run = await this.runs.byTab(tabId);
     if (!run) return;
     const put = await this.browser.inject(tabId);
-    if (run.state !== 'filling') {
-      // The submit click led to a site the bar may not show on.
-      if (put === 'no_access') await this.offerByNotice(run);
-      return;
-    }
-    if (put === 'no_access') await this.failed(run.id, 'no_access');
-    if (put === 'broken') await this.failed(run.id, 'unexpected');
+    if (put === 'no_access' && (run.begun || run.state !== 'filling')) await this.left(run);
+    else if (put === 'no_access') await this.failed(run.id, 'no_access');
+    else if (put === 'broken' && run.state === 'filling') await this.failed(run.id, 'unexpected');
+  }
+
+  /** The tab shows a page that is not the run's: nothing is said or asked there. */
+  private async left(run: Run): Promise<void> {
+    const before = run.away;
+    await this.runs.change(run.id, (r) => (r.away ? r : { ...r, away: true }));
+    if (run.state === 'filling') await this.failed(run.id, 'tab_closed');
+    else if (!before) await this.offerByNotice(run);
+  }
+
+  /** Chrome gave the tab another id (it had put it to sleep). */
+  async tabReplaced(old: number, tabId: number): Promise<void> {
+    const run = await this.runs.byTab(old);
+    if (run) await this.runs.change(run.id, (r) => ({ ...r, tabId }));
+  }
+
+  /** What the page now in the run's tab is to the run. */
+  private async placeNow(run: Run, note: Note, from = ''): Promise<Place | null> {
+    if (run.tabId === null) return null;
+    const url = await this.browser.addressOf(run.tabId);
+    return placeOf(run, note, { url, from, now: this.now() });
   }
 
   /** Every message from a form's page or the options page. Null to one that may not send it. */
@@ -121,7 +179,7 @@ export class Fills {
   }
 
   private async answer(message: ToWorker, { tabId }: { tabId: number | null }): Promise<unknown> {
-    if (message.type === 'hello') return tabId === null ? null : this.hello(tabId);
+    if (message.type === 'hello') return tabId === null ? null : this.hello(tabId, message.from);
     const run = await this.runs.byId(message.run);
     if (!run || (tabId !== null && run.tabId !== tabId)) return null;
     switch (message.type) {
@@ -130,15 +188,17 @@ export class Fills {
       case 'progress':
         return this.progress(run);
       case 'page':
-        return this.page(run, message);
+        return this.page(run, message.result);
+      case 'left':
+        return run.state === 'filling' ? this.failed(run.id, 'tab_closed') : null;
       case 'broken':
         return run.state === 'filling' ? this.failed(run.id, 'unexpected') : null;
       case 'continue':
-        return this.resume(run.id);
+        return this.goOn(run);
       case 'applied':
-        return this.applied(run);
+        return this.applied(run, tabId === null || message.said === true);
       case 'not_applied':
-        return this.notApplied(run);
+        return this.notApplied(run, tabId !== null);
       case 'save':
         return this.save(run, message.answers);
       case 'settled':
@@ -147,18 +207,40 @@ export class Fills {
   }
 
   /**
-   * The run a page belongs to. A page that follows one Autofill filled is filled too: the form's next
-   * page, or the form behind a check the user just passed. Not after the user's submit click.
+   * The run a page belongs to, when it does. The form's page that the user's click in the form led
+   * to is filled too, and so is the form behind a check they just passed; not after a submit click.
    */
-  private async hello(tabId: number): Promise<Run | null> {
+  private async hello(tabId: number, from: string): Promise<Answers['hello']> {
     const run = await this.runs.byTab(tabId);
     if (!run) return null;
-    const goesOn = run.state === 'needs_check' || (run.state === 'filled' && run.hasNext);
-    if (!goesOn || run.applied || (await this.runs.note(run.id)).clickedAt !== null) return run;
-    return this.resume(run.id);
+    const note = await this.runs.note(run.id);
+    const url = await this.browser.addressOf(tabId);
+    const place = placeOf(run, note, { url, from, now: this.now() });
+    if (place === null) {
+      await this.left(run);
+      return null;
+    }
+    if (place !== 'own') return { run, place };
+    const here = await this.runs.change(run.id, (r) => ({ ...r, form: url, away: false }));
+    const goesOn =
+      run.state === 'needs_check' || (run.state === 'filled' && wentOn(note, this.now()));
+    const asIs = !goesOn || run.applied || note.clickedAt !== null || note.denied;
+    const now = asIs ? here : await this.resume(run.id);
+    return now && { run: now, place };
+  }
+
+  /** The user says go on, on the page in front of them. On another job's form that is not this run. */
+  private async goOn(run: Run): Promise<null> {
+    const place = await this.placeNow(run, await this.runs.note(run.id));
+    if (place !== 'own' && place !== 'ask') return null;
+    const form = await this.browser.addressOf(run.tabId!);
+    await this.runs.change(run.id, (r) => ({ ...r, form, away: false }));
+    await this.resume(run.id);
+    return null;
   }
 
   private async resume(runId: string): Promise<Run | null> {
+    await this.forgetClick(runId);
     const run = await this.runs.change(runId, (r) => refill(r, this.now()));
     if (!run) return null;
     this.browser.clearNotice(run.id);
@@ -169,13 +251,16 @@ export class Fills {
 
   /** Continue filling, from a notification: the page may have lost its script (Chrome was updated). */
   async continueFilling(runId: string): Promise<void> {
-    const run = await this.resume(runId);
+    const run = await this.runs.byId(runId);
     if (run?.tabId == null) return;
+    // Said without seeing the page, so not where only the user can tell that it is the form.
+    if ((await this.placeNow(run, await this.runs.note(runId))) === 'own') await this.goOn(run);
     await this.browser.front(run.tabId);
     await this.browser.inject(run.tabId);
   }
 
   private async material(run: Run): Promise<Material | null> {
+    if ((await this.placeNow(run, await this.runs.note(run.id))) !== 'own') return null;
     const { plan, resume } = this.prepare(run);
     try {
       const given = await plan;
@@ -194,18 +279,23 @@ export class Fills {
   private prepare(run: Run): Prepared {
     const known = this.prepared.get(run.id);
     if (known) return known;
-    const asked = { plan: this.api.plan(run.jobId), resume: this.api.resume() };
+    const asked = this.get(run.jobId);
+    this.prepared.set(run.id, asked);
+    return asked;
+  }
+
+  private get(jobId: string): Prepared {
+    const asked = { plan: this.api.plan(jobId), resume: this.api.resume() };
     // Whoever awaits them handles the failure; one nobody awaits is not an error.
     asked.plan.catch(() => {});
     asked.resume.catch(() => {});
-    this.prepared.set(run.id, asked);
     return asked;
   }
 
   private async progress(run: Run): Promise<null> {
     const now = this.now();
     const changed = await this.runs.change(run.id, (r) =>
-      r.state === 'filling' ? { ...r, deadline: now + FILL_LIMIT_MS } : r,
+      r.state === 'filling' ? { ...r, begun: true, deadline: now + FILL_LIMIT_MS } : r,
     );
     if (changed?.state !== 'filling') return null;
     await this.browser.alarm(FILL + run.id, changed.deadline);
@@ -213,22 +303,19 @@ export class Fills {
     return null;
   }
 
-  private async page(
-    run: Run,
-    { result, goingOn }: Extract<ToWorker, { type: 'page' }>,
-  ): Promise<null> {
+  private async page(run: Run, result: PageResult): Promise<null> {
     // Too late: it timed out, or was started again.
-    if (run.state !== 'filling') return null;
-    const origin = run.tabId === null ? '' : await this.browser.originOf(run.tabId);
+    if (run.state !== 'filling' || run.tabId === null) return null;
+    const url = await this.browser.addressOf(run.tabId);
     const questions = cleanQuestions(result.questions);
-    const changed = await this.runs.change(run.id, (r) =>
-      afterPage(r, { ...result, questions }, { origin, goingOn, now: this.now() }),
-    );
-    if (!changed) return null;
-    if (changed.state === 'filling') {
-      await this.browser.alarm(FILL + run.id, changed.deadline);
-      await this.report(run.id);
-    } else await this.ended(changed);
+    const origin = URL.canParse(url) ? new URL(url).origin : '';
+    const changed = await this.runs.change(run.id, (r) => ({
+      ...afterPage(r, { ...result, questions }, origin),
+      begun: r.begun || result.page === 'form',
+      // The site may have changed the address of its page meanwhile.
+      form: r.form?.startsWith(`${origin}/`) ? url : r.form,
+    }));
+    if (changed) await this.ended(changed);
     return null;
   }
 
@@ -273,10 +360,11 @@ export class Fills {
           await this.api.report(run.jobId, toReport(run));
           return this.browser.tellPages();
         } catch (error) {
-          // The fill goes on without it; the job's card shows a silent run as failed.
-          if (error instanceof NotConnected) return;
+          if (error instanceof NotConnected || error instanceof Refused) return;
         }
       }
+      // The fill goes on without it.
+      await this.browser.alarm(TELL + runId, this.now() + TELL_AGAIN_MS);
     });
   }
 
@@ -297,6 +385,7 @@ export class Fills {
       if (isFilling(run, this.now())) await this.browser.alarm(name, run.deadline);
       else await this.failed(run.id, 'timed_out');
     }
+    if (name.startsWith(TELL)) await this.report(name.slice(TELL.length));
     if (name.startsWith(SENT)) await this.ask(name.slice(SENT.length));
   }
 
@@ -307,7 +396,7 @@ export class Fills {
     const run = await this.runs.change(runId, (r) => (r.applied ? r : { ...r, asking: true }));
     if (!run?.asking) return;
     // The page shows the question itself, when it can.
-    if (run.tabId !== null && (await this.browser.inject(run.tabId)) === 'in') return;
+    if (run.tabId !== null && !run.away && (await this.browser.inject(run.tabId)) === 'in') return;
     await this.browser.notice(ASK + runId, {
       title: WENT_THROUGH,
       message: `Your application: ${jobName(run)}`,
@@ -316,11 +405,13 @@ export class Fills {
     });
   }
 
-  /** Only from the site's success page after the user's own click, or the user's Yes. */
-  private async applied(run: Run): Promise<boolean> {
+  /** Only from the success page of the run's own form after the user's own click, or the user's Yes. */
+  private async applied(run: Run, said: boolean): Promise<boolean> {
     if (run.applied) return true;
+    const note = await this.runs.note(run.id);
     // A page that never saw a submit click cannot say so.
-    if ((await this.runs.note(run.id)).clickedAt === null) return false;
+    if (note.clickedAt === null && !note.denied) return false;
+    if (!said && (await this.placeNow(run, note)) !== 'own') return false;
     this.browser.clearAlarm(SENT + run.id);
     this.browser.clearNotice(ASK + run.id);
     try {
@@ -335,15 +426,22 @@ export class Fills {
     return true;
   }
 
-  private async notApplied(run: Run): Promise<null> {
+  private async notApplied(run: Run, pageSaysSo = false): Promise<null> {
     this.browser.clearAlarm(SENT + run.id);
     this.browser.clearNotice(ASK + run.id);
-    // From here only this click is taken back; the page keeps its own note while it is open.
-    if (run.tabId === null)
-      await this.runs.keepNote(run.id, { ...(await this.runs.note(run.id)), clickedAt: null });
+    // Only this click is taken back. A page that says so has changed its note itself.
+    if (!pageSaysSo) await this.forgetClick(run.id);
     await this.runs.change(run.id, (r) => ({ ...r, asking: false }));
     await this.forgetWhenDone(run.id);
     return null;
+  }
+
+  /** What the user typed before that click stays on offer. */
+  private async forgetClick(runId: string): Promise<void> {
+    const note = await this.runs.note(runId);
+    if (note.clickedAt === null && note.wentAt === null) return;
+    const ready = note.ready || hasOffer(note);
+    await this.runs.keepNote(runId, { ...note, ready, clickedAt: null, wentAt: null });
   }
 
   private async save(
@@ -394,7 +492,7 @@ export class Fills {
     this.browser.clearNotice(id);
     if (!run) return;
     if (id.startsWith(ASK)) {
-      if (run.asking && button === 0) await this.applied(run);
+      if (run.asking && button === 0) await this.applied(run, true);
       else if (run.asking && button === 1) await this.notApplied(run);
       // What is still open (the answers to save, or the question itself) is on the options page.
       if (await this.runs.byId(run.id)) await this.browser.openOptions();
@@ -413,10 +511,15 @@ export class Fills {
     return null;
   }
 
+  /** The account is disconnected, or another one connected: what was typed under it is not the next one's. */
+  async forgetAll(): Promise<void> {
+    for (const run of await this.runs.all()) await this.leave(run);
+  }
+
   /** The job is started again: the old try's page and notices are left alone from here on. */
   private async leave(run: Run): Promise<void> {
     this.prepared.delete(run.id);
-    for (const name of [FILL, SENT]) this.browser.clearAlarm(name + run.id);
+    for (const name of [FILL, SENT, TELL]) this.browser.clearAlarm(name + run.id);
     this.browser.clearNotice(run.id);
     this.browser.clearNotice(ASK + run.id);
     await this.runs.forget(run);

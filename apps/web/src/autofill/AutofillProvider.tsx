@@ -1,3 +1,4 @@
+import type { MeResponse } from '@jobfily/shared';
 import {
   createContext,
   type ReactNode,
@@ -46,13 +47,13 @@ function Dialog() {
 }
 
 /** Autofill on the pages inside: the extension in this browser, and the fills it is asked for. */
-export function AutofillProvider({ children }: { children: ReactNode }) {
+export function AutofillProvider({ me, children }: { me: MeResponse; children: ReactNode }) {
   const endOn401 = useEndOn401();
   const [fills] = useState(
     () =>
       new Fills({
         hello: findExtension,
-        fill: startAutofill,
+        fill: (jobId) => startAutofill(jobId, me.email),
         onNews: onExtensionNews,
         cards: getApplications,
         visible: () => document.visibilityState === 'visible',

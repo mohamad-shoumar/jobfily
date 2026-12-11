@@ -67,8 +67,10 @@ export async function fillPage(
     field.kind === 'file' ||
     (typeof site.overlaps === 'function' ? site.overlaps(field) : site.overlaps === true);
   let fields: Field[] = [];
+  /** The form went away while it was filled. */
+  let gone = false;
   const result = (hasNext: boolean): PageResult => ({
-    page,
+    page: gone ? 'no_form' : page,
     ...count(fields, outcomes, opened),
     hasNext,
     steps: [...steps],
@@ -117,7 +119,7 @@ export async function fillPage(
     }
   };
 
-  const hands = watchHands();
+  const hands = watchHands(site);
   // A list that opens scrolls itself into view.
   const { scrollX: left, scrollY: top } = window;
   const release = holdSubmits(document);
@@ -160,6 +162,7 @@ export async function fillPage(
     for (const field of undone) outcomes.set(field.id, FAILED);
     if (!signal.aborted) await fillAll(undone);
     fields = withUploads(site.fields(), fields, outcomes);
+    gone = outcomes.size > 0 && fields.length === 0;
     for (const field of fields) {
       // The rest may have been filled meanwhile, by the user or by the site from the CV.
       const outcome = outcomes.get(field.id);
@@ -246,23 +249,26 @@ function within<T>(work: Promise<T>, ms: number, signal: AbortSignal): Promise<T
 }
 
 /**
- * Notices the user's own hands on a field: from then on it is theirs. Script events do not count.
- * And whether the user was at work on the page at all, which is then theirs to scroll.
+ * Notices the user's own hands on a question: from then on it is theirs, also when the page draws
+ * its box anew. Script events do not count. And whether the user was at work on the page at all,
+ * which is then theirs to scroll.
  */
-function watchHands() {
-  const touched = new Set<Node>();
-  let scrolled = false;
-  const note = (event: Event) => {
-    if (event.isTrusted && event.target instanceof Node) touched.add(event.target);
+function watchHands(site: Site) {
+  const touched = new Set<string>();
+  let moved = false;
+  const note = ({ isTrusted, target }: Event) => {
+    if (!isTrusted || !(target instanceof Node)) return;
+    moved = true;
+    for (const field of site.fields()) if (field.element.contains(target)) touched.add(field.id);
   };
   const over = new AbortController();
   const listen = { capture: true, passive: true, signal: over.signal };
   for (const event of ['pointerdown', 'keydown']) document.addEventListener(event, note, listen);
   for (const event of ['wheel', 'touchmove'])
-    document.addEventListener(event, () => (scrolled = true), listen);
+    document.addEventListener(event, () => (moved = true), listen);
   return {
-    on: (field: Field) => [...touched].some((node) => field.element.contains(node)),
-    moved: () => scrolled || touched.size > 0,
+    on: (field: Field) => touched.has(field.id),
+    moved: () => moved,
     stop: () => over.abort(),
   };
 }

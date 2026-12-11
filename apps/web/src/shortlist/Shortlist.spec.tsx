@@ -91,7 +91,7 @@ function Mine() {
   const [saved, setSaved] = useState(SAVED);
   return (
     <SessionContext.Provider value={session}>
-      <AutofillProvider>
+      <AutofillProvider me={{ email: 'sam@example.com' }}>
         <MyShortlist saved={saved} onSaved={setSaved} />
       </AutofillProvider>
     </SessionContext.Provider>

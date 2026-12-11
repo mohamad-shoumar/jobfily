@@ -1,7 +1,6 @@
 import type { PageKind } from '../../form/types';
 import { isBotCheck } from './captcha';
 import { fileMeaning, meaningOf } from './meaning';
-import { morePagesFollow } from './pages';
 import { nearbyLabel, tiedLabel } from './labels';
 import { drawn, inSight, textOf } from './visible';
 
@@ -16,6 +15,13 @@ const OTHER =
 /** Splits "jobApplicationForm" and "application_form" into words. */
 const spaced = (text: string) => text.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ');
 
+const STEP_OF =
+  /\b(?:step|schritt|étape|etape|paso|passo|stap|steg|krok)\s*\d{1,2}\s*(?:of|\/|von|sur|de|di|van|av|z)\s*\d{1,2}\b/i;
+/** Whether the form is one of several steps. It says nothing about what its buttons do. */
+const hasSteps = (form: Element) =>
+  STEP_OF.test(textOf(form.closest('main, [role="main"], [role="dialog"]') ?? document.body)) ||
+  [...document.querySelectorAll('[aria-current="step"]')].some(drawn);
+
 function saysOfItself(form: Element): string {
   const names = ['id', 'name', 'aria-label', 'class', 'action', 'data-testid'];
   return names.map((name) => form.getAttribute(name) ?? '').join(' ');
@@ -23,8 +29,8 @@ function saysOfItself(form: Element): string {
 
 /**
  * How much a form looks like a job application; null when it is something else. A form counts only
- * with a sign of its own (a CV box, its name, its steps, the page's address): a contact form asks
- * for a name and an email too.
+ * with a sign of its own (a CV box, its name, its steps, the page’s address): a contact
+ * form asks for a name and an email too.
  */
 function score(form: Element): number | null {
   const boxes = [...form.querySelectorAll<HTMLElement>(BOXES)];
@@ -46,9 +52,9 @@ function score(form: Element): number | null {
     Number(resume) * 4 +
     Number(APPLIES.test(spaced(itself))) * 3 +
     Number(APPLIES.test(spaced(address))) * 2 +
-    Number(morePagesFollow(form)) * 2;
+    Number(hasSteps(form)) * 2;
   if (signs === 0) return null;
-  const meanings = new Set(shown.filter((box) => inSight(box)).map(meaningOf));
+  const meanings = new Set(shown.filter((box) => inSight(box)).map((box) => meaningOf(box, '')));
   const asks = ['email', 'phone', 'first_name', 'full_name'].filter((meaning) =>
     meanings.has(meaning as never),
   ).length;

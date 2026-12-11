@@ -228,16 +228,16 @@ export function App() {
         me === null ? (
           <Shortlist />
         ) : (
-          signedInPage(me, retry, () => (
-            <AutofillProvider>
+          signedInPage(me, retry, (who) => (
+            <AutofillProvider me={who}>
               <MyShortlistPage />
             </AutofillProvider>
           ))
         );
       break;
     case 'tracker':
-      content = signedInPage(me, retry, () => (
-        <AutofillProvider>
+      content = signedInPage(me, retry, (who) => (
+        <AutofillProvider me={who}>
           <Tracker />
         </AutofillProvider>
       ));

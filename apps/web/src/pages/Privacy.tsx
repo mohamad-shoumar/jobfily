@@ -186,9 +186,10 @@ export function Privacy() {
         <h2 id="extension">The browser extension</h2>
         <p>
           Autofill needs the Jobfily extension, which you install and connect yourself. It starts
-          only when you click Autofill on a job, and works only in the tabs it opens itself. It
-          never submits an application, ticks a consent box, signs, or passes a &ldquo;are you
-          human&rdquo; check: those are yours.
+          only when you click Autofill on a job, and works only in the tabs it opens itself, on that
+          job&rsquo;s form: another page you open there gets nothing. It never submits an
+          application, goes on to a form&rsquo;s next page, ticks a consent box, signs, or passes a
+          &ldquo;are you human&rdquo; check: those are yours.
         </p>
         <dl className="facts">
           <dt>What it reads</dt>
@@ -202,8 +203,8 @@ export function Privacy() {
           <dd>
             What it writes in the form, and your CV. Some sites keep answers while the form is being
             filled, and most take the CV as soon as it is attached: they have these before you press
-            Submit, as they would if you typed them yourself. That site&rsquo;s own privacy notice
-            applies.
+            Submit, as they would if you typed them yourself. On a form with more pages, pressing
+            Next may send the page before it. That site&rsquo;s own privacy notice applies.
           </dd>
 
           <dt>What Jobfily gets</dt>
@@ -212,8 +213,9 @@ export function Privacy() {
             questions; never what is written in the form. Two things come after that, and only from
             you: the answers you typed yourself, if you click Save when it offers to keep them, and
             that you applied, when you press Submit and the site says thank you, or when you say so.
-            It never offers to save voluntary answers, consents, passwords, codes or identity
-            numbers.
+            It does not offer to save what it recognizes as a voluntary answer, a consent, a
+            password, a code or an identity number, and an answer that looks like such a number is
+            not ticked: look through the list before you click Save.
           </dd>
 
           <dt>What it keeps in your browser</dt>
@@ -221,7 +223,8 @@ export function Privacy() {
             The tokens of its connection to your account, until you disconnect it. For each form, in
             memory only: the job&rsquo;s title and company, how the fill went, the form&rsquo;s
             questions, and answers you typed and have not yet saved or turned down. These go when
-            you close Chrome at the latest. Your profile and CV are not stored.
+            you disconnect it, and when you close Chrome at the latest. Your profile and CV are not
+            stored.
           </dd>
 
           <dt>What it may do in Chrome, and why</dt>

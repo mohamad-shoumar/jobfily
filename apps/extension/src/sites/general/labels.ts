@@ -7,7 +7,10 @@ export interface Label {
   required: boolean;
 }
 
-/** Words of a box about itself, not about what it asks for. */
+/** The whole of a label that says what to do with the box, not what it asks for. */
+const HINT =
+  /^(?:please )?(?:search|select|choose|pick|type|textbox|combobox|enter|auswählen|bitte wählen|sélectionner|seleccionar|seleziona|selecteer|(?:your )?answer)(?: (?:an?|one|or|to|the|your|from|here|below|text|type|search|list|option|options|value|item|answer|file|something))*[\s.…:*]*$|^(?:drop|drag) |^upload(?: a)?(?: file)?$|^total \d+ files?\b|^[-–—.…\s]*$/i;
+/** Loose words near a box, or in it: any that start like a hint may be one. */
 const SAYS_NOTHING =
   /^(?:search|select|choose|pick|type|textbox|enter|please select|auswählen|bitte wählen|sélectionner|seleccionar|seleziona|selecteer|your answer|answer)\b.{0,25}$|^(?:drop|drag) |^upload(?: a)?(?: file)?$|^total \d+ files?\b|^[-–—.…\s]*$/i;
 const REQUIRED_WORDS =
@@ -72,7 +75,7 @@ export function tiedLabel(box: Element, own: Element = box): Label | null {
   const labels =
     box instanceof HTMLElement && 'labels' in box ? (box as HTMLInputElement).labels : null;
   const outside = (element: Element) => !own.contains(element);
-  const telling = (element: Element) => outside(element) && !SAYS_NOTHING.test(textOf(element));
+  const telling = (element: Element) => outside(element) && !HINT.test(textOf(element));
   const named = [...(labels ?? [])];
   const pointed = [box, ...named].map((element) => element.getAttribute('aria-labelledby'));
   const found =
@@ -80,12 +83,13 @@ export function tiedLabel(box: Element, own: Element = box): Label | null {
     label(byIds(pointed.join(' ')).filter(telling));
   if (found !== null) return found;
   const said = box.getAttribute('aria-label') ?? '';
-  return said === '' || SAYS_NOTHING.test(said)
+  return said === '' || HINT.test(said)
     ? null
     : { text: withoutMarks(said), required: saysRequired(said) };
 }
 
 const TITLE = 'label, legend, h1, h2, h3, h4, h5, h6, dt, strong, [class*="label" i]';
+const isTitle = (node: Node) => node instanceof Element && node.matches(TITLE);
 const BOX =
   'input:not([type="hidden"]), select, textarea, [role="combobox"], [contenteditable="true"]';
 
@@ -103,9 +107,10 @@ export function nearbyLabel(box: Element, form: Element): Label | null {
         }
         if (node.matches('button, [role="alert"], a')) continue;
       }
-      if (!SAYS_NOTHING.test(textOf(node))) before.push(node);
+      const hint = isTitle(node) ? HINT : SAYS_NOTHING;
+      if (!hint.test(textOf(node))) before.push(node);
     }
-    const title = before.find((node) => node instanceof Element && node.matches(TITLE));
+    const title = before.find(isTitle);
     const found = title ?? before[0];
     // Words after the star are no longer the question.
     const near = found ? label([found]) : null;

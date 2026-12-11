@@ -64,6 +64,10 @@ const SIGNED_ON = /^(?:today.?s date|date signed|signature date)$/i;
 const RIDDLE =
   /\bhuman (?:check|verification)|captcha|anti-?spam|(?:not |are you )a (?:robot|bot)\b/i;
 
+/** A trap for robots: the site throws away what fills it. */
+const STAYS_EMPTY =
+  /\b(?:leave|keep) (?:(?:this|it|the|field|box|input|text) ?)*(?:blank|empty)\b(?! (?:if|when|unless))|\bdo not fill (?:in |out )?(?:this|the|it)\b/i;
+
 /** Asked in a few words: "Location", "Where do you live?". A longer question is another one. */
 const PLACE =
   /^(?=.{1,45}$).*\b(?:location|city|town|where (?:are|do) you|address|wohnort|ort|ville|ciudad|città)\b/i;
@@ -80,7 +84,7 @@ export function widgetsOf(form: Element): Widget[] {
   for (const box of boxes) {
     if (done.has(box)) continue;
     const widget = widgetOf(box, form, boxes, done);
-    if (widget) widgets.push(widget);
+    if (widget && !STAYS_EMPTY.test(widget.field.question)) widgets.push(widget);
   }
   const captcha = captchaOf(form);
   if (captcha) {
@@ -174,7 +178,7 @@ function textWidget(
   const field: Field = {
     ...blank(box, label),
     required: isRequired(box, label),
-    meaning: meaningOf(box),
+    meaning: meaningOf(box, label?.text ?? ''),
   };
   if (field.meaning === 'resume') field.meaning = null; // A place to paste it as text.
   if ([RIDDLE, SIGNATURE, SIGNED_ON].some((words) => words.test(field.question)))
@@ -252,7 +256,7 @@ function selectWidget(box: HTMLSelectElement, form: Element): Widget | null {
       kind: box.multiple ? 'multi_choice' : kindOf(options),
       options,
       required: isRequired(box, label),
-      meaning: meaningOf(box),
+      meaning: meaningOf(box, label?.text ?? ''),
       userOnly: RIDDLE.test(label?.text ?? ''),
     },
   };
@@ -290,9 +294,10 @@ function kindOf(options: string[]): 'yes_no' | 'choice' {
 
 /** Whether a person sees the choice, though its own box may be see-through under a drawn one. */
 const choiceShown = (box: HTMLInputElement) =>
-  [...(box.labels ?? [])].some(drawn) ||
-  drawn(box) ||
-  drawn(box.closest('[role="radio"], [role="checkbox"]') ?? box);
+  [
+    ...[...(box.labels ?? []), box],
+    ...[box.closest('[role="radio"], [role="checkbox"]'), box.parentElement],
+  ].some((element) => element !== null && inSight(element));
 
 /** What a choice says. */
 export function choiceText(box: HTMLInputElement): string {
@@ -335,7 +340,7 @@ function choiceWidget(
     kind: single ? 'yes_no' : box.type === 'checkbox' ? 'multi_choice' : kindOf(options),
     options: single ? [] : options,
     required: shown.some((one) => isRequired(one, label)),
-    meaning: meaningOf(first),
+    meaning: meaningOf(first, question),
     userOnly:
       CONSENT.test(asks) ||
       CONSENT_NAME.test(`${first.name} ${first.id}`) ||
@@ -431,8 +436,9 @@ function listWidget(
     shownWhenEmpty(box);
   const question = label?.text ?? '';
   if (question === '' && !isRequired(box, label)) return null;
+  if (!inSight(box) && !inSight(area)) return null;
   const typed = box instanceof HTMLInputElement && !box.readOnly && box.inputMode !== 'none';
-  const meaning: Meaning | null = meaningOf(box);
+  const meaning: Meaning | null = meaningOf(box, question);
   // A list that says "Select..." has its own options, whatever they are about.
   const hint = area.querySelector(EMPTY_HINT);
   const closed = hint !== null && isPlaceholder(textOf(hint));
