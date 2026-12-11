@@ -213,8 +213,9 @@ export function Privacy() {
             questions; never what is written in the form. Two things come after that, and only from
             you: the answers you typed yourself, if you click Save when it offers to keep them, and
             that you applied, when you press Submit and the site says thank you, or when you say so.
-            It never offers to save voluntary answers, consents, passwords, codes or identity
-            numbers.
+            It does not offer to save what it recognizes as a voluntary answer, a consent, a
+            password, a code or an identity number, and an answer that looks like such a number is
+            not ticked: look through the list before you click Save.
           </dd>
 
           <dt>What it keeps in your browser</dt>
@@ -222,7 +223,8 @@ export function Privacy() {
             The tokens of its connection to your account, until you disconnect it. For each form, in
             memory only: the job&rsquo;s title and company, how the fill went, the form&rsquo;s
             questions, and answers you typed and have not yet saved or turned down. These go when
-            you close Chrome at the latest. Your profile and CV are not stored.
+            you disconnect it, and when you close Chrome at the latest. Your profile and CV are not
+            stored.
           </dd>
 
           <dt>What it may do in Chrome, and why</dt>

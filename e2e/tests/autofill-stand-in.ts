@@ -22,7 +22,6 @@ const { Client } = createRequire(new URL('../../apps/api/package.json', import.m
 };
 
 interface Played {
-  connected: boolean;
   reply: ExtensionAutofill['result'];
   /** The jobs it was asked to fill, in order. */
   asked: string[];
@@ -41,7 +40,7 @@ export async function installExtension(
         _id: string,
         message: ExtensionRequest,
       ): Promise<ExtensionHello | ExtensionAutofill | { url: string } | undefined> => {
-        if (message.type === 'hello') return { version: '0.1.0', connected: played.connected };
+        if (message.type === 'hello') return { version: '0.1.0' };
         if (message.type === 'connect') return { url: `${location.origin}/account?connecting` };
         if (message.type !== 'autofill') return undefined;
         played.asked.push(message.jobId);
@@ -50,7 +49,7 @@ export async function installExtension(
       const chrome = { runtime: { sendMessage } };
       Object.defineProperty(window, 'chrome', { value: chrome, configurable: true });
     },
-    { connected: true, reply: 'started', asked: [], ...start } satisfies Played,
+    { reply: 'started', asked: [], ...start } satisfies Played,
   );
 }
 

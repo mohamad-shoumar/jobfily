@@ -37,6 +37,6 @@ function chromeStandIn(origin: string) {
 it('only Jobfily’s own pages are answered, not another port of its address', async () => {
   const ask = chromeStandIn('https://jobfily.example');
   await import('./background');
-  expect(await ask('https://jobfily.example')).toEqual({ version: '0.1.0', connected: false });
+  expect(await ask('https://jobfily.example')).toEqual({ version: '0.1.0' });
   expect(await ask('https://jobfily.example:8443')).toBe('no answer');
 });

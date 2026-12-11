@@ -25,7 +25,7 @@ const REFRESH_BEFORE_MS = 60 * 1000;
 /** No answer for this long is a failure: the lock must not wait for ever. */
 const ANSWER_WITHIN_MS = 15 * 1000;
 
-const CONNECTION = 'connection';
+export const CONNECTION = 'connection';
 const CONNECTING = 'connecting';
 
 const Connection = z.object({
@@ -146,15 +146,16 @@ export class JobfilyConnection {
   }
 
   /**
-   * An access token good for at least a minute; null when not connected, or when Jobfily ended the
+   * An access token good for at least a minute, and not the one Jobfily just `refused`; null when not connected, or when Jobfily ended the
    * connection (the user disconnected it, or it was unused for 30 days). Throws when Jobfily cannot
    * be reached or is failing: the connection is kept, and the next call tries again.
    */
-  accessToken(): Promise<string | null> {
+  accessToken(refused?: string): Promise<string | null> {
     return this.alone(async () => {
       const connection = await this.current();
       if (!connection) return null;
-      if (connection.expiresAt - this.now() > REFRESH_BEFORE_MS) return connection.accessToken;
+      const { accessToken, expiresAt } = connection;
+      if (accessToken !== refused && expiresAt - this.now() > REFRESH_BEFORE_MS) return accessToken;
       const answer = await this.post(
         'token',
         new URLSearchParams({
@@ -164,17 +165,12 @@ export class JobfilyConnection {
         }),
       );
       if (answer.ok) return (await this.keep(connection.clientId, answer)).accessToken;
-      const refused = Refused.safeParse(await answer.json().catch(() => null)).data;
-      if (refused?.error !== 'invalid_grant')
+      const problem = Refused.safeParse(await answer.json().catch(() => null)).data;
+      if (problem?.error !== 'invalid_grant')
         throw new Error(`Jobfily did not refresh the connection (${answer.status})`);
       await this.store.remove(CONNECTION);
       return null;
     });
-  }
-
-  /** Whether an account is connected, as far as this browser knows. Asks no one. */
-  async connected(): Promise<boolean> {
-    return (await this.current()) !== null;
   }
 
   /** Forgets the connection here and ends it at Jobfily, as far as Jobfily can be reached. */

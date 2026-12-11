@@ -25,7 +25,7 @@ const listConnections = async (): Promise<Connection[]> => (await getConnections
  * The assistants connected over MCP, and the extension: who, since when, whether its sign-in ran out, and Disconnect.
  * An expired one can no longer be used, but it is still a connection until Disconnect removes it.
  */
-function Connections() {
+function Connections({ onRemoved }: { onRemoved: () => void }) {
   const endOn401 = useEndOn401();
   const { data: connections, error, loading, reload } = useLoad(listConnections);
   const [busy, setBusy] = useState<string | null>(null);
@@ -36,6 +36,7 @@ function Connections() {
     setFailed(null);
     try {
       await disconnect(id);
+      onRemoved();
       reload();
     } catch (e) {
       endOn401(e);
@@ -183,6 +184,7 @@ export function Account({ me }: { me: MeResponse }) {
   const { signedOut } = useSession();
   const endOn401 = useEndOn401();
   const [error, setError] = useState<unknown>(null);
+  const [removed, setRemoved] = useState(0);
 
   async function signOut(everywhere: boolean) {
     setError(null);
@@ -225,10 +227,11 @@ export function Account({ me }: { me: MeResponse }) {
 
       <section className="card stack">
         <h2>Connected assistants and extension</h2>
-        <Connections />
+        <Connections onRemoved={() => setRemoved((n) => n + 1)} />
       </section>
 
-      <ExtensionCard />
+      {/* Asks again after a Disconnect: it may have been the extension's. */}
+      <ExtensionCard key={removed} email={me.email} />
 
       <section className="card stack">
         <h2>Add Jobfily to Claude or ChatGPT</h2>
@@ -238,8 +241,8 @@ export function Account({ me }: { me: MeResponse }) {
       <section className="card stack">
         <h2>Log out</h2>
         <p className="muted">
-          Log out everywhere ends every session in every browser and disconnects every assistant and
-          the extension.
+          Log out ends this session only: the extension stays connected. Log out everywhere ends
+          every session in every browser and disconnects every assistant and the extension.
         </p>
         <div className="actions">
           <button type="button" onClick={() => void signOut(false)}>

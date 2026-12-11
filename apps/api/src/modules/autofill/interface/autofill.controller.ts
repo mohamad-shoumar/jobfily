@@ -17,10 +17,12 @@ import {
   type AutofillPlan,
   AutofillReport,
   type AutofillRun,
+  type MeResponse,
   SaveAnswers,
   type SaveAnswersResponse,
 } from '@jobfily/shared';
 import { unstorableText } from '../../../shared/stored-text.js';
+import { GetAccount } from '../../identity/application/account.js';
 import { GetResume } from '../../profile/application/profile.js';
 import { attachment } from '../../profile/interface/pdf-body.js';
 import { readAnswers } from '../../profile/interface/profile-response.js';
@@ -53,12 +55,21 @@ export class AutofillController {
   private readonly log = new Logger('Autofill');
 
   constructor(
+    @Inject(GetAccount) private readonly getAccount: GetAccount,
     @Inject(GetFillPlan) private readonly getPlan: GetFillPlan,
     @Inject(GetResume) private readonly getResume: GetResume,
     @Inject(ReportRun) private readonly reportRun: ReportRun,
     @Inject(SaveFormAnswers) private readonly saveAnswers: SaveFormAnswers,
     @Inject(MarkApplied) private readonly markApplied: MarkApplied,
   ) {}
+
+  /** Whose account the extension is connected to. */
+  @Get('account')
+  async account(@ExtensionUser() userId: string): Promise<MeResponse> {
+    const account = await this.getAccount.execute(userId);
+    if (!account) throw notFound();
+    return { email: account.email };
+  }
 
   /** All the extension needs to fill the job's form. */
   @Get('jobs/:jobId')

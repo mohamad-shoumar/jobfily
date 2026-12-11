@@ -41,10 +41,11 @@ It does not ask for `tabs` or `webNavigation`, which Chrome words as "Read your 
 
 The extension itself talks to Jobfily only. What it writes goes into the job site's page, and that page may send it on before the user submits: Ashby saves each answer as it changes, and the sites upload the CV as soon as it is attached. A form left unsent can therefore leave answers with the job site, as it would when typed by hand; the privacy page says so.
 
-Five routes (`/autofill`, contracts in `packages/shared/src/autofill.ts`):
+Six routes (`/autofill`, contracts in `packages/shared/src/autofill.ts`):
 
 | Route                                | What it is for                                                                                                                                                                                                                                                                                      |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /autofill/account`              | whose account it is connected to: the email, for the account page's question below and the extension's own options page                                                                                                                                                                             |
 | `GET /autofill/jobs/:jobId`          | the plan: the posting to apply to, the account's email, the profile's answers, the work history, the saved answers (for every job, and for this one), the CV's name and size                                                                                                                        |
 | `GET /autofill/resume`               | the CV as a PDF, to attach to the form                                                                                                                                                                                                                                                              |
 | `PUT /autofill/jobs/:jobId/run`      | how the fill goes: its state, how many questions are filled, the questions left for the user, and the form's questions (never their answers). A fill's first report puts the job on the user's tracker if it is not there; a later one without its card is 404, and a job they hid is refused (409) |
@@ -88,6 +89,7 @@ Greenhouse, Lever, Ashby and Workable each have an adapter that knows their mark
 | a page that says nothing                                               | 60 s, then `timed_out`; the web app and the assistants read a fill silent for 2 minutes, or waiting at a check for an hour, the same way |
 | one field, one file                                                    | 15 s, 45 s; then it is left to the user                                                                                                  |
 | looking at a page again for questions its answers revealed             | 5 times                                                                                                                                  |
+| telling Jobfily again what it could not be told                        | after 30 s, for as long as the extension keeps the run                                                                                   |
 | waiting for the site's thank-you page after the user's click on Submit | 30 s, then it asks                                                                                                                       |
 | one connection's requests                                              | 120 a minute                                                                                                                             |
 
@@ -110,9 +112,11 @@ A token works at the resource it was issued for and nowhere else, so an assistan
 
 `ExtensionGuard` lets a request in when, in this order: its `Origin` is the extension's, or there is none (Chrome sends none with the extension's GETs), never a web page's, the app's own included; its bearer token is live and for this resource; its connection is under 120 requests a minute (counted with ADR 014's); and it has the scope. The session cookie is never read, so being signed in to the web app is worth nothing here. The api sends no CORS headers, so no page can read an answer.
 
-In the browser, the tokens are kept in `chrome.storage.local`, closed to the scripts that run in pages, and requests are sent without cookies. The state of each fill (the job, the counts, the form's questions, and what the user typed until they save it or turn it down) is in `chrome.storage.session`: in memory, gone when the browser closes, and forgotten when the form's tab is closed and nothing is left to ask. The plan and the CV are never stored.
+In the browser, the tokens are kept in `chrome.storage.local`, closed to the scripts that run in pages, and requests are sent without cookies. The state of each fill (the job, the counts, the form's questions, and what the user typed until they save it or turn it down) is in `chrome.storage.session`: in memory, gone when the browser closes, and forgotten when the form's tab is closed and nothing is left to ask, or when the extension is disconnected or connected to another account. The plan and the CV are never stored.
 
 Only Jobfily's own pages may message the extension (`externally_connectable`), so no other site can ask whether it is there or start a fill.
+
+**The web app and the extension may be signed in to different accounts**, on a shared computer or after a sign-out. So a page says whose it is (the email) when it asks for a fill, and the extension compares that with the account in the plan before it opens or reports anything: for another account it answers `not_connected`, and the page offers Connect. The page hears yes or no, never the other account's email, and job sites get neither. The same request finds out that the user disconnected the extension in Jobfily: on a 401 it asks for a new token once, and the refusal makes it forget the connection.
 
 ## Rejected
 

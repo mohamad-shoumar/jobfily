@@ -37,6 +37,8 @@ export interface ExtensionBrowser {
   /** The extension's service worker. It still answers after stopWorker, as the worker Chrome starts next. */
   worker: Worker;
   id: string;
+  /** Who is signed in to the web app; the test account's once it is connected. */
+  email: string;
   /** Opens one of the extension's own pages, such as "options.html". */
   open(page: string): ReturnType<BrowserContext['newPage']>;
   /**
@@ -90,6 +92,7 @@ export class Account {
     /** What the extension keeps of its connection. */
     readonly connection: Record<string, unknown>,
     private readonly cookie: string,
+    readonly email: string,
   ) {}
 
   static async create(page: Page, extension: ExtensionBrowser, email: string): Promise<Account> {
@@ -103,7 +106,11 @@ export class Account {
       chrome.storage.local.get('connection'),
     );
     const cookies = await page.context().cookies(webUrl());
-    const account = new Account(connection, cookies.map((c) => `${c.name}=${c.value}`).join('; '));
+    const account = new Account(
+      connection,
+      cookies.map((c) => `${c.name}=${c.value}`).join('; '),
+      email,
+    );
     await account.api('PATCH', '/me/profile', {
       answers: { contact: { fullName: 'Sam Example', phone: '+351 910 000 000' } },
     });
@@ -248,7 +255,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 
   connected: async ({ extension, account }, use) => {
     await extension.worker.evaluate((kept) => chrome.storage.local.set(kept), account.connection);
-    await use(extension);
+    await use({ ...extension, email: account.email });
   },
 });
 
@@ -289,6 +296,7 @@ async function launch(
     context,
     worker,
     id,
+    email: 'nobody@example.com',
     async open(name) {
       const page = await context.newPage();
       await page.goto(`chrome-extension://${id}/${name}`);

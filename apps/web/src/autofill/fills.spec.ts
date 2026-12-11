@@ -76,7 +76,7 @@ beforeEach(() => {
   cards = [];
   asked = 0;
   visible = true;
-  extension = { version: '0.1.0', connected: true };
+  extension = { version: '0.1.0' };
   reply = 'started';
 });
 afterEach(() => vi.useRealTimers());

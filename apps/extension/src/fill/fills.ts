@@ -1,5 +1,5 @@
 import type { AutofillFailure, AutofillPlan, ExtensionAutofill } from '@jobfily/shared';
-import { type JobfilyApi, NotConnected } from '../api';
+import { type JobfilyApi, NotConnected, Refused } from '../api';
 import type { Browser } from './browser';
 import { type Answers, type Kept, type Material, type ToWorker } from './messages';
 import { toBase64 } from './base64';
@@ -23,8 +23,11 @@ import { jobName, offerTitle, WENT_THROUGH, words } from './words';
 
 /** A long page says it is still at work this often: Jobfily calls a run silent for 2 minutes failed. */
 const REPORT_EVERY_MS = 45_000;
+/** What Jobfily could not be told is told again after this long: the shortest alarm Chrome gives. */
+const TELL_AGAIN_MS = 30_000;
 
 const FILL = 'fill:';
+const TELL = 'tell:';
 const SENT = 'sent:';
 const ASK = 'ask:';
 
@@ -54,12 +57,21 @@ export class Fills {
     private readonly now: () => number,
   ) {}
 
-  /** Starts a job's fill, from nothing. The form opens after the answer. */
+  /**
+   * Starts a job's fill, from nothing, for the account signed in on the page that asks. The form opens
+   * after the answer.
+   */
   async start(
     jobId: string,
+    email: string,
     beside?: Beside,
   ): Promise<{ result: ExtensionAutofill['result']; done: Promise<unknown> }> {
-    if (!(await this.api.connected())) return { result: 'not_connected', done: Promise.resolve() };
+    const asked = this.get(jobId);
+    const refused = await asked.plan.then(
+      (plan) => (plan.email === email ? null : 'not_connected'),
+      (error) => (error instanceof NotConnected ? 'not_connected' : 'failed'),
+    );
+    if (refused) return { result: refused, done: Promise.resolve() };
     const open = (await this.runs.all()).find((run) => run.jobId === jobId);
     if (open && !isFilling(open, this.now()) && (await this.goBackTo(open)))
       return { result: 'started', done: Promise.resolve() };
@@ -77,7 +89,7 @@ export class Fills {
     }
     await this.browser.alarm(FILL + run.id, run.deadline);
     if (before) await this.leave(before);
-    this.prepare(run);
+    this.prepared.set(run.id, asked);
     return { result: 'started', done: this.open(run, beside) };
   }
 
@@ -186,7 +198,7 @@ export class Fills {
       case 'applied':
         return this.applied(run, tabId === null || message.said === true);
       case 'not_applied':
-        return this.notApplied(run);
+        return this.notApplied(run, tabId !== null);
       case 'save':
         return this.save(run, message.answers);
       case 'settled':
@@ -267,11 +279,16 @@ export class Fills {
   private prepare(run: Run): Prepared {
     const known = this.prepared.get(run.id);
     if (known) return known;
-    const asked = { plan: this.api.plan(run.jobId), resume: this.api.resume() };
+    const asked = this.get(run.jobId);
+    this.prepared.set(run.id, asked);
+    return asked;
+  }
+
+  private get(jobId: string): Prepared {
+    const asked = { plan: this.api.plan(jobId), resume: this.api.resume() };
     // Whoever awaits them handles the failure; one nobody awaits is not an error.
     asked.plan.catch(() => {});
     asked.resume.catch(() => {});
-    this.prepared.set(run.id, asked);
     return asked;
   }
 
@@ -343,10 +360,11 @@ export class Fills {
           await this.api.report(run.jobId, toReport(run));
           return this.browser.tellPages();
         } catch (error) {
-          // The fill goes on without it; the job's card shows a silent run as failed.
-          if (error instanceof NotConnected) return;
+          if (error instanceof NotConnected || error instanceof Refused) return;
         }
       }
+      // The fill goes on without it.
+      await this.browser.alarm(TELL + runId, this.now() + TELL_AGAIN_MS);
     });
   }
 
@@ -367,6 +385,7 @@ export class Fills {
       if (isFilling(run, this.now())) await this.browser.alarm(name, run.deadline);
       else await this.failed(run.id, 'timed_out');
     }
+    if (name.startsWith(TELL)) await this.report(name.slice(TELL.length));
     if (name.startsWith(SENT)) await this.ask(name.slice(SENT.length));
   }
 
@@ -407,12 +426,11 @@ export class Fills {
     return true;
   }
 
-  private async notApplied(run: Run): Promise<null> {
+  private async notApplied(run: Run, pageSaysSo = false): Promise<null> {
     this.browser.clearAlarm(SENT + run.id);
     this.browser.clearNotice(ASK + run.id);
-    // From here only this click is taken back; the page keeps its own note while it is open.
-    if (run.tabId === null)
-      await this.runs.keepNote(run.id, { ...(await this.runs.note(run.id)), clickedAt: null });
+    // Only this click is taken back. A page that says so has changed its note itself.
+    if (!pageSaysSo) await this.forgetClick(run.id);
     await this.runs.change(run.id, (r) => ({ ...r, asking: false }));
     await this.forgetWhenDone(run.id);
     return null;
@@ -493,10 +511,15 @@ export class Fills {
     return null;
   }
 
+  /** The account is disconnected, or another one connected: what was typed under it is not the next one's. */
+  async forgetAll(): Promise<void> {
+    for (const run of await this.runs.all()) await this.leave(run);
+  }
+
   /** The job is started again: the old try's page and notices are left alone from here on. */
   private async leave(run: Run): Promise<void> {
     this.prepared.delete(run.id);
-    for (const name of [FILL, SENT]) this.browser.clearAlarm(name + run.id);
+    for (const name of [FILL, SENT, TELL]) this.browser.clearAlarm(name + run.id);
     this.browser.clearNotice(run.id);
     this.browser.clearNotice(ASK + run.id);
     await this.runs.forget(run);
