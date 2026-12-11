@@ -284,5 +284,7 @@ export function residence(ask: Ask): Answer | null {
   const here = ask.named.filter((named) => named.code === country);
   if (here.length === 0) return yesNo(ask, false, new Set());
   const sure = here.some((named) => named.whole) && /^(?:HOMECITY)?$/.test(inCountry[1]!);
-  return sure ? yesNo(ask, true, new Set()) : null;
+  // Nobody told us they live in two.
+  const inTwo = ask.named.length > 1 && /\band\b/.test(where);
+  return sure && !inTwo ? yesNo(ask, true, new Set()) : null;
 }

@@ -252,6 +252,11 @@ describe('places, terms and labels', () => {
     expect(pick(question, options, changes)).toBeNull();
   });
 
+  it('one country of two is not both', () => {
+    expect(yesNo('Are you based in the US or Canada?', AVA)).toBe('Yes');
+    expect(yesNo('Are you based in the US and Canada?', AVA)).toBeNull();
+  });
+
   it('what yes and no mean is for the form to say', () => {
     const asked = 'Do you require sponsorship? (Answer "No" if you need sponsorship)';
     expect(yesNo(asked, US)).toBeNull();
