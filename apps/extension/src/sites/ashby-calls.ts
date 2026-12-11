@@ -121,9 +121,11 @@ export class AshbyCalls {
       if (outcome === 'saved') await turn().then(leave);
       this.close(change);
     } else {
-      // Too late: it was sent again. Only the last change needs to wait for that.
+      // Too late: it may have been sent again. Only the last change waits for that, and not for long:
+      // mostly a reply to another answer had told the page in time.
       const again = { from: change.from + RESEND_MS, to: change.from + 2 * RESEND_MS };
-      void this.call(SAVE, again, 2 * RESEND_MS).then(() => this.close(change));
+      const left = change.from + 2.5 * RESEND_MS - performance.now();
+      void this.call(SAVE, again, left).then(() => this.close(change));
     }
     return outcome;
   }
