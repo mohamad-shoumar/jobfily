@@ -21,6 +21,8 @@ let uploadMs: number;
 /** How long a save takes. */
 let saveMs: number;
 /** Whether replies overtake each other, so that the page finds a text it sent missing in the last one. */
+/** When each save of an answer began. */
+let savedAt: number[];
 let overtaken: boolean;
 
 class FakeObserver {
@@ -46,6 +48,7 @@ function call(op: string, status = 200) {
 }
 function saved(from: Element) {
   sent.push(from.closest<HTMLElement>('[data-field-path]')!.dataset.fieldPath!);
+  savedAt.push(performance.now());
   call('ApiSetFormValue', statuses.shift() ?? 200);
 }
 
@@ -142,6 +145,7 @@ beforeEach(async () => {
   statuses = [];
   uploadMs = 5;
   saveMs = 2;
+  savedAt = [];
   overtaken = false;
   vi.resetModules();
   vi.stubGlobal('PerformanceObserver', FakeObserver);
@@ -402,11 +406,10 @@ describe('filling', () => {
     saveMs = 540;
     await ashby.fill(about('Full Name'), text('Sam Example'), null);
     overtaken = false;
-    const from = performance.now();
     await ashby.fill(about('Pronouns'), text('they/them'), null);
     expect(sent).toEqual(['_systemfield_name', '_systemfield_name', expect.any(String)]);
-    // The second save is over half a second after it began, and only then comes the last answer.
-    expect(performance.now() - from).toBeGreaterThan(500 + 540 - 100);
+    // The second save is over 540 ms after it began, and only then comes the last answer.
+    expect(savedAt[2]! - savedAt[1]!).toBeGreaterThan(530);
   });
 
   it('never fills what only the user may answer', async () => {
