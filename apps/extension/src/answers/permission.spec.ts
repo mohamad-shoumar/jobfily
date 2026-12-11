@@ -330,6 +330,21 @@ describe('yes or no about the right to work', () => {
     ['Will you require sponsorship at any time in the future?', 'SAM', 'No'],
     ['Do you now require sponsorship to work in the UK, or will you in the future?', 'SAM', 'No'],
     ['Will you require the company to sponsor your visa?', 'US', 'Yes'],
+    [
+      'Will you now or in the future require the company to sponsor a visa or work permit in order to work in this location?',
+      'US',
+      'Yes',
+    ],
+    [
+      'Will you now or in the future require the company to sponsor a visa or work permit in order to work in this location?',
+      'AVA',
+      'No',
+    ],
+    [
+      'Will you now or in the future require the company to sponsor a visa or work permit in order to work in this location?',
+      'LEE_IN_DE',
+      'No',
+    ],
     ['Do you require immigration support or sponsorship?', 'SAM', 'No'],
     ['Are you legally entitled to work in the country where you would be employed?', 'US', 'No'],
     ['Are you authorized to work in Berlin?', 'RAVI', 'Yes'],
