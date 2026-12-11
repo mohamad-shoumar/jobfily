@@ -79,8 +79,7 @@ const CV_REFUSED: Record<string, string> = {
 /** One message for any failure. */
 export function messageFor(error: unknown): string {
   if (!(error instanceof ApiFailure)) return SOMETHING_WRONG;
-  const cvRefused = error.code === null ? undefined : CV_REFUSED[error.code];
-  if (cvRefused) return cvRefused;
+  if (error.code !== null && Object.hasOwn(CV_REFUSED, error.code)) return CV_REFUSED[error.code]!;
   switch (error.kind) {
     case 'unavailable':
       return UNAVAILABLE;
