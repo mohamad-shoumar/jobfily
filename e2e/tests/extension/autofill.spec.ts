@@ -17,6 +17,8 @@ import {
   closedJob,
   easyPage,
   firstOfTwo,
+  hiddenBoxes,
+  inPopUp,
   noForm,
   NOTICE,
   onePage,
@@ -162,6 +164,38 @@ test('a form with more pages: each is filled once the user has opened it', async
     .poll(() => run(account, job))
     .toMatchObject({ state: 'filled', filled: 4, total: 4, needsYou: [] });
   expect(sites.posts).toEqual([]);
+});
+
+test('boxes that nobody sees stay empty, and one to scroll to is filled', async ({
+  connected: browser,
+  account,
+  sites,
+}) => {
+  const job = account.newJob();
+  sites.serve({ [`${SITE}/form`]: hiddenBoxes });
+  sites.nextFormsAre(`${SITE}/form`);
+  const form = await openForm(browser, job);
+  await expect.poll(() => run(account, job)).toMatchObject({ state: 'filled', filled: 5 });
+  const filled = await form
+    .locator('input[type="text"]')
+    .evaluateAll((all) => all.filter((box) => (box as HTMLInputElement).value).map(({ id }) => id));
+  expect(filled).toEqual(['first_name', 'last_name', 'email', 'scrolled_to']);
+});
+
+test('a form in a pop-up that closes on a click outside it stays open', async ({
+  connected: browser,
+  account,
+  sites,
+}) => {
+  const job = account.newJob();
+  sites.serve({ [`${SITE}/form`]: inPopUp });
+  sites.nextFormsAre(`${SITE}/form`);
+  const form = await openForm(browser, job);
+  await expect
+    .poll(() => run(account, job))
+    .toMatchObject({ state: 'filled', filled: 4, needsYou: ['Where did you hear of us?'] });
+  await expect(form.getByLabel('First Name')).toHaveValue('Sam');
+  await expect(form.getByRole('listbox')).toBeHidden();
 });
 
 test('a closed job is said to be closed, and nothing is opened', async ({

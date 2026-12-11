@@ -57,6 +57,50 @@ export const signIn = page(
    <button type="submit">Sign in</button></form>`,
 );
 
+const HIDDEN = {
+  squeezed: 'height:0;overflow:hidden',
+  faint: 'opacity:0.01',
+  clipped: 'clip-path:inset(100%)',
+  for_readers: 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)',
+  above: 'position:absolute;top:-5000px',
+  beside: 'position:absolute;left:-9999px',
+  behind: 'position:absolute;top:0;left:0;z-index:-1',
+  shrunk: 'transform:scale(0)',
+};
+/** Boxes that nobody sees, each hidden in its own way, and one that has to be scrolled to. */
+export const hiddenBoxes = page(
+  'Backend Engineer',
+  `<div style="height:300px;overflow:hidden"><div style="height:100%;overflow:auto">${form(
+    '/sent',
+    ABOUT_YOU +
+      CV +
+      Object.entries(HIDDEN)
+        .map(([how, style]) => `<div style="${style}">${text(how, 'Full name', false)}</div>`)
+        .join('') +
+      `<div style="height:2000px"></div>${text('scrolled_to', 'Full name')}` +
+      SUBMIT,
+  )}</div></div>`,
+);
+
+/** A form in a pop-up that closes on a press outside it, with a list that opens. */
+export const inPopUp = page(
+  'Backend Engineer',
+  `<div id="pop" role="dialog" style="border:1px solid">${form(
+    '/sent',
+    `${ABOUT_YOU}${CV}<div id="pick"><span id="from-l">Where did you hear of us?</span>
+     <button type="button" id="from" aria-haspopup="listbox" aria-required="true" aria-labelledby="from-l">Select...</button>
+     <ul id="list" role="listbox" hidden><li role="option">A friend</li><li role="option">An ad</li></ul></div>${SUBMIT}`,
+  )}</div>
+  <script>
+    const [pop, pick, list] = ['pop', 'pick', 'list'].map((id) => document.getElementById(id));
+    document.getElementById('from').addEventListener('click', () => (list.hidden = !list.hidden));
+    document.addEventListener('mousedown', ({ target }) => {
+      if (!pop.contains(target)) pop.remove();
+      if (!pick.contains(target)) list.hidden = true;
+    });
+  </script>`,
+);
+
 export const closedJob = page('Backend Engineer', '<p>This job is no longer available.</p>');
 export const noForm = page('About us', '<p>We make things.</p>');
 
