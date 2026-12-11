@@ -70,7 +70,7 @@ export function AutofillSlot({
   const shown = useShownFills();
   if (!canFill(stage)) return children;
 
-  const { button, busy, status, problem, offer, ended } = shown.viewOf(job.id);
+  const { button, busy, status, problem, offer, ended, filled } = shown.viewOf(job.id);
   const where = shown.extension === null ? installIn(navigator) : 'yes';
   const text = where === 'yes' || busy ? button : CANNOT[where];
   // A list of rows has many of each button: the label says which job it is for.
@@ -111,7 +111,7 @@ export function AutofillSlot({
         {ended && place !== 'card' && (
           <button
             type="button"
-            className={problem ? undefined : 'primary'}
+            className={filled ? 'primary' : undefined}
             aria-label={label('Mark applied')}
             onClick={() => onMove({ stage: 'applied' })}
           >

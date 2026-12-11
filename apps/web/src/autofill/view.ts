@@ -20,6 +20,8 @@ export interface View {
   offer: 'connect' | 'posting' | 'close' | null;
   /** A fill got somewhere, so the user may have applied. */
   ended: boolean;
+  /** The last fill is done: Mark applied is what comes next. */
+  filled: boolean;
   /** The questions left for the user. */
   needsYou: string[];
 }
@@ -62,6 +64,7 @@ const problem = (
   problem: true,
   offer,
   ended,
+  filled: false,
   needsYou: [],
 });
 
@@ -72,6 +75,7 @@ const filling = (status: string | null): View => ({
   problem: false,
   offer: null,
   ended: false,
+  filled: false,
   needsYou: [],
 });
 
@@ -95,6 +99,7 @@ export function viewOf(click: Click | undefined, run: AutofillRun | null): View 
         ...stopped,
         status: 'Solve the check on the page, then click Continue filling',
         ended: true,
+        filled: false,
         needsYou,
       };
     case 'filled':
@@ -105,6 +110,7 @@ export function viewOf(click: Click | undefined, run: AutofillRun | null): View 
             ? 'Filled: ready for you to review and submit'
             : `${filled} of ${total} filled, ${needsYou.length} ${needsYou.length === 1 ? 'needs' : 'need'} you`,
         ended: true,
+        filled: true,
         needsYou,
       };
   }
