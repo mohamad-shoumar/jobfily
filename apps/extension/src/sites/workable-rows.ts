@@ -100,6 +100,12 @@ export async function startRows(list: ListName, count: number): Promise<void> {
   const block = blockOf(list);
   if (!block) return;
   const here = rows[list];
+  // An entry this fill did not add: the user's own, or one the site kept from an hour ago. Which of
+  // their jobs it is nobody says, so the whole list is theirs.
+  if (inList(list, 'group').length !== here.shown.length) {
+    rows[list] = { ...here, count: 0, shown: [] };
+    return;
+  }
   const required = !block.querySelector('[id$="_label"] small'); // "(Optional)"
   here.count = Math.max(count, required ? 1 : 0);
   if (here.count > 0 && here.parts.length === 0) {
@@ -107,11 +113,6 @@ export async function startRows(list: ListName, count: number): Promise<void> {
     here.parts = partsAsked(list);
     await closeEditor(list, 'cancel-section');
   }
-  // Entries are there already when the form was open before: the site keeps them for an hour. A new
-  // one goes on top, so those are the last rows.
-  const shown = inList(list, 'group').length;
-  if (here.shown.length !== shown)
-    here.shown = Array.from({ length: shown }, (_, i) => Math.max(here.count - shown, 0) + i);
 }
 
 interface Given {
