@@ -152,7 +152,8 @@ export class AiTagger {
       calls.push({ kind, usage: reply.usage });
       content = reply.content;
     } catch (error) {
-      if (error instanceof ModelUnavailableError) throw error;
+      if (error instanceof ModelUnavailableError)
+        throw calls.length > 0 ? new ModelUnavailableError(error.message, calls) : error;
       return { ok: false, fallback: 'model_error', detail: detail(error) };
     }
     const value = parse(content);
