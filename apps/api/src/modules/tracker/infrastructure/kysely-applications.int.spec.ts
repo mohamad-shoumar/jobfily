@@ -356,6 +356,22 @@ describe('the tracker in Postgres (data rule 7)', () => {
       expect((await list(grace)).map((c) => c.jobId)).toEqual([calder.jobId]);
     });
 
+    it('a saved card of a hidden job is not on the board, nor counted on it, until the job is shown again', async () => {
+      for (const job of [calder, surfshark]) await save(ada, job.jobId);
+      await move(ada, surfshark.jobId, { stage: 'applied' });
+      await t.db
+        .insertInto('hidden_jobs')
+        .values([calder, surfshark].map((j) => ({ user_id: ada, job_id: j.jobId, created_at: T1 })))
+        .execute();
+      const page = () =>
+        new PageApplications(store, fixedClock(T2)).execute(ada, { limit: 9, offset: 0 });
+      expect((await list(ada)).map((c) => c.stage)).toEqual(['applied']);
+      expect(await page()).toMatchObject({ counts: { applied: 1 }, applications: [{}] });
+      await hidden.unhide(ada, calder.jobId);
+      expect((await list(ada)).map((c) => c.stage)).toEqual(['applied', 'saved']);
+      expect((await page()).counts).toEqual({ applied: 1, saved: 1 });
+    });
+
     it('a card past saved stays when its job is hidden, and saving it again still finds it', async () => {
       await save(ada, calder.jobId);
       await move(ada, calder.jobId, { stage: 'applied' });

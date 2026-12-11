@@ -2,16 +2,16 @@ import { APPLICATION_STAGES, CLOSED_REASONS, MoveApplication as Move } from '@jo
 import { z } from 'zod';
 import type {
   GetApplication,
-  ListApplications,
   MoveApplication,
+  PageApplications,
   SaveApplication,
 } from '../../../tracker/application/applications.js';
 import type { StoredApplication } from '../../../tracker/application/ports/application-store.js';
 import { TEXT_LIMITS, untrusted } from '../../domain/untrusted-text.js';
 import {
-  HIDDEN_JOB,
   JOB_ID,
   type Tools,
+  noCard,
   noJob,
   ok,
   problemsIn,
@@ -20,7 +20,7 @@ import {
 } from './tools.js';
 
 export interface TrackerServices {
-  listApplications: ListApplications;
+  pageApplications: PageApplications;
   getApplication: GetApplication;
   saveApplication: SaveApplication;
   moveApplication: MoveApplication;
@@ -53,7 +53,7 @@ const cardRow = (card: StoredApplication) =>
         leftToUser: card.autofill.needsYou.length,
         on: day(card.autofill.updatedAt),
       }),
-    answers: card.answers.length || null,
+    answers: card.keptAnswers || null,
   });
 
 /** The board of the jobs the user saved or applied to. */
@@ -81,16 +81,19 @@ export function registerTrackerTools(
         offset?: number;
       }) => {
         const { stage, limit = 50, offset = 0 } = args;
-        const board = await services.listApplications.execute(user);
-        const counts: Record<string, number> = {};
-        for (const card of board) counts[card.stage] = (counts[card.stage] ?? 0) + 1;
-        const cards = board.filter((card) => stage === undefined || card.stage === stage);
+        const { counts, applications } = await services.pageApplications.execute(user, {
+          stage,
+          limit,
+          offset,
+        });
+        const sum = (a: number, b: number) => a + b;
+        const cards = stage ? (counts[stage] ?? 0) : Object.values(counts).reduce(sum, 0);
         const end = offset + limit;
         return ok({
           notice: BOARD_TEXT,
           counts,
-          applications: cards.slice(offset, end).map(cardRow),
-          ...(end < cards.length ? { nextOffset: end } : {}),
+          applications: applications.map(cardRow),
+          ...(end < cards ? { nextOffset: end } : {}),
         });
       },
     ),
@@ -129,8 +132,7 @@ export function registerTrackerTools(
       const before = await services.getApplication.execute(user, jobId);
       if (!before) {
         const saved = await services.saveApplication.execute(user, jobId);
-        if (saved.kind !== 'saved')
-          return refusal(saved.kind === 'hidden' ? HIDDEN_JOB : noJob(jobId));
+        if (saved.kind !== 'saved') return refusal(noCard(saved.kind, jobId));
       }
       const moved = await services.moveApplication.execute(user, jobId, {
         ...move.data,

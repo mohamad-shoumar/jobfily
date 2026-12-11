@@ -12,7 +12,7 @@ import {
   SaveFilters,
   UnhideJob,
 } from '../application/my-shortlist.js';
-import { StagesOfJobs } from '../../tracker/application/applications.js';
+import { StandingOfJobs } from '../../tracker/application/applications.js';
 import { KyselyApplications } from '../../tracker/infrastructure/kysely-applications.js';
 import { KyselyHiddenJobs } from '../infrastructure/kysely-hidden-jobs.js';
 import { KyselyJobDetails } from '../infrastructure/kysely-job-details.js';
@@ -68,9 +68,9 @@ import { ShortlistController } from './shortlist.controller.js';
       useFactory: (db: Database) => new ListHiddenJobs(new KyselyHiddenJobs(db)),
     },
     {
-      provide: StagesOfJobs,
+      provide: StandingOfJobs,
       inject: [DATABASE],
-      useFactory: (db: Database) => new StagesOfJobs(new KyselyApplications(db)),
+      useFactory: (db: Database) => new StandingOfJobs(new KyselyApplications(db)),
     },
     {
       provide: GetJob,

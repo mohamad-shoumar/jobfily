@@ -22,6 +22,6 @@ export function applicationResponse(a: StoredApplication): Application {
       startedAt: a.autofill.startedAt.toISOString(),
       updatedAt: a.autofill.updatedAt.toISOString(),
     },
-    keptAnswers: a.answers.length,
+    keptAnswers: a.keptAnswers,
   };
 }
