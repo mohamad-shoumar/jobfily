@@ -66,6 +66,13 @@ describe('shortlist filters (data rule 8)', () => {
     expect(issuesOf({ roles: 'backend', countries: '*' })).toEqual(['countries.0']);
   });
 
+  it('"UK" reads as GB, the code jobs carry, so a search for it finds the jobs there', () => {
+    expect(ShortlistQuery.parse({ roles: 'backend', countries: 'uk,GB,DE' }).countries).toEqual([
+      'GB',
+      'DE',
+    ]);
+  });
+
   it('remote is true or false, nothing else', () => {
     expect(ShortlistQuery.parse({ roles: 'backend', remote: 'true' }).remote).toBe(true);
     expect(ShortlistQuery.parse({ roles: 'backend', remote: 'false' }).remote).toBe(false);

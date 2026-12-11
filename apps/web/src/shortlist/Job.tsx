@@ -80,6 +80,7 @@ export function JobRow({
   onHide,
   openRef,
   leaving = false,
+  problem,
 }: {
   job: MyShortlistJob;
   onOpen: () => void;
@@ -92,6 +93,8 @@ export function JobRow({
   leaving?: boolean;
   /** The title's button, so the list can move the keyboard's focus to it. */
   openRef?: Ref<HTMLButtonElement>;
+  /** Why it is still here: "Not for me" did not work. */
+  problem?: string;
 }) {
   const place = placeLine(job.countries, job.arrangement);
   const level = levelLine(job.level, job.yearsMin);
@@ -123,6 +126,11 @@ export function JobRow({
             {job.stage && <span className="job-stage">{STAGE_NAMES[job.stage]}</span>}
           </p>
           <Skills job={job} />
+          {problem && (
+            <p role="alert" className="job-problem">
+              Still on your list. {problem}
+            </p>
+          )}
           <SaveProblem text={saveProblem} />
           {onSave && <AutofillSlot job={job} />}
         </div>
@@ -158,11 +166,14 @@ export function JobDrawer({
   saveProblem = null,
   onHide,
   onNext,
+  problem,
 }: {
   job: MyShortlistJob | null;
   onClose: () => void;
   onSave?: () => void;
   saveProblem?: string | null;
+  /** A job set aside from here that is still on the list, and why. */
+  problem?: { title: string; why: string };
   onHide?: () => void;
   /** Absent on the last job. */
   onNext?: () => void;
@@ -201,7 +212,13 @@ export function JobDrawer({
       }
     >
       {job && (
-        <div className="drawer-body">
+        // A new job starts at its top, not where the one before was scrolled to.
+        <div key={job.id} className="drawer-body">
+          {problem && (
+            <p role="alert" className="job-problem">
+              {problem.title} is still on your list. {problem.why}
+            </p>
+          )}
           <p className="muted">
             <span className="job-company">{job.company}</span> · listed {formatDay(job.listedAt)}
             {job.stage && job.stage !== 'saved' && (

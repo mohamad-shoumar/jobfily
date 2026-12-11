@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  countryCode,
   MAX_FILTER_CHOICES,
   MAX_FILTER_COUNTRIES,
   MAX_POSTED_WITHIN_DAYS,
@@ -44,7 +45,7 @@ export const SavedFilters = z.object({
     .array(
       z
         .string()
-        .transform((s) => s.trim().toUpperCase())
+        .transform(countryCode)
         .pipe(z.string().regex(/^[A-Z]{2}$/, 'a two-letter country code')),
     )
     .max(MAX_FILTER_COUNTRIES)

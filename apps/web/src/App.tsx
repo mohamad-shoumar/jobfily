@@ -1,5 +1,5 @@
 import type { MeResponse } from '@jobfily/shared';
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { unreachable } from './http';
 import { Account } from './identity/Account';
 import { getMe } from './identity/api';
@@ -12,7 +12,7 @@ import { Footer } from './layout/Footer';
 import { Header } from './layout/Header';
 import { getSavedFilters } from './me/api';
 import { messageFor } from './messages';
-import { navigate, usePageTitle, usePath } from './navigation';
+import { currentPath, navigate, usePageTitle, usePath } from './navigation';
 import { Consent } from './oauth/Consent';
 import { Home } from './pages/Home';
 import { NotFound } from './pages/NotFound';
@@ -23,6 +23,7 @@ import { type Me, type Notice, type Session, SessionContext } from './session';
 import { Hidden } from './shortlist/Hidden';
 import { MyShortlist, Shortlist } from './shortlist/Shortlist';
 import { Tracker } from './tracker/Tracker';
+import { focusIfLost } from './ui/focus';
 import { Loading, Problem } from './ui/states';
 import { useLoad } from './ui/use-load';
 import { Welcome } from './welcome/Welcome';
@@ -48,6 +49,25 @@ function useMe() {
       live = false;
     };
   }, [attempt]);
+  // Another tab may have signed in as someone else: the session is then theirs, and everything done
+  // here would be too. Asked when the window is used again; a failed answer changes nothing.
+  const signedIn = isUser(me);
+  useEffect(() => {
+    if (!signedIn) return;
+    const check = () =>
+      void getMe().then(
+        (who) =>
+          setMe((now) => (isUser(now) && isUser(who) && who.email !== now.email ? who : now)),
+        () => undefined,
+      );
+    const shown = () => document.visibilityState === 'visible' && check();
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', shown);
+    return () => {
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', shown);
+    };
+  }, [signedIn]);
   const retry = useCallback(() => {
     setMe(undefined);
     setAttempt((a) => a + 1);
@@ -107,12 +127,15 @@ function SignInPage() {
   );
 }
 
-/** A page that needs a session, once the app knows who is signed in. */
+/**
+ * A page that needs a session, once the app knows who is signed in. It starts over for another
+ * account, so nothing of the one before is left on it.
+ */
 function signedInPage(me: Me, retry: () => void, page: (me: MeResponse) => ReactNode): ReactNode {
   if (me === undefined) return <Loading>Loading…</Loading>;
   if (me === 'failed') return <Problem error={unreachable()} onRetry={retry} />;
   if (me === null) return null; // on its way to the sign-in page
-  return page(me);
+  return <Fragment key={me.email}>{page(me)}</Fragment>;
 }
 
 /** The header, the page for the address, and the footer. */
@@ -129,6 +152,15 @@ export function App() {
     if (older) navigate(older, { replace: true });
   }, []);
 
+  // Another page: the keyboard goes to it when the link that opened it went with the page before.
+  const main = useRef<HTMLElement>(null);
+  const lastPath = useRef(path);
+  useEffect(() => {
+    if (lastPath.current === path) return;
+    lastPath.current = path;
+    focusIfLost(main.current);
+  }, [path]);
+
   const signedIn = useCallback((who: MeResponse) => setMe(who), [setMe]);
   const signedOut = useCallback(
     (said?: Notice) => {
@@ -140,7 +172,7 @@ export function App() {
   );
   const ended = useCallback(() => {
     setMe(null);
-    saveReturnTo(window.localStorage, window.location.pathname, new Date());
+    saveReturnTo(window.localStorage, currentPath(), new Date());
     navigate(PATHS.sign_in, { replace: true });
   }, [setMe]);
   const session: Session = useMemo(
@@ -208,7 +240,7 @@ export function App() {
         Skip to content
       </a>
       <Header me={me} />
-      <main id="main" className="site-main">
+      <main ref={main} id="main" tabIndex={-1} className="site-main">
         {notice && notice.path === path && (
           <p role="status" aria-label={notice.label} className="notice notice-success">
             {notice.text}

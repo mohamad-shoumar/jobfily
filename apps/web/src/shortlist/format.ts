@@ -100,9 +100,9 @@ function orList(items: string[]): string {
   return `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`;
 }
 
-/** A name inside a sentence: "Backend" reads "backend", "AI engineer" keeps its capitals. */
+/** A name inside a sentence: "Backend" reads "backend"; "AI engineer" and "DevOps" keep their capitals. */
 const inSentence = (name: string): string =>
-  /^[A-Z][a-z]/.test(name) ? name[0]!.toLowerCase() + name.slice(1) : name;
+  /^[A-Z][a-z]+(?![A-Za-z])/.test(name) ? name[0]!.toLowerCase() + name.slice(1) : name;
 
 /**
  * The search in one sentence: "Backend jobs, mid level, remote, in Germany, listed in the last 30
@@ -133,16 +133,35 @@ export interface Piece {
   mark: boolean;
 }
 
+/** A letter or digit of a script that writes words apart: next to one, a quote is part of a word. */
+const IN_WORD = /[\p{Lu}\p{Ll}\p{N}]/u;
+/** Up to this many characters, a quote matches only as written: "Go" is not "go". */
+const SHORT_QUOTE = 3;
+
+/** Where the quote first stands as words of its own, or -1: not "Go" in "good", nor "C" in "C++". */
+function indexOfWords(text: string, quote: string): number {
+  const pattern = quote.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+  const flags = quote.length > SHORT_QUOTE ? 'giu' : 'gu';
+  for (const { index } of text.matchAll(new RegExp(pattern, flags))) {
+    const before = text[index - 1] ?? '';
+    const after = text[index + quote.length] ?? '';
+    if (IN_WORD.test(quote[0]!) && IN_WORD.test(before)) continue;
+    if (IN_WORD.test(quote.at(-1)!) && (IN_WORD.test(after) || /[+#]/.test(after))) continue;
+    return index;
+  }
+  return -1;
+}
+
 /**
- * The text cut into pieces, each quote marked where it first appears (ignoring case). Text only, so
- * the page never builds HTML from the posting. A quote that overlaps one already marked is skipped.
+ * The text cut into pieces, each quote marked where it first appears as whole words (ignoring case,
+ * unless it is short). Text only, so the page never builds HTML from the posting. A quote that
+ * overlaps one already marked is skipped.
  */
 export function highlight(text: string, quotes: string[]): Piece[] {
-  const lower = text.toLowerCase();
   const spans: [number, number][] = [];
   for (const quote of quotes) {
     if (quote.trim() === '') continue;
-    const at = lower.indexOf(quote.toLowerCase());
+    const at = indexOfWords(text, quote);
     if (at < 0) continue;
     const end = at + quote.length;
     if (spans.some(([s, e]) => at < e && end > s)) continue;

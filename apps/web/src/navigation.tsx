@@ -17,14 +17,21 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
+/** The path in the address bar; "/shortlist/" is "/shortlist". */
+export const currentPath = (): string => window.location.pathname.replace(/(.)\/$/, '$1');
+
 /** The current path, kept up to date. */
 export function usePath(): string {
-  return useSyncExternalStore(subscribe, () => window.location.pathname);
+  return useSyncExternalStore(subscribe, currentPath);
 }
 
-/** Goes to a page of this app; `replace` leaves no history entry (for redirects). */
+/**
+ * Goes to a page of this app; `replace` leaves no history entry (for redirects). Nor does going to
+ * the address already open, as in a browser.
+ */
 export function navigate(to: string, { replace = false } = {}): void {
-  if (replace) window.history.replaceState(null, '', to);
+  const here = new URL(to, window.location.href).href === window.location.href;
+  if (replace || here) window.history.replaceState(null, '', to);
   else window.history.pushState(null, '', to);
   window.scrollTo(0, 0);
   window.dispatchEvent(new Event(CHANGE));
@@ -86,7 +93,7 @@ export function Link({
     event.preventDefault();
     if (mayLeave()) navigate(to);
   }
-  const current = window.location.pathname === to ? 'page' : undefined;
+  const current = currentPath() === to ? 'page' : undefined;
   return <a href={to} aria-current={current} {...props} onClick={onClick} />;
 }
 

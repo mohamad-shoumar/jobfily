@@ -46,6 +46,7 @@ interface FormProps {
   set: (patch: Partial<ShortlistForm>) => void;
   onSubmit: (event: FormEvent) => void;
   submitLabel: string;
+  /** The search or save is on its way: the button does nothing then, but keeps the focus. */
   busy: boolean;
   /** Why the last search or save failed; shown inside the form, which stays open to fix it. */
   problem: unknown;
@@ -67,7 +68,7 @@ export function FiltersCard({
       <FilterFields form={form} set={set} />
       {problem !== null && <Problem error={problem} onRetry={onRetry} />}
       <div className="actions">
-        <button type="submit" className="primary" disabled={busy} aria-busy={busy}>
+        <button type="submit" className="primary" aria-disabled={busy} aria-busy={busy}>
           {submitLabel}
         </button>
       </div>
@@ -88,10 +89,12 @@ export function FiltersPanel({
   return (
     <form onSubmit={onSubmit} aria-label="Filters" className="filters-form in-rail">
       <FilterFields form={form} set={set} />
-      {problem !== null && <Problem error={problem} onRetry={onRetry} />}
-      <button type="submit" className="primary" disabled={busy} aria-busy={busy}>
-        {submitLabel}
-      </button>
+      <div className="rail-foot">
+        {problem !== null && <Problem error={problem} onRetry={onRetry} />}
+        <button type="submit" className="primary" aria-disabled={busy} aria-busy={busy}>
+          {submitLabel}
+        </button>
+      </div>
     </form>
   );
 }
@@ -108,10 +111,10 @@ export function FiltersDrawer({
       <form onSubmit={onSubmit} aria-label="Filters" className="filters-form in-drawer">
         <div className="drawer-body">
           <FilterFields form={form} set={set} />
-          {problem !== null && <Problem error={problem} onRetry={onRetry} />}
         </div>
         <div className="drawer-foot">
-          <button type="submit" className="primary grow" disabled={busy} aria-busy={busy}>
+          {problem !== null && <Problem error={problem} onRetry={onRetry} />}
+          <button type="submit" className="primary grow" aria-disabled={busy} aria-busy={busy}>
             {submitLabel}
           </button>
           <button type="button" onClick={onClose}>
