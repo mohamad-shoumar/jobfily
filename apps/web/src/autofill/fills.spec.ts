@@ -273,6 +273,16 @@ describe('following a fill', () => {
     expect(lists).toHaveLength(2);
   });
 
+  it('a run that is gone, the job saved anew in another tab, is nothing to read out', async () => {
+    cards = [card('1', FAILED)];
+    const fills = open();
+    await fills.load();
+    cards = [card('1', null)];
+    await fills.load();
+    expect(view(fills).status).toBeNull();
+    expect(said(fills)).toBe('');
+  });
+
   it('a card taken off the tracker forgets its fill', async () => {
     cards = [card('1', FAILED)];
     const fills = open();
