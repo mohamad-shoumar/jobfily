@@ -205,6 +205,8 @@ describe('words that turn a meaning round', () => {
     [STATUS, ['I have sponsorship', 'I do not have sponsorship']],
     [SPONSOR, ['Yes I need sponsorship I have a visa', 'No']],
     [SPONSOR, ['Yes, I need sponsorship/have an H-1B', 'No']],
+    [SPONSOR, ['No, I have the right to work', 'Yes, I will need an H-1B']],
+    [STATUS, ['I need a Skilled Worker visa', 'I do not need a visa']],
     [SPONSOR, ['Yes, I need sponsorship to transfer my visa', 'No']],
     [SPONSOR, ['Yes, I need sponsorship to renew my visa', 'No']],
     [SPONSOR, ['No sponsorship needed', 'Sponsorship transfer needed']],
@@ -418,6 +420,22 @@ describe('an answer kept for all jobs is for questions that are the same everywh
     const saved = { 'Expected salary': '$90,000' };
     expect(text('Expected salary', { countries: ['CA'], answers: {}, saved })).toBeNull();
     expect(text('Expected salary', { countries: ['US'], answers: {}, saved })).toBe('$90,000');
+  });
+
+  it.each([
+    ['Start date', 'Immediately', 'Employer 1'],
+    ['Salary', '$90,000', 'Previous employment'],
+    ['Website', 'https://sam.example.com', 'Employer'],
+    ['Middle name', 'Alex', 'Sign here'],
+    ['Skills', 'TypeScript', 'Experience 2'],
+  ])('"%s" %s is of an employer, or a signature, in "%s"', (question, answer, section) => {
+    const changes: Changes = {
+      countries: ['US'],
+      answers: { ...AVA!.answers, work: {}, pay: {}, contact: {} },
+      saved: { [question]: answer },
+    };
+    expect(text(question, changes, { section })).toBeNull();
+    expect(text(question, changes, { section: 'Application for Employment' })).toBe(answer);
   });
 
   it.each([
