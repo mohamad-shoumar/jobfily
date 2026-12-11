@@ -16,6 +16,8 @@ let seen: (entries: object[]) => void;
 let sent: string[];
 /** The status of the next saves; 200 when empty. */
 let statuses: number[];
+/** How long a file takes to get to Ashby. */
+let uploadMs: number;
 
 class FakeObserver {
   constructor(callback: (list: { getEntries: () => object[] }) => void) {
@@ -101,7 +103,11 @@ function runTheSite() {
     call('ApiCreateFileUploadHandle');
     const status = statuses.shift() ?? 200;
     sent.push(input.id);
-    if (status === 200) setTimeout(() => call('ApiSetFormValueToFile'), 5);
+    if (status !== 200) return;
+    setTimeout(() => {
+      sent.push('the file is in');
+      call('ApiSetFormValueToFile');
+    }, uploadMs);
   });
 }
 
@@ -118,6 +124,7 @@ function show(fixture: string) {
 beforeEach(async () => {
   sent = [];
   statuses = [];
+  uploadMs = 5;
   vi.resetModules();
   vi.stubGlobal('PerformanceObserver', FakeObserver);
   vi.stubGlobal('DataTransfer', FakeFiles);
@@ -331,6 +338,22 @@ describe('filling', () => {
     expect(await ashby.fill(about('Resume'), { kind: 'resume' }, resume)).toEqual({ ok: true });
     expect(changed.map((input) => (input as HTMLInputElement).id)).toEqual(['_systemfield_resume']);
     expect(ashby.read(about('Resume'))).toEqual(['Sam_Example.pdf']);
+  });
+
+  it('fills the rest while the CV is sent, and the last answer goes after it', async () => {
+    uploadMs = 150;
+    const resume = { fileName: 'Sam_Example.pdf', bytes: new Uint8Array([37, 80, 68, 70]) };
+    const cv = about('Resume');
+    const rest = ['Full Name', 'Email', 'Pronouns'].map(about);
+    expect(rest.map((field) => ashby.order(field))).toEqual(rest.map(() => ashby.order(cv)));
+    const results = await Promise.all([
+      ashby.fill(cv, { kind: 'resume' }, resume),
+      ...rest.map((field) => ashby.fill(field, text('sam@example.com'), null)),
+    ]);
+    expect(results.every((result) => result.ok)).toBe(true);
+    // Every reply holds the whole form, and the page draws itself from it: the last one knows all.
+    expect(sent.slice(-2)).toEqual(['the file is in', expect.any(String)]);
+    expect(sent).toHaveLength(5);
   });
 
   it('never fills what only the user may answer', async () => {
