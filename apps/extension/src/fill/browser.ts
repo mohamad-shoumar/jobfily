@@ -46,15 +46,17 @@ export const chromeBrowser: Browser = {
   },
 
   async inject(tabId) {
+    // At once: Chrome would wait until the page is idle, and the script waits for the form by itself.
+    const put = { target: { tabId }, injectImmediately: true };
     for (let tries = 3; ; tries--) {
       try {
         await chrome.scripting.executeScript({
-          target: { tabId },
+          ...put,
           world: 'MAIN',
           func: holdScriptedSubmits,
           args: [FILLING],
         });
-        await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+        await chrome.scripting.executeScript({ ...put, files: ['content.js'] });
         return 'in';
       } catch {
         const tab = await chrome.tabs.get(tabId).catch(() => null);
