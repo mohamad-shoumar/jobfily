@@ -10,7 +10,7 @@ import { ModelUnavailableError } from './ports/tag-model.js';
  * read, and a title check alone. A non-developer posting whose title check leads on to a full read
  * costs more, so the estimate is a floor for those.
  */
-export const FULL_READ_USD_PER_1000 = 0.95;
+export const FULL_READ_USD_PER_1000 = 0.93;
 export const TITLE_CHECK_USD_PER_1000 = 0.16;
 
 /** This many failed calls in a row end the run: each is charged its reservation, and the next would fail too. */

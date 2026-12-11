@@ -63,7 +63,7 @@ Steps as the assistants' own documentation gave them on 2026-12-03; they change 
 
 The web app's home and account pages show this address, built from the page's own origin. Your account page lists the assistants you connected; "Disconnect" ends one at once, and "Log out everywhere" ends every session and every assistant. The web server in front of the app must send `/api/*` to the api without its prefix and `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource/...` to the api as they are, as `apps/web/vite.config.ts` does locally and `deploy/jobfily.caddy` does in production, which also sends `Content-Security-Policy: frame-ancestors 'none'` with every page.
 
-The AI tagger is off by default, so a fresh clone never calls a model. To try it, sign in to the Claude Code CLI, set `CATALOG_AI_TAGGER=claude-cli` and a daily cap such as `CATALOG_AI_DAILY_USD=0.50` before starting the worker. `pnpm ai-backfill --dry-run` shows how many recent postings the model has not read, what that would cost, and today's spend against the cap; without `--dry-run` it queues them.
+The AI tagger is off by default, so a fresh clone never calls a model. To try it, sign in to the Claude Code CLI, set `CATALOG_AI_TAGGER=claude-cli` and a daily cap such as `CATALOG_AI_DAILY_USD=0.50` before starting the worker. `pnpm ai-backfill --dry-run` shows how many recent postings the model has not read, what that would cost, and today's spend against the cap; without `--dry-run` it reads them itself, no worker needed (`CATALOG_AI_DAILY_USD=0.50 pnpm ai-backfill --limit 100`).
 
 ## Self-hosting
 

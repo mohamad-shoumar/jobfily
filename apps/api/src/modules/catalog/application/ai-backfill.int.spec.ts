@@ -167,9 +167,9 @@ describe('AiBackfill: recent postings the model has not read', { timeout: 60_000
       expect(plan.since).toEqual(new Date('2026-11-03T09:00:00Z'));
       expect(plan.boardIds).toEqual([gitlab]);
       expect(plan.developer + plan.notDeveloper).toBe(2);
-      // $0.95 per 1,000 full reads, $0.16 per 1,000 title checks (evals/tagger/README.md).
+      // $0.93 per 1,000 full reads, $0.16 per 1,000 title checks (evals/tagger/README.md).
       expect(plan.estimateUsd).toBeCloseTo(
-        (plan.developer * 0.95 + plan.notDeveloper * 0.16) / 1000,
+        (plan.developer * 0.93 + plan.notDeveloper * 0.16) / 1000,
         9,
       );
     });
