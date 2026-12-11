@@ -36,6 +36,16 @@ const PLACES: Record<string, Place> = {
     script: `document.querySelector('#resume-upload-input')?.addEventListener('change', () =>
       document.querySelectorAll('.resume-upload-working').forEach((e) => (e.style.display = 'none')));`,
   },
+  workable: {
+    at: 'apply.workable.com/example',
+    // Shows an uploaded file by its name.
+    script: `addEventListener('change', ({ target }) => {
+        const name = target.files?.[0]?.name;
+        if (!name) return;
+        const block = target.closest('[data-ui="section-fields"] > *');
+        block.insertAdjacentHTML('beforeend', '<span data-id="filename">' + name + '</span><a data-action="view">View</a>');
+      });`,
+  },
   ashby: {
     at: 'jobs.ashbyhq.com/example',
     asks: 'jobs.ashbyhq.com/api/non-user-graphql',

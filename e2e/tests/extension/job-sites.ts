@@ -83,7 +83,12 @@ export class JobSites {
       request.on('data', (part: Buffer) => parts.push(part));
       request.on('end', async () => {
         const body = Buffer.concat(parts).toString();
-        const { status, html } = await sites.answer(request.method!, url, body);
+        const { status, html } = await sites.answer(
+          request.method!,
+          url,
+          body,
+          request.headers['sec-fetch-dest'] === 'document',
+        );
         response.writeHead(status, { 'content-type': 'text/html; charset=utf-8' }).end(html);
       });
     });
@@ -126,6 +131,8 @@ export class JobSites {
     method: string,
     url: string,
     body: string,
+    /** A page for a tab, rather than something a page asks for. */
+    opens: boolean,
   ): Promise<{ status: number; html: string }> {
     const address = url.replace('https://', '');
     const path = new URL(url).pathname;
@@ -139,7 +146,7 @@ export class JobSites {
       const html = typeof page === 'string' ? page : await page();
       return { status: 200, html: html.replace(/<head[^>]*>|$/, (head) => head + RECORDER) };
     }
-    if (method === 'GET' && /\btoken=|\/apply\b|\/application\b/.test(address)) {
+    if (opens) {
       if (!this.opened.has(address)) {
         this.asked.push(url);
         const next = this.opens.shift();
