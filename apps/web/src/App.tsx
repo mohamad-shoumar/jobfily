@@ -17,6 +17,7 @@ import { Consent } from './oauth/Consent';
 import { Home } from './pages/Home';
 import { NotFound } from './pages/NotFound';
 import { Privacy } from './pages/Privacy';
+import { Profile } from './profile/Profile';
 import { legacyPath, PATHS, routeFor, SIGNED_IN_ONLY } from './routes';
 import { type Me, type Notice, type Session, SessionContext } from './session';
 import { Hidden } from './shortlist/Hidden';
@@ -189,6 +190,9 @@ export function App() {
       break;
     case 'account':
       content = signedInPage(me, retry, (who) => <Account me={who} />);
+      break;
+    case 'profile':
+      content = signedInPage(me, retry, () => <Profile />);
       break;
     case 'welcome':
       content = signedInPage(me, retry, (who) => <Welcome me={who} />);

@@ -13,7 +13,7 @@ export function Privacy() {
         <h1>Privacy</h1>
         <p className="lead">
           What Jobfily keeps about you, why, for how long, and how to delete it. Jobfily keeps only
-          what it needs to sign you in and to remember your shortlist.
+          what it needs to sign you in, remember your shortlist and fill in application forms.
         </p>
       </header>
 
@@ -116,8 +116,26 @@ export function Privacy() {
           <dt>Your CV</dt>
           <dd>
             The PDF you add, as you sent it, with its file name, size and when you added it. Jobfily
-            does not read it or send it anywhere. Removing it on the welcome steps deletes it at
-            once; deleting your account deletes it too.
+            reads its text only when an assistant you connected asks for it, on Jobfily&rsquo;s own
+            server, gives the text to that assistant and does not keep it. Removing the PDF on the
+            welcome steps deletes it at once; deleting your account deletes it too.
+          </dd>
+
+          <dt>Your work history</dt>
+          <dd>
+            The jobs and schools you or your assistant put on{' '}
+            <Link to={PATHS.profile}>your profile</Link>: employer, title, place, dates and what you
+            did; school, degree, subject and dates. Kept for filling in application forms, until you
+            remove them or delete your account.
+          </dd>
+
+          <dt>Saved answers</dt>
+          <dd>
+            The answers to form questions you agreed to keep: the question, your answer and when you
+            saved it. An answer for every job is on <Link to={PATHS.profile}>your profile</Link>,
+            where you can change or delete it. An answer about one company is kept with that job
+            only and goes when you remove the job from your tracker. All of them are deleted with
+            your account.
           </dd>
 
           <dt>Connected assistants</dt>
@@ -160,11 +178,12 @@ export function Privacy() {
         <p>
           On your <Link to={PATHS.account}>account page</Link>, <strong>Delete account</strong>{' '}
           deletes your account and everything listed above that is tied to it, at once: your email
-          address, how you sign in, your sessions, saved filters, hidden jobs, connected assistants
-          and their tokens, your unused sign-in links and the limit counts for your email address.
-          The database host keeps a short history for restoring after a failure; the last copies
-          leave it when that window ends (one day is the setting Jobfily plans for). Log lines are
-          not deleted; they are overwritten as described above.
+          address, how you sign in, your sessions, saved filters, hidden jobs, your answers, work
+          history, saved answers and CV, connected assistants and their tokens, your unused sign-in
+          links and the limit counts for your email address. The database host keeps a short history
+          for restoring after a failure; the last copies leave it when that window ends (one day is
+          the setting Jobfily plans for). Log lines are not deleted; they are overwritten as
+          described above.
         </p>
         <p>
           <strong>Log out everywhere</strong> on the same page ends every session and disconnects

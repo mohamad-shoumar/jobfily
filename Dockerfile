@@ -67,11 +67,12 @@ COPY --from=prod-deps /repo/apps/api/package.json apps/api/
 COPY --from=prod-deps /repo/apps/api/node_modules apps/api/node_modules
 COPY --from=build /repo/apps/api/dist apps/api/dist
 COPY deploy/entrypoint.sh /usr/local/bin/jobfily
-# Fail the build if the runtime would miss what it needs: the shared package's build, the SQL files
-# and the city file (GeoNames data) the city search reads.
+# Fail the build if the runtime would miss what it needs: the shared package's build, the SQL files,
+# the city file (GeoNames data) the city search reads, and the program that reads a CV's text.
 RUN test -f packages/shared/dist/index.js \
   && ls apps/api/dist/database/migrations/*.up.sql > /dev/null \
   && test -f apps/api/dist/modules/places/infrastructure/cities.tsv.gz \
+  && test -f apps/api/dist/modules/profile/infrastructure/pdf-text.child.js \
   && chmod 0755 /usr/local/bin/jobfily
 USER node
 WORKDIR /app/apps/api

@@ -30,6 +30,19 @@ function answerMessage(path: string): string {
   return 'Some answers could not be saved. Please check them and try again.';
 }
 
+/** A refused work history or saved answer in plain words; null for any other path. */
+function profilePageMessage(problem: string, path: string): string | null {
+  if (problem === 'question: about one company only')
+    return 'This answer is about one company, so it cannot be saved for every job.';
+  if (path === 'question' || path === 'answer')
+    return 'This answer could not be saved. Please check it and try again.';
+  if (problem === 'work: too much text')
+    return 'Your jobs have more text than Jobfily can keep. Please shorten the descriptions.';
+  if (/^(work|education)(\.|$)/.test(path))
+    return 'Some of your work history could not be saved. Please check it and try again.';
+  return null;
+}
+
 /** A refused filter or answer in plain words, chosen by the field the problem names ("roles: ..."). */
 export function problemMessage(problem: string): string {
   const path = problem.split(':', 1)[0]!.trim();
@@ -37,6 +50,8 @@ export function problemMessage(problem: string): string {
   if (path === 'field') return 'Pick a field from the list.';
   if (path === 'notifyWhenFieldOpens')
     return 'Emails are only for a field Jobfily has no jobs in yet. Pick your field and try again.';
+  const profilePage = profilePageMessage(problem, path);
+  if (profilePage) return profilePage;
   const field = path.split('.', 1)[0]!;
   if (field === 'roles') return 'Pick at least one role.';
   if (field === 'countries') return 'Countries are two-letter codes, like DE or GB.';

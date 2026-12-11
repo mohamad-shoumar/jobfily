@@ -5,6 +5,7 @@ export type Route =
   | 'tracker'
   | 'hidden'
   | 'account'
+  | 'profile'
   | 'welcome'
   | 'privacy'
   | 'sign_in'
@@ -19,6 +20,7 @@ export const PATHS = {
   tracker: '/tracker',
   hidden: '/hidden',
   account: '/account',
+  profile: '/profile',
   welcome: '/welcome',
   privacy: '/privacy',
   sign_in: '/sign-in',
@@ -41,6 +43,7 @@ export const SIGNED_IN_ONLY: ReadonlySet<Route> = new Set<Route>([
   'tracker',
   'hidden',
   'account',
+  'profile',
   'welcome',
 ]);
 
@@ -50,6 +53,7 @@ const TITLES: Record<Route, string | null> = {
   tracker: 'Tracker',
   hidden: 'Jobs you hid',
   account: 'Account',
+  profile: 'Your profile',
   welcome: 'Welcome',
   privacy: 'Privacy',
   sign_in: 'Sign in',

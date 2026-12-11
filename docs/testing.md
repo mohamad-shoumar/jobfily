@@ -16,6 +16,8 @@ Every feature is a vertical slice (database → worker/API → screen) and ships
 | **Performance**        | speed under a stated load, as pass/fail limits                                                                   | the real catalog on Neon                                                       | —                                                                                      | nightly, before release |
 | **Mutation**           | the tests catch bugs: Stryker changes the code and the tests must fail                                           | Stryker on `domain/` and the scorers                                           | —                                                                                      | PRs touching domain     |
 
+One unit spec starts a process: the CV's text (`modules/profile/infrastructure/pdf-text.spec.ts`) is read by the real sandboxed reader from small PDFs of made-up people, hostile ones included, because the limits are the point.
+
 ## A test doesn't count when it
 
 1. stubs the thing it is testing;
