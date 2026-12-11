@@ -181,7 +181,7 @@ const START_LABEL =
   /^(?:(?:possible|earliest|expected|available|fruhest\w*|fruhstmoglich\w*) )*(?:start date|starting date|availability|start|date available|date available to start|eintritts(?:datum|termin)|startdatum|disponibilite|date de debut|fecha de inicio)(?: (?:role|new role))?$/;
 /** The day they would like best, or one that may be of anything: "Availability" for an interview? */
 const NOT_THE_EARLIEST =
-  /\b(?:preferred|desired|target|ideal\w*|intended|gewunscht\w*)\b|\blike to\b|^(?:start(?:ing)? date|date of joining|availability|startdatum)$/;
+  /\b(?:preferred|desired|expected|target|ideal\w*|intended|gewunscht\w*)\b|\blike to\b|^(?:start(?:ing)? date|date of joining|availability|startdatum)$/;
 const YES_OR_NO = /^(?:are|is|do|does|have|can|could|will|would) (?:you|your|there|the|this)\b/;
 const START_QUESTION =
   /\b(?:when|by when|how soon|earliest|availability to|in how many (?:days|weeks|months)|ab wann)\b/;

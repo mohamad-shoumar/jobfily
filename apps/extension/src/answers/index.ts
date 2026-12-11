@@ -27,6 +27,8 @@ const PROFILE: Topic[] = [
   ...[voluntary, adult, clearance, adjustments],
 ];
 const HISTORY: Topic[] = [currentJob, experience, education];
+/** "I am a citizen" beside a lone box: to tick it is to sign it, in a way. */
+const STATEMENT = /^(?:i|im|ive|my) /;
 /** Questions about the past, which only look like those about what the user would do. */
 const PAST = /^(?:have|had|did|were|has|was) (?:you|your)\b/;
 
@@ -76,7 +78,8 @@ export function answerFor(
 
   const forJob = keptForJob(first);
   if (forJob !== undefined) return forJob && { answer: forJob, source: 'job' };
-  if (field.meaning === 'cover_letter') return null;
+  const isStatement = field.kind === 'yes_no' && options.length === 0 && STATEMENT.test(first.ask);
+  if (field.meaning === 'cover_letter' || isStatement) return null;
 
   // Two questions in one field have no one answer, unless the second is the first in another language.
   const isOne = asks.length === 1 || /\?\s+\/\s/.test(field.question);
