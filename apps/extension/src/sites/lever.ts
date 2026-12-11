@@ -308,14 +308,20 @@ async function findCity(
   const city = answer.place ?? cityFrom(answer.text);
   const list = control.parentElement?.querySelector<HTMLElement>('.dropdown-container');
   if (!city || !list) return { ok: false, why: 'no_option' };
-  let option: HTMLElement | undefined;
-  for (const query of [answer.text, ...cityQueries(city)]) {
-    const found = await search(control, list, query, city);
-    if (typeof found === 'object') option = found;
-    if (found !== 'not_there') break;
-  }
+  const look = async () => {
+    for (const query of [answer.text, ...cityQueries(city)]) {
+      const found = await search(control, list, query, city);
+      if (found !== 'not_there') return found;
+    }
+    return 'not_there';
+  };
+  const wasReading = isReading();
+  let found = await look();
   // The CV reader would replace the city after it is picked.
   await until(() => !isReading(), UPLOAD_MS);
+  // Both go over one connection: when the reading hangs, so does the search.
+  if (found === 'no_answer' && wasReading && !readerFound(city)) found = await look();
+  const option = typeof found === 'object' ? found : null;
   if (!option && readerFound(city)) {
     setValue(control, pickedCity());
     list.style.display = 'none';
