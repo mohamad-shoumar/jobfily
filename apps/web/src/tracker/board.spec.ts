@@ -92,20 +92,29 @@ describe('what a card says', () => {
 
 describe('a move, shown before the api answers', () => {
   it('the first move to applied dates it now; a later one keeps the date', () => {
-    const applied = optimisticMove(card(), 'applied', NOW);
+    const applied = optimisticMove(card(), { stage: 'applied' }, NOW);
     expect(applied).toMatchObject({
       stage: 'applied',
       appliedAt: NOW.toISOString(),
       stageChangedAt: NOW.toISOString(),
     });
     const later = new Date('2026-12-20T08:00:00.000Z');
-    const back = optimisticMove(optimisticMove(applied, 'saved', later), 'applied', later);
+    const back = optimisticMove(
+      optimisticMove(applied, { stage: 'saved' }, later),
+      { stage: 'applied' },
+      later,
+    );
     expect(back.appliedAt).toBe(NOW.toISOString());
   });
 
   it('closed by hand is not interested; leaving closed clears the reason', () => {
-    const closed = optimisticMove(card(), 'closed', NOW);
+    const closed = optimisticMove(card(), { stage: 'closed' }, NOW);
     expect(closed.closedReason).toBe('not_interested');
-    expect(optimisticMove(closed, 'saved', NOW).closedReason).toBeNull();
+    expect(optimisticMove(closed, { stage: 'saved' }, NOW).closedReason).toBeNull();
+  });
+
+  it('closed because the job is gone says so', () => {
+    const move = { stage: 'closed', closedReason: 'job_closed' } as const;
+    expect(reasonLine(optimisticMove(card(), move, NOW))).toBe('The job closed');
   });
 });

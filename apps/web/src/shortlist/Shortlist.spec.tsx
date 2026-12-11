@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AutofillProvider } from '../autofill/AutofillProvider';
 import { type Session, SessionContext } from '../session';
 import { MyShortlist, Shortlist } from './Shortlist';
 
@@ -85,7 +86,9 @@ function Mine() {
   const [saved, setSaved] = useState(SAVED);
   return (
     <SessionContext.Provider value={session}>
-      <MyShortlist saved={saved} onSaved={setSaved} />
+      <AutofillProvider>
+        <MyShortlist saved={saved} onSaved={setSaved} />
+      </AutofillProvider>
     </SessionContext.Provider>
   );
 }
