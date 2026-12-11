@@ -1,5 +1,5 @@
 import type { AutofillFailure, AutofillPlan, ExtensionAutofill } from '@jobfily/shared';
-import { type JobfilyApi, NotConnected } from '../api';
+import { type JobfilyApi, NotConnected, Refused } from '../api';
 import type { Browser } from './browser';
 import { type Answers, type Kept, type Material, type ToWorker } from './messages';
 import { toBase64 } from './base64';
@@ -21,8 +21,11 @@ import { jobName, offerTitle, WENT_THROUGH, words } from './words';
 
 /** A long page says it is still at work this often: Jobfily calls a run silent for 2 minutes failed. */
 const REPORT_EVERY_MS = 45_000;
+/** What Jobfily could not be told is told again after this long: the shortest alarm Chrome gives. */
+const TELL_AGAIN_MS = 30_000;
 
 const FILL = 'fill:';
+const TELL = 'tell:';
 const SENT = 'sent:';
 const ASK = 'ask:';
 
@@ -287,10 +290,11 @@ export class Fills {
           await this.api.report(run.jobId, toReport(run));
           return this.browser.tellPages();
         } catch (error) {
-          // The fill goes on without it; the job's card shows a silent run as failed.
-          if (error instanceof NotConnected) return;
+          if (error instanceof NotConnected || error instanceof Refused) return;
         }
       }
+      // The fill goes on without it.
+      await this.browser.alarm(TELL + runId, this.now() + TELL_AGAIN_MS);
     });
   }
 
@@ -311,6 +315,7 @@ export class Fills {
       if (isFilling(run, this.now())) await this.browser.alarm(name, run.deadline);
       else await this.failed(run.id, 'timed_out');
     }
+    if (name.startsWith(TELL)) await this.report(name.slice(TELL.length));
     if (name.startsWith(SENT)) await this.ask(name.slice(SENT.length));
   }
 
@@ -430,7 +435,7 @@ export class Fills {
   /** The job is started again: the old try's page and notices are left alone from here on. */
   private async leave(run: Run): Promise<void> {
     this.prepared.delete(run.id);
-    for (const name of [FILL, SENT]) this.browser.clearAlarm(name + run.id);
+    for (const name of [FILL, SENT, TELL]) this.browser.clearAlarm(name + run.id);
     this.browser.clearNotice(run.id);
     this.browser.clearNotice(ASK + run.id);
     await this.runs.forget(run);

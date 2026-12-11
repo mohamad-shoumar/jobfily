@@ -13,6 +13,11 @@ export class NotConnected extends Error {
   override name = 'NotConnected';
 }
 
+/** Jobfily will not take this, now or later: the job is gone, or the user hid it. */
+export class Refused extends Error {
+  override name = 'Refused';
+}
+
 /** Jobfily's routes for the extension (/autofill), with the connection's token and never a cookie. */
 export class JobfilyApi {
   constructor(
@@ -81,8 +86,10 @@ export class JobfilyApi {
       // Disconnected at Jobfily, most often: asking for a new token finds out, and forgets the connection.
       return this.call(method, path, body, allowed, token);
     }
-    if (!answer.ok && !allowed.includes(answer.status))
-      throw new Error(`Jobfily answered ${answer.status} to ${method} ${path}`);
+    if (!answer.ok && !allowed.includes(answer.status)) {
+      const said = `Jobfily answered ${answer.status} to ${method} ${path}`;
+      throw answer.status < 500 && answer.status !== 429 ? new Refused(said) : new Error(said);
+    }
     return answer;
   }
 }
