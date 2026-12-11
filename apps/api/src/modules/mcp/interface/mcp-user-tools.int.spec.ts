@@ -179,7 +179,9 @@ describe('the tools on the tracker, the CV and the forms (ADR 014)', { timeout: 
         await connectAssistant(api, sam.cookie, scope),
         await connectAssistant(api, sam.cookie, others),
       ];
-      for (const [name, args] of uses.filter(([tool]) => TOOL_SCOPES[tool] === scope)) {
+      const tools = uses.filter(([tool]) => TOOL_SCOPES[tool] === scope);
+      expect(tools.length, scope).toBeGreaterThan(0);
+      for (const [name, args] of tools) {
         const no = await rpc(rest.accessToken, 'tools/call', { name, arguments: args }).expect(403);
         expect(no.headers['www-authenticate'], name).toContain(`"${name} needs ${scope}"`);
         await rpc(only.accessToken, 'tools/call', { name, arguments: args }).expect(200);

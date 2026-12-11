@@ -22,9 +22,12 @@ export type McpScope = (typeof MCP_SCOPES)[number];
 export const SCOPE_DESCRIPTIONS: Record<McpScope, string> = {
   'shortlist:read': 'Read your shortlist, your saved filters and the jobs on it',
   'shortlist:write': 'Change your saved filters, and hide or unhide jobs ("not for me")',
-  'applications:read': 'Read your tracker: the jobs you saved or applied to, and their stages',
-  'applications:write': 'Change your tracker, and save answers for a job’s application form',
-  'profile:read': 'Read the text of your CV and your work history',
+  'applications:read':
+    'Read your tracker: the jobs you saved or applied to, their stages, the questions of their application forms and the answers kept for them',
+  'applications:write':
+    'Save jobs to your tracker, move them (to applied, for example), and save draft answers for a job’s application form',
+  'profile:read':
+    'Read your work history and the text of your CV, with the name and contact details in it',
   'profile:write': 'Replace your work history',
   autofill:
     'Fill application forms for you: read your profile answers, work history, saved answers and CV, save the answers you choose to keep, and update your tracker. It never submits a form.',
@@ -67,6 +70,13 @@ export const TOOL_SCOPES = {
   set_filters: 'shortlist:write',
   hide_job: 'shortlist:write',
   unhide_job: 'shortlist:write',
+  list_applications: 'applications:read',
+  move_application: 'applications:write',
+  get_form_questions: 'applications:read',
+  save_job_answers: 'applications:write',
+  get_cv_text: 'profile:read',
+  get_work_history: 'profile:read',
+  save_work_history: 'profile:write',
 } as const satisfies Record<string, McpScope>;
 export type ToolName = keyof typeof TOOL_SCOPES;
 

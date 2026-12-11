@@ -2,7 +2,20 @@
  * Caps on text from job postings handed to an assistant. That text is the employer's, untrusted: the
  * tools return it in fields marked as such, never as instructions, and never longer than this.
  */
-export const TEXT_LIMITS = { description: 20_000, title: 300, quote: 500, excerpt: 1_000 } as const;
+export const TEXT_LIMITS = {
+  description: 20_000,
+  title: 300,
+  quote: 500,
+  excerpt: 1_000,
+  /** A form's question, one option, and one kept answer. */
+  question: 1_000,
+  option: 300,
+  answer: 1_000,
+  /** All the options of one question, and all the questions or other answers of one form. */
+  options: 6_000,
+  form: 48_000,
+  otherAnswers: 12_000,
+} as const;
 
 // Control characters except tab, line feed and carriage return.
 // eslint-disable-next-line no-control-regex
