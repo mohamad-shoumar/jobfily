@@ -12,7 +12,7 @@ export type EmailLinkRequest = z.infer<typeof EmailLinkRequest>;
 export const EmailLinkVerify = z.object({ token: z.string() });
 export type EmailLinkVerify = z.infer<typeof EmailLinkVerify>;
 
-/** GET /me, and the answer to a sign-in. */
+/** GET /me, the answer to a sign-in, and GET /autofill/account for the extension. */
 export const MeResponse = z.object({ email: z.string() });
 export type MeResponse = z.infer<typeof MeResponse>;
 
