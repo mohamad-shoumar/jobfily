@@ -15,16 +15,22 @@ Fetcher ──► code tagger, in the fetch's transaction ──────► 
       attach to jobs, in the fetch's and the AI tagger's transaction ──► Postgres: jobs
                                                                                  ▲
 Web app (React) ──► API (NestJS) ── shortlist = one query over the tags ─────────┤
-                     │              tracker, prepared answers with copy buttons  │
-                     │                                                           │
-User's Claude / ──► MCP server (OAuth) ── search jobs, read postings, profile ───┘
-ChatGPT              │                     get_prepare_context
-(their own plan)     └─ submit_prepared ──► fact check (code) ──► prepared application
-                                            (each line + its source)
-The user fills the form (copy buttons, or their own browser agent) and presses Submit.
+      │              │              tracker, profile, work history, CV, answers  │
+      │              │                                                           │
+      │   User's Claude / ──► MCP server (OAuth) ── jobs, tracker, CV text, ─────┘
+      │   ChatGPT (their own plan)                  a form's questions; saves answers for a job
+      │ click on Autofill
+      ▼
+Extension (Chrome) ──► API /autofill: the user's answers, work history and CV
+      │ opens the job's form in a tab, fills it, stops
+      ▼
+The job site's form: the user reads it, finishes it and presses Submit.
+
+Planned: the assistant writes a tailored CV through the MCP server, and the
+server's fact check (code) keeps only lines backed by the user's profile.
 ```
 
-AI runs in three places (ADR 012): our low-cost model tags each job once for everyone; the user's own Claude or ChatGPT does the personal work through the MCP server; and the server's fact check decides what is kept, whichever model wrote it (ADR 010).
+AI runs in three places (ADR 012): our low-cost model tags each job once for everyone; the user's own Claude or ChatGPT does the personal work through the MCP server; and, with Prepare, which is not built yet, the server's fact check decides what is kept, whichever model wrote it (ADR 010). Filling a form uses no model at all (ADR 018).
 
 Catalog tagging runs in two steps. The fetch tags each new or changed posting with the code rules in its own transaction, so the fetch is fast and never waits on a model. In that same transaction it queues one AI-tag job per posting, keyed by posting and content hash, so the same content is never queued twice. The worker runs those jobs (`CATALOG_AI_TAGGER`, off by default) a few at a time, reserving each posting's share of the day's spend cap (`CATALOG_AI_DAILY_USD`) before calling the model. Over the cap, the posting keeps its code tags, the reason is stored, and the job waits for 00:00 UTC the next day. `pnpm ai-backfill` reads recent postings the model has not read in its own process, with no worker and no queue, under the same cap; `pnpm tag-render` runs it against a catalog deployed on Render (`src/deploy/`). What the model has read is known from `posting_tags` alone, so a run that is stopped or killed goes on where it was.
 
@@ -82,14 +88,34 @@ The web app reaches the api through its own origin's `/api` path, so the session
 
 ## The web app (`apps/web`)
 
-React with no router or UI library. `src/routes.ts` maps each path to a page (`/`, `/shortlist`, `/welcome`, `/hidden`, `/account`, `/profile`, `/privacy`, `/sign-in`, `/sign-in/email`, `/oauth/consent`, anything else a not-found page) and its title; `src/navigation.tsx` moves between them with the History API, and asks before a page with unsaved changes is left. The web server sends every path that is not a file to `index.html`.
+React with no router or UI library. `src/routes.ts` maps each path to a page (`/`, `/shortlist`, `/tracker`, `/welcome`, `/hidden`, `/account`, `/profile`, `/privacy`, `/sign-in`, `/sign-in/email`, `/oauth/consent`, anything else a not-found page) and its title; `src/navigation.tsx` moves between them with the History API, and asks before a page with unsaved changes is left. The web server sends every path that is not a file to `index.html`.
 
 - **Session.** `App.tsx` asks `GET /me` once and shares the answer (`src/session.tsx`): signed in, signed out, or "could not ask", which never reads as signed out. A page that needs a session sends a signed-out visitor, or one whose session ends mid-use (any 401), to `/sign-in`, and back afterwards (`identity/return-to.ts`, a fixed list of pages).
 - **Requests.** Every call goes through `src/http.ts`, which turns an answer into a kind (signed out, not found, refused, rate limited, unavailable for 5xx or no answer). `src/messages.ts` says each in the app's own words; no api text reaches the page.
 - **States.** Pages that load data show loading, empty (the shortlist names the filters to loosen, `shortlist/format.ts`) and error states with Try again (`src/ui/`).
-- **Phones.** Below the shortlist layout's breakpoint (60rem) the filters fold behind a Filters button that says how many are set and opens them in place (`shortlist/FiltersToggle.tsx`, a real button with `aria-expanded`); the signed-in shortlist starts folded, the public one folds after a search, and on wide screens CSS hides the button and the filters always show.
+- **Phones.** Below the shortlist layout's breakpoint (64rem) a Filters button that says how many are set opens the filters in a drawer (`shortlist/Filters.tsx`); on wide screens CSS hides the button and the filters stand beside the list (`shortlist/Rail.tsx`).
 - **Styling.** Plain CSS files bundled by Vite (`src/styles/`): design tokens as custom properties, light and dark by `prefers-color-scheme`, a system font stack. The CSP (`style-src 'self'`, ADR 015) allows no inline styles, so there are no `style` attributes.
 - **Deploy facts** the privacy page and footer show (hosting, mail provider, contact, source code link) come from build-time values (`VITE_HOSTING`, `VITE_MAIL_PROVIDER`, `VITE_PRIVACY_CONTACT`, `VITE_SOURCE_CODE_URL`), read in `src/site.ts`; unset, the page says they are not filled in, the contact is a placeholder and no source code link is shown (`layout/SourceCodeLink.tsx`).
+
+- **The extension.** The web app finds it by messaging its fixed id (`src/extension/`); the Autofill button, its state on the cards and the install steps are in `src/autofill/`.
+
+## The extension (`apps/extension`)
+
+A Chrome extension (Manifest V3) that fills a job's application form in the user's own browser and stops before Submit (ADR 018). It is built for one Jobfily address. How its code is laid out, its rules and how to add a job site: [its README](../apps/extension/README.md).
+
+```
+Web app: click on Autofill ─► message to the extension's fixed id ─► service worker
+Service worker ─► GET /api/autofill/jobs/:id (bearer, resource /api/autofill): the plan
+               ─► opens the job's form in a new tab and puts content.js in it
+content.js     ─► site adapter: what the form asks ─► answers: what the user saved, or nothing
+               ─► site adapter: sets it, reads it back ─► next page, through press()
+               ─► bar in the page: N of M filled, what is left
+Service worker ─► PUT /api/autofill/jobs/:id/run: state, counts, questions (no answers)
+User           ─► finishes the form, presses Submit ─► thank-you page
+Service worker ─► POST /api/autofill/jobs/:id/applied
+```
+
+Nothing is asked of a model, and nothing but the site's own page sends anything to the job site.
 
 ## The MCP server (`mcp`)
 
@@ -152,18 +178,19 @@ pre-deploy on both services: `jobfily migrate up` (a Postgres advisory lock: two
 
 ## Domain
 
-| Thing                | What it is                                                                            | Rules                                                                                                                                                                                                                                          |
-| -------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Company              | an employer                                                                           | can exist before its board is found                                                                                                                                                                                                            |
-| Board                | one company's page on one job site                                                    | a company can have several; states: candidate → active → dead                                                                                                                                                                                  |
-| Posting              | one listing seen on a board                                                           | non-developer postings keep only a small row (id, link, hash, verdict) so they are not judged again                                                                                                                                            |
-| Job                  | one opening at one company                                                            | facts stored once and shared by all users; each fact keeps the words it came from, or "not stated"; the same opening on two boards is one job, its facts from one lead posting; open → closed, and open again when its posting is listed again |
-| User, Filters        | a person, and what they are looking for                                               | role, level, countries, arrangement, visa, years, stack                                                                                                                                                                                        |
-| Profile              | the user's field, the answers forms ask, the CV, and (planned) facts read from the CV | answers are optional and never guessed; facts are the only source for anything Jobfily writes                                                                                                                                                  |
-| Shortlist            | jobs whose facts pass the user's filters                                              | computed on each visit, never stored; missing facts never drop a job, contradicting ones do; dated by the opening's newest listing; each job carries its reasons and quotes                                                                    |
-| Prepared application | tailored CV and answers for one job                                                   | each line points to the profile fact it uses; waiting for input → ready                                                                                                                                                                        |
-| Answer bank          | answers the user approved ("Notice period?")                                          | reused when a later form asks the same thing, even reworded                                                                                                                                                                                    |
-| Application          | where a job stands for the user                                                       | saved, applied, interviewing, offer, rejected or closed (with why); any stage to any other; no reply in 30 days → closed; every Applied records how it was confirmed                                                                           |
+| Thing                          | What it is                                                                            | Rules                                                                                                                                                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Company                        | an employer                                                                           | can exist before its board is found                                                                                                                                                                                                            |
+| Board                          | one company's page on one job site                                                    | a company can have several; states: candidate → active → dead                                                                                                                                                                                  |
+| Posting                        | one listing seen on a board                                                           | non-developer postings keep only a small row (id, link, hash, verdict) so they are not judged again                                                                                                                                            |
+| Job                            | one opening at one company                                                            | facts stored once and shared by all users; each fact keeps the words it came from, or "not stated"; the same opening on two boards is one job, its facts from one lead posting; open → closed, and open again when its posting is listed again |
+| User, Filters                  | a person, and what they are looking for                                               | role, level, countries, arrangement, visa, years, stack                                                                                                                                                                                        |
+| Profile                        | the user's field, the answers forms ask, the CV, and (planned) facts read from the CV | answers are optional and never guessed; facts are the only source for anything Jobfily writes                                                                                                                                                  |
+| Shortlist                      | jobs whose facts pass the user's filters                                              | computed on each visit, never stored; missing facts never drop a job, contradicting ones do; dated by the opening's newest listing; each job carries its reasons and quotes                                                                    |
+| Prepared application (planned) | tailored CV and answers for one job                                                   | each line points to the profile fact it uses; waiting for input → ready                                                                                                                                                                        |
+| Saved answer                   | an answer to a form's question the user agreed to keep, for every job or for one      | reused when a later form asks the same question (case, punctuation and accents aside, never reworded); one about a company never leaves its job                                                                                                |
+| Autofill run                   | the last time the extension filled a job's form                                       | its state, counts and questions, never the answers; belongs to the job's card                                                                                                                                                                  |
+| Application                    | where a job stands for the user                                                       | saved, applied, interviewing, offer, rejected or closed (with why); any stage to any other; no reply in 30 days → closed; every Applied records how it was confirmed                                                                           |
 
 A changed posting stays the same job while its key (company, cleaned title, place) is the same: its facts are read again, and a user who already prepared it sees a "posting changed" flag. A new title or place is a new key, and the posting moves to that key's job.
 

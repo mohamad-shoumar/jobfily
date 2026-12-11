@@ -172,11 +172,34 @@ The two services deploy on their own, and both run the migration; whichever runs
 
 A change to `render.yaml` is applied to the services and the database on the next Blueprint sync; values you set by hand that the file also sets are overwritten then.
 
+### To the release with the tracker, work history and Autofill
+
+It adds migrations 0017 to 0020 and needs no new setting on either service.
+
+1. **Recovery**, **Create export** on `jobfily-db`, and download it: the way back to today's data (step 10).
+2. Check that `VITE_SOURCE_CODE_URL` is set on `jobfily-web` (step 5): the Autofill dialog then shows the `git clone` line of its install steps.
+3. Push. Both services must deploy: the worker closes Applied cards with no reply at 05:00 UTC.
+4. Check the deploy's log for `migrate up: done`, then sign in, save a job and open the Tracker.
+5. Build the extension for your address, load it, connect it, and fill one form without submitting it: the steps are in the web app, under **Autofill** on any job ([README](../README.md#the-browser-extension)). It is built on each user's computer, not by Render, and only for the address it was built with.
+
+Assistants connected before keep working, with the shortlist tools only; for the new tools, users disconnect the assistant on the account page and add Jobfily to it again. The migrations change no existing row.
+
 ## 9. Rolling back
 
 - **No new migrations in the bad release:** open the service, **Deploys**, and click **Rollback** on the last good deploy. Do it for both services. A rollback from the dashboard turns off automatic deploys for that service; turn them back on in **Settings** once the fix is pushed.
 - **The bad release added migrations:** undo them first, while the new build is still running (only it has their `down` files). In `jobfily-worker`, **Shell**, run `jobfily migrate down` once per migration the release added; then roll back both services as above.
 - **Data went wrong:** restore the database (next step).
+
+### Back from the release with the tracker, work history and Autofill
+
+Undoing its migrations deletes every user's tracker, work history, saved answers and fills, and the extension's connections; assistants keep the shortlist permissions and lose the new ones for good. So prefer a fix pushed on top, and undo only when that cannot wait:
+
+1. Create an export of `jobfily-db` and download it.
+2. Turn off automatic deploys for both services (**Settings**), or the next push migrates up again.
+3. In `jobfily-worker`, **Shell**, while the new build still runs, run `jobfily migrate down` exactly four times (0020, 0019, 0018, 0017). Each prints `migrate down: done`; a fifth would undo one of the previous release's. Until step 4 is done, the tracker, the profile's work history and Autofill answer with errors.
+4. **Rollback** both services to their last deploy before the release.
+
+Without step 3, the previous build's `jobfily migrate up` refuses the database (`previously executed migration 0017_applications is missing`), so a deploy of the older commit fails at that step and the running build keeps serving. The previous api itself does run on the new tables.
 
 ## 10. Backups
 
@@ -190,7 +213,7 @@ The values you typed in step 3 live only in Render; keep a copy in a password ma
 
 Each service's **Logs** page shows its output:
 
-- `jobfily-web`: the api's lines and Caddy's JSON lines, side by side. The api logs MCP tool calls without their arguments, and each sign-in email as `sign-in email sent to a mailbox at <domain>, resend id <id>`.
+- `jobfily-web`: the api's lines and Caddy's JSON lines, side by side. The api logs each Autofill report as ids, state and counts, never a question or an answer, and MCP tool calls without their arguments, and each sign-in email as `sign-in email sent to a mailbox at <domain>, resend id <id>`.
 - `jobfily-worker`: one line per board fetch, and once a day (04:30 UTC) `expired rows deleted: ...`.
 - The deploy's log shows the build and the pre-deploy `migrate up: done`.
 

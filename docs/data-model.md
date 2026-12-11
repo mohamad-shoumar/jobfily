@@ -90,8 +90,8 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 | resumes        | user who uploaded a CV | file_name (1-200 characters), size_bytes (1 to 5 MB), sha256 (32 bytes), content (the PDF itself), uploaded_at         | user_id (primary key) |
 | work_histories | user who saved one     | work, education (`jsonb` lists, in the user's order), updated_at                                                       | user_id (primary key) |
 
-- Both are per-user tables (rules 1, 6, 7): `user_id references users on delete cascade` is the primary key, and both are in `USER_SCOPED_TABLES`. Deleting the account deletes the answers and the CV.
-- `profiles.answers` holds the groups of `packages/shared` `ProfileAnswers` (home, contact, citizenships, workCountries, work, background, pay, voluntary, notes). A group never saved is absent: nothing is filled in by default, and blank means Prepare leaves the question for the user. A PATCH replaces each group it names whole and keeps the others; the row is held (`for update`) while it is written, so two saves at once keep each other's groups. The database refuses answers that are not a JSON object or are over 32 KB.
+- All three are per-user tables (rules 1, 6, 7): `user_id references users on delete cascade` is the primary key, and all are in `USER_SCOPED_TABLES`. Deleting the account deletes the answers, the CV and the work history.
+- `profiles.answers` holds the groups of `packages/shared` `ProfileAnswers` (home, contact, citizenships, workCountries, work, background, pay, voluntary, notes). A group never saved is absent: nothing is filled in by default, and blank means Autofill leaves the question for the user. A PATCH replaces each group it names whole and keeps the others; the row is held (`for update`) while it is written, so two saves at once keep each other's groups. The database refuses answers that are not a JSON object or are over 32 KB.
 - `profiles.field` is a broad field of work: `software`, `sales_marketing`, `finance`, `healthcare`, `arts_media`, `law` or `education_social`. Only `software` is supported today; the others are kept so we know what people asked for. Its CHECK list equals `FIELDS` in `packages/shared`, compared by a test. Migration 0015 replaced 0014's developer-only list (`ai_ml`, `data`, `infrastructure`, `security`, `quality`, `customer_engineering`, `management`) and turned each of those into `software`; its down clears the new fields other than `software` to null. `onboarded_at` is set once, by the first PATCH with `onboarded: true`, and never moved.
 - `profiles.field_notify_at` is when the user asked to be emailed once their field gets jobs (`notifyWhenFieldOpens` on `PATCH /me/profile`), null when they have not. It is only for a field with no jobs yet: the api refuses asking (400 naming `notifyWhenFieldOpens`) while the field, as the patch leaves it, is `software` or none, and a CHECK refuses the same. Asking again keeps the first time (rule 3); `false` clears it; a patch that changes the field to another value clears it, unless the same patch asks again, which is a new request timed then. Saving the same field again changes nothing. The profile answers only whether you asked (`notifyWhenFieldOpens: true`), never when. It is on the profile row, so deleting the account deletes it (rule 1). Migration 0016 added it; its down drops it.
 - `resumes` holds the PDF as uploaded, always `application/pdf`, so there is no content-type column. The database refuses a `size_bytes` that is not the content's own length. Reading the CV's details (`GET /me/profile`) never selects `content`. Its text is read only when asked for and never stored (ADR 016).
@@ -170,12 +170,12 @@ A used refresh token revokes its connection when it comes back, so a connection'
 
 **Per user, and Prepare (planned)**
 
-| Table                                   | Main columns                                                                 |
-| --------------------------------------- | ---------------------------------------------------------------------------- |
-| profile facts                           | the user's facts and CV bullets, read from the stored CV (ADR 016)           |
-| user_jobs                               | jobs already seen ("not for me" and saved jobs are above)                    |
-| form_questions                          | per posting: the application form's questions (json), fetched_at             |
-| prepared_applications, prepared_answers | one per job prepared; per answer: field, kind, answer, source, what it cites |
+| Table                                   | Main columns                                                                                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| profile facts                           | the user's facts and CV bullets, read from the stored CV (ADR 016)                                                                   |
+| user_jobs                               | jobs already seen ("not for me" and saved jobs are above)                                                                            |
+| form_questions                          | per posting: the application form's questions (json), fetched_at; today they are kept per user, with the last fill (`autofill_runs`) |
+| prepared_applications, prepared_answers | one per job prepared; per answer: field, kind, answer, source, what it cites                                                         |
 
 **Machinery:** pg-boss's own tables (schema `pgboss`; an AI-tag job carries one posting's text and is deleted a day after it finishes) and, later, LangGraph's checkpoint tables for the built-in quota (ADR 010).
 

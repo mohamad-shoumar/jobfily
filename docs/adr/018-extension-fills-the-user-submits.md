@@ -8,28 +8,35 @@
 
 ## What it never does
 
-- **It never submits.** It presses only buttons that go to a form's next page, and refuses one that could send the application (`apps/extension/src/form/safety.ts`, with its own tests).
+- **It never submits.** Two things see to that (`apps/extension/src/form/safety.ts`, `src/page/hold.ts`, with their own tests):
+  - Every click on a button (the next page, "Add another", a Yes/No button, the one that opens a list) goes through one function, which refuses a button whose words could mean "submit" in the languages seen on job sites. It never focuses a field or sends Enter.
+  - While it fills, the page's submit events and `form.submit()` called by its scripts are stopped, except the one its Next button starts. The hold ends with the fill, so the user's own click on Submit works.
 - It never types a password, creates an account, or signs in to a job site. A form behind a sign-in is left to the user, and the run says so.
 - It never answers or gets past a bot check. It stops and tells the user to pass it.
 - It never ticks a consent or signs for the user, and never guesses: a question with no saved answer is listed as theirs.
+- It never writes over a field that holds a value, or one the user touched.
 - It saves an answer the user typed on a form only when the user agrees to save it.
 
 ## What it may do in the browser, and why
 
-| Permission                                                                                                            | Why                                                                                                                          |
-| --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `storage`                                                                                                             | keep the connection to the account and the state of a fill                                                                   |
-| `scripting`                                                                                                           | put the form filler in an application page                                                                                   |
-| `notifications`                                                                                                       | say when a form is ready, or needs the user                                                                                  |
-| `alarms`                                                                                                              | end a fill that hangs                                                                                                        |
-| The Jobfily address; `*.greenhouse.io`, `jobs.lever.co`, `jobs.eu.lever.co`, `jobs.ashbyhq.com`, `apply.workable.com` | the api, and the forms: every board in the catalog is on one of these four job sites                                         |
-| Any other https site: **optional**                                                                                    | some companies show the form on their own site. Chrome asks the user for that one site, when it is needed, after their click |
+| Permission                                                                                                            | Why                                                                                                                                                                                                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `storage`                                                                                                             | keep the connection to the account and the state of a fill                                                                                                                                                                                                                        |
+| `scripting`                                                                                                           | put the form filler in an application page                                                                                                                                                                                                                                        |
+| `notifications`                                                                                                       | say when a form is ready, or needs the user                                                                                                                                                                                                                                       |
+| `alarms`                                                                                                              | end a fill that hangs; after the user pressed Submit, ask whether it went through when the page does not say                                                                                                                                                                      |
+| The Jobfily address; `*.greenhouse.io`, `jobs.lever.co`, `jobs.eu.lever.co`, `jobs.ashbyhq.com`, `apply.workable.com` | the api, and the forms: every board in the catalog is on one of these four job sites                                                                                                                                                                                              |
+| Any other https site: **optional**                                                                                    | some companies show the form on their own site. Off until the user clicks "Allow on other job sites" in the extension's options; Chrome then asks once, for all https sites, and the same page takes it back. A fill that needs it ends as `no_access` and says where to allow it |
+
+Whatever it is allowed, it puts its script only in the tabs it opened after a click on Autofill.
 
 It does not ask for `tabs` or `webNavigation`, which Chrome words as "Read your browsing history", and a test of the manifest keeps it so.
 
 ## What it reads and sends
 
-The extension talks to Jobfily only. Five routes (`/autofill`, contracts in `packages/shared/src/autofill.ts`):
+The extension itself talks to Jobfily only. What it writes goes into the job site's page, and that page may send it on before the user submits: Ashby saves each answer as it changes, and the sites upload the CV as soon as it is attached. A form left unsent can therefore leave answers with the job site, as it would when typed by hand; the privacy page says so.
+
+Five routes (`/autofill`, contracts in `packages/shared/src/autofill.ts`):
 
 | Route                                | What it is for                                                                                                                                                                                                                       |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -43,6 +50,43 @@ The extension talks to Jobfily only. Five routes (`/autofill`, contracts in `pac
 - A new "filling" after a run ended (filled, failed, or silent for 2 minutes) starts a new run with its own start. The form's questions are kept until a run gives them again.
 - Questions and answers are never logged. A run's log line holds the user's and the job's id, the state and the counts.
 - What the form's questions are can also be answered without a fill (`GetFormQuestions`): from the last run, else from the job site's own public address where it has one and its robots.txt allows it. That is Greenhouse and Workable; Lever has no such address, and Ashby's robots.txt disallows it. Those requests go through the catalog's HTTP client, at its pace and only to its list of hosts.
+
+## How an answer is chosen
+
+By code in `apps/extension/src/answers/`, for each question the form shows:
+
+1. A consent, a signature, a riddle or a question that checks for a person is the user's. So is a password.
+2. An answer kept for this job comes first; then the profile and the work history; then an answer kept for every job.
+3. Every rule knows the words it may meet. A question with a word none of them knows, one that starts with a condition ("If yes, ..."), or one that two rules answer differently is left.
+4. An answer kept for every job is not used where the same words would mean something else: about the company, the job or its place; after another question ("If yes, please specify"); about a work permit when no country is named; about pay when no currency is; or a date that has passed.
+5. A choice is made only when one of the form's options says the answer. A cover letter is written only from an answer kept for this job.
+6. Voluntary questions (gender, ethnicity, disability and the like) are answered only from the voluntary answers the user gave.
+
+The rules are checked on 1,372 questions of real forms, each with the answer a made-up applicant must get or "left".
+
+Greenhouse, Lever, Ashby and Workable each have an adapter that knows their markup. Any other form goes to a general one, which reads labels and standard controls, needs enough signs that the page is an application form at all, and else says `no_form`.
+
+## How a fill goes
+
+| State         | Means                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| `filling`     | it is at work                                                                                             |
+| `filled`      | it did what it could; the rest is the user's, and so is Submit                                            |
+| `needs_check` | the page wants to know the user is human                                                                  |
+| `failed`      | with why: `job_closed`, `no_form`, `sign_in_needed`, `timed_out`, `no_access`, `tab_closed`, `unexpected` |
+
+**Continue filling** in the form's tab goes on from where it stopped, after the user signed in, passed a check or opened the form.
+
+| Limit                                                                  | Value                                                                                                |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| a page that says nothing                                               | 60 s, then `timed_out`; the web app and the assistants read a fill silent for 2 minutes the same way |
+| one field, one file                                                    | 15 s, 45 s; then it is left to the user                                                              |
+| looking at a page again for questions its answers revealed             | 5 times                                                                                              |
+| pages of one form                                                      | 12                                                                                                   |
+| waiting for the site's thank-you page after the user's click on Submit | 30 s, then it asks                                                                                   |
+| one connection's requests                                              | 120 a minute                                                                                         |
+
+A job is marked applied on the user's own click on Submit followed by the site's thank-you page, or on their "Yes" when asked; never by the extension's guess.
 
 ## How it signs in
 
@@ -61,7 +105,9 @@ A token works at the resource it was issued for and nowhere else, so an assistan
 
 `ExtensionGuard` lets a request in when, in this order: its `Origin` is the extension's, or there is none (Chrome sends none with the extension's GETs), never a web page's, the app's own included; its bearer token is live and for this resource; its connection is under 120 requests a minute (counted with ADR 014's); and it has the scope. The session cookie is never read, so being signed in to the web app is worth nothing here. The api sends no CORS headers, so no page can read an answer.
 
-In the browser, the tokens are kept in `chrome.storage.local`, closed to the scripts that run in pages, and requests are sent without cookies.
+In the browser, the tokens are kept in `chrome.storage.local`, closed to the scripts that run in pages, and requests are sent without cookies. The state of each fill (the job, the counts, the form's questions, and what the user typed until they save it or turn it down) is in `chrome.storage.session`: in memory, gone when the browser closes, and forgotten when the form's tab is closed and nothing is left to ask. The plan and the CV are never stored.
+
+Only Jobfily's own pages may message the extension (`externally_connectable`), so no other site can ask whether it is there or start a fill.
 
 ## Rejected
 
@@ -74,8 +120,9 @@ In the browser, the tokens are kept in `chrome.storage.local`, closed to the scr
 
 **Consequences:**
 
-- One more install for those who want it. Everything else works without the extension, copy buttons included.
+- One more install for those who want it. Everything else works without the extension.
 - Each job site's form is read by code written for it, so a site that changes its form breaks that part until it is fixed. The run then says what was left, and the user fills it by hand.
-- The profile's personal answers leave the server for the user's browser, over the connection they approved, and go into the form in front of them.
+- The profile's personal answers, voluntary ones included, leave the server for the user's browser, over the connection they approved, and go into the form in front of them.
+- Removing the extension does not end its connection: Chrome tells no one in time. The user disconnects it, or it ends after 30 days unused.
 
-**Measured by:** `modules/autofill/interface/autofill-routes.int.spec.ts` (every route with no token, an assistant's, the session cookie alone, another user's, a revoked one, and from a web page; nothing private in the log), `modules/mcp/domain/access.spec.ts`, `e2e/tests/extension/`.
+**Measured by:** `modules/autofill/interface/autofill-routes.int.spec.ts` (every route with no token, an assistant's, the session cookie alone, another user's, a revoked one, and from a web page; nothing private in the log), `modules/mcp/domain/access.spec.ts`, the extension's unit tests on saved copies of real forms, and `e2e/tests/extension/` (the built extension in Chromium; `never-submits.spec.ts` runs it over traps and over every saved real form).

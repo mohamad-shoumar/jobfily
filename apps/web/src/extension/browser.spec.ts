@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import readme from '../../../../README.md?raw';
 import { buildCommand, installIn } from './browser';
 
 const at = (userAgent: string, maxTouchPoints = 0) => installIn({ userAgent, maxTouchPoints });
@@ -47,5 +48,9 @@ describe('the command that builds the extension', () => {
     expect(buildCommand('https://jobfily.example', 'Mozilla/5.0 (Windows NT 10.0)')).toBe(
       "$env:JOBFILY_ORIGIN='https://jobfily.example'; pnpm --filter @jobfily/extension build",
     );
+  });
+
+  it('is the one the README gives', () => {
+    expect(readme).toContain(`\n${buildCommand('https://jobfily.example', MAC)}\n`);
   });
 });
