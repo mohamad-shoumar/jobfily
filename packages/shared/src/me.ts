@@ -72,8 +72,14 @@ export type SavedFiltersResponse = z.infer<typeof SavedFiltersResponse>;
 export const ShortlistOverrides = ShortlistQuery.partial();
 export type ShortlistOverrides = z.infer<typeof ShortlistOverrides>;
 
-/** A job on your own shortlist: `stage` is where it stands on your tracker, absent when it has no card. */
-export const MyShortlistJob = ShortlistJob.extend({ stage: ApplicationStage.optional() });
+/**
+ * A job on your own shortlist. `stage` is where it stands on your tracker, and `keptAnswers` how many
+ * answers its card holds, which go when the card is removed; both are absent when it has no card.
+ */
+export const MyShortlistJob = ShortlistJob.extend({
+  stage: ApplicationStage.optional(),
+  keptAnswers: z.number().int().min(0).optional(),
+});
 export type MyShortlistJob = z.infer<typeof MyShortlistJob>;
 
 /** GET /me/shortlist: the page, the filters it applied, and saved skills the registry no longer has. */

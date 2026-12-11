@@ -9,9 +9,10 @@ import {
   GetApplication,
   ListApplications,
   MoveApplication,
+  PageApplications,
   RemoveApplication,
   SaveApplication,
-  StagesOfJobs,
+  StandingOfJobs,
 } from '../application/applications.js';
 import type { Move } from '../domain/card.js';
 import { KyselyApplications } from './kysely-applications.js';
@@ -122,7 +123,7 @@ describe('the tracker in Postgres (data rule 7)', () => {
         appliedHow: null,
         stageChangedAt: T0,
         autofill: null,
-        answers: [],
+        keptAnswers: 0,
       },
     });
     expect(await list(ada)).toEqual([(saved as { application: unknown }).application]);
@@ -208,7 +209,7 @@ describe('the tracker in Postgres (data rule 7)', () => {
     expect((await list(ada)).map((c) => c.jobId)).toEqual([calder.jobId, surfshark.jobId]);
   });
 
-  it('each card has its own answers, by question, and its own Autofill run', async () => {
+  it('each card has the number of its own answers, never their text, and its own Autofill run', async () => {
     await save(ada, calder.jobId, T0);
     await save(ada, surfshark.jobId, T0);
     await answer(ada, calder.jobId, 'Why us?', 'The product.', T1);
@@ -216,10 +217,7 @@ describe('the tracker in Postgres (data rule 7)', () => {
     await run(ada, calder.jobId, T2);
     const cards = new Map((await list(ada)).map((c) => [c.jobId, c]));
     expect(cards.get(calder.jobId)).toMatchObject({
-      answers: [
-        { question: 'Cover letter', answer: 'Dear team,', updatedAt: T0 },
-        { question: 'Why us?', answer: 'The product.', updatedAt: T1 },
-      ],
+      keptAnswers: 2,
       autofill: {
         state: 'filling',
         failure: null,
@@ -230,7 +228,53 @@ describe('the tracker in Postgres (data rule 7)', () => {
         updatedAt: T2,
       },
     });
-    expect(cards.get(surfshark.jobId)).toMatchObject({ answers: [], autofill: null });
+    expect(cards.get(surfshark.jobId)).toMatchObject({ keptAnswers: 0, autofill: null });
+    expect(JSON.stringify(await list(ada))).not.toContain('The product.');
+  });
+
+  it('gives a page of the board, and how many cards each stage has in all', async () => {
+    const page = (userId: string, args: { stage?: Move['stage']; limit: number; offset: number }) =>
+      new PageApplications(store, fixedClock(T2)).execute(userId, args);
+    await save(ada, calder.jobId, T0);
+    await save(ada, surfshark.jobId, T1);
+    await save(ada, gone.jobId, T2);
+    await move(ada, gone.jobId, { stage: 'applied' }, T2);
+    await answer(ada, calder.jobId, 'Why us?', 'The product.');
+    await save(grace, calder.jobId, T0);
+    const first = await page(ada, { limit: 2, offset: 0 });
+    expect(first.counts).toEqual({ saved: 2, applied: 1 });
+    expect(first.applications.map((c) => c.jobId)).toEqual([gone.jobId, surfshark.jobId]);
+    const last = await page(ada, { stage: 'saved', limit: 2, offset: 1 });
+    expect(last.counts).toEqual({ saved: 2, applied: 1 });
+    expect(last.applications).toMatchObject([{ jobId: calder.jobId, keptAnswers: 1 }]);
+    expect(await page(ada, { limit: 2, offset: 9 })).toMatchObject({ applications: [] });
+    expect(await page('not-a-uuid', { limit: 2, offset: 0 })).toEqual({
+      counts: {},
+      applications: [],
+    });
+  });
+
+  it('a user keeps at most 2,000 cards; one already there still saves, and removing one makes room', async () => {
+    const { company_id } = await t.db
+      .selectFrom('jobs')
+      .select('company_id')
+      .where('id', '=', calder.jobId)
+      .executeTakeFirstOrThrow();
+    await sql`
+      with many as (
+        insert into jobs (company_id, title, status, role, dedup_key, tagger_version)
+        select ${company_id}, 'Engineer', 'closed', 'backend', 'many-' || n, 'test'
+        from generate_series(1, 1999) n
+        returning id
+      )
+      insert into applications (user_id, job_id, stage, saved_at, stage_changed_at)
+      select ${ada}, id, 'saved', ${T0}, ${T0} from many`.execute(t.db);
+    expect((await save(ada, calder.jobId)).kind).toBe('saved');
+    expect(await save(ada, surfshark.jobId)).toEqual({ kind: 'too_many' });
+    expect((await save(ada, calder.jobId)).kind).toBe('saved');
+    expect((await save(grace, surfshark.jobId)).kind).toBe('saved');
+    expect(await remove(ada, calder.jobId)).toBe('removed');
+    expect((await save(ada, surfshark.jobId)).kind).toBe('saved');
   });
 
   it('an Autofill silent for two minutes is shown as timed out, and the row is not written', async () => {
@@ -265,21 +309,22 @@ describe('the tracker in Postgres (data rule 7)', () => {
     expect(await remove(grace, calder.jobId)).toBe('not_found');
     await save(grace, calder.jobId, T1);
     await move(grace, calder.jobId, { stage: 'rejected' }, T2);
-    expect((await get(grace, calder.jobId))!.answers).toEqual([]);
+    expect((await get(grace, calder.jobId))!.keptAnswers).toBe(0);
     expect(await get(ada, calder.jobId)).toMatchObject({ stage: 'saved', stageChangedAt: T0 });
-    expect((await get(ada, calder.jobId))!.answers).toHaveLength(1);
+    expect((await get(ada, calder.jobId))!.keptAnswers).toBe(1);
   });
 
-  it('gives the stages of the jobs asked about that have a card, the user’s own only', async () => {
-    const stages = new StagesOfJobs(store);
+  it('says where the jobs asked about stand, and how many answers each card holds, the user’s own only', async () => {
+    const standing = new StandingOfJobs(store);
     await save(ada, calder.jobId);
     await save(ada, gone.jobId);
     await move(ada, calder.jobId, { stage: 'applied' });
+    await answer(ada, calder.jobId, 'Why us?', 'The product.');
     await save(grace, surfshark.jobId);
-    expect(await stages.execute(ada, [calder.jobId, surfshark.jobId])).toEqual(
-      new Map([[calder.jobId, 'applied']]),
+    expect(await standing.execute(ada, [calder.jobId, surfshark.jobId])).toEqual(
+      new Map([[calder.jobId, { stage: 'applied', keptAnswers: 1 }]]),
     );
-    expect(await stages.execute(ada, [])).toEqual(new Map());
+    expect(await standing.execute(ada, [])).toEqual(new Map());
   });
 
   describe('hidden jobs ("not for me") never enter the tracker', () => {
@@ -309,6 +354,22 @@ describe('the tracker in Postgres (data rule 7)', () => {
       expect((await list(ada)).map((c) => c.jobId)).toEqual([surfshark.jobId]);
       expect(await t.db.selectFrom('application_answers').selectAll().execute()).toEqual([]);
       expect((await list(grace)).map((c) => c.jobId)).toEqual([calder.jobId]);
+    });
+
+    it('a saved card of a hidden job is not on the board, nor counted on it, until the job is shown again', async () => {
+      for (const job of [calder, surfshark]) await save(ada, job.jobId);
+      await move(ada, surfshark.jobId, { stage: 'applied' });
+      await t.db
+        .insertInto('hidden_jobs')
+        .values([calder, surfshark].map((j) => ({ user_id: ada, job_id: j.jobId, created_at: T1 })))
+        .execute();
+      const page = () =>
+        new PageApplications(store, fixedClock(T2)).execute(ada, { limit: 9, offset: 0 });
+      expect((await list(ada)).map((c) => c.stage)).toEqual(['applied']);
+      expect(await page()).toMatchObject({ counts: { applied: 1 }, applications: [{}] });
+      await hidden.unhide(ada, calder.jobId);
+      expect((await list(ada)).map((c) => c.stage)).toEqual(['applied', 'saved']);
+      expect((await page()).counts).toEqual({ applied: 1, saved: 1 });
     });
 
     it('a card past saved stays when its job is hidden, and saving it again still finds it', async () => {

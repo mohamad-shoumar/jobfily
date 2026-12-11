@@ -19,6 +19,9 @@ export const MCP_LIMITS = {
   authorize: { max: 20, windowMs: 60_000 },
 } as const satisfies Record<string, Limit>;
 
+/** The messages of one batch all run at once, so this is also how much of the server one request takes. */
+export const MAX_BATCH = 10;
+
 export function windowStart(now: Date, windowMs: number): Date {
   return new Date(Math.floor(now.getTime() / windowMs) * windowMs);
 }

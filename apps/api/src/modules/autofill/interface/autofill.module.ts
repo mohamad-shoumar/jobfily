@@ -29,7 +29,7 @@ import { KyselyJobAnswers, KyselySavedAnswers } from '../infrastructure/kysely-a
 import { KyselyFillJobs } from '../infrastructure/kysely-fill-jobs.js';
 import { JobSiteQuestions } from '../infrastructure/job-site-questions.js';
 import { KyselyRuns } from '../infrastructure/kysely-runs.js';
-import { AnswersController } from './answers.controller.js';
+import { AnswersController, JobAnswersController } from './answers.controller.js';
 import { AutofillController } from './autofill.controller.js';
 
 /**
@@ -39,7 +39,7 @@ import { AutofillController } from './autofill.controller.js';
  */
 @Module({
   imports: [ProfileModule, TrackerModule],
-  controllers: [AnswersController, AutofillController],
+  controllers: [AnswersController, JobAnswersController, AutofillController],
   providers: [
     {
       // For ExtensionGuard: the same tokens as the MCP server's, but only those issued for Autofill.
@@ -105,6 +105,7 @@ import { AutofillController } from './autofill.controller.js';
           // the ad beside them.
           new JobSiteQuestions(
             new FetchHttpClient({ timeoutMs: 8000, maxRetries: 0, maxBodyBytes: 2_000_000 }),
+            systemClock,
           ),
         ),
     },

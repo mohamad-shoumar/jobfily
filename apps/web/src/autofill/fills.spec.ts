@@ -35,7 +35,7 @@ const card = (
   appliedHow: stage === 'applied' ? 'extension' : null,
   stageChangedAt: at(0),
   autofill,
-  answers: [],
+  keptAnswers: 0,
 });
 const FAILED = run(5, { state: 'failed', failure: 'tab_closed' });
 

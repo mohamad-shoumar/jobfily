@@ -55,7 +55,7 @@ import { WorkHistoryController } from './work-history.controller.js';
       useFactory: (db: Database) => new DeleteResume(new KyselyResumes(db)),
     },
     {
-      // One reader for the process, so one PDF is read at a time.
+      // One for the process: it keeps the line, so one PDF is read at a time.
       provide: GetResumeText,
       inject: [DATABASE],
       useFactory: (db: Database) =>

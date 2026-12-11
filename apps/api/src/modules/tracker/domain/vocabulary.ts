@@ -1,6 +1,6 @@
 /**
  * The fixed lists of the `applications` table (migration 0017). Each equals a CHECK list in the
- * database and a list in packages/shared, compared by tests (data rule 5). The two limits at the end
+ * database and a list in packages/shared, compared by tests (data rule 5). The limits at the end
  * equal those in packages/shared, which domain code does not import.
  */
 
@@ -19,3 +19,5 @@ export const NO_REPLY_DAYS = 30;
 
 /** An Autofill that has said nothing for this long while filling is shown as timed out. */
 export const AUTOFILL_SILENT_SECONDS = 120;
+/** The same for one waiting at a bot check, which the user may come back to. */
+export const AUTOFILL_CHECK_SILENT_SECONDS = 3600;

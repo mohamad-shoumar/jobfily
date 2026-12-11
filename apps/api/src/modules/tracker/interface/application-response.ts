@@ -22,6 +22,6 @@ export function applicationResponse(a: StoredApplication): Application {
       startedAt: a.autofill.startedAt.toISOString(),
       updatedAt: a.autofill.updatedAt.toISOString(),
     },
-    answers: a.answers.map((answer) => ({ ...answer, updatedAt: answer.updatedAt.toISOString() })),
+    keptAnswers: a.keptAnswers,
   };
 }

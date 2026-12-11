@@ -19,7 +19,7 @@ const card = (over: Partial<Application> = {}): Application => ({
   appliedHow: null,
   stageChangedAt: '2026-12-01T09:00:00.000Z',
   autofill: null,
-  answers: [],
+  keptAnswers: 0,
   ...over,
 });
 

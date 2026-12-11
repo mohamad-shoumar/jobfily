@@ -20,7 +20,7 @@ import {
 import { ShortlistModule } from '../../shortlist/interface/shortlist.module.js';
 import {
   GetApplication,
-  ListApplications,
+  PageApplications,
   MoveApplication,
   SaveApplication,
 } from '../../tracker/application/applications.js';
@@ -162,7 +162,7 @@ export class McpModule {
             SaveFilters,
             HideJob,
             UnhideJob,
-            ListApplications,
+            PageApplications,
             GetApplication,
             SaveApplication,
             MoveApplication,
@@ -180,7 +180,7 @@ export class McpModule {
             saveFilters: SaveFilters,
             hideJob: HideJob,
             unhideJob: UnhideJob,
-            listApplications: ListApplications,
+            pageApplications: PageApplications,
             getApplication: GetApplication,
             saveApplication: SaveApplication,
             moveApplication: MoveApplication,
@@ -197,7 +197,7 @@ export class McpModule {
             saveFilters,
             hideJob,
             unhideJob,
-            listApplications,
+            pageApplications,
             getApplication,
             saveApplication,
             moveApplication,

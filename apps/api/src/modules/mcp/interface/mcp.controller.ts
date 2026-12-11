@@ -5,6 +5,7 @@ import type { IdentitySettings } from '../../identity/interface/identity.tokens.
 import { IDENTITY_SETTINGS } from '../../identity/interface/identity.tokens.js';
 import { AuthenticateBearer, CountConnectionRequest } from '../application/oauth.js';
 import { bearerChallenge } from '../domain/bearer.js';
+import { MAX_BATCH } from '../domain/limits.js';
 import type { McpEndpoints } from '../domain/resource.js';
 import {
   ASSISTANT_SCOPES,
@@ -46,7 +47,7 @@ const messagesOf = (body: unknown): Record<string, unknown>[] =>
  * The MCP endpoint (the app's /api/mcp), Streamable HTTP, stateless: every POST is answered on its
  * own, by a server built for the user and client its access token names. In order: the Origin of a
  * web page (DNS rebinding), the bearer token (RFC 6750, RFC 9728: a 401 points to the metadata), the
- * connection's rate limit, the scope a tool call needs (403 insufficient_scope), then the SDK's
+ * connection's rate limit, the size of a batch, the scope a tool call needs (403 insufficient_scope), then the SDK's
  * transport. Every tool call is logged with user, client, tool, time and outcome, never its arguments.
  */
 @Controller('mcp')
@@ -124,6 +125,11 @@ export class McpController {
       res.writeHead(405, { allow: 'POST' });
       res.end();
       return;
+    }
+
+    if (Array.isArray(req.body) && req.body.length > MAX_BATCH) {
+      refused();
+      return refuse(res, 400, `Too many messages in one request: send at most ${MAX_BATCH}`);
     }
 
     for (const message of messagesOf(req.body)) {

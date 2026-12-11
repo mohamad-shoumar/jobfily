@@ -6,23 +6,13 @@ import { placeLine } from '../shortlist/format';
 import { dateLine, reasonLine } from './board';
 import { MoveMenu } from './MoveMenu';
 
-/** The answers kept for this job only, folded. */
-function Answers({ application: { answers, company } }: { application: Application }) {
-  if (answers.length === 0) return null;
+/** How many answers are kept for this job only. */
+function Answers({ application: { keptAnswers, company } }: { application: Application }) {
+  if (keptAnswers === 0) return null;
   return (
-    <details className="tracker-answers">
-      <summary>
-        {answers.length === 1 ? '1 answer' : `${answers.length} answers`} for {company} only
-      </summary>
-      <dl>
-        {answers.map((a) => (
-          <div key={a.question}>
-            <dt>{a.question}</dt>
-            <dd>{a.answer}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
+    <p className="job-meta">
+      {keptAnswers === 1 ? '1 answer' : `${keptAnswers} answers`} for {company} only
+    </p>
   );
 }
 
@@ -50,7 +40,7 @@ export function TrackerCard({
   const { ended, problem: stopped } = useShownFills().viewOf(a.jobId);
   const place = placeLine(a.countries, a.arrangement);
   const reason = reasonLine(a);
-  const holdsMore = a.stage !== 'saved' || a.appliedAt !== null || a.answers.length > 0;
+  const holdsMore = a.stage !== 'saved' || a.appliedAt !== null || a.keptAnswers > 0;
   return (
     <li>
       <article ref={cardRef} tabIndex={-1} aria-label={a.title} className="tracker-card">
@@ -88,8 +78,8 @@ export function TrackerCard({
         {asking ? (
           <div className="tracker-ask">
             <p>
-              Remove this job{a.answers.length > 0 && ' and the answers kept for it'}? This cannot
-              be undone.
+              Remove this job{a.keptAnswers > 0 && ' and the answers kept for it'}? This cannot be
+              undone.
             </p>
             <div className="tracker-actions">
               <button type="button" className="danger" disabled={busy} onClick={onRemove}>

@@ -55,13 +55,13 @@ export class ApplicationsController {
 
   /**
    * Saves the job as a card and answers it; a job that already has one keeps it as it is. 409
-   * `hidden` for a job the user marked "not for me".
+   * `hidden` for a job the user marked "not for me", `too_many` past MAX_APPLICATIONS cards.
    */
   @Put(':jobId')
   async save(@SignedIn() user: CurrentUser, @Param('jobId') jobId: string): Promise<Application> {
     const result = await this.saveApplication.execute(user.userId, jobId);
     if (result.kind === 'not_found') throw notFound();
-    if (result.kind === 'hidden') throw new ConflictException({ error: 'hidden' });
+    if (result.kind !== 'saved') throw new ConflictException({ error: result.kind });
     return applicationResponse(result.application);
   }
 

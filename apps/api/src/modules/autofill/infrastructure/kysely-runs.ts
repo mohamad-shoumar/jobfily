@@ -1,5 +1,6 @@
 import { FormQuestion } from '@jobfily/shared';
 import type { Database } from '../../../database/database.js';
+import { holdUser } from '../../../database/hold-user.js';
 import { userScoped } from '../../../database/user-scope.js';
 import { isUuid } from '../../identity/infrastructure/uuid.js';
 import type { RunStore } from '../application/ports/runs.js';
@@ -27,7 +28,8 @@ export class KyselyRuns implements RunStore {
   ): Promise<StoredRun | null> {
     if (!isUuid(userId)) return null;
     return this.db.transaction().execute(async (trx) => {
-      // The card is the lock, and must be there.
+      // The user's row first, as deleting the account holds it. Then the card, which must be there.
+      if (!(await holdUser(trx, userId))) return null;
       const card = await trx
         .selectFrom('applications')
         .select('job_id')

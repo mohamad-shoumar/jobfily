@@ -536,14 +536,32 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
           method: 'tools/call',
           params: { name: 'get_filters', arguments: {} },
         }));
-      const first = await post(batch(100), bearer(access_token));
-      expect(first.status).toBe(200);
-      expect((await first.json()) as unknown[]).toHaveLength(100);
-      expect((await post(batch(20), bearer(access_token))).status).toBe(200);
+      for (let sent = 0; sent < 120; sent += 10) {
+        const answered = await post(batch(10), bearer(access_token));
+        expect(answered.status).toBe(200);
+        expect((await answered.json()) as unknown[]).toHaveLength(10);
+      }
       const over = await post(batch(2), bearer(access_token));
       expect(over.status).toBe(429);
       expect(Number(over.headers.get('retry-after'))).toBeGreaterThan(0);
     }, 30_000);
+
+    it('a batch of more than 10 messages is refused whole, saying how many to send', async () => {
+      const { access_token } = await connectRaw(graceCookie);
+      const res = await post(
+        Array.from({ length: 11 }, (_, id) => ({
+          jsonrpc: '2.0',
+          id,
+          method: 'tools/call',
+          params: { name: 'get_filters', arguments: {} },
+        })),
+        bearer(access_token),
+      );
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: { message: string } }).error.message).toContain(
+        'at most 10',
+      );
+    });
 
     it('a connection over 120 requests in a minute gets 429 with Retry-After', async () => {
       const { access_token } = await connectRaw(graceCookie);

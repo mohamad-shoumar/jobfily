@@ -103,7 +103,7 @@ describe('the tracker: /me/applications', { timeout: 120_000 }, () => {
 
   it('PUT saves a job as a card, twice the same; GET lists it; DELETE removes it', async () => {
     const card = Application.parse((await me.save(calder).expect(200)).body);
-    expect(card).toMatchObject({ jobId: calder, stage: 'saved', appliedAt: null, answers: [] });
+    expect(card).toMatchObject({ jobId: calder, stage: 'saved', appliedAt: null, keptAnswers: 0 });
     expect((await me.save(calder).expect(200)).body).toEqual(card);
     expect(await me.list()).toEqual([card]);
     await me.remove(calder).expect(204);
@@ -183,8 +183,11 @@ describe('the tracker: /me/applications', { timeout: 120_000 }, () => {
   });
 
   describe('the shortlist says where each job stands', () => {
-    it('GET /me/shortlist gives a job’s stage when the user has a card, and none when not', async () => {
+    it('GET /me/shortlist gives a job’s stage and kept answers when the user has a card, and neither when not', async () => {
       await me.save(calder).expect(200);
+      const jobs = await me.shortlist();
+      expect(jobs.find((j) => j.id === calder)).toMatchObject({ stage: 'saved', keptAnswers: 0 });
+      expect(jobs.find((j) => j.id === masterborn)).not.toHaveProperty('keptAnswers');
       const stageOf = async (jobId: string) =>
         (await me.shortlist()).find((j) => j.id === jobId)!.stage;
       expect(await stageOf(calder)).toBe('saved');

@@ -12,6 +12,7 @@ export type FormQuestions =
 
 const HINTS = {
   closed: 'This job is closed, so its form can no longer be read.',
+  busy: 'Other forms are being read right now: ask for this one again in a few seconds.',
   notRead:
     'The questions could not be read without opening the form. Running Autofill once on the job in Chrome reads them and keeps them.',
 };
@@ -35,7 +36,8 @@ export class GetFormQuestions {
     const job = await this.jobs.find(jobId);
     if (!job) return { kind: 'not_found' };
     if (job.status === 'closed') return { kind: 'unknown', hint: HINTS.closed };
-    const questions = await this.site.read(job);
+    const questions = await this.site.read(job, userId);
+    if (questions === 'busy') return { kind: 'unknown', hint: HINTS.busy };
     return questions?.length
       ? { kind: 'questions', source: 'job_site', questions }
       : { kind: 'unknown', hint: HINTS.notRead };

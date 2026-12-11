@@ -10,7 +10,7 @@ const SAM = 'sam';
 const REPORT: AutofillReport = {
   state: 'filling',
   filled: 0,
-  total: 4,
+  total: 0,
   needsYou: [],
   failure: null,
 };
@@ -54,9 +54,23 @@ describe('the fill of a form', () => {
     it('puts the job on the tracker when it is not there yet, once', async () => {
       const first = await report('7');
       expect(first).toEqual({ kind: 'done', value: nextRun(null, REPORT, NOW) });
-      await report('7', { filled: 3 });
+      await report('7', { filled: 3, total: 4 });
       expect(memory.saves).toBe(1);
       expect(memory.runs.get('7')).toMatchObject({ filled: 3 });
+    });
+
+    it('a card the user removed does not come back with a later report of the same fill', async () => {
+      await report('7');
+      memory.cards.delete('7');
+      memory.runs.delete('7');
+      for (const later of [
+        { total: 4 },
+        { state: 'needs_check' },
+        { state: 'filled', filled: 3, total: 4 },
+        { state: 'failed', failure: 'tab_closed' },
+      ] as const)
+        expect(await report('7', later), JSON.stringify(later)).toEqual({ kind: 'not_found' });
+      expect(memory.cards.size + memory.runs.size).toBe(0);
     });
 
     it('a hidden job is said to be hidden, and nothing is kept; a job that is none is not found', async () => {

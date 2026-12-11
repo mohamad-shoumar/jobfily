@@ -106,7 +106,7 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 
 - Both are per-user tables (rules 1, 6, 7). `question_key` is `questionKey` of `packages/shared`, so one question asked in two spellings is one row; it is never empty.
 - `application_answers` belongs to the job's card (`applications`) and goes with it.
-- At most 300 answers for every job and 100 a job (`MAX_SAVED_ANSWERS`, `MAX_JOB_ANSWERS`), counted in the transaction that saves them, after it locks the user's row or the card. An answer saved again as it was keeps its date (rule 3).
+- At most 300 answers for every job and 100 a job (`MAX_SAVED_ANSWERS`, `MAX_JOB_ANSWERS`), counted in the transaction that saves them, after it locks the user's row and, for one job, the card. An answer saved again as it was keeps its date (rule 3).
 
 **Filling forms (migration 0019, ADR 018)**
 
@@ -115,8 +115,8 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 | autofill_runs | job whose form the extension filled | state (`filling`, `needs_check`, `filled`, `failed`), failure, filled, total, needs_you (`jsonb`: questions left), questions (`jsonb`: the form's), started_at, updated_at | (user_id, job_id) primary key |
 
 - A per-user table (rules 1, 6, 7) that belongs to the job's card and goes with it. Its CHECK lists equal `AUTOFILL_STATES` and `AUTOFILL_FAILURES` in `packages/shared`, compared by a test.
-- Only the last fill is kept. A report changes the row while it holds the card; "filling" after a run ended starts a new one with a new `started_at`, and `questions` stays until a report gives them again (`modules/autofill/domain/run.ts`).
-- It holds questions, never answers. The database refuses `needs_you` over 128 KB, `questions` over 1 MB, and a failure on a run that did not fail.
+- Only the last fill is kept. A report changes the row while it holds the user's row and then the card, the order in which deleting the account takes them. Only a fill's first report ("filling", nothing counted yet) creates a missing card, so a card the user removed does not come back when the form's tab is closed. "Filling" after a run ended starts a new one with a new `started_at`, and `questions` stays until a report gives them again (`modules/autofill/domain/run.ts`).
+- It holds questions, never answers. `needs_you` is cut to 3,000 characters in all, because the tracker sends it with every card. The database refuses `needs_you` over 128 KB, `questions` over 1 MB, and a failure on a run that did not fail.
 
 **The tracker (migration 0017)**
 
@@ -128,7 +128,8 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 - A card can move from any stage to any other (`modules/tracker/domain/card.ts`); a move to the stage it is in writes nothing (rule 3). The first move to `applied` records when and how it was learned (`by_hand`, `extension` or `assistant`), and no later move changes either. A card moved straight to a later stage keeps `applied_at` empty: the date is not guessed.
 - Hiding a job ("not for me") deletes its card while it is only `saved`; a card past that stays. Saving a hidden job is refused. Both lock the user's row first (`src/database/hold-user.ts`), so a hide and a save of one job at the same moment never leave it both hidden and saved.
 - The worker closes `applied` cards on which nothing changed for 30 days (`no_reply`), once a day. A later reply is one move away.
-- Removing a card deletes its row and, with it, the answers kept for that job only (`application_answers`) and its last fill (`autofill_runs`; both migration 0019). The tracker shows those answers and that fill; a fill that has said nothing for 2 minutes reads as timed out.
+- Removing a card deletes its row and, with it, the answers kept for that job only (`application_answers`) and its last fill (`autofill_runs`; both migration 0019). The list of cards gives the number of answers (`keptAnswers`), never their text: `GET /me/applications/:jobId/answers` does. A fill that has said nothing for 2 minutes, or has waited at a bot check for an hour, reads as timed out.
+- At most 2,000 cards a user (`MAX_APPLICATIONS`), counted after the user's row is locked: one more is 409 `too_many`.
 
 **The MCP server's OAuth (migration 0010, ADR 014)**
 
