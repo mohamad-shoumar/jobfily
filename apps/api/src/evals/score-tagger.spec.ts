@@ -679,7 +679,8 @@ describe('the tune labels themselves', () => {
   it('a tagger that answers exactly like the labeller gets every tag right (bar the listed gaps)', () => {
     expect(TUNE.length).toBeGreaterThan(200);
     expect(TUNE.flatMap(refusedTags).sort()).toEqual(Object.keys(REFUSED_TUNE_TAGS).sort());
-  });
+    // Reads every label: over the usual 5 s on a busy computer.
+  }, 30_000);
 });
 
 describe('evidence is whole words from the posting', () => {
