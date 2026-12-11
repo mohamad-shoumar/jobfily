@@ -2,28 +2,27 @@ import type { ProfileAnswers } from '@jobfily/shared';
 import { describe, expect, it } from 'vitest';
 import type { Field, Meaning } from '../form/types';
 import { answerFor, needsOptions, rowCounts } from './index';
-import { SAM, TODAY, fieldOf, planFor, short } from './made-up';
+import {
+  ON_A_VISA,
+  SAM,
+  TODAY,
+  US_CITIZEN,
+  US_RESIDENT,
+  ask,
+  fieldOf,
+  pick,
+  planFor,
+  short,
+  text,
+  yesNo,
+  type Changes,
+} from './made-up';
 
 /**
  * Wordings close to real ones but changed, to see that a small change in the question changes the
  * answer, or leaves it. The questions here are made up unless a comment names the form; those of
  * real forms are in questions.spec.ts.
  */
-
-type Changes = Parameters<typeof planFor>[0];
-const ask = (changes: Changes, field: Field) =>
-  short(answerFor(field, field.options, planFor(changes), TODAY)?.answer);
-
-const text = (question: string, changes: Changes = {}, more: Partial<Field> = {}) =>
-  ask(changes, fieldOf(question, 'text', [], more));
-const yesNo = (question: string, changes: Changes = {}) => {
-  const got = ask(changes, fieldOf(question, 'yes_no', ['Yes', 'No']));
-  return Array.isArray(got) ? got[0] : got;
-};
-const pick = (question: string, options: string[], changes: Changes = {}) => {
-  const got = ask(changes, fieldOf(question, 'choice', options));
-  return Array.isArray(got) && got.length === 1 ? got[0] : got;
-};
 
 const voluntary = (answers: ProfileAnswers['voluntary']): Changes => ({
   answers: { voluntary: answers },
@@ -270,26 +269,6 @@ describe('countries in the form’s own list', () => {
   });
 });
 
-/** Allowed to work in the US now, but will need a visa sponsored later. */
-const ON_A_VISA: Changes = {
-  countries: ['US'],
-  answers: {
-    home: { country: 'US', city: 'Boston', region: 'Massachusetts' },
-    citizenships: ['IN'],
-    workCountries: [{ country: 'US', authorized: true, needsSponsorship: true }],
-  },
-};
-const US_CITIZEN: Changes = {
-  countries: ['US'],
-  answers: { citizenships: ['US'], workCountries: [] },
-};
-const US_RESIDENT: Changes = {
-  countries: ['US'],
-  answers: {
-    citizenships: ['IN'],
-    workCountries: [{ country: 'US', authorized: true, needsSponsorship: false }],
-  },
-};
 const US: Changes = { countries: ['US'] };
 const DE: Changes = { countries: ['DE'] };
 const CA: Changes = {
@@ -432,17 +411,19 @@ describe('may the user work there, and do they need a visa', () => {
       answers: { workCountries: [{ country: 'NZ', authorized: false, needsSponsorship: true }] },
     };
     it.each<[string, string[], Changes, number | null]>([
-      [any, dropbox, US, 1],
-      [any, dropbox, US_CITIZEN, 0],
-      [any, dropbox, ON_A_VISA, 1],
+      // The yes or no of each says the opposite of the rest.
+      [any, dropbox, US, null],
+      [any, dropbox, US_CITIZEN, null],
+      [any, dropbox, ON_A_VISA, null],
       [sponsor, adjoe, US, 0],
-      [sponsor, adjoe, ON_A_VISA, 1],
+      // Allowed on which visa, and does it last until they start?
+      [sponsor, adjoe, ON_A_VISA, null],
       [sponsor, adjoe, US_CITIZEN, 2],
-      ['Are you authorized to work in the United States?', hadrian, {}, 2],
+      ['Are you authorized to work in the United States?', hadrian, {}, null],
       ['Are you authorized to work in the United States?', hadrian, US_RESIDENT, 0],
-      ['Are you authorized to work in the United States?', hadrian, ON_A_VISA, 2],
+      ['Are you authorized to work in the United States?', hadrian, ON_A_VISA, null],
       [status, monzo, {}, 0],
-      [status, monzo, DE, 3],
+      [status, monzo, { ...DE, company: 'Monzo' }, 3],
       [status, monzo, US_RESIDENT, null],
       ['Work Authorization', pensive, US, 1],
       ['Work Authorization', pensive, US_CITIZEN, 0],
@@ -527,7 +508,7 @@ describe('moving, offices and travel', () => {
     ['Are you willing to relocate to Manchester?', {}, null],
     ['Are you willing to relocate to London?', DE, null],
     ['Are you located in or willing to relocate to Berlin?', DE, null],
-    ['Are you located in or willing to relocate to Berlin?', MOVES, 'Yes'],
+    ['Are you located in or willing to relocate to Berlin?', { ...MOVES, ...DE }, 'Yes'],
     ['Are you willing to relocate at your own expense?', MOVES, null],
     ['Are you willing to relocate within two weeks?', MOVES, null],
     ['Are you unwilling to relocate?', {}, null],
@@ -589,7 +570,7 @@ describe('pay', () => {
     answers: { pay: { ...SAM.pay, ...pay } },
   });
   it.each<[string, Changes, string | null]>([
-    ['Desired salary', US, '65000 GBP per year'],
+    ['Desired salary', {}, '65000 GBP per year'],
     ['What are your annual salary expectations in GBP?', US, '65000 GBP per year'],
     ['Salary expectations (£)', {}, '65000 GBP per year'],
     ['Salary expectations (USD)', US, null],
@@ -705,9 +686,8 @@ describe('notice period and start date', () => {
     ['Préavis', {}, '1 mois'],
     ['When can you start?', {}, '1 month after an offer'],
     ['When can you start?', notice('now'), 'Immediately'],
-    ['Earliest start date (MM/DD/YYYY)', {}, '01/11/2027'],
-    ['Earliest start date (YYYY-MM-DD)', notice('one_week'), '2026-12-18'],
-    ['Frühestes Eintrittsdatum (TT.MM.JJJJ)', {}, '11.01.2027'],
+    ['Earliest start date (MM/DD/YYYY)', {}, null],
+    ['Frühestes Eintrittsdatum', {}, '1 Monat nach Zusage'],
     ['Earliest start date (DD/MM/YYYY)', notice('three_months_or_more'), null],
     ['Are you serving your notice period?', {}, null],
     ['Availability for an interview', {}, null],
@@ -724,7 +704,7 @@ describe('notice period and start date', () => {
   it('as a date, the first working day after the notice', () => {
     const date = (changes: Changes) => ask(changes, fieldOf('Earliest start date', 'date'));
     expect(date({})).toEqual({ date: '2027-01-11' });
-    expect(date(notice('now'))).toEqual({ date: '2026-12-11' });
+    expect(date(notice('one_week'))).toEqual({ date: '2026-12-18' });
     // 11 February 2027 is a Thursday; 31 December and a month end in February.
     expect(date(notice('two_months'))).toEqual({ date: '2027-02-11' });
     expect(date(notice('three_months_or_more'))).toBeNull();

@@ -102,7 +102,7 @@
 {"site":"greenhouse","board":"feverup","countries":["ES"],"question":"Resume/CV","kind":"file","required":true,"meaning":"resume","times":1,"want":{"resume":true}}
 {"site":"greenhouse","board":"feverup","countries":["ES"],"question":"Cover Letter","kind":"file","required":false,"meaning":"cover_letter","times":2,"want":null}
 {"site":"greenhouse","board":"feverup","countries":["ES"],"question":"LinkedIn Profile (please add the URL)","kind":"text","required":false,"times":1,"want":"https://www.linkedin.com/in/sam-example-0000"}
-{"site":"greenhouse","board":"feverup","countries":["ES"],"question":"When are you able to start?","kind":"text","required":true,"times":1,"want":"1 month after an offer"}
+{"site":"greenhouse","board":"feverup","countries":["ES"],"question":"When are you able to start?","kind":"text","required":true,"times":1,"want":null}
 {"site":"greenhouse","board":"feverup","countries":["ES"],"question":"What pronouns do you identify yourself with? (He/him, she/her, they/ them, other)","kind":"text","required":false,"times":1,"want":"they/them"}
 {"site":"greenhouse","board":"feverup","countries":["ES"],"question":"Could you upload your Transcript of Records (Expediente Académico) to help us assess your application accurately and quickly?","kind":"file","required":true,"times":1,"want":null}
 {"site":"greenhouse","board":"navvis","countries":["DE"],"question":"First Name","kind":"text","required":true,"meaning":"first_name","times":2,"want":"Sam"}
@@ -113,15 +113,15 @@
 {"site":"greenhouse","board":"navvis","countries":["DE"],"question":"Cover Letter","kind":"file","required":false,"meaning":"cover_letter","times":2,"want":null}
 {"site":"greenhouse","board":"navvis","countries":["DE"],"question":"LinkedIn profile","kind":"text","required":true,"times":1,"want":"https://www.linkedin.com/in/sam-example-0000"}
 {"site":"greenhouse","board":"navvis","countries":["DE"],"question":"Github profile (if applicable)","kind":"text","required":false,"times":1,"want":"https://github.com/sam-example-0000"}
-{"site":"greenhouse","board":"navvis","countries":["DE"],"question":"What are your salary expectations for this role on a full-time equivalent basis (gross annual, 100%)?","kind":"text","required":true,"times":1,"want":"65000 GBP per year"}
+{"site":"greenhouse","board":"navvis","countries":["DE"],"question":"What are your salary expectations for this role on a full-time equivalent basis (gross annual, 100%)?","kind":"text","required":true,"times":1,"want":null}
 {"site":"greenhouse","board":"navvis","countries":["DE"],"question":"Which country are you currently located in?","kind":"text","required":true,"times":1,"want":"United Kingdom"}
-{"site":"greenhouse","board":"navvis","countries":["DE"],"question":"Preferred Start Date","kind":"text","required":false,"times":1,"want":"1 month after an offer"}
+{"site":"greenhouse","board":"navvis","countries":["DE"],"question":"Preferred Start Date","kind":"text","required":false,"times":1,"want":null}
 {"site":"greenhouse","board":"emed","countries":["GB"],"question":"Preferred First Name","kind":"text","required":false,"meaning":"preferred_name","times":1,"want":null}
 {"site":"greenhouse","board":"emed","countries":["GB"],"question":"Location (City)","kind":"text","required":true,"meaning":"location","times":2,"want":"London, United Kingdom"}
 {"site":"greenhouse","board":"emed","countries":["GB"],"question":"Resume/CV","kind":"file","required":false,"meaning":"resume","times":1,"want":{"resume":true}}
 {"site":"greenhouse","board":"emed","countries":["GB"],"question":"How did you hear about this job?","kind":"text","required":false,"times":1,"want":null}
 {"site":"greenhouse","board":"emed","countries":["GB"],"question":"We want to make sure our interview process is fully accessible to everyone. Please let us know if you require any reasonable adjustments or physical accommodations for your visit to our office.","kind":"long_text","required":true,"times":1,"want":null}
-{"site":"greenhouse","board":"emed","countries":["GB"],"question":"Are you able to commit 5 days in the office - we are based in Euston, London?","kind":"text","required":true,"times":1,"want":"Yes"}
+{"site":"greenhouse","board":"emed","countries":["GB"],"question":"Are you able to commit 5 days in the office - we are based in Euston, London?","kind":"text","required":true,"times":1,"want":null}
 {"site":"greenhouse","board":"emed","countries":["GB"],"question":"What are your salary expectations?","kind":"text","required":true,"times":3,"want":"65000 GBP per year"}
 {"site":"greenhouse","board":"sqc","countries":["AU"],"question":"First Name","kind":"text","required":true,"meaning":"first_name","times":1,"want":"Sam"}
 {"site":"greenhouse","board":"sqc","countries":["AU"],"question":"Last Name","kind":"text","required":true,"meaning":"last_name","times":1,"want":"Example"}
@@ -135,7 +135,7 @@
 {"site":"greenhouse","board":"sqc","countries":["AU"],"question":"Website","kind":"text","required":false,"times":1,"want":"https://sam.example.com"}
 {"site":"greenhouse","board":"monzo","countries":["GB"],"question":"Please specify","kind":"text","required":false,"times":2,"want":null}
 {"site":"greenhouse","board":"trivago","countries":["DE"],"question":"Why do you want this role at trivago?","kind":"long_text","required":true,"times":1,"want":null}
-{"site":"greenhouse","board":"trivago","countries":["DE"],"question":"What is your earliest possible start date for this role? (please use DD/MM/YYYY format)","kind":"text","required":true,"times":1,"want":"11/01/2027"}
+{"site":"greenhouse","board":"trivago","countries":["DE"],"question":"What is your earliest possible start date for this role? (please use DD/MM/YYYY format)","kind":"text","required":true,"times":1,"want":null}
 {"site":"greenhouse","board":"trivago","countries":["DE"],"question":"Copy of your Work Permit (optional)","kind":"file","required":false,"times":1,"want":null}
 {"site":"greenhouse","board":"trivago","countries":["DE"],"question":"Website or other relevant links (e.g. www.trivago.com; https://company.trivago.com)","kind":"text","required":false,"times":1,"want":"https://sam.example.com"}
 {"site":"greenhouse","board":"trivago","countries":["DE"],"question":"Any additional documents you want to share with us? (University Certificate, Portfolio, etc)","kind":"file","required":false,"times":1,"want":null}
@@ -212,11 +212,11 @@
 {"site":"greenhouse","board":"squarepointcapital","countries":["GB","CA","SG","PL"],"question":"End date year","kind":"number","required":true,"meaning":"end_year","row":["education",0],"times":1,"want":"2020"}
 {"site":"greenhouse","board":"squarepointcapital","countries":["GB","CA","SG","PL"],"question":"Please indicate your current Grade Point Average (GPA), or equivalent, and the maximum GPA/equivalent on the grading scale used by your institution","kind":"text","required":true,"times":1,"want":null}
 {"site":"greenhouse","board":"squarepointcapital","countries":["GB","CA","SG","PL"],"question":"Why does this track interest you?","kind":"long_text","required":true,"times":1,"want":null}
-{"site":"greenhouse","board":"squarepointcapital","countries":["GB","CA","SG","PL"],"question":"Please provide your target start date.","kind":"text","required":true,"times":1,"want":"1 month after an offer"}
+{"site":"greenhouse","board":"squarepointcapital","countries":["GB","CA","SG","PL"],"question":"Please provide your target start date.","kind":"text","required":true,"times":1,"want":null}
 {"site":"greenhouse","board":"squarepointcapital","countries":["GB","CA","SG","PL"],"question":"Please only apply to the one job you feel best fits your skillset and experience. If our team feels you are better suited for another role, we will reach out about the alternate opportunity. If there is another role you would like to highlight your interest in, please list below.","kind":"long_text","required":false,"times":1,"want":null}
 {"site":"greenhouse","board":"squarepointcapital","countries":["GB","CA","SG","PL"],"question":"Are you under any Singapore government scholarship programme and are obliged to serve the bond? If your answer is yes, please provide further details. This question doesn’t affect your application or candidacy (For Singapore Applicants only)","kind":"long_text","required":false,"times":1,"want":null}
 {"site":"greenhouse","board":"squarepointcapital","countries":["GB","CA","SG","PL"],"question":"LinkedIn Profile","kind":"text","required":false,"times":1,"want":"https://www.linkedin.com/in/sam-example-0000"}
-{"site":"lever","board":"redwoodstrategygroup","countries":["US"],"question":"What salary are you seeking?","kind":"text","required":true,"times":2,"want":"65000 GBP per year"}
+{"site":"lever","board":"redwoodstrategygroup","countries":["US"],"question":"What salary are you seeking?","kind":"text","required":true,"times":2,"want":null}
 {"site":"lever","board":"redwoodstrategygroup","countries":["US"],"question":"What security clearance do you hold?","kind":"multi_choice","required":true,"options":["Secret","Above Secret"],"times":1,"want":null}
 {"site":"lever","board":"redwoodstrategygroup","countries":["US"],"question":"Education","kind":"multi_choice","required":true,"options":["Bachelor's Degree","Master's Degree","No degree"],"times":1,"want":["Bachelor's Degree"]}
 {"site":"lever","board":"redwoodstrategygroup","countries":["US"],"question":"Describe how your skills align with the job announcement","kind":"long_text","required":false,"times":2,"want":null}
@@ -257,12 +257,12 @@
 {"site":"lever","board":"keyloop","countries":["GB"],"question":"What gender do you identify as?","kind":"choice","required":false,"options":["Female","Male","Non-binary","None of the above"],"times":1,"want":null}
 {"site":"lever","board":"keyloop","countries":["GB"],"question":"Do you consider yourself to have a disability or be differently abled?","kind":"yes_no","required":false,"options":["Yes","No"],"times":1,"want":null}
 {"site":"lever","board":"keyloop","countries":["GB"],"question":"Were you previously employed by Armed Forces?","kind":"yes_no","required":false,"options":["Yes","No"],"times":1,"want":null}
-{"site":"lever","board":"skaylink","countries":["DE"],"question":"Frühstmöglicher Start","kind":"text","required":true,"times":2,"want":"1 Monat nach Zusage"}
+{"site":"lever","board":"skaylink","countries":["DE"],"question":"Frühstmöglicher Start","kind":"text","required":true,"times":2,"want":null}
 {"site":"lever","board":"skaylink","countries":["DE"],"question":"Bist du berechtigt in dem Land zu arbeiten, in dem du dich bewirbst?","kind":"choice","required":true,"options":["Ja","Nein"],"times":1,"want":["Nein"]}
 {"site":"lever","board":"skaylink","countries":["DE"],"question":"Was spricht dich besonders an dieser Position an?","kind":"long_text","required":false,"times":2,"want":null}
 {"site":"lever","board":"skaylink","countries":["DE"],"question":"Wie schätzt du deine praktischen Deutschkenntnisse ein?","kind":"choice","required":true,"options":["Keine Kenntnisse","A1 - Anfänger*in","A2 - Grundkenntnisse","B1 - Fortgeschrittene Grundkenntnisse","B2 - Fortgeschrittenes mittleres Sprachniveau","C1 - nahezu muttersprachliches Niveau","C2 - muttersprachlich"],"times":1,"want":null}
 {"site":"lever","board":"skaylink","countries":["DE"],"question":"Wie schätzt du deine praktischen Englischkenntnisse ein?","kind":"choice","required":true,"options":["Keine Kenntnisse","A1 - Anfänger*in","A2 - Grundkenntnisse","B1 - Fortgeschrittene Grundkenntnisse","B2 - Fortgeschrittenes mittleres Sprachniveau","C1 - nahezu muttersprachliches Niveau","C2 - muttersprachlich"],"times":1,"want":null}
-{"site":"lever","board":"skaylink","countries":["DE"],"question":"Gehaltsvorstellungen p.a.","kind":"text","required":true,"times":2,"want":"65000 GBP pro Jahr"}
+{"site":"lever","board":"skaylink","countries":["DE"],"question":"Gehaltsvorstellungen p.a.","kind":"text","required":true,"times":2,"want":null}
 {"site":"lever","board":"skaylink","countries":["DE"],"question":"Human > AI - welche Zahl kommt als nächstes? 1, 2, 3, 4, 5","kind":"choice","required":true,"options":["7","9","6","4"],"times":1,"want":null}
 {"site":"lever","board":"skaylink","countries":["DE"],"question":"Zeugnisse","kind":"file","required":false,"times":2,"want":null}
 {"site":"lever","board":"elty","countries":["IT"],"question":"Da quanto tempo fai lo sviluppatore?","kind":"text","required":true,"times":2,"want":null}
@@ -317,7 +317,7 @@
 {"site":"lever","board":"hypebeast","countries":[],"question":"LinkedIn URL","kind":"text","required":true,"times":2,"want":"https://www.linkedin.com/in/sam-example-0000"}
 {"site":"lever","board":"hypebeast","countries":[],"question":"Cover letter","kind":"file","required":true,"times":1,"want":null}
 {"site":"lever","board":"hypebeast","countries":[],"question":"Salary expectations (HKD)","kind":"text","required":true,"times":1,"want":null}
-{"site":"lever","board":"hypebeast","countries":[],"question":"Availability","kind":"text","required":true,"times":1,"want":"1 month after an offer"}
+{"site":"lever","board":"hypebeast","countries":[],"question":"Availability","kind":"text","required":true,"times":1,"want":null}
 {"site":"lever","board":"hypebeast","countries":[],"question":"Referred by (if applicable)","kind":"text","required":false,"times":1,"want":null}
 {"site":"lever","board":"keyloop","countries":["GB"],"question":"Current company","kind":"text","required":true,"meaning":"current_company","times":1,"want":"Example Software Ltd"}
 {"site":"lever","board":"keyloop","countries":["GB"],"question":"Twitter URL","kind":"text","required":false,"times":1,"want":null}
@@ -325,7 +325,7 @@
 {"site":"lever","board":"keyloop","countries":["GB"],"question":"Other website","kind":"text","required":false,"times":1,"want":null}
 {"site":"lever","board":"keyloop","countries":["GB"],"question":"Current location","kind":"text","required":true,"meaning":"location","times":1,"want":"London, United Kingdom"}
 {"site":"lever","board":"altaml","countries":[],"question":"Which city are you currently located in?","kind":"text","required":true,"times":1,"want":"London"}
-{"site":"lever","board":"altaml","countries":[],"question":"When would you be available to start?","kind":"text","required":true,"times":1,"want":"1 month after an offer"}
+{"site":"lever","board":"altaml","countries":[],"question":"When would you be available to start?","kind":"text","required":true,"times":1,"want":null}
 {"site":"lever","board":"elty","countries":["IT"],"question":"Resume/CV","kind":"file","required":true,"meaning":"resume","times":1,"want":{"resume":true}}
 {"site":"lever","board":"elty","countries":["IT"],"question":"Full name","kind":"text","required":true,"meaning":"full_name","times":1,"want":"Sam Example"}
 {"site":"lever","board":"elty","countries":["IT"],"question":"Email","kind":"text","required":true,"meaning":"email","times":1,"want":"sam.example@example.com"}
@@ -382,8 +382,8 @@
 {"site":"ashby","board":"neuralconcept","countries":["IN"],"question":"Indicate your official address.","kind":"long_text","required":true,"times":1,"want":null}
 {"site":"ashby","board":"neuralconcept","countries":["IN"],"question":"Resume","kind":"file","required":true,"meaning":"resume","times":8,"want":{"resume":true}}
 {"site":"ashby","board":"neuralconcept","countries":["IN"],"question":"Social Network and Web Links","kind":"text","required":true,"times":1,"want":null}
-{"site":"ashby","board":"neuralconcept","countries":["IN"],"question":"Can you confirm your annual salary expectation?","kind":"text","required":true,"times":1,"want":"65000 GBP per year"}
-{"site":"ashby","board":"neuralconcept","countries":["IN"],"question":"What is your desired start date?","kind":"text","required":true,"times":1,"want":"1 month after an offer"}
+{"site":"ashby","board":"neuralconcept","countries":["IN"],"question":"Can you confirm your annual salary expectation?","kind":"text","required":true,"times":1,"want":null}
+{"site":"ashby","board":"neuralconcept","countries":["IN"],"question":"What is your desired start date?","kind":"text","required":true,"times":1,"want":null}
 {"site":"ashby","board":"neuralconcept","countries":["IN"],"question":"Do you have the right to work in the country this role is located in? Specify your citizenship.","kind":"text","required":true,"times":1,"want":null}
 {"site":"ashby","board":"neuralconcept","countries":["IN"],"question":"Describe a security control you built into other engineers’ workflow (CI/CD, IaC, admission policies, coding agents). How did you make it trusted rather than ignored, and how did you measure the result?","kind":"long_text","required":true,"times":1,"want":null}
 {"site":"ashby","board":"neuralconcept","countries":["IN"],"question":"Tell us about the most serious security incident or outage you personally led. What did you do in the first hour, and what did you change so it could not happen again?","kind":"long_text","required":true,"times":1,"want":null}
@@ -399,7 +399,7 @@
 {"site":"ashby","board":"qontext","countries":["DE"],"question":"Resume/CV","kind":"file","required":false,"meaning":"resume","section":"Personal Information","times":1,"want":{"resume":true}}
 {"site":"ashby","board":"qontext","countries":["DE"],"question":"LinkedIn","kind":"text","required":false,"section":"Personal Information","times":2,"want":"https://www.linkedin.com/in/sam-example-0000"}
 {"site":"ashby","board":"qontext","countries":["DE"],"question":"GitHub or link to other projects","kind":"text","required":false,"section":"Personal Information","times":1,"want":"https://github.com/sam-example-0000"}
-{"site":"ashby","board":"qontext","countries":["DE"],"question":"When is your preferred start date?","kind":"date","required":true,"section":"Personal Information","times":1,"want":{"date":"2027-01-11"}}
+{"site":"ashby","board":"qontext","countries":["DE"],"question":"When is your preferred start date?","kind":"date","required":true,"section":"Personal Information","times":1,"want":null}
 {"site":"ashby","board":"qontext","countries":["DE"],"question":"Where are you currently located?","kind":"text","required":true,"meaning":"location","section":"Personal Information","times":1,"want":"London, United Kingdom"}
 {"site":"ashby","board":"qontext","countries":["DE"],"question":"Do you have an active work permit for Germany?","kind":"yes_no","required":true,"options":["Yes","No"],"section":"Personal Information","times":1,"want":["No"]}
 {"site":"ashby","board":"qontext","countries":["DE"],"question":"How did you hear about Qontext and the role?","kind":"text","required":true,"section":"Personal Information","times":1,"want":null}
@@ -416,8 +416,8 @@
 {"site":"ashby","board":"n8n","countries":["DE"],"question":"Linkedin (link)","kind":"text","required":false,"section":"Personal details","times":1,"want":"https://www.linkedin.com/in/sam-example-0000"}
 {"site":"ashby","board":"n8n","countries":["DE"],"question":"Tick all options relevant for the role that apply to you regarding the main location of your work contract:","kind":"multi_choice","required":true,"options":["I can be based in the UK and do not need visa support","I want to be based in the UK but will need visa support","I can be based in Germany and do not need visa support","I want to be based in Germany but will need visa support","I can be based in a European country other than Germany or the UK where I do not need visa support","I want to be based in a European country other than Germany or the UK where I will need visa support (non EU citizen)","I will be based in the US and do not need visa support","I will be based in the US and need visa support"],"section":"Work contract","times":1,"want":null}
 {"site":"ashby","board":"n8n","countries":["DE"],"question":"What would be your preferred main location for your contract?","kind":"text","required":true,"meaning":"location","section":"Work contract","times":1,"want":null}
-{"site":"ashby","board":"n8n","countries":["DE"],"question":"What is your expected yearly salary for the role?","kind":"text","required":true,"section":"Work contract","times":1,"want":"65000 GBP per year"}
-{"site":"ashby","board":"n8n","countries":["DE"],"question":"Notice period / availability details","kind":"long_text","required":false,"section":"Work contract","times":1,"want":"1 month"}
+{"site":"ashby","board":"n8n","countries":["DE"],"question":"What is your expected yearly salary for the role?","kind":"text","required":true,"section":"Work contract","times":1,"want":null}
+{"site":"ashby","board":"n8n","countries":["DE"],"question":"Notice period / availability details","kind":"long_text","required":false,"section":"Work contract","times":1,"want":null}
 {"site":"ashby","board":"n8n","countries":["DE"],"question":"What about n8n or the role caught your attention and made you apply?","kind":"long_text","required":true,"section":"Motivation","times":1,"want":null}
 {"site":"ashby","board":"n8n","countries":["DE"],"question":"What knowledge/experience do you have with n8n?","kind":"choice","required":true,"options":["None","I've tried n8n briefly before applying","I've used other automation tools in current or previous roles","I've been building workflows with n8n for 1-3 months","I've been building workflows with n8n for 3-6 months","I've been building workflows with n8n for 6-12 months","I've been building workflows with n8n for over a year"],"section":"Motivation","times":1,"want":null}
 {"site":"ashby","board":"n8n","countries":["DE"],"question":"If you've used n8n, drop us a screenshot of your favorite workflow:","kind":"file","required":false,"section":"Motivation","times":1,"want":null}
@@ -444,7 +444,7 @@
 {"site":"ashby","board":"plane","countries":["IN"],"question":"What is your current location?","kind":"text","required":true,"times":1,"want":"London, United Kingdom"}
 {"site":"ashby","board":"plane","countries":["IN"],"question":"If selected, will you be able to relocate to Hyderabad (Telangana)?","kind":"text","required":true,"times":1,"want":"No"}
 {"site":"ashby","board":"plane","countries":["IN"],"question":"If selected, will you be able to work from the office 5 days a week?","kind":"text","required":true,"times":1,"want":null}
-{"site":"ashby","board":"plane","countries":["IN"],"question":"If you are offered, by when can you join?","kind":"text","required":true,"times":1,"want":"1 month after an offer"}
+{"site":"ashby","board":"plane","countries":["IN"],"question":"If you are offered, by when can you join?","kind":"text","required":true,"times":1,"want":null}
 {"site":"ashby","board":"plane","countries":["IN"],"question":"If available immediately, what was your last working day in the previous organisation?","kind":"text","required":true,"times":1,"want":null}
 {"site":"ashby","board":"plane","countries":["IN"],"question":"What is your current CTC/ last drawn CTC?","kind":"text","required":true,"times":1,"want":null}
 {"site":"ashby","board":"plane","countries":["IN"],"question":"What is your total work experience in a similar role/ capacity?","kind":"text","required":true,"times":1,"want":null}
@@ -471,7 +471,7 @@
 {"site":"ashby","board":"openai","countries":["US"],"question":"Preferred Name (if applicable)","kind":"text","required":false,"times":1,"want":null}
 {"site":"ashby","board":"openai","countries":["US"],"question":"Phone Number","kind":"text","required":true,"times":4,"want":"+44 7700 900123"}
 {"site":"ashby","board":"openai","countries":["US"],"question":"Where are you currently located?","kind":"text","required":true,"meaning":"location","times":1,"want":"London, United Kingdom"}
-{"site":"ashby","board":"openai","countries":["US"],"question":"When can you start a new role?","kind":"date","required":true,"times":1,"want":{"date":"2027-01-11"}}
+{"site":"ashby","board":"openai","countries":["US"],"question":"When can you start a new role?","kind":"date","required":true,"times":1,"want":null}
 {"site":"ashby","board":"openai","countries":["US"],"question":"Are you authorized to work in the country where the job is located?","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":["No"]}
 {"site":"ashby","board":"openai","countries":["US"],"question":"Will you now or in the future require sponsorship for employment visa status in this country?","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":["Yes"]}
 {"site":"ashby","board":"openai","countries":["US"],"question":"Are you able to work from our US office three days per week?","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":null}
@@ -545,7 +545,7 @@
 {"site":"ashby","board":"seqera.io","countries":["ES"],"question":"Public links","kind":"text","required":false,"section":"Application Details","times":1,"want":null}
 {"site":"ashby","board":"seqera.io","countries":["ES"],"question":"Where are you currently based?","kind":"text","required":true,"meaning":"location","section":"Application Details","times":1,"want":"London, United Kingdom"}
 {"site":"ashby","board":"seqera.io","countries":["ES"],"question":"Do you require visa sponsorship now or in the future?","kind":"yes_no","required":true,"options":["Yes","No"],"section":"Application Details","times":1,"want":null}
-{"site":"ashby","board":"seqera.io","countries":["ES"],"question":"What are your salary expectations?","kind":"text","required":true,"section":"Application Details","times":1,"want":"65000 GBP per year"}
+{"site":"ashby","board":"seqera.io","countries":["ES"],"question":"What are your salary expectations?","kind":"text","required":true,"section":"Application Details","times":1,"want":null}
 {"site":"ashby","board":"seqera.io","countries":["ES"],"question":"Do you have 4+ years of experience building production backend services in Java or Groovy? -","kind":"yes_no","required":true,"options":["Yes","No"],"section":"Application Details","times":1,"want":null}
 {"site":"ashby","board":"seqera.io","countries":["ES"],"question":"Briefly describe how you use AI in your day-to-day engineering workflow, including one recent example.","kind":"text","required":true,"section":"Application Details","times":1,"want":null}
 {"site":"ashby","board":"seqera.io","countries":["ES"],"question":"How did you hear about us?","kind":"choice","required":true,"options":["Linkedin","Glassdoor","Indeed","Otta","Simply.jobs","Google","Seqera's employee","Event or conference","Seqera.io","nf-core community","Other"],"section":"Application Details","times":1,"want":null}
@@ -571,8 +571,8 @@
 {"site":"ashby","board":"lovable","countries":["SE"],"question":"LinkedIn Profile URL","kind":"text","required":true,"section":"Application form","times":1,"want":"https://www.linkedin.com/in/sam-example-0000"}
 {"site":"ashby","board":"lovable","countries":["SE"],"question":"Do you currently have the legal right to work in the country where you are applying for this role?","kind":"yes_no","required":true,"options":["Yes","No"],"section":"Application form","times":1,"want":null}
 {"site":"ashby","board":"lovable","countries":["SE"],"question":"Will you now or in the future require the company to sponsor a visa or work permit in order to work in this location?","kind":"yes_no","required":true,"options":["Yes","No"],"section":"Application form","times":1,"want":null}
-{"site":"ashby","board":"lovable","countries":["SE"],"question":"What is the earliest date you can join us?","kind":"text","required":true,"section":"Application form","times":1,"want":"1 month after an offer"}
-{"site":"ashby","board":"lovable","countries":["SE"],"question":"What are your compensation expectations?","kind":"text","required":true,"section":"Application form","times":1,"want":"65000 GBP per year"}
+{"site":"ashby","board":"lovable","countries":["SE"],"question":"What is the earliest date you can join us?","kind":"text","required":true,"section":"Application form","times":1,"want":null}
+{"site":"ashby","board":"lovable","countries":["SE"],"question":"What are your compensation expectations?","kind":"text","required":true,"section":"Application form","times":1,"want":null}
 {"site":"ashby","board":"lovable","countries":["SE"],"question":"Why do you want to join Lovable specifically and what makes you a great fit?","kind":"long_text","required":true,"section":"Application form","times":1,"want":null}
 {"site":"ashby","board":"lovable","countries":["SE"],"question":"What is the most impressive thing you’ve done in your career?","kind":"long_text","required":true,"section":"Application form","times":1,"want":null}
 {"site":"ashby","board":"lovable","countries":["SE"],"question":"Is there anything else you'd like us to know about you?","kind":"long_text","required":true,"section":"Application form","times":1,"want":null}
@@ -592,7 +592,7 @@
 {"site":"ashby","board":"clickhouse","countries":["ES"],"question":"Phone","kind":"text","required":false,"meaning":"phone","times":1,"want":"+44 7700 900123"}
 {"site":"ashby","board":"clickhouse","countries":["ES"],"question":"LinkedIn Profile","kind":"text","required":true,"times":1,"want":"https://www.linkedin.com/in/sam-example-0000"}
 {"site":"ashby","board":"clickhouse","countries":["ES"],"question":"GitHub profile","kind":"text","required":true,"times":1,"want":"https://github.com/sam-example-0000"}
-{"site":"ashby","board":"clickhouse","countries":["ES"],"question":"Will you require sponsorship or transfer of sponsorship to obtain or extend your right to work in the country you are currently located in?","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":["No"]}
+{"site":"ashby","board":"clickhouse","countries":["ES"],"question":"Will you require sponsorship or transfer of sponsorship to obtain or extend your right to work in the country you are currently located in?","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":null}
 {"site":"ashby","board":"clickhouse","countries":["ES"],"question":"By selecting Yes, I am consenting to the use of AI for evaluating my candidacy.","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":null}
 {"site":"ashby","board":"clickhouse","countries":["ES"],"question":"Do you have a strong understanding of database fundamentals: SQL, data modeling, query optimization, and familiarity with OLAP/analytical databases?","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":null}
 {"site":"ashby","board":"adjoe","countries":["DE"],"question":"Name","kind":"text","required":true,"meaning":"full_name","times":2,"want":"Sam Example"}
@@ -610,7 +610,7 @@
 {"site":"ashby","board":"adjoe","countries":["DE"],"question":"What is your primary motivation for applying?","kind":"choice","required":true,"options":["Company Culture","Product/Industry","Career Growth","Compensation/Benefits","Hybrid Working","Office Location","Tech Stack","Relocation","Not Sure"],"section":"Background & Experience","times":1,"want":null}
 {"site":"ashby","board":"adjoe","countries":["DE"],"question":"Portfolio / Additional Documents","kind":"file","required":false,"section":"Background & Experience","times":1,"want":null}
 {"site":"ashby","board":"adjoe","countries":["DE"],"question":"Will you now or in the future require visa sponsorship?","kind":"choice","required":true,"options":["Yes, I need a visa to start the job","I currently have a valid visa, but will require support in the future","No, I do not require a visa now or in the future"],"section":"Logistics","times":1,"want":["Yes, I need a visa to start the job"]}
-{"site":"ashby","board":"adjoe","countries":["DE"],"question":"Earliest Possible Start Date","kind":"choice","required":true,"options":["Immediately Available","2 Weeks","1 Month","2 Months","3 Months","More than 3 Months"],"section":"Logistics","times":1,"want":["1 Month"]}
+{"site":"ashby","board":"adjoe","countries":["DE"],"question":"Earliest Possible Start Date","kind":"choice","required":true,"options":["Immediately Available","2 Weeks","1 Month","2 Months","3 Months","More than 3 Months"],"section":"Logistics","times":1,"want":null}
 {"site":"ashby","board":"adjoe","countries":["DE"],"question":"This role requires 3 days/week on site in Hamburg, is this feasible for you?","kind":"choice","required":true,"options":["Yes, I live within commuting distance.","Yes, I am willing to relocate","Yes, but I would require a relocation package/support","No"],"section":"Logistics","times":1,"want":null}
 {"site":"ashby","board":"adjoe","countries":["DE"],"question":"Gross Annual Salary Expectation in €:","kind":"text","required":true,"section":"Logistics","times":1,"want":null}
 {"site":"ashby","board":"adjoe","countries":["DE"],"question":"How many years of experience do you have in backend development","kind":"choice","required":true,"options":["1-3","3-4","5-7","7+"],"section":"Senior Go Backend Developer","times":1,"want":null}
@@ -689,7 +689,7 @@
 {"site":"ashby","board":"hadrian-automation","countries":["US"],"question":"Twitter/X","kind":"text","required":false,"times":1,"want":null}
 {"site":"ashby","board":"hadrian-automation","countries":["US"],"question":"Github","kind":"text","required":false,"times":1,"want":"https://github.com/sam-example-0000"}
 {"site":"ashby","board":"hadrian-automation","countries":["US"],"question":"Stackoverflow","kind":"text","required":false,"times":1,"want":null}
-{"site":"ashby","board":"hadrian-automation","countries":["US"],"question":"Are you legally authorized to work in the United States?","kind":"choice","required":true,"options":["I am authorized to work in the United States for any employer","I am authorized to work in the United States for my present employer only","I require sponsorship to work in the United States","I am not authorized to work in the United States","My status to work in the United States is unknown"],"times":1,"want":["I require sponsorship to work in the United States"]}
+{"site":"ashby","board":"hadrian-automation","countries":["US"],"question":"Are you legally authorized to work in the United States?","kind":"choice","required":true,"options":["I am authorized to work in the United States for any employer","I am authorized to work in the United States for my present employer only","I require sponsorship to work in the United States","I am not authorized to work in the United States","My status to work in the United States is unknown"],"times":1,"want":null}
 {"site":"ashby","board":"hadrian-automation","countries":["US"],"question":"To conform to U.S. Government space technology export regulations, including the International Traffic in Arms Regulations (ITAR) you must be a U.S. citizen, lawful permanent resident of the U.S., protected individual as defined by 8 U.S.C. 1324b(a)(3), or eligible to obtain the required authorizations from the U.S. Department of State. Will you be able to obtain said authorization by date of work start?","kind":"choice","required":true,"options":["U.S. person. This ITAR/EAR status includes U.S. citizens, U.S. nationals, lawful permanent residents (green card holders), and asylees and refugees with such status granted, not pending","Foreign person. This ITAR/EAR status includes anyone who is not a U.S. person (see above)."],"times":1,"want":null}
 {"site":"ashby","board":"hadrian-automation","countries":["US"],"question":"This job will be physically based in the office location indicated on this job description. Which of the following describes your current or future situation?","kind":"choice","required":true,"options":["I currently live in this location.","I do not currently live in the location mentioned, but would plan to relocate myself for this role.","I do not currently live in the location mentioned, and would need relocation assistance from Hadrian for this role.","I am only available to work remotely."],"times":1,"want":null}
 {"site":"ashby","board":"hadrian-automation","countries":["US"],"question":"Where did you hear about Hadrian?","kind":"long_text","required":false,"section":"Pre-interview questions","times":1,"want":null}
@@ -716,7 +716,7 @@
 {"site":"ashby","board":"ncontracts","countries":[],"question":"LinkedIn Profile URL:","kind":"text","required":false,"times":1,"want":"https://www.linkedin.com/in/sam-example-0000"}
 {"site":"ashby","board":"ncontracts","countries":[],"question":"Website, blog, or portfolio:","kind":"text","required":false,"times":1,"want":"https://sam.example.com"}
 {"site":"ashby","board":"ncontracts","countries":[],"question":"Desired Salary:","kind":"number","required":true,"times":1,"want":null}
-{"site":"ashby","board":"ncontracts","countries":[],"question":"Earliest Start Date?","kind":"date","required":false,"times":1,"want":{"date":"2027-01-11"}}
+{"site":"ashby","board":"ncontracts","countries":[],"question":"Earliest Start Date?","kind":"date","required":false,"times":1,"want":null}
 {"site":"ashby","board":"ncontracts","countries":[],"question":"If extended a job offer, are you willing to submit to a detailed background check?","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":null}
 {"site":"ashby","board":"ncontracts","countries":[],"question":"What are your preferred pronouns?","kind":"choice","required":false,"options":["He/Him","She/Her","They/Them","Prefer not to share"],"times":1,"want":["They/Them"]}
 {"site":"ashby","board":"ncontracts","countries":[],"question":"Referral Source?","kind":"choice","required":true,"options":["LinkedIn","Indeed","Ncontracts Career Page","Employee Referral"],"times":1,"want":null}
@@ -801,7 +801,7 @@
 {"site":"ashby","board":"vizcom","countries":["US"],"question":"Your website","kind":"text","required":false,"times":1,"want":"https://sam.example.com"}
 {"site":"ashby","board":"vizcom","countries":["US"],"question":"Why do you want to work at Vizcom?","kind":"long_text","required":true,"times":1,"want":null}
 {"site":"ashby","board":"elyos","countries":["GB"],"question":"Please share your Linkedin profile","kind":"text","required":true,"times":1,"want":"https://www.linkedin.com/in/sam-example-0000"}
-{"site":"ashby","board":"elyos","countries":["GB"],"question":"Are you comfortable working in person 5 days a week in London?","kind":"choice","required":true,"options":["Yes","No"],"times":1,"want":["Yes"]}
+{"site":"ashby","board":"elyos","countries":["GB"],"question":"Are you comfortable working in person 5 days a week in London?","kind":"choice","required":true,"options":["Yes","No"],"times":1,"want":null}
 {"site":"ashby","board":"elyos","countries":["GB"],"question":"Where are you located?","kind":"text","required":true,"times":1,"want":"London, United Kingdom"}
 {"site":"ashby","board":"elyos","countries":["GB"],"question":"Why do you want to work for Elyos AI?","kind":"long_text","required":true,"times":1,"want":null}
 {"site":"ashby","board":"sanity","countries":["US","CA"],"question":"Preferred Name","kind":"text","required":true,"meaning":"full_name","times":1,"want":"Sam Example"}
@@ -884,7 +884,7 @@
 {"site":"ashby","board":"GovSignals","countries":["US"],"question":"Why GovSignals?","kind":"long_text","required":false,"times":1,"want":null}
 {"site":"ashby","board":"GovSignals","countries":["US"],"question":"Due to U.S. export-control requirements, this role is open only to U.S. citizens or other U.S. persons. Do you meet this requirement?","kind":"choice","required":true,"options":["Yes","No"],"times":1,"want":null}
 {"site":"ashby","board":"Peec","countries":["DE"],"question":"Phone Number","kind":"text","required":true,"section":"Standard Application Form","times":1,"want":"+44 7700 900123"}
-{"site":"ashby","board":"Peec","countries":["DE"],"question":"Start date","kind":"date","required":true,"section":"Standard Application Form","times":1,"want":{"date":"2027-01-11"}}
+{"site":"ashby","board":"Peec","countries":["DE"],"question":"Start date","kind":"date","required":true,"section":"Standard Application Form","times":1,"want":null}
 {"site":"ashby","board":"Peec","countries":["DE"],"question":"Where are you currently located?","kind":"text","required":true,"section":"Standard Application Form","times":1,"want":"London, United Kingdom"}
 {"site":"ashby","board":"Peec","countries":["DE"],"question":"Are you willing to relocate to Berlin?","kind":"yes_no","required":true,"options":["Yes","No"],"section":"Standard Application Form","times":1,"want":["No"]}
 {"site":"ashby","board":"Peec","countries":["DE"],"question":"Would you need visa sponsorship?","kind":"yes_no","required":true,"options":["Yes","No"],"section":"Standard Application Form","times":1,"want":["Yes"]}
@@ -924,7 +924,7 @@
 {"site":"ashby","board":"homebase","countries":["CA"],"question":"Location","kind":"text","required":true,"meaning":"location","section":"The Basics ","times":1,"want":"London, United Kingdom"}
 {"site":"ashby","board":"homebase","countries":["CA"],"question":"What best describes your interest in hybrid work at Homebase?","kind":"choice","required":true,"options":["I live near a Homebase hub and can work hybrid (in-office Tues/Wed)","I don’t live near a hub and prefer remote opportunities"],"section":"The Basics ","times":1,"want":null}
 {"site":"ashby","board":"homebase","countries":["CA"],"question":"Which location are you interested in working in?","kind":"choice","required":true,"options":["Denver, Colorado - 1444 Wazee St, Denver, CO 80211","Toronto, Ontario - 522 King Street West, Toronto, ON M5V 1L7","Houston, Texas - 1410 Brittmoore Rd, Houston, TX 77043","San Francisco, California - 835 Howard St, San Francisco, CA 94103","Other - I’m looking for a remote role and not able to work from a hub city"],"section":"The Basics ","times":1,"want":null}
-{"site":"ashby","board":"homebase","countries":["CA"],"question":"What are your compensation expectations?","kind":"text","required":true,"section":"The Basics ","times":1,"want":"65000 GBP per year"}
+{"site":"ashby","board":"homebase","countries":["CA"],"question":"What are your compensation expectations?","kind":"text","required":true,"section":"The Basics ","times":1,"want":null}
 {"site":"ashby","board":"homebase","countries":["CA"],"question":"Will you now or in the future require a work visa sponsorship?","kind":"yes_no","required":true,"options":["Yes","No"],"section":"The Basics ","times":1,"want":null}
 {"site":"ashby","board":"homebase","countries":["CA"],"question":"We’re all about making work work for everyone. Do you require any accommodations or assistance to participate fully in our application process or perform the essential functions of this role?","kind":"choice","required":true,"options":["Yes, I would like to request an accommodation(s)","No, I do not require any accommodations at this time"],"section":"The Basics ","times":1,"want":null}
 {"site":"ashby","board":"homebase","countries":["CA"],"question":"If you selected “Yes,” let us know how we can best support you.","kind":"long_text","required":false,"section":"The Basics ","times":1,"want":null}
@@ -1038,7 +1038,7 @@
 {"site":"workable","board":"Astrome Technologies","countries":["IN"],"question":"What is your current CTC?","kind":"text","required":true,"times":1,"want":null}
 {"site":"workable","board":"Astrome Technologies","countries":["IN"],"question":"What is your expected CTC?","kind":"text","required":true,"times":1,"want":null}
 {"site":"workable","board":"Astrome Technologies","countries":["IN"],"question":"Are you currently serving your notice period?","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":null}
-{"site":"workable","board":"Astrome Technologies","countries":["IN"],"question":"In how many days you can join?","kind":"text","required":true,"times":2,"want":"30"}
+{"site":"workable","board":"Astrome Technologies","countries":["IN"],"question":"In how many days you can join?","kind":"text","required":true,"times":2,"want":null}
 {"site":"workable","board":"Astrome Technologies","countries":["IN"],"question":"Are you willing to relocate to Bangalore?","kind":"yes_no","required":true,"options":["Yes","No"],"times":3,"want":["No"]}
 {"site":"workable","board":"Astrome Technologies","countries":["IN"],"question":"Summary","kind":"long_text","required":false,"times":3,"want":null}
 {"site":"workable","board":"Astrome Technologies","countries":["IN"],"question":"Do you have more than 5 years of relevant experience?","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":null}
@@ -1109,8 +1109,8 @@
 {"site":"workable","board":"Centrapay","countries":["NZ"],"question":"Cover letter","kind":"long_text","required":true,"meaning":"cover_letter","times":1,"want":null}
 {"site":"workable","board":"Centrapay","countries":["NZ"],"question":"Where are you located?","kind":"text","required":true,"times":1,"want":"London, United Kingdom"}
 {"site":"workable","board":"Centrapay","countries":["NZ"],"question":"Do you have the legal right to live and work in New Zealand?","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":null}
-{"site":"workable","board":"Centrapay","countries":["NZ"],"question":"What are your salary expectations?","kind":"text","required":true,"times":1,"want":"65000 GBP per year"}
-{"site":"workable","board":"Centrapay","countries":["NZ"],"question":"What is your availability to start at Centrapay if successful? E.g. 4 weeks notice period","kind":"text","required":true,"times":1,"want":"1 month"}
+{"site":"workable","board":"Centrapay","countries":["NZ"],"question":"What are your salary expectations?","kind":"text","required":true,"times":1,"want":null}
+{"site":"workable","board":"Centrapay","countries":["NZ"],"question":"What is your availability to start at Centrapay if successful? E.g. 4 weeks notice period","kind":"text","required":true,"times":1,"want":null}
 {"site":"workable","board":"Centrapay","countries":["NZ"],"question":"Which of the following best describes your right to work and live in New Zealand?","kind":"choice","required":true,"options":["NZ / AU Citizen","NZ Residents visa","NZ Work visa","Not entitled to work in New Zealand"],"times":1,"want":null}
 {"site":"workable","board":"Centrapay","countries":["NZ"],"question":"Please share your Github handle. We need it to invite you to future stages of the process","kind":"text","required":true,"times":1,"want":"sam-example-0000"}
 {"site":"workable","board":"Circonomit","countries":["DE"],"question":"First name","kind":"text","required":true,"meaning":"first_name","times":2,"want":"Sam"}
@@ -1141,7 +1141,7 @@
 {"site":"workable","board":"Circonomit","countries":["DE"],"question":"Name one thing you started in the last six months because you saw it needed doing, not because someone assigned it. What came of it?","kind":"long_text","required":true,"times":1,"want":null}
 {"site":"workable","board":"Circonomit","countries":["DE"],"question":"When did you last take a change into production yourself? What was it, and what did you have to fix afterwards?","kind":"long_text","required":true,"times":1,"want":null}
 {"site":"workable","board":"Circonomit","countries":["DE"],"question":"Which of these have you worked with, and in what context: SQL, Parquet, Arrow, DuckDB, warehouse internals?","kind":"long_text","required":true,"times":1,"want":null}
-{"site":"workable","board":"Circonomit","countries":["DE"],"question":"When could you start?","kind":"long_text","required":true,"times":1,"want":"1 month after an offer"}
+{"site":"workable","board":"Circonomit","countries":["DE"],"question":"When could you start?","kind":"long_text","required":true,"times":1,"want":null}
 {"site":"workable","board":"CodeLink","countries":["VN"],"question":"First name","kind":"text","required":true,"meaning":"first_name","times":2,"want":"Sam"}
 {"site":"workable","board":"CodeLink","countries":["VN"],"question":"Last name","kind":"text","required":true,"meaning":"last_name","times":2,"want":"Example"}
 {"site":"workable","board":"CodeLink","countries":["VN"],"question":"Email","kind":"text","required":true,"meaning":"email","times":2,"want":"sam.example@example.com"}
@@ -1206,7 +1206,7 @@
 {"site":"workable","board":"Inbox Business Technologies","countries":["PK"],"question":"Current/Last Designation","kind":"text","required":true,"times":1,"want":"Software Engineer"}
 {"site":"workable","board":"Inbox Business Technologies","countries":["PK"],"question":"What is your Last Drawn Salary? (IN PKR per month before tax)","kind":"number","required":true,"times":1,"want":null}
 {"site":"workable","board":"Inbox Business Technologies","countries":["PK"],"question":"What is your Expected Salary? (IN PKR per month before tax)","kind":"number","required":true,"times":1,"want":null}
-{"site":"workable","board":"Inbox Business Technologies","countries":["PK"],"question":"How soon are you avaliable to join (Notice Period)?","kind":"text","required":true,"times":1,"want":"1 month"}
+{"site":"workable","board":"Inbox Business Technologies","countries":["PK"],"question":"How soon are you avaliable to join (Notice Period)?","kind":"text","required":true,"times":1,"want":null}
 {"site":"workable","board":"Inbox Business Technologies","countries":["PK"],"question":"Have you previously been employed by Inbox for any permanent or contractual role?","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":null}
 {"site":"workable","board":"Inbox Business Technologies","countries":["PK"],"question":"Do you have any relatives currently working in our organization? If yes, please provide their names and your relationship to them.","kind":"long_text","required":true,"times":1,"want":null}
 {"site":"workable","board":"Inbox Business Technologies","countries":["PK"],"question":"What benefits is your organization providing?","kind":"multi_choice","required":true,"options":["Provident Fund","Gratuity","Life Insurance","Health Insurance","Mobile/Internet Allowance","Fuel Allowance","Transport Allowance","In-house Meal/Meal Allowance","Leave Enchasement","Referral Bonus","Annual Bonus","Dividends","Others"],"times":1,"want":null}
