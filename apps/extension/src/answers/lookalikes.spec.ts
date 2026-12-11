@@ -142,6 +142,7 @@ describe('when they can start', () => {
     // A notice period is not what they would like best.
     ['Preferred start date', {}, null],
     ['What is your desired start date?', {}, null],
+    ['Expected start date', {}, null],
     ['Please provide your target start date', {}, null],
     ['When would you like to start?', {}, null],
     // Interviews, hours, or a job?
@@ -508,5 +509,29 @@ describe('an answer kept for all jobs', () => {
       expect(kept(question, answer, [answer, 'No'])).toBeNull();
     expect(ask({ job: { [question]: 'Yes' } }, fieldOf(question, 'yes_no'))).toBeNull();
     expect(ask({}, fieldOf(question, 'yes_no'))).toBeNull();
+  });
+
+  it.each([
+    ['Jag godkänner villkoren för behandling av personuppgifter', 'Ja'],
+    ['Kişisel verilerimin işlenmesine izin veriyorum', 'Evet'],
+    ['Souhlasím se zpracováním osobních údajů', 'Ano'],
+    ['個人情報の取り扱いに同意します', 'はい'],
+  ])('nor in a language no rule knows: "%s"', (question, answer) => {
+    const kept = { [question]: answer };
+    const list = fieldOf(question, 'choice', [answer, 'X']);
+    expect(ask({ company: 'Zeta Systems', saved: kept }, list)).toBeNull();
+    expect(ask({ job: kept }, list)).toBeNull();
+  });
+
+  it.each([
+    'Which of these languages do you speak?',
+    'Highest level of education completed',
+    'Level of English proficiency',
+    'Favourite programming language for backend work',
+  ])('a list in English is no consent: "%s"', (question) => {
+    const kept = { [question]: 'B' };
+    const list = fieldOf(question, 'choice', ['A', 'B', 'C', 'D']);
+    expect(ask({ saved: kept, education: [] }, list)).toEqual(['B']);
+    expect(ask({ job: kept }, list)).toEqual(['B']);
   });
 });

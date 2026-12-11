@@ -356,10 +356,14 @@ describe('yes or no about the right to work', () => {
     expect(text('Which countries are you not authorized to work in?')).toBeNull();
   });
 
-  it('a lone box says the same as a question', () => {
+  it('a lone box is ticked for a question, never for a statement', () => {
     const box = (question: string, changes: Changes) => ask(changes, fieldOf(question, 'yes_no'));
     expect(box('Do you require work authorization?', AVA)).toEqual({ checked: false });
-    expect(box('I do not require sponsorship', AVA)).toEqual({ checked: true });
-    expect(box('I do not require sponsorship', US)).toEqual({ checked: false });
+    // To tick a statement is to sign it, in a way.
+    expect(box('I do not require sponsorship', AVA)).toBeNull();
+    expect(box('I am a US citizen', AVA)).toBeNull();
+    expect(box('I am over 18 years old', {})).toBeNull();
+    expect(box('Are you over 18 years old?', {})).toEqual({ checked: true });
+    expect(box('I am authorized to work in the US', AVA)).toBeNull();
   });
 });
