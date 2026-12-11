@@ -27,6 +27,12 @@ describe('MCP scopes', () => {
     expect(SCOPE_DESCRIPTIONS.autofill).toMatch(/^Fill application forms/);
   });
 
+  it('the consent page names all that the tools of a scope give out', () => {
+    expect(SCOPE_DESCRIPTIONS['applications:read']).toMatch(/stages.*questions.*answers/);
+    expect(SCOPE_DESCRIPTIONS['applications:write']).toMatch(/applied.*answers/);
+    expect(SCOPE_DESCRIPTIONS['profile:read']).toMatch(/CV.*name and contact details/);
+  });
+
   it('no scope asked for means every scope an assistant may have, never autofill', () => {
     for (const none of [undefined, '', '   '])
       expect(parseScope(none)).toEqual({ ok: true, scopes: [...ASSISTANT_SCOPES] });
@@ -60,7 +66,7 @@ describe('MCP scopes', () => {
     expect(scopeText(['shortlist:read', 'shortlist:write'])).toBe('shortlist:read shortlist:write');
   });
 
-  it('each tool needs one scope: reading tools shortlist:read, changing ones shortlist:write', () => {
+  it('each tool needs exactly one scope: reading tools a :read one, changing tools the :write one', () => {
     expect(TOOL_SCOPES).toEqual({
       search_jobs: 'shortlist:read',
       get_job: 'shortlist:read',
@@ -68,6 +74,13 @@ describe('MCP scopes', () => {
       set_filters: 'shortlist:write',
       hide_job: 'shortlist:write',
       unhide_job: 'shortlist:write',
+      list_applications: 'applications:read',
+      move_application: 'applications:write',
+      get_form_questions: 'applications:read',
+      save_job_answers: 'applications:write',
+      get_cv_text: 'profile:read',
+      get_work_history: 'profile:read',
+      save_work_history: 'profile:write',
     });
     expect(scopeForTool('hide_job')).toBe('shortlist:write');
     expect(scopeForTool('no_such_tool')).toBeNull();

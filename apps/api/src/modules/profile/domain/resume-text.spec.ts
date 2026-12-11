@@ -14,8 +14,8 @@ describe('the text of a CV', () => {
     ).toMatchObject({ text: 'José �x \u{1F600}' });
   });
 
-  it('a page with no text (a scan) is unreadable, not an empty CV', () => {
-    expect(resumeText({ text: ' \n\u0000\n ', pages: 1, cut: false })).toBe('unreadable');
+  it('pages with no text are a scan, not an empty CV', () => {
+    expect(resumeText({ text: ' \n\u0000\n ', pages: 1, cut: false })).toBe('scanned');
   });
 
   it('is cut at the limit, and says so; text at the limit is whole', () => {
