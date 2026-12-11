@@ -24,7 +24,7 @@ const JOB: FillJob = {
 function ask(have: {
   lastFill?: FormQuestion[];
   job?: FillJob | null;
-  site?: FormQuestion[] | null;
+  site?: FormQuestion[] | 'busy' | null;
 }) {
   const asked: FillJob[] = [];
   const use = new GetFormQuestions(
@@ -60,6 +60,13 @@ describe("a form's questions, without opening the form", () => {
     expect(result).toMatchObject({ kind: 'unknown' });
     expect((result as { hint: string }).hint).toMatch(/Autofill once/);
     expect(await ask({ site: [] }).get()).toEqual(result);
+  });
+
+  it('are unknown for now when too many forms are being read, which the hint says', async () => {
+    const { get } = ask({ site: 'busy' });
+    const result = await get();
+    expect(result).toMatchObject({ kind: 'unknown' });
+    expect((result as { hint: string }).hint).toMatch(/again in a few seconds/);
   });
 
   it('a closed job has no form to ask about', async () => {

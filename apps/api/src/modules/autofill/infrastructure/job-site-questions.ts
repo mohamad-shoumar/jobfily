@@ -1,5 +1,6 @@
 import { FormQuestion } from '@jobfily/shared';
 import { z } from 'zod';
+import type { Clock } from '../../../shared/clock.js';
 import type { HttpClient } from '../../catalog/application/ports/board-source.js';
 import type { Ats } from '../../catalog/domain/taxonomy.js';
 import type { FillJob } from '../application/ports/fill-jobs.js';
@@ -9,6 +10,9 @@ type Kind = FormQuestion['kind'];
 
 /** More at once than this are not asked: requests to one site go out a second apart. */
 const MAX_AT_ONCE = 5;
+/** How long a site's answer is kept, and how many: a form is a few KB, at most 2 MB. */
+const KEEP_MS = 10 * 60_000;
+const MAX_KEPT = 20;
 /** The most questions AutofillReport takes of one form. */
 const MAX_QUESTIONS = 200;
 
@@ -145,23 +149,45 @@ const SITES: Partial<
   },
 };
 
-/** Asks the job site, politely (the HttpClient keeps its pace); whatever goes wrong is "not said". */
+/**
+ * Asks the job site, politely (the HttpClient keeps its pace); whatever goes wrong is "not said". One
+ * request at a time per user, and what a site said is kept for a while, in memory only, so a form
+ * asked for by many, or over and over, is asked of the site once.
+ */
 export class JobSiteQuestions implements FormQuestionSource {
-  private asking = 0;
+  /** Who waits for a site now. */
+  private readonly asking = new Set<string>();
+  /** By address, the oldest first. */
+  private readonly kept = new Map<
+    string,
+    { at: number; questions: Promise<FormQuestion[] | null> }
+  >();
 
-  constructor(private readonly http: HttpClient) {}
+  constructor(
+    private readonly http: HttpClient,
+    private readonly clock: Clock,
+  ) {}
 
-  async read(job: FillJob): Promise<FormQuestion[] | null> {
+  async read(job: FillJob, userId: string): Promise<FormQuestion[] | 'busy' | null> {
     const site = SITES[job.ats];
-    if (!site || this.asking >= MAX_AT_ONCE) return null;
-    this.asking += 1;
-    try {
-      const questions = site.read(await this.http.getJson(site.url(job)));
-      return questions.filter((q) => q !== null).slice(0, MAX_QUESTIONS);
-    } catch {
-      return null;
-    } finally {
-      this.asking -= 1;
-    }
+    if (!site) return null;
+    const url = site.url(job);
+    const now = this.clock.now().getTime();
+    const before = this.kept.get(url);
+    if (before && now - before.at < KEEP_MS) return before.questions;
+    if (this.asking.has(userId) || this.asking.size >= MAX_AT_ONCE) return 'busy';
+    this.asking.add(userId);
+    const questions = this.http
+      .getJson(url)
+      .then((reply) => {
+        const read = site.read(reply);
+        return read.filter((q) => q !== null).slice(0, MAX_QUESTIONS);
+      })
+      .catch(() => null)
+      .finally(() => this.asking.delete(userId));
+    this.kept.delete(url);
+    this.kept.set(url, { at: now, questions });
+    if (this.kept.size > MAX_KEPT) this.kept.delete(this.kept.keys().next().value!);
+    return questions;
   }
 }
