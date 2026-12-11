@@ -18,6 +18,10 @@ let sent: string[];
 let statuses: number[];
 /** How long a file takes to get to Ashby. */
 let uploadMs: number;
+/** How long a save takes. */
+let saveMs: number;
+/** Whether replies overtake each other, so that the page finds a text it sent missing in the last one. */
+let overtaken: boolean;
 
 class FakeObserver {
   constructor(callback: (list: { getEntries: () => object[] }) => void) {
@@ -38,7 +42,7 @@ function call(op: string, status = 200) {
     startTime: performance.now(),
     responseStatus: status,
   };
-  setTimeout(() => seen([entry]), 2);
+  setTimeout(() => seen([entry]), saveMs);
 }
 function saved(from: Element) {
   sent.push(from.closest<HTMLElement>('[data-field-path]')!.dataset.fieldPath!);
@@ -64,8 +68,20 @@ function openPopup(input: HTMLInputElement, holding: string) {
 
 function runTheSite() {
   const before = new Map<Element, string>();
+  // Half a second after typing the page looks whether the text is saved, and sends it again if not.
+  // Leaving the box ends that only once the page was drawn anew: with the reply to the save.
+  const looks = new Map<Element, { timer: ReturnType<typeof setTimeout>; from: number }>();
+  document.addEventListener('input', (event) => {
+    const box = event.target as HTMLInputElement;
+    if (!overtaken || !box.matches(`[type=text], [type=email]`) || box.matches('[role=combobox]'))
+      return;
+    const timer = setTimeout(() => saved(box), 500);
+    looks.set(box, { timer, from: performance.now() });
+  });
   document.addEventListener('focusout', (event) => {
     const box = event.target as HTMLInputElement;
+    const look = looks.get(box);
+    if (look && performance.now() - look.from >= saveMs) clearTimeout(look.timer);
     if (box.matches('[role=combobox]') || (before.get(box) ?? '') === box.value) return;
     if (statuses[0] === undefined || statuses[0] === 200) before.set(box, box.value);
     saved(box);
@@ -125,6 +141,8 @@ beforeEach(async () => {
   sent = [];
   statuses = [];
   uploadMs = 5;
+  saveMs = 2;
+  overtaken = false;
   vi.resetModules();
   vi.stubGlobal('PerformanceObserver', FakeObserver);
   vi.stubGlobal('DataTransfer', FakeFiles);
@@ -369,6 +387,26 @@ describe('filling', () => {
     const inFile = sent.indexOf('the file is in');
     expect(sent.slice(0, inFile)).toContain('_systemfield_email');
     expect(sent.slice(inFile + 1)).toHaveLength(1);
+  });
+
+  it('keeps the page from sending a text a second time', async () => {
+    overtaken = true;
+    saveMs = 60;
+    await ashby.fill(about('Full Name'), text('Sam Example'), null);
+    await new Promise((resolve) => setTimeout(resolve, 520));
+    expect(sent).toEqual(['_systemfield_name']);
+  });
+
+  it('sends the last answer after a text the page did send a second time', async () => {
+    overtaken = true;
+    saveMs = 540;
+    await ashby.fill(about('Full Name'), text('Sam Example'), null);
+    overtaken = false;
+    const from = performance.now();
+    await ashby.fill(about('Pronouns'), text('they/them'), null);
+    expect(sent).toEqual(['_systemfield_name', '_systemfield_name', expect.any(String)]);
+    // The second save is over half a second after it began, and only then comes the last answer.
+    expect(performance.now() - from).toBeGreaterThan(500 + 540 - 100);
   });
 
   it('never fills what only the user may answer', async () => {
