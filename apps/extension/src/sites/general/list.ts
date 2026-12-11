@@ -2,7 +2,7 @@ import type { FillResult } from '../../form/types';
 import { press } from '../../form/safety';
 import { until } from '../../form/wait';
 import { pickPlace, type Place } from './place';
-import { sameText } from './text';
+import { whichIs } from './text';
 import { fire, setValue } from './set';
 import { drawn, textOf } from './visible';
 import { type Widget, EMPTY_HINT, isPlaceholder } from './widgets';
@@ -54,7 +54,14 @@ export async function listOptions(widget: List): Promise<string[]> {
 
 /** Opens the list and clicks the option that says `text`, looking it up by typing if need be. */
 export async function pickOption(widget: List, text: string): Promise<FillResult> {
-  const find = () => drawnOptions(widget).find((option) => sameText(textOf(option), text)) ?? null;
+  const find = () => {
+    const options = drawnOptions(widget);
+    const at = whichIs(
+      options.map((option) => textOf(option)),
+      text,
+    );
+    return at === null ? null : options[at]!;
+  };
   await openList(widget);
   let option = find();
   if (option === null && canType(widget.trigger)) {
