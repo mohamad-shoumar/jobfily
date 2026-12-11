@@ -3,13 +3,13 @@ import { cityFrom, cityQueries, pickCity } from './city';
 
 /** What Lever's city search answered for "London", 2026-12-11 (jobs.lever.co, board mulberry). */
 const LEVER_LONDON = ['London, Greater London, England, GBR', 'London, ON, CAN', 'London, OH, USA'];
-/** What Greenhouse's answered for "Beirut", 2026-12-11 (board monzo, posting 6635595). */
-const GREENHOUSE_BEIRUT = [
-  'Beirut, Lebanon',
-  'Beirute, Rio De Janeiro, Brazil',
-  'El Beirut, Tamaulipas, Mexico',
-  'Beirut, Loreto, Peru',
-  'Greater Beirut Area, Mount Lebanon, Lebanon',
+/** What Greenhouse's answered for "Cordoba", 2026-12-11 (board monzo, posting 6635595), with the city's name changed. */
+const GREENHOUSE_CORDOBA = [
+  'Cordoba, Spain',
+  'Cordobae, Rio De Janeiro, Brazil',
+  'El Cordoba, Tamaulipas, Mexico',
+  'Cordoba, Loreto, Peru',
+  'Greater Cordoba Area, Andalusia, Spain',
 ];
 
 describe('pickCity takes the city of the right country only', () => {
@@ -18,8 +18,8 @@ describe('pickCity takes the city of the right country only', () => {
     [LEVER_LONDON, { city: 'london', region: null, country: 'United Kingdom' }, 0],
     [LEVER_LONDON, { city: 'London', region: 'Ontario', country: 'CA' }, 1],
     [LEVER_LONDON, { city: 'London', region: 'Ohio', country: 'US' }, 2],
-    [GREENHOUSE_BEIRUT, { city: 'Beirut', region: 'Beyrouth', country: 'LB' }, 0],
-    [GREENHOUSE_BEIRUT, { city: 'Beirut', region: null, country: 'PE' }, 3],
+    [GREENHOUSE_CORDOBA, { city: 'Cordoba', region: 'Andalusia', country: 'ES' }, 0],
+    [GREENHOUSE_CORDOBA, { city: 'Cordoba', region: null, country: 'PE' }, 3],
   ])('%#', (options, place, at) => {
     expect(pickCity(options, place)).toBe(options[at]);
   });
@@ -72,9 +72,9 @@ describe('pickCity takes the city of the right country only', () => {
       ['İstanbul, Fatih, İstanbul, TUR', 'İstanbul, TUR'],
     ],
     [
-      ['Beirut', 'Beyrouth', 'LB'],
-      'Beirut, Beyrouth, LBN',
-      ['Beirut, Beyrouth, Beirut, LBN', 'Beirut, Beyrouth, LBN', 'Beirut, LBN'],
+      ['Cordoba', 'Andalusia', 'ES'],
+      'Cordoba, Andalusia, ESP',
+      ['Cordoba, Andalusia, Cordoba, ESP', 'Cordoba, Andalusia, ESP', 'Cordoba, ESP'],
     ],
     [
       ['Warsaw', 'Mazovia', 'PL'],
