@@ -356,6 +356,21 @@ describe('filling', () => {
     expect(sent).toHaveLength(5);
   });
 
+  it('does not wait with an answer when another one comes after it', async () => {
+    uploadMs = 150;
+    const resume = { fileName: 'Sam_Example.pdf', bytes: new Uint8Array([37, 80, 68, 70]) };
+    const later = new Promise((resolve) => setTimeout(resolve, 40));
+    await Promise.all([
+      ashby.fill(about('Resume'), { kind: 'resume' }, resume),
+      ashby.fill(about('Full Name'), text('Sam Example'), null),
+      ashby.fill(about('Email'), text('sam@example.com'), null),
+      later.then(() => ashby.fill(about('Pronouns'), text('they/them'), null)),
+    ]);
+    const inFile = sent.indexOf('the file is in');
+    expect(sent.slice(0, inFile)).toContain('_systemfield_email');
+    expect(sent.slice(inFile + 1)).toHaveLength(1);
+  });
+
   it('never fills what only the user may answer', async () => {
     const agree = about(/^I understand that 1Password/);
     expect(await ashby.fill(agree, options('I understand'), null)).toEqual({
@@ -371,6 +386,22 @@ describe('filling', () => {
     const start = about('When can you start a new role?');
     await ashby.fill(start, { kind: 'date', date: '2027-02-01' }, null);
     expect(ashby.read(start)).toEqual(['02/01/2027']);
+  });
+
+  it('enters the parts of a school together, and saves them once', async () => {
+    show('ramp');
+    runTheSite();
+    const part = (meaning: string) => ashby.fields().find((f) => f.meaning === meaning)!;
+    const results = await Promise.all([
+      ashby.fill(part('degree'), text('Bachelor of Science'), null),
+      ashby.fill(part('field_of_study'), text('Computer Science'), null),
+      ashby.fill(part('start_date'), { kind: 'date', date: '2017-09-01' }, null),
+    ]);
+    expect(results).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
+    expect(ashby.read(part('degree'))).toEqual(['Bachelor of Science']);
+    expect(ashby.read(part('field_of_study'))).toEqual(['Computer Science']);
+    expect(ashby.read(part('start_date'))).toEqual(['September 2017']);
+    expect(sent).toHaveLength(1);
   });
 
   it('fills a school: name from the list, then its parts', async () => {
