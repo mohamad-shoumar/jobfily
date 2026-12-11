@@ -1,0 +1,256 @@
+import { questionKey, type AutofillPlan } from '@jobfily/shared';
+import type { Answer } from '../form/types';
+import { countryName, countryOfOption, countryOption } from './countries';
+import { isChoice, isText, only, text, yesNo } from './options';
+import { core, saysOnly, wordSet, type Ask } from './wording';
+
+/** Who the user is, how to reach them, and where they live. */
+
+const FIRST =
+  /^(?:(?:legal )?(?:first|given)(?: legal)? names?|forenames?|vorname|prenom|voornaam|primer nombre)$/;
+const LAST =
+  /^(?:(?:legal )?(?:last|family)(?: legal)? name|(?:legal )?surname|nachname|familienname|nom de famille|apellidos?|achternaam)$/;
+const FULL =
+  /^(?:(?:(?:full|legal|complete) )*name|first and last name|first name and last name|vollstandiger name|nom complet|nom et prenom|prenom et nom|nombre completo|nombre y apellidos?|volledige naam|preferred name)$/;
+const PREFERRED = /^preferred (?:first )?name$/;
+
+/** Words before a family name that belong to it: "van", "de la". */
+const PARTICLES = new Set(
+  'van von der den de la del di da dos du el al bin ibn le ter ten'.split(' '),
+);
+/** First halves of a first name, never one alone. */
+const HALF_NAMES = /^(?:abd|abdul|abdel|abdal|abu|umm)$/i;
+
+/** A full name split where there is no doubt; else null for the part in doubt. */
+function splitName(fullName: string): { first: string | null; last: string | null } {
+  const name = fullName.trim().replace(/\s+/g, ' ');
+  if (!/^[\p{Script=Latin}\p{M}\s.,'’-]+$/u.test(name)) return { first: null, last: null };
+  const comma = name.split(/\s*,\s*/);
+  if (comma.length === 2 && comma[0] && comma[1]) return { first: comma[1], last: comma[0] };
+  const words = name.split(' ');
+  if (words.length === 1) return { first: words[0]!, last: null };
+  const particles = words.slice(1, -1);
+  const clear = particles.every((word) => PARTICLES.has(word)) && !HALF_NAMES.test(words[0]!);
+  return clear ? { first: words[0]!, last: words.slice(1).join(' ') } : { first: null, last: null };
+}
+
+/** The user's names; a first or last name they saved as an answer settles a doubtful split. */
+function names(plan: AutofillPlan) {
+  const full = plan.answers.contact?.fullName?.trim().replace(/\s+/g, ' ') ?? null;
+  const split = full ? splitName(full) : { first: null, last: null };
+  const saved = (label: RegExp) =>
+    plan.savedAnswers.find((kept) => label.test(core(questionKey(kept.question))))?.answer.trim() ??
+    null;
+  let first = split.first ?? saved(FIRST);
+  let last = split.last ?? (full?.includes(' ') ? saved(LAST) : null);
+  if (full && first && !last && full.startsWith(`${first} `)) last = full.slice(first.length + 1);
+  if (full && last && !first && full.endsWith(` ${last}`)) first = full.slice(0, -last.length - 1);
+  return { full, first, last };
+}
+
+/** Somebody else's details, or a signature. */
+const NOT_THE_USER =
+  /\b(?:references?|referees?|referrals?|emergency|guardian|parent|next of kin|recruiter|manager|supervisor|signature)\b/;
+export const isSomebodyElses = (ask: Ask) =>
+  NOT_THE_USER.test(questionKey(ask.field.section ?? ''));
+
+/** A name asked for in a form about a disability or being a veteran signs it. */
+const SIGNED = /\b(?:self identif\w*|disabilit\w+|veterans?)\b/;
+
+export function name(ask: Ask): Answer | null {
+  if (!isText(ask) || SIGNED.test(questionKey(ask.field.section ?? ''))) return null;
+  const label = core(ask.ask);
+  const meaning = ask.field.meaning;
+  const { full, first, last } = names(ask.plan);
+  // The site's own name field, labelled "First Name" by the company.
+  if (FIRST.test(label)) return text(first);
+  if (LAST.test(label)) return text(last);
+  if (meaning === 'first_name') return text(first);
+  if (meaning === 'last_name') return text(last);
+  if (meaning === 'full_name') return text(full);
+  if (meaning === 'preferred_name' || PREFERRED.test(label))
+    return ask.field.required ? text(first) : null;
+  return FULL.test(label) ? text(full) : null;
+}
+
+const EMAIL =
+  /^(?:(?:confirm|contact|personal|primary) )?(?:e ?mail(?: ?address| ?adresse| ?adres)?|mail address|adresse (?:e ?mail|electronique)|courriel|correo(?: electronico)?)$/;
+const PHONE =
+  /^(?:(?:contact|personal|primary|best) )?(?:(?:mobile|cell|phone|telephone|contact)(?: phone)?(?: number| no)?|cellphone|telefon(?:nummer)?|handynummer|mobilnummer|numero de telephone|telefono|numero de telefono|telefoonnummer)$/;
+
+export function contact(ask: Ask): Answer | null {
+  if (!isText(ask)) return null;
+  const label = core(ask.ask);
+  const { meaning } = ask.field;
+  if (meaning === 'email' || EMAIL.test(label)) return text(ask.plan.email);
+  if (meaning === 'phone' || PHONE.test(label)) return text(ask.plan.answers.contact?.phone);
+  return null;
+}
+
+/** The option with the dialling code of the user's number; a shared code goes by where they live. */
+export function phoneCountry(ask: Ask): Answer | null {
+  const digits = ask.plan.answers.contact?.phone?.replace(/[^\d+]/g, '') ?? '';
+  if (ask.field.meaning !== 'phone_country' || !digits.startsWith('+')) return null;
+  const codeOf = (option: string) => option.match(/\+\s?(\d[\d\s-]*)/)?.[1]?.replace(/\D/g, '');
+  const codes = ask.options
+    .map((option) => codeOf(option) ?? '')
+    .filter((code) => code !== '' && digits.startsWith(`+${code}`));
+  const longest = Math.max(0, ...codes.map((code) => code.length));
+  const same = ask.options.filter((option) => {
+    const code = codeOf(option) ?? '';
+    return code.length === longest && digits.startsWith(`+${code}`);
+  });
+  if (longest === 0 || same.length < 2) return only(same, () => true);
+  const home = ask.plan.answers.home?.country;
+  return home ? only(same, (option) => countryOfOption(option) === home) : null;
+}
+
+const LINK_WORDS =
+  wordSet(`linkedin github website websites portfolio blog personal profile profiles
+  url urls link links page site handle username web account include like any other relevant projects
+  work public etc x com behance writing sample number applicable if`);
+const LINKS = [
+  [/\blinkedin\b/, 'linkedin'],
+  [/\bgithub\b/, 'github'],
+  [/\b(?:website|portfolio)\b/, 'website'],
+] as const;
+
+/** A link to the user: of those the question lists, the first one they have. */
+export function link(ask: Ask): Answer | null {
+  if (!isText(ask)) return null;
+  const contact = ask.plan.answers.contact;
+  const { meaning } = ask.field;
+  if (meaning === 'linkedin' || meaning === 'github' || meaning === 'website')
+    return text(contact?.[meaning]);
+  const label = core(ask.ask);
+  if (/^(?:other|any other)\b/.test(label) || !saysOnly(label, LINK_WORDS)) return null;
+  const first = LINKS.flatMap(([word, key]) => {
+    const at = label.search(word);
+    return at >= 0 && contact?.[key] ? [{ at, key, url: contact[key] }] : [];
+  }).sort((a, b) => a.at - b.at)[0];
+  if (!first) return null;
+  if (first.key === 'github' && /\b(?:handle|username)\b/.test(label))
+    return text(
+      first.url
+        .replace(/[?#].*$/, '')
+        .replace(/\/+$/, '')
+        .split('/')
+        .pop(),
+    );
+  return text(first.url);
+}
+
+const ADDRESS =
+  /^(?:(?:full|home|physical|mailing|current|postal|residential|complete) )*address(?: street(?: address)? city state(?: and)? (?:zip|postal)(?: code)?)?$/;
+const STREET =
+  /^(?:street(?: address| name and number)?|address line 1|strasse(?: und hausnummer)?)$/;
+const POSTAL =
+  /^(?:zip(?: code)?|post ?code|postal code|(?:zip|postal)(?: code)? (?:or )?(?:zip|postal)(?: code)?|plz|postleitzahl|code postal|codigo postal)$/;
+const LIVING = '(?:based|located|live|reside|living|residing|residence|current)';
+const CITY = new RegExp(
+  `^(?:current )?(?:city|town|stadt|wohnort|ville|ciudad)(?: ${LIVING})*(?: ${LIVING})?$`,
+);
+const REGION = new RegExp(
+  `^(?:current )?(?:state|region|province|state (?:or )?(?:province|region|county))(?: ${LIVING})?$`,
+);
+const COUNTRY = new RegExp(
+  `^(?:current )?(?:country|land|pays|pais)(?: ${LIVING})*$|^residence country$`,
+);
+const LOCATION = new RegExp(
+  `^(?:(?:current )?location(?: city(?: (?:and )?country)?)?|where(?: ${LIVING})+|(?:current )?city (?:and )?country(?: ${LIVING})*|wo wohnst|wohnsitz)$`,
+);
+const CITY_REGION = new RegExp(
+  `^(?:(?:where(?: ${LIVING})*|(?:current )?location) )?(?:current )?city (?:and )?state(?: (?:or )?(?:county|province))?(?: country)?(?: ${LIVING})*$`,
+);
+
+/** "City, Country", also in parts for a search that lists places. */
+function place(ask: Ask, withRegion = false): Answer | null {
+  const { city, region, country } = ask.plan.answers.home ?? {};
+  if (!city || !country) return null;
+  const parts = [city, withRegion ? region : null, countryName(country)].filter(Boolean);
+  return {
+    kind: 'text',
+    text: parts.join(', '),
+    place: { city, region: region ?? null, country: countryName(country) },
+  };
+}
+
+/** The user's place in a list of cities, regions or countries. */
+function placeOption(ask: Ask): Answer | null {
+  const { city, region, country } = ask.plan.answers.home ?? {};
+  if (!country) return null;
+  const within = (option: string, name: string | null | undefined) =>
+    name ? ` ${questionKey(option)} `.includes(` ${questionKey(name)} `) : false;
+  return (
+    only(ask.options, (option) => {
+      const [first = '', ...rest] = option.split(/\s*[,(]\s*/);
+      const others = rest.map((part) => part.replace(/\)$/, ''));
+      // "London, ON" is not London, England.
+      return (
+        questionKey(first) === questionKey(city ?? '-') &&
+        others.every(
+          (part) =>
+            countryOfOption(part) === country || questionKey(part) === questionKey(region ?? '-'),
+        )
+      );
+    }) ??
+    only(ask.options, (option) => within(option, region) && within(option, countryName(country))) ??
+    countryAnswer(ask, country)
+  );
+}
+
+function countryAnswer(ask: Ask, code: string): Answer | null {
+  if (isText(ask)) return text(countryName(code));
+  if (!isChoice(ask)) return null;
+  const option = countryOption(ask.options, code);
+  return option === null ? null : { kind: 'options', options: [option] };
+}
+
+export function home(ask: Ask): Answer | null {
+  const home = ask.plan.answers.home;
+  if (!home || ask.field.meaning === 'phone_country') return null;
+  const label = core(ask.ask.replace(/HOMECITY|COUNTRY|EUROPE/g, 'elsewhere'));
+  const { meaning, kind } = ask.field;
+  const is = (wanted: typeof meaning, wording: RegExp) =>
+    wording.test(label) ||
+    (meaning === wanted &&
+      !/\b(?:prefer\w*|desired|work|office|contract|apply\w*|birth)\b/.test(label));
+  // A search box for places is a choice on some sites: without a list, its text is what to type.
+  const typed = isText(ask) || (kind === 'choice' && ask.options.length === 0 && meaning !== null);
+  if (COUNTRY.test(label) || is('country', COUNTRY))
+    return home.country ? countryAnswer(ask, home.country) : null;
+  if (!typed) {
+    const asked = meaning === 'location' || (LOCATION.test(label) && label !== 'location');
+    return kind === 'choice' && (asked || CITY.test(label)) ? placeOption(ask) : null;
+  }
+  if (is('location', LOCATION)) {
+    const regionToo = meaning === null && /\bcity\W+(?:and )?state\b/i.test(ask.whole);
+    return place(ask, regionToo);
+  }
+  if (CITY_REGION.test(label)) return place(ask, true);
+  if (is('city', CITY)) {
+    const found = place(ask);
+    return found?.kind === 'text' && home.city ? { ...found, text: home.city } : text(home.city);
+  }
+  if (is('region', REGION)) return text(home.region);
+  if (is('postal_code', POSTAL)) return text(home.postalCode);
+  if (is('street', STREET)) return text(home.street);
+  if (!ADDRESS.test(label) || !home.street || !home.city || !home.country) return null;
+  const lines = [home.street, home.city, home.region, home.postalCode, countryName(home.country)];
+  return text(lines.filter(Boolean).join(', '));
+}
+
+const RESIDES =
+  /^(?:do|are) you (?:currently |presently )?(?:live|living|reside|residing|based|located)(?: right now)? in (?:the )?(.*)$/;
+/** "Do you live in X?" */
+export function residence(ask: Ask): Answer | null {
+  const where = ask.ask.match(RESIDES)?.[1];
+  const { country } = ask.plan.answers.home ?? {};
+  if (where === undefined || !country || ask.named.length === 0) return null;
+  const inCountry = where.match(/^(.*?) ?COUNTRY(?:(?: or| and)?(?: the)? COUNTRY)*$/);
+  if (!inCountry) return null;
+  const here = ask.named.filter((named) => named.code === country);
+  if (here.length === 0) return yesNo(ask, false, new Set());
+  const sure = here.some((named) => named.whole) && /^(?:HOMECITY)?$/.test(inCountry[1]!);
+  return sure ? yesNo(ask, true, new Set()) : null;
+}
