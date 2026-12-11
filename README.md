@@ -1,18 +1,18 @@
 # Jobfily
 
-Jobfily is an AI-native job-search app for software developers. It reads the public job boards of thousands of companies every day and tags each opening once (role, level, years, place, skills), every tag quoting the posting; today the tags come from code rules, and an AI tagger (Claude Haiku) whose quotes are checked by code is being built. You work with it from your own Claude or ChatGPT: ask for jobs that fit your filters, then ask it to draft answers for a job's form. Autofill, the browser extension (in progress), fills them in; you check them, and **you** press Submit. Still to come: a tailored CV for each job, with every line your assistant writes checked by code against your profile.
+Jobfily is an AI-native job-search app for software developers. It reads the public job boards of thousands of companies every day and tags each opening once (role, level, years, place, skills), every tag quoting the posting; the tags come from code rules, and an AI tagger (Claude Haiku), off by default, reads the postings again, with code checking each quote. You work with it from your own Claude or ChatGPT: ask for jobs that fit your filters, then ask it to draft answers for a job's form. Autofill, the browser extension, fills the form in; you check it, and **you** press Submit. Still to come: a tailored CV for each job, with every line your assistant writes checked by code against your profile.
 
-> **Status: early development.** The job catalog works end to end. The tagger is being improved against its evals. Sign-in (email link or Google), the welcome steps (your field of work, CV, where you live with a city search, the answers application forms ask, and connecting an assistant), saved filters (beside the list), the shortlist, "not for me", the list of jobs you hid and the tracker work in the web app, which also has a home page, an account page (connected assistants, log out, delete the account), a profile page (work history and saved answers) and a privacy page, and from Claude or ChatGPT through the MCP server (with OAuth); Prepare is planned. See the [roadmap](#roadmap).
+> **Status: early development.** The job catalog works end to end. The tagger is being improved against its evals. Sign-in (email link or Google), the welcome steps (your field of work, CV, where you live with a city search, the answers application forms ask, and connecting an assistant), saved filters (beside the list), the shortlist, "not for me", the list of jobs you hid and the tracker work in the web app, which also has a home page, an account page (what is connected, log out, delete the account), a profile page (work history and saved answers) and a privacy page. The same works from Claude or ChatGPT through the MCP server (with OAuth). Autofill works on the application forms of Greenhouse, Lever, Ashby and Workable, and on other job sites you allow; the extension is not in the Chrome Web Store yet, so you build it yourself. Prepare (a tailored CV for each job) is planned. See the [roadmap](#roadmap).
 
 ## Features
 
 - **One catalog for every user.** It fetches Greenhouse, Ashby, Lever and Workable boards daily, and writes only what changed. The same opening posted twice becomes one job.
-- **Tags you can check.** Each posting is tagged once for everyone (code rules today, plus AI in progress); every tag (role, level, years, remote/hybrid/on-site, countries, skills) must quote the posting, and code checks the quote, or the tag says "not stated". Missing information never hides a job ([ADR 012](docs/adr/012-ai-in-three-places.md)).
+- **Tags you can check.** Each posting is tagged once for everyone (by code rules, and by an AI model where it is switched on); every tag (role, level, years, remote/hybrid/on-site, countries, skills) must quote the posting, and code checks the quote, or the tag says "not stated". Missing information never hides a job ([ADR 012](docs/adr/012-ai-in-three-places.md)).
 - **A fast, quiet shortlist.** One query over the tags. Each job shows its company, place, level, the day it was listed and your skills it names; its drawer shows the posting with the words behind its tags marked. Missing information never drops a job; only evidence against a filter does ([ADR 005](docs/adr/005-shortlist-query-over-tags.md)). Signed in, your filters are saved, and a job you mark "not for me" never comes back.
-- **A tracker for what comes next.** Save a job from the shortlist and follow it from saved to applied, interviewing and an offer. Applied cards with no reply in 30 days close on their own.
+- **A tracker for what comes next.** Save a job from the shortlist and follow it from saved to applied, interviewing and an offer. An Applied card on which nothing changed for 30 days moves to Closed, and you can move it back.
 - **Works inside your own assistant.** Add Jobfily to Claude or ChatGPT as an MCP connector and sign in once: your assistant can search your shortlist, read a job's ad, change your filters, hide jobs, keep your tracker, fill in your work history from your CV, and draft answers for a job's form, which Autofill fills in and you check before you submit. It runs on the plan you already pay for: no API keys ([ADR 006](docs/adr/006-no-user-api-keys.md), [ADR 014](docs/adr/014-mcp-server-and-oauth.md)).
 - **Nothing invented** _(planned)_. Whatever model writes your CV and answers, the server checks every number, skill, employer and quote against your profile, sends failing lines back, and asks you for what is missing ([ADR 010](docs/adr/010-prepare-agent.md)).
-- **Autofill** _(in progress)_. Click **Autofill** on a job, and the Jobfily extension for Chrome, Edge, Brave and Arc opens its application form and fills it from your profile, work history, saved answers and CV, with no AI and no guesses; what it does not know, it leaves to you. Without the extension, the button gives the steps to install it ([ADR 018](docs/adr/018-extension-fills-the-user-submits.md)).
+- **Autofill.** Click **Autofill** on a job, and the Jobfily extension for Chrome, Edge, Brave and Arc opens its application form and fills it from your profile, work history, saved answers and CV, with no AI and no guesses. What it does not know it leaves to you, marked on the form, and it offers to save what you type there for next time ([ADR 018](docs/adr/018-extension-fills-the-user-submits.md), [how to install it](#the-browser-extension)).
 - **You press Submit.** Jobfily never submits for you and never gets past bot checks ([ADR 007](docs/adr/007-user-presses-submit.md)).
 
 ## Quick start
@@ -63,9 +63,24 @@ Steps as the assistants' own documentation gave them on 2026-12-03; they change 
 - **ChatGPT**: at [chatgpt.com/plugins](https://chatgpt.com/plugins), select the plus button, then **Add custom MCP server**, enter a name, the URL above and OAuth as the authentication, and **Create as a plugin**; account and workspace policies decide who may add one. For users on ChatGPT's Free, Plus and Pro plans, Jobfily has to be published through OpenAI's app review first ([ADR 012](docs/adr/012-ai-in-three-places.md)).
 - **Other MCP clients** work the same way, by a client ID metadata document or by registering themselves (dynamic client registration); for the latter the consent page says the name is the app's own.
 
-The web app's home and account pages show this address, built from the page's own origin. Your account page lists the assistants you connected; "Disconnect" ends one at once, and "Log out everywhere" ends every session and every assistant. The web server in front of the app must send `/api/*` to the api without its prefix and `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource/...` to the api as they are, as `apps/web/vite.config.ts` does locally and `deploy/jobfily.caddy` does in production, which also sends `Content-Security-Policy: frame-ancestors 'none'` with every page.
+The web app's home and account pages show this address, built from the page's own origin. Your account page lists the assistants and the extension you connected; "Disconnect" ends one at once, and "Log out everywhere" ends every session and every connection. What an assistant may do is fixed when you connect it: one connected before the tracker, CV and work history tools existed keeps the shortlist tools only, until you disconnect it and add Jobfily again. The web server in front of the app must send `/api/*` to the api without its prefix and `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource/...` to the api as they are, as `apps/web/vite.config.ts` does locally and `deploy/jobfily.caddy` does in production, which also sends `Content-Security-Policy: frame-ancestors 'none'` with every page.
 
 The AI tagger is off by default, so a fresh clone never calls a model. To try it, sign in to the Claude Code CLI, set `CATALOG_AI_TAGGER=claude-cli` and a daily cap such as `CATALOG_AI_DAILY_USD=0.50` before starting the worker. `pnpm ai-backfill --dry-run` shows how many recent postings the model has not read, what that would cost, and today's spend against the cap; without `--dry-run` it reads them itself, no worker needed (`CATALOG_AI_DAILY_USD=0.50 pnpm ai-backfill --limit 100`).
+
+## The browser extension
+
+Click **Autofill** on any job in the web app: without the extension, the dialog that opens has the install steps with this Jobfily's own address in them, ready to copy. In short: you build the extension from this repository for that address, load the folder `apps/extension/dist` on `chrome://extensions` (Developer mode, **Load unpacked**), reload the Jobfily page and connect it to your account. The build command, for a Jobfily at `https://jobfily.example`:
+
+```sh
+JOBFILY_ORIGIN=https://jobfily.example pnpm --filter @jobfily/extension build
+```
+
+- **The address is fixed at build time.** It is the web app's origin (https, or http on localhost, with no path); left out, it is `http://localhost:5173`, for development. A build for one address does nothing on another.
+- **To update it** after a `git pull`: run `pnpm install` and the same build command, press the reload arrow on the extension's card on `chrome://extensions`, then reload the Jobfily page. It stays connected.
+- **Other job sites** are off until you allow them in the extension's options.
+- **To remove it:** **Disconnect** on your account page or in the extension's options, then remove it on `chrome://extensions`.
+
+How the code is laid out, and how to add a job site: [apps/extension/README.md](apps/extension/README.md).
 
 ## Self-hosting
 
@@ -80,18 +95,19 @@ Sign-in emails go out through Resend's HTTP API (`MAIL_SENDER=resend`, `RESEND_A
 
 ## How it's built
 
-| Part     | Stack                                                                                                            |
-| -------- | ---------------------------------------------------------------------------------------------------------------- |
-| API      | NestJS 11, TypeScript (strict), zod                                                                              |
-| Worker   | the same codebase as a second process, pg-boss queue in Postgres                                                 |
-| Database | Postgres 16, Kysely with plain SQL migrations                                                                    |
-| Web      | React 19, Vite                                                                                                   |
-| AI       | MCP server for Claude and ChatGPT; Claude Haiku for catalog tagging, through the Claude Code CLI _(in progress)_ |
-| Tests    | Vitest, Testcontainers, Playwright, Stryker                                                                      |
+| Part      | Stack                                                                                                            |
+| --------- | ---------------------------------------------------------------------------------------------------------------- |
+| API       | NestJS 11, TypeScript (strict), zod                                                                              |
+| Worker    | the same codebase as a second process, pg-boss queue in Postgres                                                 |
+| Database  | Postgres 16, Kysely with plain SQL migrations                                                                    |
+| Web       | React 19, Vite                                                                                                   |
+| Extension | Chrome Manifest V3, TypeScript, no framework                                                                     |
+| AI        | MCP server for Claude and ChatGPT; Claude Haiku for catalog tagging, through the Claude Code CLI, off by default |
+| Tests     | Vitest, Testcontainers, Playwright, Stryker                                                                      |
 
 - **Clean architecture.** Each module has `domain → application (ports) → infrastructure (adapters) → interface` layers. The layer rules are lint errors, and a test proves they catch violations. See [docs/architecture.md](docs/architecture.md).
 - **Test-driven.** A failing test lands before the code, and every bug fix comes with a test that failed first.
-- **No fakes of our own code.** Integration tests run on real Postgres in Testcontainers, with a fresh database per file. Job boards and AI providers are replaced only by recorded real responses. See [docs/testing.md](docs/testing.md).
+- **No fakes of our own code.** Integration tests run on real Postgres in Testcontainers, with a fresh database per file. Job boards, application forms and AI providers are replaced only by recorded real ones. See [docs/testing.md](docs/testing.md).
 - **Evals before code.** Every quality target is written down and labelled before the code exists. The labels are split into a tune set and a hidden set kept outside the repo. See [docs/evals.md](docs/evals.md).
 - **Security.**
   - The database refuses bad data: `CHECK` lists, partial unique indexes, triggers.
@@ -100,6 +116,7 @@ Sign-in emails go out through Resend's HTTP API (`MAIL_SENDER=resend`, `RESEND_A
   - Config errors name the variable, never its value.
   - Sign-in without passwords: single-use email links and Google OpenID Connect with PKCE, the ID token verified by our own code. Only hashes of tokens are stored, sessions live in httpOnly SameSite cookies, and state changes need the app's `Origin`. Every per-user query must filter on its user, or it is refused before it reaches the database ([ADR 009](docs/adr/009-sign-in.md)).
   - The MCP server's OAuth: PKCE (S256 only), exact redirect URIs, tokens bound to the server (RFC 8707), short-lived opaque access tokens and rotating refresh tokens stored as hashes, a reused refresh token revoking the whole connection, client metadata documents fetched from public addresses only, and job ads returned as data marked as the employer's, never as instructions ([ADR 014](docs/adr/014-mcp-server-and-oauth.md)).
+  - The extension's token works on its own routes only, and an assistant's never does; only the app's own pages may message it; and every click on a button goes through one function that refuses a button that could submit ([ADR 018](docs/adr/018-extension-fills-the-user-submits.md)).
   - CI runs gitleaks, with pinned actions and read-only permissions.
 
 ## Project layout
@@ -107,7 +124,8 @@ Sign-in emails go out through Resend's HTTP API (`MAIL_SENDER=resend`, `RESEND_A
 ```
 apps/api         NestJS api + worker (src/modules/<context>/{domain,application,infrastructure,interface})
 apps/web         React app (pages, plain CSS design tokens in src/styles)
-packages/shared  zod schemas shared by api and web
+apps/extension   Chrome extension that fills application forms (apps/extension/README.md)
+packages/shared  zod schemas shared by the api, the web app and the extension
 e2e              Playwright tests
 evals            labelled tune sets and labelling rules
 docs             architecture, data model, evals, testing, decision records (docs/adr)
@@ -119,7 +137,8 @@ docs             architecture, data model, evals, testing, decision records (doc
 pnpm lint && pnpm typecheck
 pnpm test:unit
 pnpm test:integration                     # needs Docker
-pnpm test:e2e
+pnpm test:e2e                             # the web app and the extension, in Chromium; needs Docker
+pnpm --filter @jobfily/extension test:unit  # the extension alone, on saved copies of real forms
 pnpm test:smoke                           # the deploy images and compose file; needs Docker
 pnpm --filter @jobfily/api test:mutation  # Stryker, break threshold 80%
 pnpm eval tagger                          # or: pnpm eval dedup
@@ -136,8 +155,11 @@ pnpm eval tagger                          # or: pnpm eval dedup
 - [ ] Sign-in and a ranked shortlist (p95 < 500 ms) (sign-in, the welcome steps, saved filters, "not for me", `GET /me/shortlist`, and the web screens (home, sign-in, welcome, shortlist, jobs you hid, account, privacy; phone and desktop, light and dark) are built and tested, eval 13 included; what remains: eval 4's labels, and eval 14 on hosted Postgres)
 - [ ] MCP server with OAuth: search, postings, profile, shortlist (the OAuth server, the consent page, and tools for the shortlist, filters, hidden jobs, postings, tracker, CV, work history and a job's form are built and tested, eval 13 included; what remains: the 2026-07-28 transport, and eval 11 in real Claude and ChatGPT once deployed)
 - [x] Tracker: saved, applied, stages
+- [x] Autofill: the extension for Greenhouse, Lever, Ashby, Workable and other forms that need no account; your saved answers; drafts for a job's form from your own assistant
+- [ ] Autofill on job sites where you need an account first (today it stops there and tells you)
+- [ ] The extension in the Chrome Web Store
 - [ ] Profile and answer bank (the welcome steps' answers, the work history, the saved answers and their page are built and tested; what remains: the facts a tailored CV may cite)
-- [ ] Prepare through MCP, with the server-side fact check
+- [ ] Prepare through MCP: a tailored CV for each job, with the server-side fact check
 - [ ] Built-in AI quota for users without a Claude or ChatGPT plan
 - [ ] Load tests, deletion tests, deploy (the images, Caddy, compose file, Resend mail sender, board loading and the daily clean-up are built and tested locally; what remains is a server)
 

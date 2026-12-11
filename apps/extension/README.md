@@ -1,0 +1,49 @@
+# The Jobfily extension
+
+Fills application forms in the user's own browser, from what they saved in Jobfily. It never submits. What it may do, what it sends and why is [ADR 018](../../docs/adr/018-extension-fills-the-user-submits.md); how a user installs it is in the [main README](../../README.md#the-browser-extension).
+
+```sh
+pnpm --filter @jobfily/extension build      # into dist/, for JOBFILY_ORIGIN (http://localhost:5173 unless set)
+pnpm --filter @jobfily/extension test:unit  # needs no browser, Docker or network
+```
+
+The build is one file per script, not minified, so what is loaded can be read. Its browser tests are in `e2e/tests/extension/` ([docs/testing.md](../../docs/testing.md#the-extension)).
+
+## Where things are
+
+| In `src/`                    | What it does                                                                                                                                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `background.ts`              | the service worker: hears the web app, the tabs it opened, alarms and notifications, and passes each to `fill/`                                                                               |
+| `content.ts`                 | the script put in the form's page                                                                                                                                                             |
+| `options.ts`, `options.html` | the options page: connect, disconnect, allow other job sites, and what a closed form left open                                                                                                |
+| `manifest.ts`, `../build.ts` | the manifest for one Jobfily address, and the build                                                                                                                                           |
+| `connection.ts`, `api.ts`    | the sign-in and its tokens, and Jobfily's `/autofill` routes                                                                                                                                  |
+| `fill/`                      | one run, from the click to its end, in the service worker: its state (`run.ts`, pure), where that is kept (`runs.ts`, `stored.ts`), the messages to and from the page, the words shown for it |
+| `form/`                      | one page: ask for the answers, fill, read back, go to the next page (`fill-page.ts`, `walk.ts`), and what may be pressed (`safety.ts`). `types.ts` is the contract between the parts          |
+| `sites/`                     | one adapter per job site, and `general.ts` with `general/` for any other form: finds the questions and sets a value in a way that site accepts. Knows nothing about the user                  |
+| `answers/`                   | decides the answer to a question from the user's saved data, or leaves it. Knows nothing about pages                                                                                          |
+| `page/`                      | what the user sees in the form's tab: the bar, the marks on what is left, the offer to save what they typed, "Did it go through?"                                                             |
+
+The service worker can be stopped by Chrome at any moment, so it keeps nothing in memory that a run needs: that is in `chrome.storage.session`, and an alarm ends a run whose page has gone silent.
+
+## Rules
+
+- **Every click on a button goes through `press()`** (`form/safety.ts`), which refuses a button whose words could mean "submit" in any of the languages it knows. No `button.click()` anywhere else. Radios, checkboxes and the options of a list are set directly; never by focusing a field or sending Enter, which can submit a form.
+- **Submits are held while a form is filled**: the page's own submit events, and `form.submit()` called by its scripts. The user's own click on Submit works again as soon as the fill has ended.
+- **Never a guess.** An answer is what the user saved, or the question is theirs. A question with a word the rules do not know, two rules that disagree, or no option that says the answer word for word: left. Consents, signatures and "are you human" questions are always left.
+- **What is in a field stays.** A field that holds a value, or that the user touched, is not written over.
+- **Read back.** A field counts as filled only when the page shows the answer after it was set.
+
+## Adding a job site
+
+Any form that needs no account is already tried by the general filler once the user allows other job sites. A site gets an adapter of its own when the catalog reads its boards:
+
+1. Add its boards to the catalog: `ATS` in `apps/api/src/modules/catalog/domain/taxonomy.ts` (its `CHECK` lists need a migration), a board reader, and the `ats` list of the plan in `packages/shared/src/autofill.ts`.
+2. Save some of its real forms in `src/sites/__fixtures__/<site>/`, scripts taken out: short and long ones, one with a list of jobs or schools if it has them, a closed job and its "thank you" page. No real applicant's details.
+3. Write the spec against them, then the adapter: a `Site` (`form/types.ts`) that finds the fields, sets and reads each kind, gives the Next button (never one that submits) and knows the page after a submit.
+4. Add it to `SITES` in `src/sites/index.ts`: its hosts, the adapter, and the address where a job's form opens.
+5. Add its hosts to `JOB_SITES` in `src/manifest.ts` and to `manifest.spec.ts`. Chrome switches the extension off on update until the user accepts a new site, so add only the hosts its forms are on.
+6. Give it a place in `PLACES` in `e2e/tests/extension/real-forms.ts`, so the never-submits test covers every saved form of it.
+7. Name it where the sites are named: the install dialog, the privacy page, the README and ADR 018.
+
+A site that breaks: save the form that fails as a new fixture, make the spec fail on it, then fix the adapter.
