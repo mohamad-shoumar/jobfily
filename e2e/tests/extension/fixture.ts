@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +16,18 @@ import {
 import { signIn } from '../app.js';
 import { webUrl } from '../mail.js';
 import { JobSites } from './job-sites.js';
+import type { RealForm } from './real-forms.js';
+
+// The api's own Postgres client: e2e has none.
+const { Client } = createRequire(new URL('../../../apps/api/package.json', import.meta.url))(
+  'pg',
+) as {
+  Client: new (config: { connectionString: string }) => {
+    connect(): Promise<void>;
+    query(sql: string, values: unknown[]): Promise<{ rows: { job_id: string }[] }>;
+    end(): Promise<void>;
+  };
+};
 
 const extensionDir = fileURLToPath(new URL('../../../apps/extension', import.meta.url));
 
@@ -113,6 +127,35 @@ export class Account {
   /** An open job of the catalog no other test of this worker uses. */
   newJob(): string {
     return String(++this.taken);
+  }
+
+  /**
+   * An open job whose posting is this form. The catalog's jobs are all on one site: the last of them
+   * that no test has yet (newJob counts from the first) is put on a board of the form's site.
+   */
+  async jobOf({ posting }: RealForm): Promise<string> {
+    if (posting === null) return this.newJob();
+    const db = new Client({ connectionString: process.env.E2E_DATABASE_URL! });
+    await db.connect();
+    try {
+      const { rows } = await db.query(
+        `with taken as (
+           select p.id, b.company_id from postings p join boards b on b.id = p.board_id
+           where b.slug like 'synthetic-%' and p.closed_at is null
+             and p.job_id in (select job_id from postings group by job_id having count(*) = 1)
+           order by p.job_id desc limit 1 for update of p skip locked
+         ), board as (
+           insert into boards (company_id, ats, slug, state)
+           select company_id, $1, $2, 'active' from taken returning id
+         )
+         update postings p set board_id = board.id, external_id = $3
+         from taken, board where p.id = taken.id returning p.job_id`,
+        [posting.ats, `e2e-${randomUUID()}`, posting.externalId],
+      );
+      return String(rows[0]!.job_id);
+    } finally {
+      await db.end();
+    }
   }
 
   /** A job of the catalog that is closed. */

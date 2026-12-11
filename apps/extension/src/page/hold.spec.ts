@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { holdScriptedSubmits, holdSubmitsBut } from './hold';
+import { holdScriptedSubmits, holdSubmits } from './hold';
 
 describe('nothing on the page sends the form while it is filled', () => {
   const sent = vi.fn();
@@ -17,16 +17,16 @@ describe('nothing on the page sends the form while it is filled', () => {
     });
   });
 
-  it('stops every submit but that of the form’s Next button, until it is over', () => {
+  it('stops every submit, that of a Next button too, until it is over', () => {
     const over = new AbortController();
-    holdSubmitsBut(() => button, over.signal);
+    holdSubmits(over.signal);
     form.requestSubmit();
     expect(sent).not.toHaveBeenCalled();
     button.click();
-    expect(sent).toHaveBeenCalledTimes(1);
+    expect(sent).not.toHaveBeenCalled();
     over.abort();
-    form.requestSubmit();
-    expect(sent).toHaveBeenCalledTimes(2);
+    button.click();
+    expect(sent).toHaveBeenCalledTimes(1);
   });
 
   it('stops the page’s own scripts from sending it, which tells no listener, and only then', () => {
@@ -35,7 +35,7 @@ describe('nothing on the page sends the form while it is filled', () => {
     // The script is put in a page more than once.
     holdScriptedSubmits('data-jobfily-filling');
     const over = new AbortController();
-    holdSubmitsBut(() => button, over.signal);
+    holdSubmits(over.signal);
     form.submit();
     expect(sent).not.toHaveBeenCalled();
     over.abort();

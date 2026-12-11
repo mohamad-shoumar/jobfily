@@ -16,6 +16,8 @@ export interface View {
   offering: boolean;
   /** One line about the last thing done: "Saved 2 answers." */
   said: string;
+  /** The page was loaded again since it was filled. */
+  again: boolean;
 }
 
 export interface BarEvents {
@@ -95,7 +97,11 @@ export class Bar {
     addEventListener('resize', move, { signal });
   }
 
+  private asked = false;
   show(view: View): void {
+    // A question does not stay behind the folded bar.
+    if (view.run.asking && !this.asked) this.folded = false;
+    this.asked = view.run.asking;
     if (!this.host.isConnected) document.documentElement.append(this.host);
     // Drawn again only when something changed: a drawn-again button loses the keyboard's place.
     const now = JSON.stringify([view, this.folded]);
@@ -103,6 +109,21 @@ export class Bar {
     this.shown = now;
     redraw(this.box, () => this.draw(view));
     this.place();
+  }
+
+  /** The last thing said here. */
+  say(title: string, line: string): void {
+    this.ends.abort();
+    this.status.replaceChildren(el('b', { textContent: title }), el('p', {}, line));
+    const close = button('✕', () => this.host.remove());
+    close.className = 'close';
+    close.setAttribute('aria-label', 'Hide Jobfily');
+    this.box.classList.remove('folded');
+    this.box.replaceChildren(
+      el('header', {}, el('span', { textContent: 'Jobfily' }), close),
+      this.status,
+    );
+    if (!this.host.isConnected) document.documentElement.append(this.host);
   }
 
   hide(): void {
@@ -130,7 +151,9 @@ export class Bar {
 
     const { title, next } = run.applied
       ? { title: 'Applied', next: 'Jobfily has marked this job as applied.' }
-      : words(run);
+      : view.again
+        ? { title: 'This page was loaded again', next: 'Click Continue filling to fill it.' }
+        : words(run);
     const line = view.said || next;
     if (this.status.textContent !== title + line)
       this.status.replaceChildren(el('b', { textContent: title }), el('p', {}, line));
@@ -138,7 +161,7 @@ export class Bar {
     const canGoOn =
       !run.applied &&
       (run.state === 'needs_check' ||
-        (run.state === 'filled' && run.hasNext) ||
+        (run.state === 'filled' && (run.hasNext || view.again)) ||
         (run.state === 'failed' && run.failure !== 'job_closed' && run.failure !== 'no_access'));
     const left = run.applied || run.state === 'filling' ? [] : view.left;
     this.rest.replaceChildren(

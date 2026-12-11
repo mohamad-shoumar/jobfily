@@ -26,8 +26,8 @@ const FAILED: Record<AutofillFailure, { title: string; next: string }> = {
     next: 'Allow other job sites in the extension’s options, then click Autofill again.',
   },
   tab_closed: {
-    title: 'Autofill stopped: the tab was closed',
-    next: 'Click Autofill on the job to start again.',
+    title: 'Autofill stopped: you left the form',
+    next: 'Go back to it and click Continue filling, or click Autofill on the job.',
   },
   unexpected: {
     title: 'Autofill did not work',
@@ -54,6 +54,9 @@ export function words(run: Run): Words {
     case 'filled': {
       const { filled, total } = counts(run);
       const left = needsYou(run).length;
+      const onward = 'press Next yourself; the next page is filled when it opens.';
+      if (left === 0 && run.hasNext)
+        return { title: 'This page is filled', next: `Check it and ${onward}` };
       if (left === 0)
         return {
           title: 'Ready for you to review and submit',
@@ -62,7 +65,7 @@ export function words(run: Run): Words {
       return {
         title: `${filled} of ${total} filled, ${left} ${left === 1 ? 'needs' : 'need'} you`,
         next: run.hasNext
-          ? 'Answer what is left, then click Continue filling for the next page.'
+          ? `Answer what is left and ${onward}`
           : 'Answer what is left, check the form and submit it.',
       };
     }

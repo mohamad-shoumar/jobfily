@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { Answers, ToWorker } from '../fill/messages';
 import { newRun } from '../fill/run';
 import type { PageKind } from '../form/types';
-import { walkForm } from '../form/walk';
+import { fillPage } from '../form/fill-page';
 import { general } from '../sites/general';
 import { addBrowserParts } from '../sites/general/browser-parts';
 import { openPage } from '../sites/open-page';
@@ -46,12 +46,15 @@ async function open() {
   const told: ToWorker['type'][] = [];
   const send = async <M extends ToWorker>(message: M) => {
     told.push(message.type);
-    const answers: Partial<Answers> = { hello: run, material: { plan, resume: null } };
+    const answers: Partial<Answers> = {
+      hello: { run, place: 'own' },
+      material: { plan, resume: null },
+    };
     return (answers[message.type as keyof Answers] ?? null) as Answers[M['type']] | null;
   };
   await FormPage.open({
     site: { ...general, ready: () => new Promise((resolve) => (ready = resolve)) },
-    walk: walkForm,
+    fillPage,
     send,
     store: {
       get: async () => ({}),
@@ -60,6 +63,7 @@ async function open() {
       onChange: () => undefined,
     },
     now: Date.now,
+    lost: () => false,
   });
   await vi.waitFor(() => expect(told).toContain('material'));
   return { ready: (kind: PageKind) => ready(kind), told };

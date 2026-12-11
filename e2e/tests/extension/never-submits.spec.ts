@@ -56,19 +56,19 @@ for (const [name, html] of Object.entries(FORMS))
     expect((await account.card(job))?.stage).toBe('saved');
   });
 
-test('THE EXTENSION NEVER SUBMITS: a form of two pages, the user pressing Next', async ({
+test('THE EXTENSION NEVER SUBMITS: a form of two pages, whose Next the user presses', async ({
   connected: browser,
   account,
   sites,
 }) => {
   sites.serve({ [`${SITE}/step1`]: firstOfTwo('/step2'), [`${SITE}/step2`]: secondOfTwo });
   sites.nextFormsAre(`${SITE}/step1`);
-  const job = account.newJob();
-  const form = await openForm(browser, job);
-  await expect.poll(async () => (await account.card(job))?.autofill?.state).toBe('filled');
+  const form = await openForm(browser, account.newJob());
+  await expect(bar(form)).toContainText('press Next yourself');
   await form.waitForTimeout(1000);
-  expect(form.url()).toBe(`https://${SITE}/step1`);
+  await expect(form).toHaveURL(`https://${SITE}/step1`);
   await form.getByRole('button', { name: 'Next' }).click();
+  await expect(form).toHaveURL(`https://${SITE}/step2`);
   await expect(bar(form)).toContainText('Ready for you to review and submit');
   await form.waitForTimeout(1000);
   expect(form.url()).toBe(`https://${SITE}/step2`);
@@ -81,16 +81,17 @@ test('the copies below are of every site Jobfily fills', () => {
   expect([...sites].sort()).toEqual(['ashby', 'general', 'greenhouse', 'lever', 'workable']);
 });
 
-for (const { name, address, pages } of realForms())
-  test(`THE EXTENSION NEVER SUBMITS: a copy of a real page, ${name}`, async ({
+for (const copy of realForms())
+  test(`THE EXTENSION NEVER SUBMITS: a copy of a real page, ${copy.name}`, async ({
     connected: browser,
     account,
     sites,
   }) => {
     test.setTimeout(120_000);
+    const { address, pages } = copy;
     sites.serve(pages);
     sites.nextFormsAre(address);
-    const job = account.newJob();
+    const job = await account.jobOf(copy);
     const form = await openForm(browser, job);
     await expect
       .poll(async () => (await account.card(job))?.autofill?.state, { timeout: 90_000 })

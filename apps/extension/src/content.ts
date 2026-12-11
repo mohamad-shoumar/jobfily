@@ -1,5 +1,5 @@
 import type { Answers, ToWorker } from './fill/messages';
-import { walkForm } from './form/walk';
+import { fillPage } from './form/fill-page';
 import { FormPage } from './page/form-page';
 import { sessionStore } from './page/store';
 import { siteFor } from './sites/index';
@@ -23,10 +23,11 @@ if (!page.jobfilyHere) {
   page.jobfilyHere = true;
   void FormPage.open({
     site: siteFor(new URL(location.href)),
-    walk: walkForm,
+    fillPage,
     send,
     store: sessionStore,
     now: Date.now,
+    lost: () => chrome.runtime?.id === undefined,
   }).then((opened) => {
     if (!opened) page.jobfilyHere = false;
   });

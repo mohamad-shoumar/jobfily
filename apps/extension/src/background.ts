@@ -88,6 +88,7 @@ chrome.tabs.onUpdated.addListener((tabId, { status }) => {
   if (status !== undefined) void fills.pageLoaded(tabId);
 });
 chrome.tabs.onRemoved.addListener((tabId) => void fills.tabClosed(tabId));
+chrome.tabs.onReplaced.addListener((tabId, old) => void fills.tabReplaced(old, tabId));
 chrome.alarms.onAlarm.addListener(({ name }) => void fills.alarm(name));
 chrome.notifications.onClicked.addListener((id) => void fills.noticeClicked(id, null));
 chrome.notifications.onButtonClicked.addListener((id, n) => void fills.noticeClicked(id, n));
