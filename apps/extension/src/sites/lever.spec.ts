@@ -347,9 +347,9 @@ describe('the CV reader', () => {
     input().value = '';
     const list = document.querySelector('.dropdown-results')!;
     const found = [...list.children];
-    // The site's server answers nothing until the reading has failed.
+    // A connection that hung answers nothing while the CV is read, and is slow right after it.
     input().addEventListener('keydown', () => {
-      if (working.style.display === 'none') list.append(...found);
+      if (working.style.display === 'none') setTimeout(() => list.append(...found), 18_000);
     });
     list.addEventListener('mousedown', (event) => {
       input().value = (event.target as Element).textContent!;
@@ -362,7 +362,7 @@ describe('the CV reader', () => {
       { kind: 'text', text: 'London, Canada', place },
       null,
     );
-    await vi.advanceTimersByTimeAsync(22_000);
+    await vi.advanceTimersByTimeAsync(40_000);
     expect(await Promise.race([filled, 'still at it'])).toEqual({ ok: true });
     expect(sent('location')).toEqual(['London, ON, CAN']);
     vi.useRealTimers();
