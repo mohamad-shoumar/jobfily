@@ -334,6 +334,18 @@ describe('setting an answer', () => {
     expect(menu.hidden).toBe(true);
   });
 
+  it('"Choose not to disclose" is an answer, not a list’s empty line', async () => {
+    open('rippling');
+    const field = ask(general, 'Gender');
+    const trigger = document.querySelector<HTMLElement>('#field-59')!;
+    const empty = trigger.textContent;
+    expect(general.read(field)).toEqual([]);
+    trigger.textContent = 'Choose not to disclose';
+    expect(general.read(field)).toEqual(['Choose not to disclose']);
+    trigger.textContent = empty;
+    expect(general.read(field)).toEqual([]);
+  });
+
   it('a phone number leaves out the code its own box already shows, and is not set beside another', async () => {
     open('rippling');
     const field = ask(general, 'Phone number');
