@@ -51,13 +51,23 @@ export const EducationEntry = z
   .refine(inOrder, IN_ORDER);
 export type EducationEntry = z.infer<typeof EducationEntry>;
 
-/** PUT /me/work-history replaces the whole list. */
+/** The whole list: a save replaces it. */
 export const WorkHistory = z.object({
   work: z.array(WorkEntry).max(30),
   education: z.array(EducationEntry).max(15),
 });
 export type WorkHistory = z.infer<typeof WorkHistory>;
 export type WorkHistoryInput = z.input<typeof WorkHistory>;
+
+/**
+ * PUT /me/work-history's body. `basedOn` is the `updatedAt` the writer started from, null when
+ * nothing was saved yet: if another has been saved since, nothing is written and the answer is 409
+ * `changed`. Without it, the save always replaces.
+ */
+export const ReplaceWorkHistory = WorkHistory.extend({
+  basedOn: z.iso.datetime().nullable().optional(),
+});
+export type ReplaceWorkHistory = z.infer<typeof ReplaceWorkHistory>;
 
 /** GET /me/work-history; `updatedAt` is null when nothing was saved yet. */
 export const WorkHistoryResponse = z.object({

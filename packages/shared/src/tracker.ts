@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AutofillRun, SavedAnswer } from './autofill.js';
+import { AutofillRun } from './autofill.js';
 
 /**
  * The tracker: the jobs a user saved or applied to, and where each stands (/me/applications). A job
@@ -33,6 +33,9 @@ export type AppliedHow = z.infer<typeof AppliedHow>;
 /** An Applied card with no change for this many days is closed as `no_reply`. */
 export const NO_REPLY_DAYS = 30;
 
+/** Cards a user may have; one more is 409 `too_many`. */
+export const MAX_APPLICATIONS = 2000;
+
 /** One card. */
 export const Application = z.object({
   jobId: z.string(),
@@ -51,8 +54,8 @@ export const Application = z.object({
   stageChangedAt: z.string(),
   /** The last Autofill of this job's form; null when never run. */
   autofill: AutofillRun.nullable(),
-  /** Answers kept for this job only. */
-  answers: z.array(SavedAnswer),
+  /** How many answers are kept for this job only; GET /me/applications/:jobId/answers gives them. */
+  keptAnswers: z.number().int().min(0),
 });
 export type Application = z.infer<typeof Application>;
 

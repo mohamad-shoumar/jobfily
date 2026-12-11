@@ -81,6 +81,8 @@ export type AutofillReport = z.infer<typeof AutofillReport>;
 
 /** A run that has said nothing for this long while filling is shown as failed (timed_out). */
 export const AUTOFILL_SILENT_SECONDS = 120;
+/** The same for one waiting at a bot check, which the user may come back to. */
+export const AUTOFILL_CHECK_SILENT_SECONDS = 3600;
 
 /** The last run on a job, as the web app shows it. */
 export const AutofillRun = z.object({
@@ -136,7 +138,10 @@ const KeptAnswers = z.object({
 export const SaveAnswersResponse = z.object({ forAllJobs: KeptAnswers, forThisJob: KeptAnswers });
 export type SaveAnswersResponse = z.infer<typeof SaveAnswersResponse>;
 
-/** GET /me/answers: the answers saved for all jobs, by question. */
+/**
+ * GET /me/answers: the answers saved for all jobs, by question. GET /me/applications/:jobId/answers:
+ * those kept for that job only; 404 without its card.
+ */
 export const SavedAnswersResponse = z.object({ answers: z.array(SavedAnswer) });
 export type SavedAnswersResponse = z.infer<typeof SavedAnswersResponse>;
 

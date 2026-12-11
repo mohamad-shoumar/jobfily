@@ -17,7 +17,7 @@ const card = (stage: Application['stage']): Application => ({
   appliedHow: null,
   stageChangedAt: '2026-12-10T08:00:00.000Z',
   autofill: null,
-  answers: [],
+  keptAnswers: 0,
 });
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 

@@ -103,7 +103,7 @@ describe('the tracker: /me/applications', { timeout: 120_000 }, () => {
 
   it('PUT saves a job as a card, twice the same; GET lists it; DELETE removes it', async () => {
     const card = Application.parse((await me.save(calder).expect(200)).body);
-    expect(card).toMatchObject({ jobId: calder, stage: 'saved', appliedAt: null, answers: [] });
+    expect(card).toMatchObject({ jobId: calder, stage: 'saved', appliedAt: null, keptAnswers: 0 });
     expect((await me.save(calder).expect(200)).body).toEqual(card);
     expect(await me.list()).toEqual([card]);
     await me.remove(calder).expect(204);
