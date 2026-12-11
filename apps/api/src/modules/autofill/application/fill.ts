@@ -57,13 +57,18 @@ export class GetFillPlan {
   }
 }
 
+/**
+ * Why a job has no card, so nothing was kept. hidden: the user hid the job; too_many: the tracker is
+ * full.
+ */
+export type NoCard = 'hidden' | 'too_many' | 'not_found';
+
 /** Puts a job on the tracker (the tracker's SaveApplication). */
 export interface CardSaver {
-  execute(userId: string, jobId: string): Promise<{ kind: 'saved' | 'hidden' | 'not_found' }>;
+  execute(userId: string, jobId: string): Promise<{ kind: 'saved' | NoCard }>;
 }
 
-/** hidden: the user hid the job, so it goes on no tracker, and nothing was kept. */
-export type WithCard<T> = { kind: 'done'; value: T } | { kind: 'hidden' } | { kind: 'not_found' };
+export type WithCard<T> = { kind: 'done'; value: T } | { kind: NoCard };
 
 /**
  * Runs `write`, which needs the job's card and gives null without one. A job not on the tracker yet
@@ -84,6 +89,12 @@ async function withCard<T>(
   return value === null ? { kind: 'not_found' } : { kind: 'done', value };
 }
 
+/**
+ * A fill starts with nothing counted. Only that report puts the job on the tracker: a later one (the
+ * form's tab was closed) would bring back a card the user removed in between.
+ */
+const isFirst = (report: AutofillReport) => report.state === 'filling' && report.total === 0;
+
 /** Keeps how a fill goes, as the extension reports it. */
 export class ReportRun {
   constructor(
@@ -100,9 +111,10 @@ export class ReportRun {
     const jobId = jobIdOf(jobIdText);
     if (jobId === null) return { kind: 'not_found' };
     const now = this.clock.now();
-    return withCard(this.cards, userId, jobId, () =>
-      this.runs.change(userId, jobId, (before) => nextRun(before, report, now)),
-    );
+    const write = () => this.runs.change(userId, jobId, (before) => nextRun(before, report, now));
+    if (isFirst(report)) return withCard(this.cards, userId, jobId, write);
+    const value = await write();
+    return value ? { kind: 'done', value } : { kind: 'not_found' };
   }
 }
 

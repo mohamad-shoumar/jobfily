@@ -26,10 +26,19 @@ describe('how an Autofill run is shown', () => {
     });
   });
 
-  it('a run that ended, or waits for the user at a bot check, stays as it is however old', () => {
+  it('one waiting at a bot check is shown so for an hour, then as timed out: its tab is long gone', () => {
+    const check: AutofillRun = { ...filling, state: 'needs_check' };
+    expect(shownRun(check, after(3599))).toEqual(check);
+    expect(shownRun(check, after(3600))).toEqual({
+      ...check,
+      state: 'failed',
+      failure: 'timed_out',
+    });
+  });
+
+  it('a run that ended stays as it is however old', () => {
     const ended: AutofillRun[] = [
       { ...filling, state: 'filled' },
-      { ...filling, state: 'needs_check' },
       { ...filling, state: 'failed', failure: 'no_form' },
     ];
     for (const run of ended) expect(shownRun(run, after(1_000_000)), run.state).toEqual(run);

@@ -1,10 +1,12 @@
-import { sql } from 'kysely';
+import { type ExpressionBuilder, sql } from 'kysely';
 import type { Database } from '../../../database/database.js';
 import { holdUser } from '../../../database/hold-user.js';
+import type { DB } from '../../../database/schema.js';
 import { userScoped } from '../../../database/user-scope.js';
 import { isUuid } from '../../identity/infrastructure/uuid.js';
 import type {
   ApplicationStore,
+  Standing,
   StoredApplication,
 } from '../application/ports/application-store.js';
 import type { AutofillRun } from '../domain/autofill-run.js';
@@ -39,6 +41,34 @@ const cardOf = (r: ReturnType<typeof columns>): Card => ({
   stageChangedAt: r.stage_changed_at,
 });
 
+type Cards = DB & { a: DB['applications'] };
+
+/** How many answers card `a` holds. */
+const keptAnswers = (userId: string) => (eb: ExpressionBuilder<Cards, 'a'>) =>
+  eb
+    .selectFrom('application_answers as k')
+    .select(sql<number>`count(*)::int`.as('n'))
+    .where('k.user_id', '=', userId)
+    .whereRef('k.job_id', '=', 'a.job_id')
+    .$asScalar()
+    .$notNull()
+    .as('kept_answers');
+
+/** Whether the board shows card `a`: a job the user hid leaves it while it is only saved. */
+const onBoard = (userId: string) => (eb: ExpressionBuilder<Cards, 'a'>) =>
+  eb.or([
+    eb('a.stage', '!=', 'saved'),
+    eb.not(
+      eb.exists(
+        eb
+          .selectFrom('hidden_jobs as h')
+          .select('h.job_id')
+          .where('h.user_id', '=', userId)
+          .whereRef('h.job_id', '=', 'a.job_id'),
+      ),
+    ),
+  ]);
+
 /**
  * A user's tracker (data rule 7): every query runs through the user-scope guard. Job ids come
  * checked from the use cases (`jobIdOf`).
@@ -51,7 +81,12 @@ export class KyselyApplications implements ApplicationStore {
   }
 
   /** Holds the user's row, as hiding a job does (KyselyHiddenJobs.hide), so the two take turns. */
-  async save(userId: string, jobId: string, at: Date): Promise<'saved' | 'hidden' | 'not_found'> {
+  async save(
+    userId: string,
+    jobId: string,
+    at: Date,
+    max: number,
+  ): Promise<'saved' | 'hidden' | 'too_many' | 'not_found'> {
     if (!isUuid(userId)) return 'not_found';
     return this.db.transaction().execute(async (trx) => {
       if (!(await holdUser(trx, userId))) return 'not_found';
@@ -75,6 +110,12 @@ export class KyselyApplications implements ApplicationStore {
         .where('job_id', '=', jobId)
         .executeTakeFirst();
       if (hidden) return 'hidden';
+      const { cards } = await trx
+        .selectFrom('applications')
+        .select(sql<number>`count(*)::int`.as('cards'))
+        .where('user_id', '=', userId)
+        .executeTakeFirstOrThrow();
+      if (cards >= max) return 'too_many';
       await trx
         .insertInto('applications')
         .values({ user_id: userId, job_id: jobId, ...columns(newCard(at)) })
@@ -124,27 +165,50 @@ export class KyselyApplications implements ApplicationStore {
   }
 
   async find(userId: string, jobId: string): Promise<StoredApplication | null> {
-    return (await this.read(userId, jobId))[0] ?? null;
+    return (await this.read(userId, { jobId }))[0] ?? null;
   }
 
   list(userId: string): Promise<StoredApplication[]> {
-    return this.read(userId);
+    return this.read(userId, { onBoard: true });
   }
 
-  async stagesOf(userId: string, jobIds: string[]): Promise<Map<string, Stage>> {
+  page(
+    userId: string,
+    page: { stage?: Stage; limit: number; offset: number },
+  ): Promise<StoredApplication[]> {
+    return this.read(userId, { onBoard: true, ...page });
+  }
+
+  async counts(userId: string): Promise<Partial<Record<Stage, number>>> {
+    if (!isUuid(userId)) return {};
+    const rows = await this.db
+      .selectFrom('applications as a')
+      .select(['a.stage', sql<number>`count(*)::int`.as('cards')])
+      .where('a.user_id', '=', userId)
+      .where(onBoard(userId))
+      .groupBy('a.stage')
+      .execute();
+    return Object.fromEntries(rows.map((r) => [r.stage, r.cards]));
+  }
+
+  async standingOf(userId: string, jobIds: string[]): Promise<Map<string, Standing>> {
     if (!isUuid(userId) || jobIds.length === 0) return new Map();
     const rows = await this.db
-      .selectFrom('applications')
-      .select(['job_id', 'stage'])
-      .where('user_id', '=', userId)
-      .where('job_id', 'in', jobIds)
+      .selectFrom('applications as a')
+      .select(['a.job_id', 'a.stage', keptAnswers(userId)])
+      .where('a.user_id', '=', userId)
+      .where('a.job_id', 'in', jobIds)
       .execute();
-    return new Map(rows.map((r) => [r.job_id, r.stage]));
+    return new Map(rows.map((r) => [r.job_id, { stage: r.stage, keptAnswers: r.kept_answers }]));
   }
 
-  /** The user's cards, or the one for a job: the cards, their runs and their answers, a query each. */
-  private async read(userId: string, jobId?: string): Promise<StoredApplication[]> {
+  /** Cards with their job, their last fill and the number of their answers: never the answers. */
+  private async read(
+    userId: string,
+    which: { jobId?: string; onBoard?: boolean; stage?: Stage; limit?: number; offset?: number },
+  ): Promise<StoredApplication[]> {
     if (!isUuid(userId)) return [];
+    const { jobId, stage, limit, offset } = which;
     const cards = await this.db
       .selectFrom('applications as a')
       .innerJoin('jobs as j', 'j.id', 'a.job_id')
@@ -175,11 +239,16 @@ export class KyselyApplications implements ApplicationStore {
         'j.countries',
         'c.name as company',
         'lead.url',
+        keptAnswers(userId),
       ])
       .where('a.user_id', '=', userId)
       .$if(jobId !== undefined, (q) => q.where('a.job_id', '=', jobId!))
+      .$if(which.onBoard === true, (q) => q.where(onBoard(userId)))
+      .$if(stage !== undefined, (q) => q.where('a.stage', '=', stage!))
       .orderBy('a.stage_changed_at', 'desc')
       .orderBy('a.job_id', 'desc')
+      .$if(limit !== undefined, (q) => q.limit(limit!))
+      .$if(offset !== undefined, (q) => q.offset(offset!))
       .execute();
     if (cards.length === 0) return [];
 
@@ -196,7 +265,11 @@ export class KyselyApplications implements ApplicationStore {
         'updated_at',
       ])
       .where('user_id', '=', userId)
-      .$if(jobId !== undefined, (q) => q.where('job_id', '=', jobId!))
+      .where(
+        'job_id',
+        'in',
+        cards.map((c) => c.job_id),
+      )
       .execute();
     const runOf = new Map(
       runs.map((r): [string, AutofillRun] => [
@@ -213,20 +286,6 @@ export class KyselyApplications implements ApplicationStore {
       ]),
     );
 
-    const answers = await this.db
-      .selectFrom('application_answers')
-      .select(['job_id', 'question', 'answer', 'updated_at'])
-      .where('user_id', '=', userId)
-      .$if(jobId !== undefined, (q) => q.where('job_id', '=', jobId!))
-      .orderBy('question_key')
-      .execute();
-    const answersOf = new Map<string, StoredApplication['answers']>();
-    for (const a of answers) {
-      const kept = answersOf.get(a.job_id) ?? [];
-      answersOf.set(a.job_id, kept);
-      kept.push({ question: a.question, answer: a.answer, updatedAt: a.updated_at });
-    }
-
     return cards.map((r) => ({
       ...cardOf(r),
       jobId: r.job_id,
@@ -237,7 +296,7 @@ export class KyselyApplications implements ApplicationStore {
       arrangement: r.arrangement,
       countries: r.countries,
       autofill: runOf.get(r.job_id) ?? null,
-      answers: answersOf.get(r.job_id) ?? [],
+      keptAnswers: r.kept_answers,
     }));
   }
 }

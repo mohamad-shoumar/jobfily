@@ -6,6 +6,7 @@ import {
   HttpCode,
   Inject,
   NotFoundException,
+  Param,
   Put,
   Query,
   UseGuards,
@@ -19,9 +20,11 @@ import {
 import type { CurrentUser } from '../../identity/application/sessions.js';
 import { SessionGuard, SignedIn } from '../../identity/interface/guards.js';
 import { problemsOf, refused } from '../../shortlist/interface/refused.js';
+import { GetApplication } from '../../tracker/application/applications.js';
 import {
   type AnswerView,
   DeleteSavedAnswer,
+  ListJobAnswers,
   ListSavedAnswers,
   SaveAnswersForAllJobs,
 } from '../application/answers.js';
@@ -80,5 +83,27 @@ export class AnswersController {
     if (typeof question !== 'string') throw refused(['question: name one question']);
     if ((await this.deleteAnswer.execute(user.userId, question)) === 'not_found')
       throw new NotFoundException({ error: 'not_found' });
+  }
+}
+
+/** The answers kept for one job of the signed-in user's tracker, whose card says how many there are. */
+@Controller('me/applications/:jobId/answers')
+@UseGuards(SessionGuard)
+export class JobAnswersController {
+  constructor(
+    @Inject(ListJobAnswers) private readonly listAnswers: ListJobAnswers,
+    @Inject(GetApplication) private readonly getApplication: GetApplication,
+  ) {}
+
+  /** By question; 404 when the user has no card for the job. */
+  @Get()
+  async list(
+    @SignedIn() user: CurrentUser,
+    @Param('jobId') jobId: string,
+  ): Promise<SavedAnswersResponse> {
+    if (!(await this.getApplication.execute(user.userId, jobId)))
+      throw new NotFoundException({ error: 'not_found' });
+    const answers = await this.listAnswers.execute(user.userId, jobId);
+    return { answers: answers.map(answerResponse) };
   }
 }

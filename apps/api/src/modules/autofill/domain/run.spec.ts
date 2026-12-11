@@ -43,7 +43,7 @@ describe("what a report makes of a job's last run", () => {
     const next = nextRun(run(), report({ needsYou: ['Why us?'] }), after(5));
     expect(next).toMatchObject({ needsYou: ['Why us?'], startedAt: T0, updatedAt: after(5) });
     const check = nextRun(run(), report({ state: 'needs_check' }), after(5));
-    expect(nextRun(check, report(), after(60)).startedAt).toEqual(T0);
+    expect(nextRun(check, report(), after(3604)).startedAt).toEqual(T0);
     expect(nextRun(run(), report({ state: 'filled' }), after(5)).startedAt).toEqual(T0);
   });
 
@@ -60,6 +60,12 @@ describe("what a report makes of a job's last run", () => {
     expect(nextRun(run(), report(), after(120)).startedAt).toEqual(after(120));
     // Its own last word, come late, still belongs to it.
     expect(nextRun(run(), report({ state: 'filled' }), after(120)).startedAt).toEqual(T0);
+  });
+
+  it('a run left at a bot check for an hour is over: filling again starts a new one', () => {
+    const check = run({ state: 'needs_check' });
+    expect(nextRun(check, report(), after(3599)).startedAt).toEqual(T0);
+    expect(nextRun(check, report(), after(3600)).startedAt).toEqual(after(3600));
   });
 
   it('the form’s questions are kept until a report gives them again, in a new run too', () => {

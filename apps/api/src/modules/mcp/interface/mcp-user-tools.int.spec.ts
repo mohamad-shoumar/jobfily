@@ -124,10 +124,14 @@ describe('the tools on the tracker, the CV and the forms (ADR 014)', { timeout: 
     const as = (method: 'get' | 'put', path: string) =>
       request(api.app.getHttpServer())[method](path).set('Authorization', `Bearer ${accessToken}`);
     return {
-      fill: (jobId: string, questions: FormQuestion[], needsYou: string[] = []) =>
-        as('put', `/autofill/jobs/${jobId}/run`)
-          .send({ state: 'filled', filled: 3, total: 5, needsYou, failure: null, questions })
-          .expect(200),
+      fill: async (jobId: string, questions: FormQuestion[], needsYou: string[] = []) => {
+        const run = { state: 'filling', filled: 0, total: 0, needsYou: [], failure: null };
+        for (const report of [
+          run,
+          { ...run, state: 'filled', filled: 3, total: 5, needsYou, questions },
+        ])
+          await as('put', `/autofill/jobs/${jobId}/run`).send(report).expect(200);
+      },
       plan: async (jobId: string) =>
         (await as('get', `/autofill/jobs/${jobId}`).expect(200)).body as {
           jobAnswers: { question: string; answer: string }[];
