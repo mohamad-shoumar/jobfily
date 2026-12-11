@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../answers/made-up';
 import { savable } from './savable';
@@ -23,7 +24,7 @@ describe('what only the user may say each time is never offered for saving', () 
 
 it('most questions of real forms that are the user’s own words may be offered', () => {
   const asked = readFileSync(
-    new URL('../answers/__fixtures__/questions.jsonl', import.meta.url),
+    join(import.meta.dirname, '../answers/__fixtures__/questions.jsonl'),
     'utf8',
   )
     .trim()

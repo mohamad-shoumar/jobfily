@@ -1,4 +1,5 @@
 import { plainWords } from '@jobfily/shared';
+import { isForTheUser } from '../answers/consent';
 import type { Field, Meaning } from '../form/types';
 
 /** Answers that are never offered for saving, whatever the user typed. */
@@ -21,10 +22,6 @@ const VOLUNTARY_SECTION =
 const SECRET =
   /\b(?:password|passcode|pin|otp|captcha|(?:verification|security|confirmation|one time|access|login|auth\w*) code|code (?:we )?(?:sent|emailed)|social security|ssn|national insurance|passport (?:number|no)|(?:national|government) id|(?:tax|identity|id) (?:number|no)|iban|bank account|card number)\b/;
 
-/** Agreeing, and signing: for the user, each time. */
-const CONSENT =
-  /\b(?:i (?:hereby )?(?:agree|consent|acknowledge|certify|confirm|accept|declare|understand|attest|authori[sz]e)|do you (?:agree|consent|acknowledge)|privacy (?:policy|notice|statement)|terms (?:of|and)|gdpr|consent|signature|sign here|todays date|date signed)\b/;
-
 /** An input that says itself what it holds. */
 const PRIVATE_INPUT =
   'input[type="password"], input[autocomplete="one-time-code"], input[autocomplete*="password"], input[autocomplete^="cc-"], input[autocomplete^="bday"]';
@@ -37,6 +34,8 @@ export function savable(field: Field): boolean {
     return false;
   const asked = plainWords(field.question);
   if (asked === '') return false;
-  if (VOLUNTARY.test(asked) || SECRET.test(asked) || CONSENT.test(asked)) return false;
+  if (VOLUNTARY.test(asked) || SECRET.test(asked)) return false;
+  // Agreeing and signing are for the user, each time.
+  if (isForTheUser(field.question)) return false;
   return !VOLUNTARY_SECTION.test(plainWords(field.section ?? ''));
 }

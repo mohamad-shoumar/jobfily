@@ -22,8 +22,8 @@ const CONSENT = anyOf([
   'akkoord|toestemming|privacybeleid|privacyverklaring|wyrazam|zgod\\w+',
 ]);
 const PERSON_CHECK =
-  /\bhuman\b(?! (?:resources|capital|rights|centered|computer|in the loop|review|factors))|\b(?:robot|captcha)\b|\byou are (?:an? )?(?:\w+ ){0,3}(?:ai|llm|bot|agent|language model)\b/;
-const SIGNATURE = /\bsignature\b|^sign(?:ed)?\b/;
+  /\bhuman\b(?! (?:resources|capital|rights|centered|computer|in the loop|review|factors))|\b(?:robot|captcha)\b|\byou(?: are|re) (?:an? )?(?:\w+ ){0,3}(?:ai|llm|bot|agent|language model)\b/;
+const SIGNATURE = /\bsignature\b|^sign(?:ed)?\b|\bsign here\b|^todays date$|\bdate signed\b/;
 const SUM = /\bwhat is \d+\s*[+x×*-]\s*\d+/i;
 
 export function isForTheUser(question: string): boolean {
