@@ -337,6 +337,27 @@ describe('running an Autofill', () => {
     expect((await hello())?.run.state).toBe('filled');
   });
 
+  it('the user’s Next was the form’s send button: the site’s thanks marks the job as applied', async () => {
+    const thanks = { page: 'submitted', questions: [], filled: 0, total: 0 } as const;
+    await start();
+    await hello();
+    await page({ hasNext: true });
+    await note({ wentAt: now });
+    leadTo('https://forms.example/1/thanks');
+    await hello();
+    await page(thanks);
+    expect(applied).toEqual(['1']);
+    expect(last()).toMatchObject({ state: 'filled', failure: null });
+  });
+
+  it('a page of thanks without a filled form before it marks nothing', async () => {
+    await start();
+    await hello();
+    await page({ page: 'submitted', questions: [], filled: 0, total: 0 });
+    expect(applied).toEqual([]);
+    expect(last()).toMatchObject({ state: 'failed', failure: 'no_form' });
+  });
+
   describe('the user leads the tab to another job’s form', () => {
     const lever = (id: string) => `https://jobs.lever.co/example/${id}/apply`;
     beforeEach(async () => {

@@ -26,6 +26,7 @@ import {
   secondOfTwo,
   sent,
   signIn,
+  traps,
   WHY,
 } from './forms.js';
 
@@ -791,6 +792,31 @@ test('a form that turns its page without opening a new one: the next page is fil
   await expect(bar(form)).toContainText('Ready for you to review and submit');
   await expect(bar(form)).toContainText('4 of 4 filled');
 });
+
+for (const [how, page] of [
+  ['a new page', traps.continueSubmits],
+  [
+    'the same page',
+    traps.nextFetches.replace(
+      'new FormData(this.form) })',
+      "new FormData(this.form) }).then(() => (document.body.innerHTML = '<h1>Thank you for applying</h1>'))",
+    ),
+  ],
+] as const)
+  test(`the user's Continue or Next was the send button, thanks on ${how}: the job is applied to`, async ({
+    connected: browser,
+    account,
+    sites,
+  }) => {
+    const job = account.newJob();
+    sites.serve({ [`${SITE}/app`]: page });
+    sites.nextFormsAre(`${SITE}/app`);
+    const form = await openForm(browser, job);
+    await expect(bar(form)).toContainText('press Next yourself');
+    await form.getByRole('button', { name: /^(Next|Continue)$/ }).click();
+    await expect(bar(form)).toContainText('Applied');
+    await expect.poll(async () => (await account.card(job))?.stage).toBe('applied');
+  });
 
 test('what the user typed is not shown on another site the tab is led to', async ({
   connected: browser,
