@@ -23,20 +23,15 @@ export class KyselyHiddenJobs implements HiddenJobs {
         .select('id')
         .where('id', '=', jobId)
         .executeTakeFirst();
-      // The user's row is held, as saving a card does (KyselyApplications.save): a hide and a save
-      // at the same moment take turns, so a hidden job never keeps a saved card.
+      // The user's row is held, as saving a card does (KyselyApplications.save), so a hide and a save
+      // take turns. A card the job has stays, with its answers: only off the board while it is saved
+      // (KyselyApplications), and back when the job is shown again.
       if (!job || !(await holdUser(trx, userId))) return false;
       // Hidden again: nothing is written (data rule 3), so the row keeps when it was first hidden.
       await trx
         .insertInto('hidden_jobs')
         .values({ user_id: userId, job_id: jobId, created_at: at })
         .onConflict((oc) => oc.columns(['user_id', 'job_id']).doNothing())
-        .execute();
-      await trx
-        .deleteFrom('applications')
-        .where('user_id', '=', userId)
-        .where('job_id', '=', jobId)
-        .where('stage', '=', 'saved')
         .execute();
       return true;
     });

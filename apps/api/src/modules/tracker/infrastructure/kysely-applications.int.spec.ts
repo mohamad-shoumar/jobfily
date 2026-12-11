@@ -369,7 +369,7 @@ describe('the tracker in Postgres (data rule 7)', () => {
       expect(await remove(ada, calder.jobId)).toBe('not_found');
       const marked = new MarkApplied(store, fixedClock(T2));
       expect(await marked.execute(ada, calder.jobId, 'extension')).toBe('hidden');
-      expect(await new StagesOfJobs(store).execute(ada, [calder.jobId])).toEqual(new Map());
+      expect(await new StandingOfJobs(store).execute(ada, [calder.jobId])).toEqual(new Map());
       await hidden.unhide(ada, calder.jobId);
       expect(await get(ada, calder.jobId)).toMatchObject({ stage: 'saved', stageChangedAt: T0 });
     });

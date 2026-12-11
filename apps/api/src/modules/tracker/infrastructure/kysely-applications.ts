@@ -54,7 +54,10 @@ const keptAnswers = (userId: string) => (eb: ExpressionBuilder<Cards, 'a'>) =>
     .$notNull()
     .as('kept_answers');
 
-/** Whether the board shows card `a`: a job the user hid leaves it while it is only saved. */
+/**
+ * Whether card `a` is on the board. The saved card of a job the user hid is not: it waits, with its
+ * answers, for the job to be shown again, and until then nothing finds or changes it.
+ */
 const onBoard = (userId: string) => (eb: ExpressionBuilder<Cards, 'a'>) =>
   eb.or([
     eb('a.stage', '!=', 'saved'),
@@ -97,10 +100,11 @@ export class KyselyApplications implements ApplicationStore {
         .executeTakeFirst();
       if (!job) return 'not_found';
       const card = await trx
-        .selectFrom('applications')
-        .select('job_id')
-        .where('user_id', '=', userId)
-        .where('job_id', '=', jobId)
+        .selectFrom('applications as a')
+        .select('a.job_id')
+        .where('a.user_id', '=', userId)
+        .where('a.job_id', '=', jobId)
+        .where(onBoard(userId))
         .executeTakeFirst();
       if (card) return 'saved';
       const hidden = await trx
@@ -132,10 +136,11 @@ export class KyselyApplications implements ApplicationStore {
     if (!isUuid(userId)) return false;
     return this.db.transaction().execute(async (trx) => {
       const row = await trx
-        .selectFrom('applications')
+        .selectFrom('applications as a')
         .select(CARD)
-        .where('user_id', '=', userId)
-        .where('job_id', '=', jobId)
+        .where('a.user_id', '=', userId)
+        .where('a.job_id', '=', jobId)
+        .where(onBoard(userId))
         .forUpdate()
         .executeTakeFirst();
       if (!row) return false;
@@ -155,11 +160,12 @@ export class KyselyApplications implements ApplicationStore {
     if (!isUuid(userId)) return false;
     // Its answers and its Autofill run go with it (on delete cascade).
     const row = await this.db
-      .deleteFrom('applications')
-      .where('user_id', '=', userId)
-      .where('job_id', '=', jobId)
-      .$if(onlyIn !== undefined, (q) => q.where('stage', '=', onlyIn!))
-      .returning('job_id')
+      .deleteFrom('applications as a')
+      .where('a.user_id', '=', userId)
+      .where('a.job_id', '=', jobId)
+      .where(onBoard(userId))
+      .$if(onlyIn !== undefined, (q) => q.where('a.stage', '=', onlyIn!))
+      .returning('a.job_id')
       .executeTakeFirst();
     return row !== undefined;
   }
@@ -169,14 +175,14 @@ export class KyselyApplications implements ApplicationStore {
   }
 
   list(userId: string): Promise<StoredApplication[]> {
-    return this.read(userId, { onBoard: true });
+    return this.read(userId);
   }
 
   page(
     userId: string,
     page: { stage?: Stage; limit: number; offset: number },
   ): Promise<StoredApplication[]> {
-    return this.read(userId, { onBoard: true, ...page });
+    return this.read(userId, page);
   }
 
   async counts(userId: string): Promise<Partial<Record<Stage, number>>> {
@@ -198,6 +204,7 @@ export class KyselyApplications implements ApplicationStore {
       .select(['a.job_id', 'a.stage', keptAnswers(userId)])
       .where('a.user_id', '=', userId)
       .where('a.job_id', 'in', jobIds)
+      .where(onBoard(userId))
       .execute();
     return new Map(rows.map((r) => [r.job_id, { stage: r.stage, keptAnswers: r.kept_answers }]));
   }
@@ -205,7 +212,7 @@ export class KyselyApplications implements ApplicationStore {
   /** Cards with their job, their last fill and the number of their answers: never the answers. */
   private async read(
     userId: string,
-    which: { jobId?: string; onBoard?: boolean; stage?: Stage; limit?: number; offset?: number },
+    which: { jobId?: string; stage?: Stage; limit?: number; offset?: number } = {},
   ): Promise<StoredApplication[]> {
     if (!isUuid(userId)) return [];
     const { jobId, stage, limit, offset } = which;
@@ -243,7 +250,7 @@ export class KyselyApplications implements ApplicationStore {
       ])
       .where('a.user_id', '=', userId)
       .$if(jobId !== undefined, (q) => q.where('a.job_id', '=', jobId!))
-      .$if(which.onBoard === true, (q) => q.where(onBoard(userId)))
+      .where(onBoard(userId))
       .$if(stage !== undefined, (q) => q.where('a.stage', '=', stage!))
       .orderBy('a.stage_changed_at', 'desc')
       .orderBy('a.job_id', 'desc')
