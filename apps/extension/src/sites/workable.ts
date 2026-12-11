@@ -284,13 +284,9 @@ export const workable: Site = {
 
   read: (field) => widget(field.id)?.read() ?? [],
 
-  order(field) {
-    if (field.meaning === 'resume') return -1;
-    if (!field.row) return 0;
-    // A new entry goes on top of its list, so the oldest is added first; and none without its name.
-    const name = field.meaning === 'job_title' || field.meaning === 'school';
-    return 1000 - field.row.index - (name ? 0.5 : 0);
-  },
+  // The form is filled while the CV is sent; the lists keep their own order. The page's check of phone
+  // numbers comes late: one typed before it would look right whatever it is.
+  order: ({ meaning }) => (meaning === 'phone' ? 1 : 0),
 
   next: () => null,
   submit: () => document.querySelector<HTMLElement>(`${FORM} [data-ui="apply-button"]`),

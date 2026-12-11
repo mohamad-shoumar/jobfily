@@ -16,6 +16,12 @@ let seen: (entries: object[]) => void;
 let sent: string[];
 /** The status of the next saves; 200 when empty. */
 let statuses: number[];
+/** How long a file takes to get to Ashby. */
+let uploadMs: number;
+/** How long a save takes. */
+let saveMs: number;
+/** Whether replies overtake each other, so that the page finds a text it sent missing in the last one. */
+let overtaken: boolean;
 
 class FakeObserver {
   constructor(callback: (list: { getEntries: () => object[] }) => void) {
@@ -36,7 +42,7 @@ function call(op: string, status = 200) {
     startTime: performance.now(),
     responseStatus: status,
   };
-  setTimeout(() => seen([entry]), 2);
+  setTimeout(() => seen([entry]), saveMs);
 }
 function saved(from: Element) {
   sent.push(from.closest<HTMLElement>('[data-field-path]')!.dataset.fieldPath!);
@@ -62,8 +68,20 @@ function openPopup(input: HTMLInputElement, holding: string) {
 
 function runTheSite() {
   const before = new Map<Element, string>();
+  // Half a second after typing the page looks whether the text is saved, and sends it again if not.
+  // Leaving the box ends that only once the page was drawn anew: with the reply to the save.
+  const looks = new Map<Element, { timer: ReturnType<typeof setTimeout>; from: number }>();
+  document.addEventListener('input', (event) => {
+    const box = event.target as HTMLInputElement;
+    if (!overtaken || !box.matches(`[type=text], [type=email]`) || box.matches('[role=combobox]'))
+      return;
+    const timer = setTimeout(() => saved(box), 500);
+    looks.set(box, { timer, from: performance.now() });
+  });
   document.addEventListener('focusout', (event) => {
     const box = event.target as HTMLInputElement;
+    const look = looks.get(box);
+    if (look && performance.now() - look.from >= saveMs) clearTimeout(look.timer);
     if (box.matches('[role=combobox]') || (before.get(box) ?? '') === box.value) return;
     if (statuses[0] === undefined || statuses[0] === 200) before.set(box, box.value);
     saved(box);
@@ -101,7 +119,11 @@ function runTheSite() {
     call('ApiCreateFileUploadHandle');
     const status = statuses.shift() ?? 200;
     sent.push(input.id);
-    if (status === 200) setTimeout(() => call('ApiSetFormValueToFile'), 5);
+    if (status !== 200) return;
+    setTimeout(() => {
+      sent.push('the file is in');
+      call('ApiSetFormValueToFile');
+    }, uploadMs);
   });
 }
 
@@ -118,6 +140,9 @@ function show(fixture: string) {
 beforeEach(async () => {
   sent = [];
   statuses = [];
+  uploadMs = 5;
+  saveMs = 2;
+  overtaken = false;
   vi.resetModules();
   vi.stubGlobal('PerformanceObserver', FakeObserver);
   vi.stubGlobal('DataTransfer', FakeFiles);
@@ -333,6 +358,57 @@ describe('filling', () => {
     expect(ashby.read(about('Resume'))).toEqual(['Sam_Example.pdf']);
   });
 
+  it('fills the rest while the CV is sent, and the last answer goes after it', async () => {
+    uploadMs = 150;
+    const resume = { fileName: 'Sam_Example.pdf', bytes: new Uint8Array([37, 80, 68, 70]) };
+    const cv = about('Resume');
+    const rest = ['Full Name', 'Email', 'Pronouns'].map(about);
+    expect(rest.map((field) => ashby.order(field))).toEqual(rest.map(() => ashby.order(cv)));
+    const results = await Promise.all([
+      ashby.fill(cv, { kind: 'resume' }, resume),
+      ...rest.map((field) => ashby.fill(field, text('sam@example.com'), null)),
+    ]);
+    expect(results.every((result) => result.ok)).toBe(true);
+    // Every reply holds the whole form, and the page draws itself from it: the last one knows all.
+    expect(sent.slice(-2)).toEqual(['the file is in', expect.any(String)]);
+    expect(sent).toHaveLength(5);
+  });
+
+  it('does not wait with an answer when another one comes after it', async () => {
+    uploadMs = 150;
+    const resume = { fileName: 'Sam_Example.pdf', bytes: new Uint8Array([37, 80, 68, 70]) };
+    const later = new Promise((resolve) => setTimeout(resolve, 40));
+    await Promise.all([
+      ashby.fill(about('Resume'), { kind: 'resume' }, resume),
+      ashby.fill(about('Full Name'), text('Sam Example'), null),
+      ashby.fill(about('Email'), text('sam@example.com'), null),
+      later.then(() => ashby.fill(about('Pronouns'), text('they/them'), null)),
+    ]);
+    const inFile = sent.indexOf('the file is in');
+    expect(sent.slice(0, inFile)).toContain('_systemfield_email');
+    expect(sent.slice(inFile + 1)).toHaveLength(1);
+  });
+
+  it('keeps the page from sending a text a second time', async () => {
+    overtaken = true;
+    saveMs = 60;
+    await ashby.fill(about('Full Name'), text('Sam Example'), null);
+    await new Promise((resolve) => setTimeout(resolve, 520));
+    expect(sent).toEqual(['_systemfield_name']);
+  });
+
+  it('sends the last answer after a text the page did send a second time', async () => {
+    overtaken = true;
+    saveMs = 540;
+    await ashby.fill(about('Full Name'), text('Sam Example'), null);
+    overtaken = false;
+    const from = performance.now();
+    await ashby.fill(about('Pronouns'), text('they/them'), null);
+    expect(sent).toEqual(['_systemfield_name', '_systemfield_name', expect.any(String)]);
+    // The second save is over half a second after it began, and only then comes the last answer.
+    expect(performance.now() - from).toBeGreaterThan(500 + 540 - 100);
+  });
+
   it('never fills what only the user may answer', async () => {
     const agree = about(/^I understand that 1Password/);
     expect(await ashby.fill(agree, options('I understand'), null)).toEqual({
@@ -348,6 +424,22 @@ describe('filling', () => {
     const start = about('When can you start a new role?');
     await ashby.fill(start, { kind: 'date', date: '2027-02-01' }, null);
     expect(ashby.read(start)).toEqual(['02/01/2027']);
+  });
+
+  it('enters the parts of a school together, and saves them once', async () => {
+    show('ramp');
+    runTheSite();
+    const part = (meaning: string) => ashby.fields().find((f) => f.meaning === meaning)!;
+    const results = await Promise.all([
+      ashby.fill(part('degree'), text('Bachelor of Science'), null),
+      ashby.fill(part('field_of_study'), text('Computer Science'), null),
+      ashby.fill(part('start_date'), { kind: 'date', date: '2017-09-01' }, null),
+    ]);
+    expect(results).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
+    expect(ashby.read(part('degree'))).toEqual(['Bachelor of Science']);
+    expect(ashby.read(part('field_of_study'))).toEqual(['Computer Science']);
+    expect(ashby.read(part('start_date'))).toEqual(['September 2017']);
+    expect(sent).toHaveLength(1);
   });
 
   it('fills a school: name from the list, then its parts', async () => {

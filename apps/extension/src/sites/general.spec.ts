@@ -117,6 +117,16 @@ describe('the questions of a form, in its own words and order', () => {
     expect(ask(general, 'First Name').section).toBe('Personal Details');
   });
 
+  it('Rippling: the title of the page is not a section', () => {
+    open('rippling');
+    const title = document.querySelector('h1')!;
+    expect(title.textContent).toMatch(/^Application: Staff Software Engineer/);
+    expect(ask(general, 'First name').section).toBeNull();
+    // Several of them do part the form.
+    title.after(Object.assign(document.createElement('h1'), { textContent: 'References' }));
+    expect(ask(general, 'First name').section).toBe('References');
+  });
+
   it('Personio: a star on the name’s title counts for both its boxes', () => {
     open('personio');
     expect(asked().slice(0, 4)).toEqual(['text* First', 'text* Last', 'text* Email', 'text Phone']);
@@ -415,6 +425,20 @@ describe('setting an answer', () => {
     const result = await fill(ask(general, 'Upload resume'), { kind: 'resume' });
     expect(over).toBe(true);
     expect(result).toEqual({ ok: false, why: 'refused' });
+  });
+
+  it('an upload that the page says has failed is given up at once', async () => {
+    open('teamtailor');
+    const box = document.querySelector<HTMLInputElement>('#candidate_resume_remote_url')!;
+    box.addEventListener('change', () => {
+      const note = Object.assign(document.createElement('p'), { textContent: 'Failed to fetch' });
+      box.after(note);
+      Object.defineProperty(box, 'files', { value: [] }); // the page empties the box
+    });
+    const before = performance.now();
+    const result = await fill(ask(general, 'Upload resume'), { kind: 'resume' });
+    expect(result).toEqual({ ok: false, why: 'refused' });
+    expect(performance.now() - before).toBeLessThan(1000);
   });
 
   it('a form that fills itself from the CV gets the CV before anything else', () => {

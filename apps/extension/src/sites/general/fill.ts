@@ -214,10 +214,9 @@ async function upload(
   await turn();
   const stem = stemOf(resume.fileName);
   const words = () => (area.isConnected ? textOf(area) : '');
-  const taken = await until(
-    () => words().includes(stem) || (box.isConnected && box.files!.length > 0) || null,
-    8000,
-  );
+  const failed = () => FAILED.test(words()) && !FAILED.test(before);
+  const held = () => words().includes(stem) || (box.isConnected && box.files!.length > 0);
+  const taken = await until(() => (held() ? true : failed() ? false : null), 8000);
   const busy = () =>
     turning() > turningBefore || (BUSY_WORDS.test(words()) && !BUSY_WORDS.test(before));
   await until(() => (busy() ? null : true), 40_000);
@@ -226,8 +225,7 @@ async function upload(
     await until(() => (locked() <= lockedBefore ? true : null), 20_000);
     await quiet(300, 2000);
   }
-  const failed = FAILED.test(words()) && !FAILED.test(before);
-  return taken && !failed ? OK : REFUSED;
+  return taken && !failed() ? OK : REFUSED;
 }
 
 /** Enough of a file's name to know it by, when a page cuts long ones. */

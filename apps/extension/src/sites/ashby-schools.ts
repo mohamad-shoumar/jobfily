@@ -1,4 +1,4 @@
-import { SAVE } from './ashby-calls';
+import { type Outcome, SAVE } from './ashby-calls';
 import { C, field, save, search, wanted, watch, type Parts, type Widget } from './ashby-page';
 import { matches } from './match';
 import { choose, inTurn, leave, text, turn, type } from './react';
@@ -24,13 +24,29 @@ async function saveNow(box: HTMLElement): Promise<void> {
   else await watch().since(SAVE, performance.now(), 3000);
 }
 
-export const saveSchool = (box: HTMLElement, make: () => Promise<void>) =>
-  onEducation(() =>
+/** Changes to a school that wait for their turn: they are made together, and saved once. */
+const waiting = new Map<
+  HTMLElement,
+  { changes: (() => Promise<void>)[]; saved: Promise<Outcome> }
+>();
+
+export function saveSchool(box: HTMLElement, change: () => Promise<void>): Promise<Outcome> {
+  const others = waiting.get(box);
+  if (others) {
+    others.changes.push(change);
+    return others.saved;
+  }
+  const changes = [change];
+  const saved = onEducation(() =>
     save(async () => {
-      await make();
+      waiting.delete(box);
+      for (const make of changes) await make();
       await saveNow(box);
     }),
   );
+  waiting.set(box, { changes, saved });
+  return saved;
+}
 
 export function education(parts: Parts): Widget[] {
   return schoolBoxes(parts.element).flatMap((box, index) => {

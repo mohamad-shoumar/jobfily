@@ -227,7 +227,6 @@ function fileBox(parts: Parts, input: HTMLInputElement, meaning: Meaning | null)
         if (!again && names().length > 0) return there(name) ? 'saved' : 'refused';
         await watch().room();
         const from = performance.now();
-        giveFile(input, name, resume.bytes);
         // Three calls: ask for a place, send the file there, tell the form. The name shows on the page
         // from the start, and stays when the upload fails: only the third call counts.
         const told = async () => {
@@ -239,7 +238,11 @@ function fileBox(parts: Parts, input: HTMLInputElement, meaning: Meaning | null)
           await until(() => (there(name) && idle() ? true : null), UPLOAD_MS);
           return watch().since(TOLD, from, 2000);
         };
-        if ((await Promise.race([told(), over()])) !== 'saved') return 'limited';
+        const sent = await watch().beside(() => {
+          giveFile(input, name, resume.bytes);
+          return Promise.race([told(), over()]);
+        });
+        if (sent !== 'saved') return 'limited';
         // The answer to a save sent before this one can still take the file off the page.
         await watch().settled();
         return there(name) ? 'saved' : 'limited';
@@ -425,10 +428,8 @@ export const ashby: Site = {
 
   read: ({ id }) => widget(id)?.read() ?? [],
 
-  order({ meaning }) {
-    if (meaning === 'resume') return -1; // the slowest, and it runs beside the rest
-    return meaning === 'end_date' ? 1 : 0; // "still a student" takes the end date away
-  },
+  // "Still a student" takes the end date away. The CV, the slowest, is sent beside the rest.
+  order: ({ meaning }) => (meaning === 'end_date' ? 1 : 0),
 
   next: () => null,
   submit: () =>

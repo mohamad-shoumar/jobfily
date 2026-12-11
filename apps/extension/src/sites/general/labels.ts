@@ -152,10 +152,14 @@ function optionBox(choice: Element, choices: Element[]): Element {
   return box;
 }
 
-/** The heading a field stands under, if it is not a question itself. */
+/**
+ * The heading a field stands under, if it is not a question itself. The only <h1> is the page's
+ * title ("Engineering Manager"), and says nothing about the questions.
+ */
 export function sectionOf(box: Element, form: Element, questions: Set<string>): string | null {
   let section: string | null = null;
-  for (const heading of form.querySelectorAll('h1, h2, h3, h4, legend')) {
+  const headings = document.querySelectorAll('h1').length > 1 ? 'h1, h2, h3, h4' : 'h2, h3, h4';
+  for (const heading of form.querySelectorAll(`${headings}, legend`)) {
     if (!(heading.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
     const title = withoutMarks(titleOf(heading));
     if (title !== '' && !questions.has(title) && drawn(heading)) section = title;

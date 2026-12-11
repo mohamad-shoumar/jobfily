@@ -70,7 +70,9 @@ async function closeEditor(list: ListName, how: 'save-section' | 'cancel-section
   const button = inList(list, how)[0];
   if (button) press(button);
   const closed = () => (editor(list) ? (hasError(editor(list)) ? false : null) : true);
-  return (await until(closed, 2000)) === true;
+  const done = (await until(closed, 2000)) === true;
+  await turn(); // what is typed in the form before the page is done with the editor is lost
+  return done;
 }
 
 function partsAsked(list: ListName): Part[] {
@@ -112,21 +114,32 @@ export async function startRows(list: ListName, count: number): Promise<void> {
     here.shown = Array.from({ length: shown }, (_, i) => Math.max(here.count - shown, 0) + i);
 }
 
-const waiting = new Map<string, { name: string; answer: Answer; done: (o: Outcome) => void }[]>();
+interface Given {
+  name: string;
+  answer: Answer;
+  done: (outcome: Outcome) => void;
+}
+/** The answers not entered yet, by row number. */
+const waiting: Record<ListName, Map<number, Given[]>> = {
+  experience: new Map(),
+  education: new Map(),
+};
 
 /** Adds an answer to its entry; the entry is saved once all answers given with it are there. */
 function setPart(list: ListName, index: number, name: string, answer: Answer): Promise<Outcome> {
   return new Promise((done) => {
-    const entry = `${list}#${index}`;
-    const others = waiting.get(entry);
+    const entries = waiting[list];
+    const others = entries.get(index);
     if (others) return void others.push({ name, answer, done });
-    waiting.set(entry, [{ name, answer, done }]);
+    entries.set(index, [{ name, answer, done }]);
     void onPage(async () => {
-      const given = waiting.get(entry)!;
-      waiting.delete(entry);
+      // A new entry goes on top of its list, so the oldest of those waiting is added first.
+      const oldest = Math.max(...entries.keys());
+      const given = entries.get(oldest)!;
+      entries.delete(oldest);
       const outcomes = await saveEntry(
         list,
-        index,
+        oldest,
         given.map((g) => [g.name, g.answer]),
       ).catch(() => given.map((): Outcome => 'refused'));
       given.forEach((g, i) => g.done(outcomes[i]!));
@@ -214,7 +227,9 @@ function readPart(list: ListName, index: number, name: string): string[] {
       : name === 'end_date'
         ? end
         : name === 'current'
-          ? now && 'Yes'
+          ? now
+            ? 'Yes'
+            : end && 'No'
           : entry.querySelector(`[data-ui="${name}"]`)?.textContent?.trim();
   return value ? [value] : [];
 }
@@ -223,7 +238,7 @@ export function rowsOf(block: HTMLElement, list: ListName): Widget[] {
   const { count, parts, shown } = rows[list];
   const section = text(block.querySelector('[id$="_label"]')?.firstChild as Element | null) || null;
   return Array.from({ length: count }, (_, index) => index).flatMap((index) => {
-    const now = readPart(list, index, 'current').length > 0;
+    const now = readPart(list, index, 'current')[0] === 'Yes';
     const element = inList(list, 'group')[shown.indexOf(index)] ?? block;
     return parts
       .filter((part) => !(now && part.name === 'end_date'))
