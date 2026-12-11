@@ -16,6 +16,28 @@ export function turn(): Promise<void> {
 }
 
 /**
+ * Calls `then` after `ms`, unless the returned function is called first. A hidden tab's timers are
+ * late by up to a second, so a short wait there counts its own time, one task after another.
+ */
+function after(ms: number, then: () => void): () => void {
+  if (!document.hidden || ms >= 1000) {
+    const timer = setTimeout(then, ms);
+    return () => clearTimeout(timer);
+  }
+  let stopped = false;
+  const end = performance.now() + ms;
+  const look = () => {
+    if (stopped) return;
+    if (performance.now() >= end) then();
+    else void turn().then(look);
+  };
+  void turn().then(look);
+  return () => {
+    stopped = true;
+  };
+}
+
+/**
  * The first answer of `check` that is not null, asked now and after each change of the page; null
  * when `ms` have passed or `signal` aborts.
  */
@@ -29,7 +51,7 @@ export function until<T>(
     const finish = (settle: () => void) => {
       seen.disconnect();
       clearInterval(clock);
-      clearTimeout(limit);
+      endLimit();
       signal?.removeEventListener('abort', stop);
       settle();
     };
@@ -59,7 +81,7 @@ export function until<T>(
     });
     // A value set by script changes no node.
     const clock = setInterval(ask, 250);
-    const limit = setTimeout(stop, ms);
+    const endLimit = after(ms, stop);
     signal?.addEventListener('abort', stop);
     if (signal?.aborted) stop();
     else ask();
@@ -71,18 +93,18 @@ export function quiet(quietMs: number, ms: number, signal?: AbortSignal): Promis
   return new Promise((resolve) => {
     const finish = () => {
       seen.disconnect();
-      clearTimeout(still);
-      clearTimeout(limit);
+      endStill();
+      endLimit();
       signal?.removeEventListener('abort', finish);
       resolve();
     };
     const seen = new MutationObserver(() => {
-      clearTimeout(still);
-      still = setTimeout(finish, quietMs);
+      endStill();
+      endStill = after(quietMs, finish);
     });
     seen.observe(document, { subtree: true, childList: true });
-    let still = setTimeout(finish, quietMs);
-    const limit = setTimeout(finish, ms);
+    let endStill = after(quietMs, finish);
+    const endLimit = after(ms, finish);
     signal?.addEventListener('abort', finish);
     if (signal?.aborted) finish();
   });
