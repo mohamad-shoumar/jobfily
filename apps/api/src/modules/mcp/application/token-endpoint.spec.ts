@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MemoryMcp, RecordedMetadataFetcher } from '../../../testing/mcp-memory-ports.js';
+import type { NewTokens } from './ports/authorization-store.js';
 import { mcpEndpoints } from '../domain/resource.js';
 import { ResolveClient } from './clients.js';
 import { DisconnectConnection } from './connections.js';
@@ -18,7 +19,8 @@ const T0 = new Date('2026-12-03T12:00:00Z');
 
 /** A store where another request trades the code between this one's read and its write. */
 class CodeRace extends MemoryMcp {
-  override async redeemCode(): Promise<string | null> {
+  override async redeemCode(codeHash: Buffer, tokens: NewTokens, now: Date) {
+    await super.redeemCode(codeHash, tokens, now);
     return null;
   }
 }
@@ -155,7 +157,7 @@ describe('the token endpoint, word for word', () => {
     expect(db.grants).toEqual([]);
   });
 
-  it('a code another request traded first: "the code was used already"', async () => {
+  it('a code another request traded first: "the code was used already", and that connection is revoked', async () => {
     const racing = new CodeRace();
     const answer = await new IssueTokens(racing, ENDPOINTS, clock).execute(
       form(await codeFor(racing)),
@@ -166,6 +168,7 @@ describe('the token endpoint, word for word', () => {
       error: 'invalid_grant',
       description: 'the code was used already',
     });
+    expect(racing.grants.map((g) => g.revokedReason)).toEqual(['code_reuse']);
   });
 
   describe('refresh', () => {

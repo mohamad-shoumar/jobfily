@@ -55,6 +55,12 @@ describe('shortlist filters (data rule 8)', () => {
     expect(issuesOf({ roles: 'backend', arrangements: 'office' })).toEqual(['arrangements.0']);
   });
 
+  it('a list longer than its limit is one problem, so a long address never gets a huge answer', () => {
+    const wrong = Array.from({ length: 2_000 }, (_, i) => `x${i}`).join(',');
+    for (const field of ['roles', 'levels', 'countries', 'arrangements', 'skills'])
+      expect(issuesOf({ roles: 'backend', [field]: wrong }), field).toEqual([field]);
+  });
+
   it('a country is a two-letter code', () => {
     expect(issuesOf({ roles: 'backend', countries: 'Germany' })).toEqual(['countries.0']);
     expect(issuesOf({ roles: 'backend', countries: '*' })).toEqual(['countries.0']);

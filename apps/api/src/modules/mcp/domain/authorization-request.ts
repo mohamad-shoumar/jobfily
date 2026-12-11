@@ -26,6 +26,9 @@ export type AuthorizationError =
 const CHALLENGE = /^[A-Za-z0-9._~-]{43,128}$/;
 const MAX_STATE = 1000;
 
+/** A state this server can keep and send back: not too long, and no NUL, which Postgres cannot store. */
+const keepable = (state: string) => state.length <= MAX_STATE && !state.includes('\u0000');
+
 /** One value of a parameter: undefined when absent, null when repeated or not text. */
 function one(params: AuthorizationParams, name: string): string | undefined | null {
   const value = params[name];
@@ -63,11 +66,11 @@ export function checkAuthorizationRequest(
   | { ok: true; request: AuthorizationRequest }
   | { ok: false; error: AuthorizationError; description: string; state: string | null } {
   const rawState = one(params, 'state');
-  const state = typeof rawState === 'string' && rawState.length <= MAX_STATE ? rawState : null;
+  const state = typeof rawState === 'string' && keepable(rawState) ? rawState : null;
   const fail = (error: AuthorizationError, description: string) =>
     ({ ok: false, error, description, state }) as const;
 
-  if (rawState === null || (typeof rawState === 'string' && rawState.length > MAX_STATE))
+  if (rawState === null || (typeof rawState === 'string' && !keepable(rawState)))
     return fail('invalid_request', `state must be given once, at most ${MAX_STATE} characters`);
   for (const name of [
     'response_type',

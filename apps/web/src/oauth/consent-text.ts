@@ -20,7 +20,7 @@ const ERRORS: Record<string, string> = {
  * text, so no one can put their own words on this page.
  */
 export function consentError(reason: string): string {
-  return `This connection request cannot be used. ${ERRORS[reason] ?? 'It is not valid.'} Start again from your assistant.`;
+  return `This connection request cannot be used. ${Object.hasOwn(ERRORS, reason) ? ERRORS[reason] : 'It is not valid.'} Start again from your assistant.`;
 }
 
 /**

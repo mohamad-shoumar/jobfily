@@ -31,10 +31,21 @@ export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 50;
 
 /**
+ * The most items a filter list may hold: one problem for a longer list, where a problem per wrong
+ * item could answer a long request with megabytes.
+ */
+export const MAX_FILTER_CHOICES = 50;
+export const MAX_FILTER_COUNTRIES = 250;
+
+/**
  * A list from a query string: `roles=backend,frontend` and `roles=backend&roles=frontend` read the
  * same. Blank items are dropped and a repeated item is kept once.
  */
-const list = <T extends z.ZodType<string>>(item: T, map: (s: string) => string = (s) => s) =>
+const list = <T extends z.ZodType<string>>(
+  item: T,
+  max = MAX_FILTER_CHOICES,
+  map: (s: string) => string = (s) => s,
+) =>
   z.preprocess((value) => {
     if (value === undefined || value === null) return [];
     const parts = (Array.isArray(value) ? value : [value]).flatMap((v) =>
@@ -44,7 +55,7 @@ const list = <T extends z.ZodType<string>>(item: T, map: (s: string) => string =
       .map((p) => (typeof p === 'string' ? map(p.trim()) : p))
       .filter((p) => p !== '');
     return [...new Set(items)];
-  }, z.array(item));
+  }, z.array(item).max(max));
 
 const wholeNumber = (min: number, max: number, fallback: number) =>
   z.preprocess(
@@ -67,8 +78,10 @@ export const ShortlistQuery = z.object({
   ),
   levels: list(ShortlistLevel),
   /** ISO 3166-1 alpha-2 codes of the countries you can work in. */
-  countries: list(z.string().regex(/^[A-Z]{2}$/, 'a two-letter country code'), (s) =>
-    s.toUpperCase(),
+  countries: list(
+    z.string().regex(/^[A-Z]{2}$/, 'a two-letter country code'),
+    MAX_FILTER_COUNTRIES,
+    (s) => s.toUpperCase(),
   ),
   /** You take remote jobs too: with no countries, any remote job. */
   remote: z.preprocess(
@@ -77,7 +90,7 @@ export const ShortlistQuery = z.object({
   ),
   arrangements: list(ShortlistArrangement),
   /** Skills you have, by name or alias ("Postgres"); ranks jobs that name them first. */
-  skills: list(z.string().max(60)),
+  skills: list(z.string().max(60), 250),
   postedWithinDays: wholeNumber(1, MAX_POSTED_WITHIN_DAYS, DEFAULT_POSTED_WITHIN_DAYS),
   /** The `nextCursor` of the page before. */
   cursor: z.string().min(1).max(400).optional(),

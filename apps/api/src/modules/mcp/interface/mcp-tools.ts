@@ -1,6 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
+  MAX_FILTER_CHOICES,
+  MAX_FILTER_COUNTRIES,
   MAX_PAGE_SIZE,
   MAX_POSTED_WITHIN_DAYS,
   MAX_SAVED_SKILLS,
@@ -73,17 +75,23 @@ const quote = (words: string | null) => untrusted(words, TEXT_LIMITS.quote).text
 const JOB_ID = z.string().min(1).max(20).describe('A job id from search_jobs, e.g. "1234"');
 
 const filterShape = {
-  roles: z.array(z.enum(SHORTLIST_ROLES)).min(1).describe('Roles the user wants; at least one'),
+  roles: z
+    .array(z.enum(SHORTLIST_ROLES))
+    .min(1)
+    .max(MAX_FILTER_CHOICES)
+    .describe('Roles the user wants; at least one'),
   levels: z
     .array(z.enum(SHORTLIST_LEVELS))
+    .max(MAX_FILTER_CHOICES)
     .describe('Levels: entry, mid, senior, staff_plus. Empty: any'),
   countries: z
     .array(z.string().regex(/^[A-Za-z]{2}$/))
-    .max(250)
+    .max(MAX_FILTER_COUNTRIES)
     .describe('ISO 3166-1 alpha-2 codes of countries the user can work in, e.g. ["DE","GB"]'),
   remote: z.boolean().describe('The user takes remote jobs (with no countries: any remote job)'),
   arrangements: z
     .array(z.enum(SHORTLIST_ARRANGEMENTS))
+    .max(MAX_FILTER_CHOICES)
     .describe('remote, hybrid, onsite. Empty: any'),
   skills: z
     .array(z.string().min(1).max(60))

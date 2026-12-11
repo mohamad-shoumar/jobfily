@@ -19,6 +19,7 @@ describe('the next-page cursor (keyset pagination: the last row of a page, no OF
     for (const cursor of [
       { ...CURSOR, skills: 0, titleWords: 0 },
       { ...CURSOR, skills: 320 },
+      { ...CURSOR, titleWords: 2147483647 },
       { ...CURSOR, id: '9223372036854775807' },
     ]) {
       expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
@@ -46,6 +47,8 @@ describe('the next-page cursor (keyset pagination: the last row of a page, no OF
       wrap([1, 321, 4512, '1763632800123456', '90210']),
       wrap([1, 3, -1, '1763632800123456', '90210']),
       wrap([1, 3, 0.5, '1763632800123456', '90210']),
+      // Over the database's integer: the query would fail instead of the request being refused.
+      wrap([1, 3, 2147483648, '1763632800123456', '90210']),
       wrap([1, 3, 4512, 1763632800123456, '90210']),
       wrap([1, 3, 4512, '17636328001234560000000', '90210']),
       wrap([1, 3, 4512, '12a', '90210']),

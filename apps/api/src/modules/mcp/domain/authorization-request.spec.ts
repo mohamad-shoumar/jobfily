@@ -134,6 +134,11 @@ describe('an authorization request', () => {
       });
     });
 
+    it('a state with a NUL, which the database cannot store, is invalid_request and not sent back', () => {
+      const nul = checkAuthorizationRequest(request({ state: 'a\u0000b' }), RESOURCE);
+      expect(nul).toMatchObject({ ok: false, error: 'invalid_request', state: null });
+    });
+
     it('a parameter sent twice, or a state over 1000 characters, is invalid_request', () => {
       const twice = checkAuthorizationRequest(
         request({ scope: ['shortlist:read', 'shortlist:read'] }),

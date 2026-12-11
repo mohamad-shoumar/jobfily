@@ -1,3 +1,4 @@
+import { addressToCount } from '../../../shared/client-address.js';
 import type { Clock } from '../../../shared/clock.js';
 import {
   type AuthorizationParams,
@@ -64,7 +65,11 @@ export class StartAuthorization {
     // Counted before the client is resolved, so a refused request fetches no metadata document.
     const now = this.clock.now();
     const limit = MCP_LIMITS.authorize;
-    const hits = await this.store.count('authorize', sha256(ip), windowStart(now, limit.windowMs));
+    const hits = await this.store.count(
+      'authorize',
+      sha256(addressToCount(ip)),
+      windowStart(now, limit.windowMs),
+    );
     if (hits > limit.max)
       return { kind: 'rate_limited', retryAfterSeconds: retryAfterSeconds(now, limit.windowMs) };
 
@@ -299,7 +304,12 @@ export class IssueTokens {
 
     const issued = this.newTokens(now);
     const grantId = await this.store.redeemCode(sha256(code), issued.tokens, now);
-    if (grantId === null) return fail('invalid_grant', 'the code was used already');
+    if (grantId === null) {
+      // Another request traded this code between the read and the write: a reuse, like the one above.
+      const raced = await this.store.findCode(sha256(code));
+      if (raced?.grantId) await this.store.revokeGrant(raced.grantId, 'code_reuse', now);
+      return fail('invalid_grant', 'the code was used already');
+    }
     return answer(issued, stored.scopes);
   }
 
@@ -448,7 +458,10 @@ export class AuthenticateBearer {
   }
 }
 
-/** The per-connection rate limit on /mcp: counted per grant, so rotating tokens does not reset it. */
+/**
+ * The per-connection rate limit on /mcp: counted per grant, so rotating tokens does not reset it, and
+ * per message, so a batch of 100 counts as 100.
+ */
 export class CountConnectionRequest {
   constructor(
     private readonly store: AuthorizationStore,
@@ -457,6 +470,7 @@ export class CountConnectionRequest {
 
   async execute(
     connectionId: string,
+    messages = 1,
   ): Promise<{ ok: true } | { ok: false; retryAfterSeconds: number }> {
     const now = this.clock.now();
     const limit = MCP_LIMITS.connection;
@@ -464,6 +478,7 @@ export class CountConnectionRequest {
       'connection',
       sha256(connectionId),
       windowStart(now, limit.windowMs),
+      messages,
     );
     return hits > limit.max
       ? { ok: false, retryAfterSeconds: retryAfterSeconds(now, limit.windowMs) }

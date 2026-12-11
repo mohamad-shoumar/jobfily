@@ -1,3 +1,8 @@
+const MAX_URI = 2000;
+/** Spaces and control characters: the URL parser drops or encodes them, so the text is not the address. */
+// eslint-disable-next-line no-control-regex
+const NOT_PRINTED = /[\u0000-\u0020\u007f]/;
+
 /** Loopback hosts a native client (Claude Code, the SDK's own) listens on. */
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -13,9 +18,11 @@ const isLoopback = (url: URL) => url.protocol === 'http:' && LOOPBACK.has(url.ho
 
 /**
  * A redirect URI a client may register: https, or http on a loopback address (the MCP spec's
- * communication security rule), with no fragment and no user info. Custom schemes are refused.
+ * communication security rule), with no fragment, no user info, no space or control character, and at
+ * most 2000 characters. Custom schemes are refused.
  */
 export function acceptableRedirectUri(uri: string): boolean {
+  if (uri.length > MAX_URI || NOT_PRINTED.test(uri)) return false;
   const url = parse(uri);
   if (!url || url.hash || uri.includes('#') || url.username || url.password) return false;
   return url.protocol === 'https:' || isLoopback(url);
@@ -28,6 +35,8 @@ export function acceptableRedirectUri(uri: string): boolean {
  */
 export function redirectUriMatches(registered: readonly string[], given: string): boolean {
   if (registered.includes(given)) return true;
+  // No fragment or user info here either: "http://other.example@localhost/cb" is not the client's.
+  if (!acceptableRedirectUri(given)) return false;
   const url = parse(given);
   if (!url || !isLoopback(url)) return false;
   return registered.some((uri) => {

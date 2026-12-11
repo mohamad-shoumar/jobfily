@@ -90,4 +90,28 @@ describe('GET /oauth/authorize is limited per client IP (ADR 014)', { timeout: 6
     expect(rows.map((r) => r.hits).sort((a, b) => a - b)).toEqual([1, 22]);
     expect(JSON.stringify(rows)).not.toContain('203.0.113');
   });
+
+  it('an IPv6 client is one client however many addresses of its /64 it uses, for sign-in links and registrations too', async () => {
+    const ip = (i: number) => `2001:db8:1:2::${i.toString(16)}`;
+    const ask = (i: number) =>
+      request(app.getHttpServer())
+        .post('/auth/email/start')
+        .set('Origin', APP)
+        .set('X-Forwarded-For', ip(i))
+        .send({ email: `ada${i}@example.com` });
+    const register = (i: number) =>
+      request(app.getHttpServer())
+        .post('/oauth/register')
+        .set('X-Forwarded-For', ip(i))
+        .send({ client_name: 'Tool', redirect_uris: ['https://tool.example/cb'] });
+    const statuses = async (n: number, send: (i: number) => Promise<{ status: number }>) => {
+      const seen = [];
+      for (let i = 1; i <= n; i++) seen.push((await send(i)).status);
+      return seen;
+    };
+    // Twice each limit, so a window that turns halfway still refuses some.
+    expect(await statuses(61, async (i) => ask(i))).toContain(429);
+    expect(await statuses(41, async (i) => register(i))).toContain(429);
+    expect(await statuses(41, async (i) => authorize(CLAUDE, ip(i)))).toContain(429);
+  });
 });
