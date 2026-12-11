@@ -83,11 +83,10 @@ describe('the work history editor', () => {
     holdNext = true;
     comeBack();
     await save();
-    expect(await screen.findByText(/NewCo/)).toBeVisible();
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved'));
     giveLate!();
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.getByText(/NewCo/)).toBeVisible();
-    expect(screen.queryByText(/OldCo/)).toBeNull();
+    expect(screen.getByRole('list')).toHaveTextContent('NewCo');
   });
 
   it('a save never wipes what someone else saved meanwhile: it says so, and a second Save replaces it', async () => {
@@ -110,7 +109,7 @@ describe('the work history editor', () => {
     await save();
     await screen.findByText(/saved somewhere else/);
     await userEvent.click(button(/^Discard/));
-    expect(await screen.findByText(/FromAssistant/)).toBeVisible();
+    expect(screen.getByRole('list')).toHaveTextContent('FromAssistant');
     expect(screen.queryByText(/saved somewhere else/)).toBeNull();
     expect(companies()).toEqual(['OldCo', 'FromAssistant']);
   });

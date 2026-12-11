@@ -1,9 +1,10 @@
 import type { WorkHistoryResponse } from '@jobfily/shared';
 import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from 'react';
-import { isFailure } from '../http';
+import { ApiFailure, isFailure } from '../http';
 import { useLeaveWarning } from '../navigation';
 import { Loading, Problem } from '../ui/states';
 import { useLoad } from '../ui/use-load';
+import { useOnReturn } from '../ui/use-on-return';
 import { getWorkHistory, saveWorkHistory } from './api';
 import {
   emptyJob,
@@ -28,36 +29,21 @@ interface Editing {
   saved: HistoryDraft;
   updatedAt: string | null;
   draft: HistoryDraft;
-  /** Someone else (your assistant, another tab) saved since, while this draft has changes. */
-  newer: boolean;
+  /** What someone else (your assistant, another tab) saved since, while this draft has changes. */
+  theirs: WorkHistoryResponse | null;
 }
 
 function startFrom(response: WorkHistoryResponse): Editing {
   const draft = toDraft(response);
-  return { saved: draft, updatedAt: response.updatedAt, draft, newer: false };
+  return { saved: draft, updatedAt: response.updatedAt, draft, theirs: null };
 }
 
 const hasChanges = ({ saved, draft }: Editing) => !sameHistory(saved, draft);
 
 /** What a newer answer of the api does: it takes over, unless there are changes to lose. */
 function withLatest(editing: Editing, latest: WorkHistoryResponse): Editing {
-  if (latest.updatedAt === editing.updatedAt) return editing;
-  return hasChanges(editing) ? { ...editing, newer: true } : startFrom(latest);
-}
-
-/** Calls `check` when the user comes back to this page from another tab or app. */
-function useOnReturn(check: () => void) {
-  useEffect(() => {
-    const onReturn = () => {
-      if (document.visibilityState === 'visible') check();
-    };
-    document.addEventListener('visibilitychange', onReturn);
-    window.addEventListener('focus', onReturn);
-    return () => {
-      document.removeEventListener('visibilitychange', onReturn);
-      window.removeEventListener('focus', onReturn);
-    };
-  }, [check]);
+  if (latest.updatedAt === (editing.theirs ?? editing).updatedAt) return editing;
+  return hasChanges(editing) ? { ...editing, theirs: latest } : startFrom(latest);
 }
 
 function EntryList({ empty, children }: { empty: string; children: ReactNode[] }) {
@@ -85,13 +71,15 @@ function Editor({ loaded }: { loaded: WorkHistoryResponse }) {
     form.current?.querySelector<HTMLElement>(focus)?.focus();
   }, [focus]);
 
-  const [checkLatest] = useState(() => () => {
-    // A failure here is nothing to show: the page still has what it had.
-    getWorkHistory().then(
-      (latest) => setEditing((now) => withLatest(now, latest)),
-      () => undefined,
-    );
+  /** Counts the starts and ends of saves: a history asked for before one is not the latest. */
+  const saves = useRef(0);
+  const [readLatest] = useState(() => async () => {
+    const before = saves.current;
+    const latest = await getWorkHistory();
+    if (saves.current === before) setEditing((now) => withLatest(now, latest));
   });
+  // A failure here is nothing to show: the page still has what it had.
+  const [checkLatest] = useState(() => () => void readLatest().catch(() => undefined));
   useOnReturn(checkLatest);
 
   function change(next: HistoryDraft) {
@@ -173,23 +161,35 @@ function Editor({ loaded }: { loaded: WorkHistoryResponse }) {
       return;
     }
     setBusy(true);
+    saves.current += 1;
     try {
-      setEditing(startFrom(await saveWorkHistory(toHistory(draft))));
+      // Based on theirs once the page has said so: saving then is choosing this one.
+      const basedOn = (editing.theirs ?? editing).updatedAt;
+      const saved = await saveWorkHistory({ ...toHistory(draft), basedOn });
+      saves.current += 1;
+      setEditing(startFrom(saved));
       setOpen(new Set());
       setDone(true);
     } catch (error) {
-      setFailed(error);
+      const changed = error instanceof ApiFailure && error.code === 'changed';
+      setFailed(
+        changed
+          ? await readLatest().then(
+              () => null,
+              (e: unknown) => e,
+            )
+          : error,
+      );
     } finally {
       setBusy(false);
     }
   }
 
   function discard() {
-    setEditing((now) => ({ ...now, draft: now.saved, newer: false }));
+    setEditing((now) => (now.theirs ? startFrom(now.theirs) : { ...now, draft: now.saved }));
     setProblems({});
     setFailed(null);
     setOpen(new Set());
-    if (editing.newer) checkLatest();
   }
 
   const wrong = Object.values(problems).some((fields) => Object.keys(fields).length > 0);
@@ -241,8 +241,8 @@ function Editor({ loaded }: { loaded: WorkHistoryResponse }) {
           </button>
         </div>
       </fieldset>
-      {editing.newer && (
-        <p className="notice notice-warning">
+      {editing.theirs && (
+        <p role="alert" className="notice notice-warning">
           Your work history was saved somewhere else since you started, by your assistant or in
           another tab. Saving here replaces it; discard your changes to see it.
         </p>

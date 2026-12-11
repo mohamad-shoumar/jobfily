@@ -26,3 +26,8 @@ describe('what a refused work history or answer says', () => {
     expect(messageFor(failure)).not.toContain('filters');
   });
 });
+
+it('a full tracker, and a history saved meanwhile, each say what to do', () => {
+  expect(messageFor(failureOf(409, { error: 'too_many' }, null))).toContain('Remove some');
+  expect(messageFor(failureOf(409, { error: 'changed' }, null))).toContain('Reload the page');
+});
