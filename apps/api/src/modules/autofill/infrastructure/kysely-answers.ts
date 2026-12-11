@@ -1,4 +1,5 @@
 import type { Database } from '../../../database/database.js';
+import { holdUser } from '../../../database/hold-user.js';
 import { userScoped } from '../../../database/user-scope.js';
 import { isUuid } from '../../identity/infrastructure/uuid.js';
 import type {
@@ -46,12 +47,7 @@ export class KyselySavedAnswers implements SavedAnswerStore {
     if (!isUuid(userId)) throw new Error('not a user id');
     return this.db.transaction().execute(async (trx) => {
       // The user's row is the lock: a second save waits here, then counts what the first one wrote.
-      await trx
-        .selectFrom('users')
-        .select('id')
-        .where('id', '=', userId)
-        .forNoKeyUpdate()
-        .executeTakeFirstOrThrow();
+      if (!(await holdUser(trx, userId))) throw new Error('no such user');
       const { write, saved, full } = planSave(await listSaved(trx, userId), answers, max, at);
       if (write.length > 0)
         await trx
@@ -112,7 +108,8 @@ export class KyselyJobAnswers implements JobAnswerStore {
   ): Promise<SaveOutcome | null> {
     if (!isUuid(userId)) return null;
     return this.db.transaction().execute(async (trx) => {
-      // The card is the lock, and must be there.
+      // The user's row first, as deleting the account holds it. Then the card, which must be there.
+      if (!(await holdUser(trx, userId))) return null;
       const card = await trx
         .selectFrom('applications')
         .select('job_id')

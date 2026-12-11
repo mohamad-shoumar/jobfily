@@ -33,7 +33,8 @@ const VISA: FormQuestion = {
   required: true,
   options: ['Yes', 'No'],
 };
-const FILLING = { state: 'filling', filled: 0, total: 5, needsYou: [], failure: null };
+/** The first report of a fill. */
+const FILLING = { state: 'filling', filled: 0, total: 0, needsYou: [], failure: null };
 const PDF = Buffer.from('%PDF-1.4\nmade-up CV\n%%EOF');
 
 interface User {
@@ -215,11 +216,19 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
   describe('PUT /autofill/jobs/:jobId/run: how the fill goes', () => {
     it('puts the job on the tracker, and the card shows the run', async () => {
       const run = AutofillRun.parse((await report(sam, calder).expect(200)).body);
-      expect(run).toMatchObject({ state: 'filling', filled: 0, total: 5 });
+      expect(run).toMatchObject({ state: 'filling', filled: 0, total: 0 });
       expect(await cards(sam)).toMatchObject([
         { jobId: calder, stage: 'saved', autofill: { state: 'filling', startedAt: run.startedAt } },
       ]);
       expect(await cards(alex)).toEqual([]);
+    });
+
+    it('a card the user removed stays removed when the form’s tab is closed: 404, and nothing is kept', async () => {
+      await report(sam, calder).expect(200);
+      await report(sam, calder, { ...FILLING, state: 'needs_check' }).expect(200);
+      await api.as(sam.cookie)('delete', `/me/applications/${calder}?stage=saved`).expect(204);
+      await report(sam, calder, { ...FILLING, state: 'failed', failure: 'tab_closed' }).expect(404);
+      expect(await cards(sam)).toEqual([]);
     });
 
     it('keeps one run per fill: filling again after it ended starts a new one; the questions stay', async () => {
@@ -316,9 +325,7 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
         },
         forThisJob: { saved: [why], refused: [{ question: '???', reason: 'no_question' }] },
       });
-      expect(await cards(sam)).toMatchObject([
-        { jobId: calder, stage: 'saved', keptAnswers: 1 },
-      ]);
+      expect(await cards(sam)).toMatchObject([{ jobId: calder, stage: 'saved', keptAnswers: 1 }]);
       const mine = await api.as(sam.cookie)('get', '/me/answers').expect(200);
       expect(mine.body.answers).toMatchObject([notice]);
       const theirs = await api.as(alex.cookie)('get', '/me/answers').expect(200);
@@ -452,6 +459,7 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
       const before = await cards(sam);
       const theirs = await asExtension(alex, 'get', `/autofill/jobs/${calder}`).expect(200);
       expect(JSON.stringify(theirs.body)).not.toContain('a-private-answer');
+      await report(alex, calder).expect(200);
       await report(alex, calder, { ...FILLING, state: 'filled' }).expect(200);
       await asExtension(alex, 'post', `/autofill/jobs/${calder}/applied`).send({}).expect(204);
       expect(await cards(sam)).toEqual(before);

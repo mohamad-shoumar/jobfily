@@ -43,7 +43,7 @@ describe("what a report makes of a job's last run", () => {
     const next = nextRun(run(), report({ needsYou: ['Why us?'] }), after(5));
     expect(next).toMatchObject({ needsYou: ['Why us?'], startedAt: T0, updatedAt: after(5) });
     const check = nextRun(run(), report({ state: 'needs_check' }), after(5));
-    expect(nextRun(check, report(), after(60)).startedAt).toEqual(T0);
+    expect(nextRun(check, report(), after(3604)).startedAt).toEqual(T0);
     expect(nextRun(run(), report({ state: 'filled' }), after(5)).startedAt).toEqual(T0);
   });
 
@@ -62,12 +62,31 @@ describe("what a report makes of a job's last run", () => {
     expect(nextRun(run(), report({ state: 'filled' }), after(120)).startedAt).toEqual(T0);
   });
 
+  it('a run left at a bot check for an hour is over: filling again starts a new one', () => {
+    const check = run({ state: 'needs_check' });
+    expect(nextRun(check, report(), after(3599)).startedAt).toEqual(T0);
+    expect(nextRun(check, report(), after(3600)).startedAt).toEqual(after(3600));
+  });
+
   it('the form’s questions are kept until a report gives them again, in a new run too', () => {
     const name: FormQuestion = { question: 'Name', kind: 'text', required: true, options: [] };
     expect(nextRun(run(), report(), after(5)).questions).toEqual([VISA]);
     expect(nextRun(run(), report({ questions: [] }), after(5)).questions).toEqual([VISA]);
     expect(nextRun(run({ state: 'filled' }), report(), after(5)).questions).toEqual([VISA]);
     expect(nextRun(run(), report({ questions: [name] }), after(5)).questions).toEqual([name]);
+  });
+
+  it('keeps every question left for the user, the long ones of a long list shortened', () => {
+    const left = (needsYou: string[]) => nextRun(null, report({ needsYou }), T0).needsYou;
+    const long = 'Why? '.repeat(60).trim();
+    expect(left([long, 'Name'])).toEqual([long, 'Name']);
+    const many = left(['Name', ...Array.from({ length: 99 }, () => long)]);
+    expect(many).toHaveLength(100);
+    expect(many.slice(0, 2)).toEqual(['Name', 'Why? Why? Why? Why? Why? Why?…']);
+    expect(many.join('').length).toBeLessThanOrEqual(3000);
+    // Never in the middle of a character, which the database could not keep.
+    const faces = left(Array.from({ length: 100 }, () => 'x'.repeat(28) + '😀'.repeat(5)));
+    expect(faces[0]).toBe('x'.repeat(28) + '…');
   });
 
   it('a clock a little behind never ends a run before it started', () => {

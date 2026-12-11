@@ -74,7 +74,8 @@ Thirteen, each calling the use case the web app or the extension uses, with the 
 
 ## Limits and logs
 
-- 120 messages a minute per connection (counted per grant in Postgres, so rotating tokens does not reset it; each message of a JSON-RPC batch counts, so a batch is no way around it): then 429 with `Retry-After`.
+- 120 messages a minute per connection (counted per grant in Postgres, so rotating tokens does not reset it; each message of a JSON-RPC batch counts, so a batch is no way around it): then 429 with `Retry-After`. A batch holds at most 10 messages (400 past that), because they all run at once.
+- `get_cv_text` reads one PDF at a time for the whole api, and takes it from the database only when its turn comes. A user's calls share one read, and with five users in line the next is told to try again.
 - 20 authorization requests (`GET /oauth/authorize`) a minute per client IP (Express's `req.ip`, behind `TRUST_PROXY_HOPS` as for sign-in; counted in `mcp_rate_limits` under `authorize` by the IP's SHA-256, migration 0012). It is counted before the client is resolved, so a refused request (429 with `Retry-After`) fetches no metadata document and keeps no request. Why 20: connecting an assistant is one request, two or three when the user tries again or connects Claude and ChatGPT one after the other, so 20 leaves room for several people behind one address; and it holds one address to 20 outbound metadata fetches a minute. The window is a minute, not registration's hour, because a request kept for the consent page lives 10 minutes, where a registered client lives 30 days.
 - A request whose `Origin` is not the app's is 403 (DNS rebinding); servers such as Claude's and ChatGPT's send none.
 - Stateless: a server is built per request; `GET` and `DELETE` on `/api/mcp` are 405.

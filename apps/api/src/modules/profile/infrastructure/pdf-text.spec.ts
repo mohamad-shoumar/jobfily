@@ -116,7 +116,7 @@ describe('reading the text of a PDF', { timeout: 30_000 }, () => {
     expect(text).not.toContain('The end.');
   });
 
-  it('reads one PDF at a time, each with its own answer', async () => {
+  it('several at once each get their own answer', async () => {
     const texts = await Promise.all(
       ['one-column', 'two-columns', 'one-column'].map(async (f) => (await read(fixture(f))).text),
     );

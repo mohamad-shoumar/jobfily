@@ -124,10 +124,14 @@ describe('the tools on the tracker, the CV and the forms (ADR 014)', { timeout: 
     const as = (method: 'get' | 'put', path: string) =>
       request(api.app.getHttpServer())[method](path).set('Authorization', `Bearer ${accessToken}`);
     return {
-      fill: (jobId: string, questions: FormQuestion[], needsYou: string[] = []) =>
-        as('put', `/autofill/jobs/${jobId}/run`)
-          .send({ state: 'filled', filled: 3, total: 5, needsYou, failure: null, questions })
-          .expect(200),
+      fill: async (jobId: string, questions: FormQuestion[], needsYou: string[] = []) => {
+        const run = { state: 'filling', filled: 0, total: 0, needsYou: [], failure: null };
+        for (const report of [
+          run,
+          { ...run, state: 'filled', filled: 3, total: 5, needsYou, questions },
+        ])
+          await as('put', `/autofill/jobs/${jobId}/run`).send(report).expect(200);
+      },
       plan: async (jobId: string) =>
         (await as('get', `/autofill/jobs/${jobId}`).expect(200)).body as {
           jobAnswers: { question: string; answer: string }[];
@@ -523,14 +527,18 @@ describe('the tools on the tracker, the CV and the forms (ADR 014)', { timeout: 
       expect((await call(sam, 'save_job_answers', batch(0, 16))).isError).toBe(true);
     });
 
-    it('the most answers one call takes fit in a request', async () => {
+    it('the most answers one call takes fit in a request, in any script; more text than that is refused with what to do', async () => {
       const answers = Array.from({ length: 15 }, (_, i) => ({
         question: `Question ${i}`,
-        answer: 'x'.repeat(5_000),
+        answer: '漢'.repeat(5_000),
       }));
       expect(await data(sam, 'save_job_answers', { jobId: calder, answers })).toMatchObject({
         saved: 15,
       });
+      const res = await rpc(sam.token, 'tools/call', { text: 'x'.repeat(600_000) }).expect(413);
+      expect((res.body as { error: { message: string } }).error.message).toMatch(
+        /^Too much text at once/,
+      );
     });
 
     it('a hidden job, one that does not exist and an answer that does not fit keep nothing', async () => {

@@ -2,6 +2,7 @@ import * as shared from '@jobfily/shared';
 import { describe, expect, it } from 'vitest';
 import {
   APPLIED_HOW,
+  AUTOFILL_CHECK_SILENT_SECONDS,
   AUTOFILL_SILENT_SECONDS,
   CLOSED_REASONS,
   NO_REPLY_DAYS,
@@ -18,5 +19,6 @@ describe('the tracker uses the words and limits the web app and the extension sh
   it('the days with no reply and the seconds an Autofill may be silent are equal', () => {
     expect(NO_REPLY_DAYS).toBe(shared.NO_REPLY_DAYS);
     expect(AUTOFILL_SILENT_SECONDS).toBe(shared.AUTOFILL_SILENT_SECONDS);
+    expect(AUTOFILL_CHECK_SILENT_SECONDS).toBe(shared.AUTOFILL_CHECK_SILENT_SECONDS);
   });
 });

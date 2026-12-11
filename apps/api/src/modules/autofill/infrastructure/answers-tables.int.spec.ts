@@ -1,8 +1,11 @@
+import type { AutofillReport } from '@jobfily/shared';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDatabase, type TestDatabase } from '../../../testing/test-database.js';
 import type { KeyedAnswer } from '../domain/answers.js';
+import { nextRun } from '../domain/run.js';
 import { KyselyJobAnswers, KyselySavedAnswers } from './kysely-answers.js';
+import { KyselyRuns } from './kysely-runs.js';
 
 const T1 = new Date('2026-12-04T10:00:00Z');
 const T2 = new Date('2026-12-05T10:00:00Z');
@@ -101,6 +104,36 @@ describe('saved_answers and application_answers (migration 0019) on real Postgre
       expect(results.flatMap((r) => r.saved)).toHaveLength(5);
       expect(results.flatMap((r) => r.full)).toHaveLength(11);
     });
+  });
+
+  it('an account deleted while an answer or a report comes in goes, and the other finds no card', async () => {
+    const job = jobs[0]!;
+    const report: AutofillReport = {
+      state: 'filling',
+      filled: 0,
+      total: 0,
+      needsYou: [],
+      failure: null,
+    };
+    const writes = {
+      answer: () => new KyselyJobAnswers(t.db).save(sam, job, [answer('why us')], T1, 10),
+      report: () => new KyselyRuns(t.db).change(sam, job, (run) => nextRun(run, report, T1)),
+    };
+    for (const [name, write] of Object.entries(writes)) {
+      await sql`insert into users (id, email) values (${sam}, 'sam@example.com')
+        on conflict do nothing`.execute(t.db);
+      await card(sam, job);
+      let written: Promise<unknown>;
+      // A deletion holds the user's row first, then needs the card's.
+      await t.db.transaction().execute(async (trx) => {
+        await sql`select id from users where id = ${sam} for update`.execute(trx);
+        written = write();
+        written.catch(() => undefined);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await sql`delete from users where id = ${sam}`.execute(trx);
+      });
+      expect(await written!, name).toBeNull();
+    }
   });
 
   describe("one job's answers", () => {
