@@ -1,6 +1,10 @@
 import type { AutofillPlan } from '@jobfily/shared';
 import type { FormAddress, Site } from '../form/types';
+import { ashby, ashbyAddress } from './ashby';
 import { general } from './general';
+import { greenhouse, greenhouseAddress } from './greenhouse';
+import { lever, leverAddress } from './lever';
+import { workable, workableAddress } from './workable';
 
 /** Which adapter fills which site. A new site is one line in SITES. */
 
@@ -13,7 +17,12 @@ interface Entry {
   address: FormAddress;
 }
 
-const SITES: Partial<Record<Ats, Entry>> = {};
+const SITES: Record<Ats, Entry> = {
+  greenhouse: { hosts: /(^|\.)greenhouse\.io$/, site: greenhouse, address: greenhouseAddress },
+  lever: { hosts: /(^|\.)lever\.co$/, site: lever, address: leverAddress },
+  ashby: { hosts: /(^|\.)ashbyhq\.com$/, site: ashby, address: ashbyAddress },
+  workable: { hosts: /(^|\.)workable\.com$/, site: workable, address: workableAddress },
+};
 
 /** The adapter for a page, by its host; the general one for any other site. */
 export function siteFor(url: URL): Site {
@@ -21,7 +30,7 @@ export function siteFor(url: URL): Site {
   return known?.site ?? general;
 }
 
-/** Where to open a job's form: the site's own form address, or else the posting's link. */
+/** Where a job's form opens with no click: the site's own page, also when the posting's link is the company's. */
 export function formAddress(job: AutofillPlan['job']): string {
-  return SITES[job.ats]?.address(job) ?? job.url;
+  return SITES[job.ats].address(job);
 }

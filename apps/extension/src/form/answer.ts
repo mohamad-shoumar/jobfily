@@ -1,4 +1,5 @@
 import type { AutofillPlan } from '@jobfily/shared';
+import * as rules from '../answers';
 import type { Answer, AnswerSource, Field } from './types';
 
 /** The rules that decide the answers, as the engine calls them. */
@@ -19,12 +20,5 @@ export interface Answers {
   rowCounts(plan: AutofillPlan): { work: number; education: number };
 }
 
-/**
- * The one place the real rules are plugged in: `export * as answers from '../answers';`. Until then
- * every question is left for the user.
- */
-export const answers: Answers = {
-  answerFor: () => null,
-  needsOptions: () => false,
-  rowCounts: () => ({ work: 0, education: 0 }),
-};
+/** The real rules; a test may bring its own. */
+export const answers: Answers = rules;

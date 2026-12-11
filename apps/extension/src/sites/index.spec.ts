@@ -23,7 +23,16 @@ describe('which adapter fills which site', () => {
     },
   );
 
-  it('a job opens at its posting’s link where the site has no form address', () => {
-    expect(formAddress(job)).toBe(job.url);
+  it.each(['greenhouse', 'lever', 'ashby', 'workable'] as const)(
+    "a job on %s opens on that site's own form, which its own adapter fills",
+    (ats) => {
+      const address = new URL(formAddress({ ...job, ats }));
+      expect(address.protocol).toBe('https:');
+      expect(siteFor(address).name).toBe(ats);
+    },
+  );
+
+  it('a host that only ends in the same letters gets the general one', () => {
+    expect(siteFor(new URL('https://notgreenhouse.io/embed/job_app'))).toBe(general);
   });
 });
