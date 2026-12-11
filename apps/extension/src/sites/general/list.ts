@@ -164,11 +164,12 @@ function drawnOptions(widget: List): HTMLElement[] {
 
 async function closeList(widget: List): Promise<void> {
   if (openedList(widget) === null) return;
-  // Leaving the box and a click elsewhere: what a person would do. The page may have focused it.
+  // Leaving the box and a click beside it: what a person would do. The page may have focused it. Not
+  // a click on the page's body: a form in a pop-up may close on that.
   if (document.activeElement === widget.trigger) widget.trigger.blur();
   else for (const name of ['blur', 'focusout']) fire(widget.trigger, name);
   for (const name of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
-    fire(document.body, name);
+    fire(widget.area.parentElement ?? document.body, name);
   // More than the second a hidden tab may take: a click on a list that is closing opens it again.
   if (await closes(widget, 1100)) return;
   clickLikeAPerson(widget.trigger);
