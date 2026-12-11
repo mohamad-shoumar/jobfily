@@ -27,6 +27,9 @@ describe('press never clicks a button that could submit', () => {
     '<button>Enviar solicitud</button>',
     '<button>Ansök nu</button>',
     '<button>Save and submit</button>',
+    '<a href="#" id="resumator-submit-resume">Submit Application</a>',
+    '<button type="submit">Send Application</button>',
+    '<input type="button" value="Finish application">',
   ])('%s', (html) => {
     const element = button(html);
     const clicked = vi.fn();
