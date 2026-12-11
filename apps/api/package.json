@@ -12,6 +12,7 @@
     "test:integration": "vitest run --project integration",
     "test:mutation": "stryker run",
     "ai-backfill": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/catalog/interface/ai-backfill.cli.ts",
+    "tag-render": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/deploy/tag-render.cli.ts",
     "attach-backlog": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/catalog/interface/attach-backlog.cli.ts",
     "boards-import": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/catalog/interface/boards.cli.ts import",
     "build-places": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/places/interface/build-places.cli.ts",

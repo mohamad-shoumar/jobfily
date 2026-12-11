@@ -23,7 +23,7 @@ import { loadCatalogConfig } from './catalog.config.js';
  *
  * Ctrl-C finishes the postings being read and stops. Run it again to go on.
  * Exit status: 0 it read what it was asked to, or stopped at the limit, the cap or on request; 1 the
- * model could not be used; 2 nothing was tried (a wrong command line or setting).
+ * model or the database could not be used; 2 nothing was tried (a wrong command line or setting).
  */
 let args: ReturnType<typeof parseBackfillArgs>;
 try {
@@ -82,10 +82,10 @@ try {
   });
   const today = async () => {
     const day = await ledger.total(utcDay(clock.now()));
-    const cap = capSet ? ` of the $${ai.dailyUsd.toFixed(2)} daily cap` : '';
+    const cap = capSet ? ` of the $${ai.dailyUsd} daily cap` : '';
     return (
       `today (${day.day} UTC): $${day.spentUsd.toFixed(4)} spent${cap}, ` +
-      `${day.postings} postings read`
+      `${day.postings} postings tried`
     );
   };
 
@@ -118,6 +118,9 @@ try {
     );
     if (report.stop === 'unavailable' || report.stop === 'failing') process.exitCode = 1;
   }
+} catch (error) {
+  console.error(`ai-backfill: ${(error as Error).message}`);
+  process.exitCode = 1;
 } finally {
   await db.destroy();
 }
