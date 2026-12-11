@@ -146,6 +146,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       // The ping demo route is off unless asked for; the worker looks for jobs every second, not 30.
       PING_ROUTE: 'on',
       QUEUE_POLLING_SECONDS: '1',
+      // The web server stands where the proxy does in production, so signIn can give each user an address.
+      TRUST_PROXY_HOPS: '1',
     };
     const api = start('api', ['dist/main.api.js'], apiDir, env, logDir);
     started.push(api);
