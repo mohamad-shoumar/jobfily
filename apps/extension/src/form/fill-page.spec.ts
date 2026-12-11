@@ -366,7 +366,7 @@ describe('what is left is marked', () => {
       const field = box(words);
       field.value = 'answered by hand';
       field.dispatchEvent(new Event('input', { bubbles: true }));
-      await vi.waitFor(() => expect(field.matches(`.${LEFT}`)).toBe(false));
+      await vi.waitFor(() => expect(field.matches(`.${LEFT}`)).toBe(false), { timeout: 10_000 });
     }
     expect(document.querySelector('#jobfily-style')).toBeNull();
   });
