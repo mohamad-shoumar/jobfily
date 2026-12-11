@@ -102,13 +102,13 @@ Assistant ─► POST <origin>/api/mcp (no token) ─► 401, WWW-Authenticate: 
 Browser   ─► GET /api/oauth/authorize ─► /oauth/consent (web app: sign in first, then Allow or Deny)
           ─► POST /api/oauth/requests/:id/approve (session + Origin) ─► redirect_uri?code&state&iss
 Assistant ─► POST /api/oauth/token (code + PKCE verifier) ─► access token (1 h) + refresh token (rotates)
-          ─► POST /api/mcp, Bearer ─► token by hash ─► connection limit ─► scope ─► tools ─► shortlist use cases
+          ─► POST /api/mcp, Bearer ─► token by hash ─► connection limit ─► scope ─► tools ─► the other contexts' use cases
 ```
 
 - `domain/`: the public URLs from the app's origin, scopes and which tool needs which, who may have a token for which of the two resources (`access.ts`: assistants the MCP server, the Jobfily extension `/api/autofill`, ADR 018), redirect URI matching, client metadata (registration and metadata documents), authorization requests, token judgments (access, refresh rotation and reuse), the bearer challenge, limits (per connection, registrations and authorization requests per IP), caps on employer text.
 - `application/`: resolve and register clients, start an authorization, the consent view and answer, the token endpoint, revocation, the bearer check, the per-connection limit, the user's connections. Ports: `McpClients`, `ClientMetadataFetcher`, `AuthorizationStore` (by hash, the plain handle), `Connections` (per user, `userScoped`).
 - `infrastructure/`: Kysely stores; `HttpsMetadataFetcher`, which fetches metadata documents from public https addresses only (checked at DNS lookup), with no redirects, in 5 s and 64 KB.
-- `interface/`: `WellKnownController`, `OAuthController` (`/oauth/...`), `ConnectionsController` (`/me/connections`), `McpController` (`/mcp`: Origin, bearer, limit, scope, then the SDK's Streamable HTTP transport, stateless), and `mcp-tools.ts`, the six tools over the shortlist's use cases. Each tool call is logged with user, client, tool, time and outcome.
+- `interface/`: `WellKnownController`, `OAuthController` (`/oauth/...`), `ConnectionsController` (`/me/connections`), `McpController` (`/mcp`: Origin, bearer, limit, scope, then the SDK's Streamable HTTP transport, stateless), and `mcp-tools.ts`, the server and its instructions, with the thirteen tools in `tools/`, one file for each of the shortlist, tracker, profile and autofill contexts, whose use cases they call. Each tool call is logged with user, client, tool, time and outcome.
 
 The web server routes `/api/*` to the api without its prefix and the two `/.well-known/oauth-*` paths to the api as they are (`apps/web/vite.config.ts` in development, `deploy/jobfily.caddy` in production). The consent page is the web app's `/oauth/consent`.
 
