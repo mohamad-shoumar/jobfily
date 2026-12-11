@@ -29,6 +29,8 @@ interface Change {
 const AT_ONCE = 8;
 const SLOW_MS = 700;
 const ANSWER_MS = 10_000;
+/** This long after typing, the page sends a text again when it does not see it saved. */
+const RESEND_MS = 500;
 
 const OP = /\/api\/non-user-graphql\?op=(\w+)/;
 export const SAVE = /^ApiSetFormValue$/;
@@ -102,10 +104,28 @@ export class AshbyCalls {
   }
 
   /** How the save of a change ended. */
-  async outcome(change: Change, ms = ANSWER_MS): Promise<Outcome> {
-    const call = await this.call(SAVE, change, ms);
+  async outcome(change: Change): Promise<Outcome> {
+    const call = await this.call(SAVE, change, ANSWER_MS);
     this.close(change);
     return this.judge(call);
+  }
+
+  /**
+   * The same for a text. With replies overtaking each other the page may not see it saved and send it
+   * again, and a late reply to that one would undo newer answers on the page. To `leave` the box once
+   * more, now that the page was drawn with the reply, stops it.
+   */
+  async typed(change: Change, leave: () => Promise<void>): Promise<Outcome> {
+    const outcome = this.judge(await this.call(SAVE, change, ANSWER_MS));
+    if (performance.now() - change.from < RESEND_MS) {
+      if (outcome === 'saved') await turn().then(leave);
+      this.close(change);
+    } else {
+      // Too late: it was sent again. Only the last change needs to wait for that.
+      const again = { from: change.from + RESEND_MS, to: change.from + 2 * RESEND_MS };
+      void this.call(SAVE, again, 2 * RESEND_MS).then(() => this.close(change));
+    }
+    return outcome;
   }
 
   /** The first call of this kind the page made since `from`, once it is over. */
