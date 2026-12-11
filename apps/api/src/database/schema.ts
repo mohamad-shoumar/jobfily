@@ -399,7 +399,7 @@ export interface ApplicationsTable {
   /** Set only while the stage is `closed`. */
   closed_reason: ClosedReason | null;
   saved_at: Timestamp;
-  /** When it was first applied to; kept when the card moves on, or back. */
+  /** When it was first applied to; kept when the card moves on, cleared when it goes back to saved. */
   applied_at: Timestamp | null;
   applied_how: AppliedHow | null;
   stage_changed_at: Timestamp;

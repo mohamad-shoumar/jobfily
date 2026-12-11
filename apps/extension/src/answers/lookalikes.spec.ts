@@ -485,6 +485,24 @@ describe('an answer kept for all jobs', () => {
     expect(text('Desired salary', changes([]))).toBeNull();
   });
 
+  it('never the answer to a question with another currency, sign or word', () => {
+    const saved = (question: string, answer: string, asked: string, countries = ['US']) =>
+      text(asked, { countries, answers: { pay: {} }, saved: { [question]: answer } });
+    expect(saved('Annual pay (€)', '60000', 'Annual pay (€)', ['DE'])).toBe('60000');
+    expect(saved('Annual pay (€)', '60000', 'Annual pay ($)')).toBeNull();
+    expect(saved('Annual pay (€)', '60000', 'Annual pay (₹)', ['IN'])).toBeNull();
+    expect(saved('Annual pay ($)', '€60,000', 'Annual pay ($)')).toBeNull();
+    expect(saved('Annual pay (£)', '$60,000', 'Annual pay (£)', ['GB'])).toBeNull();
+    expect(saved('Annual pay in USD', '€60,000', 'Annual pay in USD')).toBeNull();
+    expect(saved('> 5 years of Go?', 'Yes', '< 5 years of Go?')).toBeNull();
+    expect(saved('पति का नाम', 'A', 'पिता का नाम')).toBeNull(); // husband's name, father's name
+  });
+
+  it('a question too long to be saved whole is left', () => {
+    const start = 'x '.repeat(500);
+    expect(kept(`${start}Do you like Go?`, 'Yes')).toBeNull();
+  });
+
   it.each([
     'I accept the Terms & Conditions',
     'Do you accept the terms?',

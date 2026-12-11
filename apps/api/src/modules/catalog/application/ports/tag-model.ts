@@ -27,12 +27,15 @@ export interface ModelReply {
 
 /**
  * No call can get an answer until a person does something: the CLI is not installed, signed out, or
- * at its plan's usage limit. Nothing was read or billed. Unlike a failed call, which keeps that one
+ * at its plan's usage limit. That call read and billed nothing. Unlike a failed call, which keeps that one
  * posting's code tags, this stops the work: every other posting would fail the same way. The message
- * says what to do.
+ * says what to do. `calls` are the ones already answered for the same posting, which did cost.
  */
 export class ModelUnavailableError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly calls: readonly { usage: ModelUsage }[] = [],
+  ) {
     super(message);
     this.name = 'ModelUnavailableError';
   }

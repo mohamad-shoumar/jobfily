@@ -46,9 +46,10 @@ export class TypedAnswers {
   now(): Typed[] {
     return this.site.fields().flatMap((field) => {
       if (!this.isByHand(field) || !savable(field)) return [];
-      const question = field.question.trim().slice(0, 1000);
+      const question = field.question.trim();
       const answer = this.site.read(field).join('\n').trim();
-      if (answer === '' || answer.length > 5000) return [];
+      // Only what can be saved whole: an answer to the start of a question is not its answer.
+      if (answer === '' || answer.length > 5000 || question.length > 1000) return [];
       if (this.known.has(answerKey({ question, answer }))) return [];
       const aboutCompany = isAboutCompany(question, answer, this.company);
       return [

@@ -15,6 +15,7 @@ import {
   StandingOfJobs,
 } from '../application/applications.js';
 import type { Move } from '../domain/card.js';
+import { MarkApplied } from '../application/mark-applied.js';
 import { KyselyApplications } from './kysely-applications.js';
 
 // The tracker's use cases on their real repository and real Postgres. Real tune postings
@@ -345,15 +346,32 @@ describe('the tracker in Postgres (data rule 7)', () => {
       expect((await save(ada, calder.jobId)).kind).toBe('saved');
     });
 
-    it('hiding a job removes its card while it is only saved, and no one else’s', async () => {
+    it('hiding a job takes its saved card off the tracker, and showing it again brings all of it back', async () => {
       await save(ada, calder.jobId);
       await answer(ada, calder.jobId, 'Why us?', 'The product.');
+      await run(ada, calder.jobId, T1);
       await save(ada, surfshark.jobId);
       await save(grace, calder.jobId);
+      const before = await list(ada);
       expect(await hide(ada, calder.jobId)).toBe('hidden');
       expect((await list(ada)).map((c) => c.jobId)).toEqual([surfshark.jobId]);
-      expect(await t.db.selectFrom('application_answers').selectAll().execute()).toEqual([]);
+      expect(await get(ada, calder.jobId)).toBeNull();
       expect((await list(grace)).map((c) => c.jobId)).toEqual([calder.jobId]);
+      await hidden.unhide(ada, calder.jobId);
+      expect(await list(ada)).toEqual(before);
+    });
+
+    it('while a job is hidden, nothing finds its saved card, and nothing changes it', async () => {
+      await save(ada, calder.jobId);
+      await hide(ada, calder.jobId);
+      expect(await save(ada, calder.jobId)).toEqual({ kind: 'hidden' });
+      expect(await move(ada, calder.jobId, { stage: 'applied' })).toEqual({ kind: 'not_found' });
+      expect(await remove(ada, calder.jobId)).toBe('not_found');
+      const marked = new MarkApplied(store, fixedClock(T2));
+      expect(await marked.execute(ada, calder.jobId, 'extension')).toBe('hidden');
+      expect(await new StandingOfJobs(store).execute(ada, [calder.jobId])).toEqual(new Map());
+      await hidden.unhide(ada, calder.jobId);
+      expect(await get(ada, calder.jobId)).toMatchObject({ stage: 'saved', stageChangedAt: T0 });
     });
 
     it('a saved card of a hidden job is not on the board, nor counted on it, until the job is shown again', async () => {
@@ -380,7 +398,7 @@ describe('the tracker in Postgres (data rule 7)', () => {
       expect((await save(ada, calder.jobId)).kind).toBe('saved');
     });
 
-    it('a hide and a save at the same moment never leave a hidden job with a saved card', async () => {
+    it('a hide and a save at the same moment never leave a hidden job on the tracker', async () => {
       const users = await t.db
         .insertInto('users')
         .values(Array.from({ length: 40 }, (_, i) => ({ email: `race${i}@example.com` })))
@@ -395,7 +413,7 @@ describe('the tracker in Postgres (data rule 7)', () => {
       );
       const rows = await t.db.selectFrom('hidden_jobs').select('user_id').execute();
       expect(rows).toHaveLength(users.length);
-      expect(await t.db.selectFrom('applications').selectAll().execute()).toEqual([]);
+      for (const { id } of users) expect(await list(id)).toEqual([]);
     });
   });
 });

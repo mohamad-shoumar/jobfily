@@ -8,10 +8,12 @@ import type {
   PostingRepository,
   PostingTagRepository,
 } from '../application/ports/catalog-store.js';
+import type { UserWork } from '../application/ports/user-work.js';
 import { KyselyBoards } from './kysely-boards.js';
 import { KyselyJobs } from './kysely-jobs.js';
 import { KyselyPostingTags } from './kysely-posting-tags.js';
 import { KyselyPostings } from './kysely-postings.js';
+import { KyselyUserWork } from './kysely-user-work.js';
 
 /** Builds the AI-tag queue on a database or transaction; none when the AI tagger is off. */
 export type AiTagQueueOn = (db: Database) => AiTagQueue;
@@ -22,6 +24,7 @@ function repositories(db: Database, aiTagQueueOn: AiTagQueueOn): CatalogReposito
     postings: new KyselyPostings(db),
     jobs: new KyselyJobs(db),
     tags: new KyselyPostingTags(db),
+    userWork: new KyselyUserWork(db),
     aiTagQueue: aiTagQueueOn(db),
   };
 }
@@ -35,6 +38,7 @@ export class KyselyCatalogStore implements CatalogStore {
   readonly postings: PostingRepository;
   readonly jobs: JobRepository;
   readonly tags: PostingTagRepository;
+  readonly userWork: UserWork;
   readonly aiTagQueue: AiTagQueue;
 
   constructor(
@@ -46,6 +50,7 @@ export class KyselyCatalogStore implements CatalogStore {
       postings: this.postings,
       jobs: this.jobs,
       tags: this.tags,
+      userWork: this.userWork,
       aiTagQueue: this.aiTagQueue,
     } = repositories(db, aiTagQueueOn));
   }

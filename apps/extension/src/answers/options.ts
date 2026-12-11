@@ -1,4 +1,4 @@
-import { questionKey } from '@jobfily/shared';
+import { plainWords } from '@jobfily/shared';
 import type { Answer } from '../form/types';
 import { plain, saysOnly, withoutExamples, wordSet, type Ask } from './wording';
 
@@ -18,12 +18,12 @@ export function only(options: string[], fits: (option: string) => boolean): Answ
 }
 
 export const byName = (options: string[], name: string): Answer | null =>
-  only(options, (option) => questionKey(option) === questionKey(name));
+  only(options, (option) => plainWords(option) === plainWords(name));
 
 const DECLINES =
   /\b(?:prefer|rather|choose|wish|want|opt) not\b|\b(?:not|dont) (?:wish|want|prefer|like) to\b|\bprefer to not\b|\bdeclines?\b|\bkeine angabe\b|\b(?:mochte|will) (?:ich )?(?:\w+ )?nicht\b|\bprefiero no\b|\bprefere ne pas\b|\bne souhaite pas\b|\bliever niet\b|\bpreferisco non\b|\bprefiro nao\b/;
 /** "Prefer not to say", in the form's own words. "Other" and "I prefer to self-describe" are not. */
-export const isDecline = (option: string) => DECLINES.test(questionKey(option));
+export const isDecline = (option: string) => DECLINES.test(plainWords(option));
 export const decline = (options: string[]) => only(options, isDecline);
 
 /**
@@ -83,7 +83,7 @@ const RANGE =
   least between from min minimum k gbp usd eur cad aud chf inr pln sek nok dkk nzd sgd`);
 /** Null when it says anything the range words and `words` do not: "5+ years with Python". */
 export function bandOf(option: string, words: Set<string>): Band | null {
-  const said = questionKey(option.replace(NUMBER, ' ').replace(/[£$€+<>~]/g, ' ')).split(' ');
+  const said = plainWords(option.replace(NUMBER, ' ').replace(/[£$€+<>~]/g, ' ')).split(' ');
   if (!said.every((word) => word === '' || RANGE.has(word) || words.has(word))) return null;
   const numbers = (option.match(NUMBER) ?? []).map(toNumber);
   const [low, high] = numbers;

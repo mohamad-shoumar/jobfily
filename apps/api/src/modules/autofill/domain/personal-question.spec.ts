@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { untrusted } from '../../mcp/domain/untrusted-text.js';
 import { asksAboutPerson } from './personal-question.js';
 
 const asks = (question: string, options: string[] = []) => asksAboutPerson({ question, options });
@@ -83,5 +84,18 @@ describe('a question about who the user is, which only they answer', () => {
     'Do you believe in testing?',
   ])('not: %s', (question) => {
     expect(asks(question, ['Yes', 'No'])).toBe(false);
+  });
+
+  // Made up: the text an assistant reads has these characters taken out.
+  it.each([
+    'What is your gen\u200bder?',
+    'What is your e\u2060thnicity?',
+    'Your dis\u00adability',
+    'Are you a vet\u0007eran?',
+    'your\u200bGender',
+  ])('a hidden character does not make it look ordinary: %j', (question) => {
+    expect(asks(untrusted(question, 1000).text!)).toBe(true);
+    expect(asks(question)).toBe(true);
+    expect(asks('Anything else?', ['Yes', 'Prefer n\u200bot to say'])).toBe(true);
   });
 });

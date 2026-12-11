@@ -72,13 +72,15 @@ export function optimisticMove(
   now: Date,
 ): Application {
   const at = now.toISOString();
+  // Back in Saved, it was not applied to after all.
+  const before = stage === 'saved' ? { appliedAt: null, appliedHow: null } : a;
   const first = stage === 'applied' && a.appliedAt === null;
   return {
     ...a,
     stage,
     closedReason: stage === 'closed' ? closedReason : null,
-    appliedAt: first ? at : a.appliedAt,
-    appliedHow: first ? 'by_hand' : a.appliedHow,
+    appliedAt: first ? at : before.appliedAt,
+    appliedHow: first ? 'by_hand' : before.appliedHow,
     stageChangedAt: at,
   };
 }

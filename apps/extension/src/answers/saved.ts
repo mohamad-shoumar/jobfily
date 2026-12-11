@@ -1,4 +1,4 @@
-import { isAboutCompany, questionKey, type SavedAnswer } from '@jobfily/shared';
+import { isAboutCompany, plainWords, questionKey, type SavedAnswer } from '@jobfily/shared';
 import type { Answer } from '../form/types';
 import { mayBeConsent } from './consent';
 import { isText, only } from './options';
@@ -8,8 +8,11 @@ import { anyOf, type Ask } from './wording';
 
 /** Answers the user kept: for this job, and for all jobs. */
 
+/** The longest question an answer is saved with; of a longer one only the start would be known. */
+const MAX_QUESTION = 1000;
+
 const find = (kept: SavedAnswer[], question: string) => {
-  const key = questionKey(question);
+  const key = question.trim().length > MAX_QUESTION ? '' : questionKey(question);
   return key === '' ? null : (kept.find((answer) => questionKey(answer.question) === key) ?? null);
 };
 
@@ -70,7 +73,7 @@ export function keptForAll(ask: Ask): Answer | null {
   const kept = find(ask.plan.savedAnswers, question);
   if (!kept || ask.field.meaning === 'cover_letter' || mayBeConsent(ask.field, ask.options))
     return null;
-  const key = questionKey(question);
+  const key = plainWords(question);
   if (isAboutCompany(question, kept.answer, ask.plan.job.company)) {
     // "How did you hear about us?" is about the user, unless the answer names the company.
     if (
@@ -81,7 +84,7 @@ export function keptForAll(ask: Ask): Answer | null {
       return null;
     if (isAboutCompany('', kept.answer, ask.plan.job.company)) return null;
   } else if (BOUND_TO_JOB.test(key)) return null;
-  if (FOLLOW_UP.test(key) || TO_ONE_COMPANY.test(questionKey(kept.answer))) return null;
+  if (FOLLOW_UP.test(key) || TO_ONE_COMPANY.test(plainWords(kept.answer))) return null;
   if (PERMISSION.test(key) && ask.named.length === 0) return null;
   if (START.test(key) && !mayStart(ask)) return null;
   if (PAY.test(key) && !isPaidThere(question, kept.answer, ask.plan)) return null;

@@ -1,4 +1,4 @@
-import { questionKey } from '@jobfily/shared';
+import { plainWords } from '@jobfily/shared';
 import type { Field } from '../form/types';
 import { anyOf } from './wording';
 
@@ -27,7 +27,7 @@ const SIGNATURE = /\bsignature\b|^sign(?:ed)?\b/;
 const SUM = /\bwhat is \d+\s*[+x×*-]\s*\d+/i;
 
 export function isForTheUser(question: string): boolean {
-  const key = questionKey(question);
+  const key = plainWords(question);
   return (
     [CONSENT, PERSON_CHECK, SIGNATURE].some((pattern) => pattern.test(key)) || SUM.test(question)
   );
@@ -42,7 +42,7 @@ const ENGLISH = /\b(?:the|you|your|what|which|how|with|my|our)\b/;
 export function mayBeConsent({ kind, question }: Field, options: string[]): boolean {
   const isList = kind === 'choice' || kind === 'multi_choice';
   if (kind !== 'yes_no' && !(isList && options.length <= 3)) return false;
-  const key = questionKey(question);
+  const key = plainWords(question);
   const otherScript = /(?!\p{Script=Latin})\p{L}/u.test(key);
   return otherScript || (key.split(' ').length > 3 && !ENGLISH.test(key));
 }

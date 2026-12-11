@@ -159,14 +159,13 @@ describe('the tracker: /me/applications', { timeout: 120_000 }, () => {
     expect(await me.list()).toEqual([]);
   });
 
-  it('a hidden job is refused (409 hidden); hiding a saved job removes its card, unhiding adds none', async () => {
+  it('a hidden job is refused (409 hidden); hiding a saved job takes its card off, showing it again brings it back', async () => {
     await me.save(calder).expect(200);
     await me.hide(calder).expect(204);
     expect(await me.list()).toEqual([]);
     expect((await me.save(calder).expect(409)).body).toEqual({ error: 'hidden' });
     await me.unhide(calder).expect(204);
-    expect(await me.list()).toEqual([]);
-    await me.save(calder).expect(200);
+    expect(await me.list()).toMatchObject([{ jobId: calder, stage: 'saved' }]);
   });
 
   it("eval 13: user B never sees, moves or removes user A's card: 404, as for a card that is not there", async () => {

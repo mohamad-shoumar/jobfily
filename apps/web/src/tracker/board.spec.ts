@@ -99,12 +99,16 @@ describe('a move, shown before the api answers', () => {
       stageChangedAt: NOW.toISOString(),
     });
     const later = new Date('2026-12-20T08:00:00.000Z');
-    const back = optimisticMove(
-      optimisticMove(applied, { stage: 'saved' }, later),
-      { stage: 'applied' },
-      later,
-    );
-    expect(back.appliedAt).toBe(NOW.toISOString());
+    const on = optimisticMove(applied, { stage: 'interviewing' }, later);
+    expect(optimisticMove(on, { stage: 'applied' }, later).appliedAt).toBe(NOW.toISOString());
+  });
+
+  it('back in Saved it was not applied to: the next move to Applied sets the date again', () => {
+    const applied = optimisticMove(card(), { stage: 'applied' }, NOW);
+    const later = new Date('2026-12-20T08:00:00.000Z');
+    const back = optimisticMove(applied, { stage: 'saved' }, later);
+    expect(back).toMatchObject({ appliedAt: null, appliedHow: null });
+    expect(optimisticMove(back, { stage: 'applied' }, later).appliedAt).toBe(later.toISOString());
   });
 
   it('closed by hand is not interested; leaving closed clears the reason', () => {

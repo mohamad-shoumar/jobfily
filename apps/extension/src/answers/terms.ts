@@ -1,4 +1,4 @@
-import { questionKey, type AutofillPlan } from '@jobfily/shared';
+import { plainWords, type AutofillPlan } from '@jobfily/shared';
 import type { Answer } from '../form/types';
 import { countryName, currencyOf } from './countries';
 import { bandOf, isText, only, text, yesNo, type Band } from './options';
@@ -54,12 +54,18 @@ function sameCurrency(written: string, currency: string, plan: AutofillPlan): bo
 const jobPaysIn = (currency: string, { job }: AutofillPlan) =>
   job.countries.length > 0 && job.countries.every((country) => currencyOf(country) === currency);
 
-/** Whether pay the user wrote down is in the currency the question names, or the job's. */
+/**
+ * Whether pay the user wrote down is in the currency the question names, or else the job's. An answer
+ * that names another currency is not, whatever the question says.
+ */
 export function isPaidThere(question: string, answer: string, plan: AutofillPlan): boolean {
-  const [currency, ...others] = new Set(plan.job.countries.map(currencyOf));
-  const written = `${question} ${answer}`;
-  if (new RegExp(CODES.source, 'i').test(question)) return true;
-  return others.length === 0 && !!currency && sameCurrency(written, currency, plan) === true;
+  const asked = new Set((question.match(CODES) ?? []).map((code) => code.toUpperCase()));
+  if (asked.size > 1) return true;
+  const [currency, ...others] =
+    asked.size > 0 ? asked : new Set(plan.job.countries.map(currencyOf));
+  if (!currency || others.length > 0) return false;
+  const said = [question, answer].map((text) => sameCurrency(text, currency, plan));
+  return said.includes(true) && !said.includes(false);
 }
 
 function periodIn(ask: string): Pay['period'] | 'other' {
@@ -216,7 +222,7 @@ const NONE =
   /^(?:(?:none|keine|no notice(?: period)?(?: required)?|available|verfugbar|start|can start|i can start|sofort|immediate(?:ly)?|now|right away|asap)(?: |$))+$/;
 /** The days an option of a notice period stands for. */
 function daysOf(option: string): Band | null {
-  const key = questionKey(option);
+  const key = plainWords(option);
   if (NONE.test(key) && !/^(?:(?:i )?(?:can )?start|available|verfugbar)$/.test(key))
     return { low: 0, high: 0 };
   const units = [...key.matchAll(/\b(day|week|month|tag|woche|monat)(?:e?s|e?n|e)?\b/g)];
@@ -341,7 +347,7 @@ const PLACE =
   /\b(?:in|from|at|our|the|to|is)\s+((?:\p{Lu}[\p{L}.']+)(?:(?:,\s+|\s|-)\p{Lu}[\p{L}.']+)*)/gu;
 /** The places a text names, each in the plain form: "dublin ohio". */
 const placesIn = (written: string) =>
-  [...written.matchAll(PLACE)].map(([, named = '']) => questionKey(named));
+  [...written.matchAll(PLACE)].map(([, named = '']) => plainWords(named));
 /** More than the two or three days a week that "hybrid" means, or a promise. */
 const A_LOT =
   /\b(?:(?:x ?)?[45]|four|five) ?(?:x|days?|times?)\b|\b(?:x[45]|[45]x)\b|\b(?:full|daily|commit\w*|every ?day|each day)\b/;
@@ -357,12 +363,10 @@ export function onsite(ask: Ask): Answer | null {
     rest = ` ${rest} `.replace(` ${word} `, ' PLACE ').trim();
   if (!saysOnly(rest, ONSITE_WORDS)) return null;
   if (!fine) return yesNo(ask, false, ONSITE_WORDS);
-  if (A_LOT.test(questionKey(ask.whole))) return null;
+  if (A_LOT.test(plainWords(ask.whole))) return null;
   // Whether they *can* depends on the city, which only some questions name.
   const { city, region, country } = plan.answers.home ?? {};
-  const own = [city, region, country && countryName(country)].map((name) =>
-    questionKey(name ?? ''),
-  );
+  const own = [city, region, country && countryName(country)].map((name) => plainWords(name ?? ''));
   const named = [...places, ...placesIn(ask.context)].flatMap((place) => place.split(' '));
   const isOwn = (word: string) => own.some((name) => name.split(' ').includes(word));
   const near =

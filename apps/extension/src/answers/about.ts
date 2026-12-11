@@ -1,4 +1,4 @@
-import { questionKey, type AutofillPlan } from '@jobfily/shared';
+import { plainWords, type AutofillPlan } from '@jobfily/shared';
 import type { Answer, Meaning } from '../form/types';
 import {
   answerWord,
@@ -29,7 +29,7 @@ const asksOnly = (ask: Ask, meaning: Meaning | null, words: Set<string>) =>
 
 /** An option without what it explains in brackets, except "(Not Hispanic or Latino)". */
 const bare = (option: string) =>
-  questionKey(withoutExamples(option).replace(/\((?!\s*not hispanic)[^)]*\)/gi, ' '));
+  plainWords(withoutExamples(option).replace(/\((?!\s*not hispanic)[^)]*\)/gi, ' '));
 
 const GENDER_WORDS = wordSet(`${ASKING} gender sex geschlecht genre genero`);
 const TRANS = /\btrans(?:gender)?\b/;
@@ -88,7 +88,7 @@ const PRONOUNS: Record<string, string> = {
 };
 /** "she/they" → "she they"; null when there is another word. */
 function pronounSet(written: string): string | null {
-  const words = questionKey(written).split(' ');
+  const words = plainWords(written).split(' ');
   const sets = words.map((word) => PRONOUNS[word]);
   return words.length > 0 && sets.every(Boolean) ? [...new Set(sets)].sort().join(' ') : null;
 }
@@ -191,8 +191,7 @@ function veteran(ask: Ask, answers: Voluntary): Answer | null {
   // Someone who is no veteran may serve now; a veteran may not, or of another country.
   if (SERVING.test(asked) || (yes && asked.includes('COUNTRY'))) return null;
   // Nor be a "protected" one.
-  if (yes && /\bprotected\b/.test(questionKey(`${ask.whole} ${ask.options.join(' ')}`)))
-    return null;
+  if (yes && /\bprotected\b/.test(plainWords(`${ask.whole} ${ask.options.join(' ')}`))) return null;
   return (
     yesNo(ask, yes, words) ??
     only(ask.options, (option) =>
@@ -229,7 +228,7 @@ function disability(ask: Ask, answers: Voluntary): Answer | null {
     return null;
   const chosen = only(ask.options, (option) => lead(option) === (said === 'yes'));
   if (chosen?.kind !== 'options') return null;
-  const rest = questionKey(withoutExamples(answerWord(chosen.options[0]!).rest));
+  const rest = plainWords(withoutExamples(answerWord(chosen.options[0]!).rest));
   return saysOnly(rest, DISABILITY_OPTION) ? chosen : null;
 }
 

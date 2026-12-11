@@ -1,4 +1,4 @@
-import { questionKey } from '@jobfily/shared';
+import { plainWords } from '@jobfily/shared';
 import type { Field, Meaning } from '../form/types';
 
 /** Answers that are never offered for saving, whatever the user typed. */
@@ -35,8 +35,8 @@ export function savable(field: Field): boolean {
   if (field.meaning !== null && VOLUNTARY_MEANINGS.has(field.meaning)) return false;
   if (field.element.matches(PRIVATE_INPUT) || field.element.querySelector(PRIVATE_INPUT))
     return false;
-  const asked = questionKey(field.question);
+  const asked = plainWords(field.question);
   if (asked === '') return false;
   if (VOLUNTARY.test(asked) || SECRET.test(asked) || CONSENT.test(asked)) return false;
-  return !VOLUNTARY_SECTION.test(questionKey(field.section ?? ''));
+  return !VOLUNTARY_SECTION.test(plainWords(field.section ?? ''));
 }

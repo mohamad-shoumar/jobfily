@@ -195,6 +195,7 @@ class Store implements CatalogStore {
         ids.flatMap((id) => (this.rows.get(id)?.stored ? [[id, this.rows.get(id)!.stored!]] : [])),
       ),
   };
+  readonly userWork: CatalogRepositories['userWork'] = { carry: async () => {} };
   readonly aiTagQueue: AiTagQueue = {
     enqueue: async (jobs) => jobs.length,
     defer: async (job, until) => {
@@ -309,6 +310,19 @@ describe('AiTagPosting: one queued AI-tag job', () => {
     expect(store.writes).toBe(0);
     expect(store.rows.get('7')!.stored).toEqual(codeTags(HASH, ios));
     expect(ledger.reservations).toEqual([]);
+  });
+
+  it('out of reach after a first answer: what that one cost stays on the day', async () => {
+    const usage = { inputTokens: 900, cachedInputTokens: 0, outputTokens: 9, costUsd: 0.0002 };
+    const down = new ModelUnavailableError('the usage limit is reached', [{ usage }]);
+    const tagger = { version: AI_VERSION, tag: () => Promise.reject(down) };
+    await expect(
+      new AiTagPosting({ store, tagger, ledger, clock, capUsd: 1 }).execute(job),
+    ).rejects.toBe(down);
+    expect(store.writes).toBe(0);
+    expect(ledger.reservations).toMatchObject([
+      { settled: { costUsd: 0.0002, calls: 1, inputTokens: 900, outputTokens: 9 } },
+    ]);
   });
 
   it('tags that come out the same as the stored ones are not written again (data rule 3)', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isAboutCompany, questionKey } from './questions.js';
+import { isAboutCompany, plainWords, questionKey, withoutInvisible } from './questions.js';
 
 describe('questionKey', () => {
   it('ignores case, accents, punctuation, spacing and required marks', () => {
@@ -14,8 +14,62 @@ describe('questionKey', () => {
     expect(questionKey('Years of C# experience')).not.toBe(questionKey('Years of C experience'));
     expect(questionKey('Are you required to relocate?')).toContain('required');
   });
+  it('keeps the signs that change what is asked', () => {
+    const pay = ['€', '$', '₹', '£', '¥', '₪'].map((c) =>
+      questionKey(`Expected annual salary (${c})`),
+    );
+    expect(new Set(pay).size).toBe(6);
+    expect(questionKey('Expected annual salary, $')).toBe(pay[1]);
+    expect(questionKey('> 5 years of experience?')).not.toBe(
+      questionKey('< 5 years of experience?'),
+    );
+    expect(questionKey('>5 years of experience')).toBe(questionKey('> 5 years of experience?'));
+    expect(questionKey('Available 50%?')).not.toBe(questionKey('Available 50?'));
+  });
+  it('drops accents on Latin letters only: elsewhere a mark makes another word', () => {
+    expect(questionKey('पति का नाम')).not.toBe(questionKey('पिता का नाम')); // husband's, father's name
+    expect(questionKey('какой стаж')).not.toBe(questionKey('какои стаж'));
+    expect(questionKey('पति का नाम?')).toBe('पति का नाम');
+    expect(questionKey('Où êtes-vous né ?')).toBe('ou etes vous ne');
+  });
+  it('tells long questions apart that differ only past the length of a key', () => {
+    const preamble =
+      'We process your data under the policy linked below and keep it for a year. '.repeat(9);
+    const one = questionKey(`${preamble}Do you agree?`);
+    expect(one).not.toBe(questionKey(`${preamble}Are you over 18?`));
+    expect(one).toBe(questionKey(`${preamble.toUpperCase()} Do you agree`));
+    expect(one).toHaveLength(500);
+  });
+  it('ignores characters nobody sees', () => {
+    for (const hidden of [
+      '\u200b',
+      '\u2060',
+      '\u00ad',
+      '\u200c',
+      '\u200d',
+      '\ufeff',
+      '\u0007',
+      '\u3164',
+    ])
+      expect(questionKey(`Desired sal${hidden}ary`)).toBe('desired salary');
+    expect(questionKey('\u200b\ufe0f')).toBe('');
+  });
   it('is empty when nothing is asked', () => {
     expect(questionKey(' * ?')).toBe('');
+    expect(questionKey('($) + \u0301')).toBe('');
+  });
+});
+
+describe('plainWords', () => {
+  it('is only the words: no accents, punctuation, currency or invisible characters', () => {
+    expect(plainWords('Expected s\u200balary ($)? *')).toBe('expected salary');
+    expect(plainWords('Años de C++')).toBe('anos de c++');
+  });
+});
+
+describe('withoutInvisible', () => {
+  it('keeps line breaks and tabs', () => {
+    expect(withoutInvisible('a\u200bb\n\tc\u0000')).toBe('ab\n\tc');
   });
 });
 

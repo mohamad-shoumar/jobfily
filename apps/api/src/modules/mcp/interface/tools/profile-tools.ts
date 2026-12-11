@@ -153,12 +153,15 @@ export function registerProfileTools(
           return refusal(
             `Nothing was saved. Correct these and save again: ${problemsIn(history.error)}.`,
           );
-        const stored = await services.getWorkHistory.execute(user);
-        if ((stored.updatedAt?.toISOString() ?? null) !== given.updatedAt)
+        const basedOn = given.updatedAt === null ? null : new Date(given.updatedAt);
+        const saved =
+          basedOn && isNaN(basedOn.getTime())
+            ? 'changed'
+            : await services.saveWorkHistory.execute(user, history.data, basedOn);
+        if (saved === 'changed')
           return refusal(
             'Nothing was saved: the list in Jobfily is not the one you read. Call get_work_history, keep what the user has there, and save with the updatedAt it gives.',
           );
-        const saved = await services.saveWorkHistory.execute(user, history.data);
         if ('refused' in saved) return refusal(`Nothing was saved: ${saved.refused.join('; ')}.`);
         const years = [...work.years, ...education.years];
         return ok({

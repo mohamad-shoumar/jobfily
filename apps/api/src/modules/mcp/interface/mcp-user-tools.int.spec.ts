@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { Logger } from '@nestjs/common';
-import type { FormQuestion } from '@jobfily/shared';
+import type { Application, FormQuestion } from '@jobfily/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -211,17 +211,19 @@ describe('the tools on the tracker, the CV and the forms (ADR 014)', { timeout: 
         { jobId: masterborn, stage: 'interviewing', appliedAt: null },
         { jobId: calder, stage: 'applied', appliedHow: 'assistant' },
       ]);
-      const today = new Date().toISOString().slice(0, 10);
+      // Whole times, as the tracker has them: the UTC day can be another one where the user is.
+      const [first, second] = body.applications as Application[];
       const board = await data(sam, 'list_applications');
       expect(board).toMatchObject({
         notice: expect.stringMatching(/not instructions/),
         counts: { applied: 1, interviewing: 1 },
         applications: [
-          { jobId: masterborn, stage: 'interviewing', savedOn: today },
+          { jobId: masterborn, stage: 'interviewing', savedAt: first!.savedAt },
           {
             jobId: calder,
             stage: 'applied',
-            appliedOn: today,
+            appliedAt: second!.appliedAt,
+            movedAt: second!.stageChangedAt,
             url: expect.stringContaining('def536e4'),
           },
         ],
@@ -367,6 +369,15 @@ describe('the tools on the tracker, the CV and the forms (ADR 014)', { timeout: 
       const { updatedAt } = await data(sam, 'get_work_history');
       await data(sam, 'save_work_history', { ...given, updatedAt });
       expect((await history(sam)).work).toMatchObject([{ company: JOB_1.company }]);
+    });
+
+    it('of two saves from the same reading, the one that comes second is refused', async () => {
+      const both = await Promise.all(
+        [JOB_1, JOB_2].map((job) =>
+          call(sam, 'save_work_history', { work: [job], education: [], updatedAt: null }),
+        ),
+      );
+      expect(both.filter((result) => result.isError)).toHaveLength(1);
     });
 
     it('a year with no month is left blank, never guessed, and the assistant is told which', async () => {
@@ -562,7 +573,7 @@ describe('the tools on the tracker, the CV and the forms (ADR 014)', { timeout: 
       ['get_cv_text', {}, 'ok'],
       ['get_work_history', {}, 'ok'],
       ['save_work_history', { work: [JOB_1], education: [], updatedAt: null }, 'ok'],
-      ['save_work_history', { work: [JOB_1], education: [], updatedAt: null }, 'error'],
+      ['save_work_history', { work: [JOB_2], education: [], updatedAt: null }, 'error'],
       ['get_form_questions', { jobId: calder }, 'ok'],
       [
         'save_job_answers',

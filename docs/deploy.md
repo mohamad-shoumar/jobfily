@@ -174,21 +174,14 @@ What users notice:
 ## 8. Rolling back
 
 - **No new migrations in the release:** check out the previous tag and run the same `up -d --build`.
-- **The release added migrations:** undo them while the new code is still checked out (only it has their `down` files), one per migration added, then go back:
-
-  ```sh
-  docker compose run --rm migrate migrate down
-  git checkout <previous tag>
-  docker compose up -d --build
-  ```
-
+- **The release added migrations:** go back to the previous tag and leave the database as it is. Migrations only add (step 7), so the previous build runs on the newer schema; start it without the `migrate` service, as below. `migrate down` deletes the new tables with all that users saved in them: it is the last choice, never the first.
 - **Data went wrong:** restore from Neon (next step) and point `DATABASE_URL` at the restored branch.
 
 ### Back from the release with the tracker, work history and Autofill
 
 Going back only with `git checkout <previous tag>` and `up -d --build` stops at the `migrate` service: the previous code refuses a database with migrations it does not know (`previously executed migration 0017_applications is missing`). There are two ways.
 
-**Keep the data.** The previous api and worker run on the new tables and do not use them. Start them without the `migrate` service:
+**Keep the data (the safe way).** The previous api and worker run on the new tables and do not use them. Start them without the `migrate` service:
 
 ```sh
 git checkout <previous tag>
@@ -201,7 +194,7 @@ Users' trackers, work histories and saved answers wait in the database for the n
 - The previous account page cannot show the list of connections of a user who connected the extension, or an assistant with the new permissions; **Log out everywhere** still ends them. Such an assistant keeps its shortlist tools.
 - A profile with a pay figure over 100 million shows its pay step blank. The figures are still stored, unless the user saves that step again.
 
-**Undo the migrations.** This deletes every user's tracker, work history, saved answers and fills, and the extension's connections; assistants keep the shortlist permissions and lose the new ones for good, also after you upgrade again. Create a Neon branch first, then, while the new code is still checked out:
+**Undo the migrations (deletes data).** Only when the new tables themselves are the problem. This deletes every user's tracker, work history, saved answers and fills, and the extension's connections; assistants keep the shortlist permissions and lose the new ones for good, also after you upgrade again. Create a Neon branch first, then, while the new code is still checked out:
 
 ```sh
 docker compose stop api worker

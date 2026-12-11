@@ -59,11 +59,18 @@ describe('moving a card', () => {
     expect(moveCard(saved, { stage: 'applied' }, NOW)?.appliedHow).toBe('by_hand');
   });
 
-  it('a card moved back keeps its applied date, and applying again keeps the first one', () => {
+  it('a card moved back to Saved was not applied to; applying again sets when and how', () => {
     const back = moveCard(applied, { stage: 'saved' }, NOW)!;
-    expect(back).toMatchObject({ stage: 'saved', appliedAt: APPLIED, appliedHow: 'extension' });
+    expect(back).toMatchObject({ stage: 'saved', appliedAt: null, appliedHow: null });
     const again = moveCard(back, { stage: 'applied', appliedHow: 'by_hand' }, NOW)!;
-    expect(again).toMatchObject({ stage: 'applied', appliedAt: APPLIED, appliedHow: 'extension' });
+    expect(again).toMatchObject({ stage: 'applied', appliedAt: NOW, appliedHow: 'by_hand' });
+  });
+
+  it('a card moved on, or back to Applied, keeps its first applied date', () => {
+    const on = moveCard(applied, { stage: 'interviewing' }, NOW)!;
+    expect(on).toMatchObject({ appliedAt: APPLIED, appliedHow: 'extension' });
+    const back = moveCard(on, { stage: 'applied', appliedHow: 'by_hand' }, NOW)!;
+    expect(back).toMatchObject({ stage: 'applied', appliedAt: APPLIED, appliedHow: 'extension' });
   });
 
   it('interviewing, offer or rejected without ever applying records no applied date: none is known', () => {

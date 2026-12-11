@@ -1,8 +1,8 @@
-import { type FormQuestion, questionKey } from '@jobfily/shared';
+import { type FormQuestion, plainWords, withoutInvisible } from '@jobfily/shared';
 
 /**
  * What a form asks for equal-opportunity statistics, or that the law protects: gender, ethnicity,
- * disability, age, religion, family and the like. Matched on questionKey's words, so without case,
+ * disability, age, religion, family and the like. Matched on plainWords, so without case,
  * accents or punctuation; a few of the same words in German, French, Spanish and Portuguese.
  */
 const ABOUT_PERSON = [
@@ -23,7 +23,8 @@ const ABOUT_PERSON = [
 const MAY_NOT_SAY =
   /\b(?:prefer|rather|choose|wish|want) not to\b|\b(?:do not|dont) (?:wish|want|like) to (?:say|answer|specify|disclose|share|state|identify|self)\b|\bdecline to (?:self|say|answer|specify|disclose|share|state|identify)\b/;
 
-const words = (text: string) => questionKey(text.replace(/([a-z])([A-Z])/g, '$1 $2'));
+const words = (text: string) =>
+  plainWords(withoutInvisible(text).replace(/([a-z])([A-Z])/g, '$1 $2'));
 
 /** Whether a form's question is about who the user is, so only the user may answer it. */
 export function asksAboutPerson({

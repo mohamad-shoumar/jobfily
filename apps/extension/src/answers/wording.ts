@@ -1,4 +1,4 @@
-import { questionKey, type AutofillPlan } from '@jobfily/shared';
+import { plainWords, type AutofillPlan } from '@jobfily/shared';
 import type { Field } from '../form/types';
 import { countriesIn, type Named } from './countries';
 
@@ -82,8 +82,8 @@ function withoutCompany(text: string, company: string): string {
 
 /** A text in the plain form, with the countries it names. */
 export function plain(text: string, plan: AutofillPlan): { text: string; named: Named[] } {
-  const home = questionKey(plan.answers.home?.city ?? '');
-  const key = questionKey(spellOut(withoutCompany(text, plan.job.company)))
+  const home = plainWords(plan.answers.home?.city ?? '');
+  const key = plainWords(spellOut(withoutCompany(text, plan.job.company)))
     .replace(/\bthiscompany\b/g, 'COMPANY')
     .replace(/\beuropean union\b/g, 'EUROPE');
   const { named, rest } = countriesIn(key, plan.job.countries);

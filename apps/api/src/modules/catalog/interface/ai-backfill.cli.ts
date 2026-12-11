@@ -7,12 +7,13 @@ import { AiTagger } from '../application/ai-tagger/ai-tagger.js';
 import { FetchBoard } from '../application/fetch-board.js';
 import { utcDay } from '../domain/tagger/stored-tags.js';
 import { ClaudeCliTagModel } from '../infrastructure/ai/claude-cli-tag-model.js';
+import { holdBackfill } from '../infrastructure/backfill-lock.js';
 import { boardSources } from '../infrastructure/board-sources.js';
 import { FetchHttpClient } from '../infrastructure/http/fetch-http-client.js';
 import { KyselyCatalogStore } from '../infrastructure/kysely-catalog-store.js';
 import { KyselySpendLedger } from '../infrastructure/kysely-spend-ledger.js';
 import { parseBackfillArgs } from './ai-backfill.args.js';
-import { describeEnding } from './ai-backfill.report.js';
+import { describeEnding, exitStatus } from './ai-backfill.report.js';
 import { loadCatalogConfig } from './catalog.config.js';
 
 /**
@@ -23,7 +24,8 @@ import { loadCatalogConfig } from './catalog.config.js';
  *
  * Ctrl-C finishes the postings being read and stops. Run it again to go on.
  * Exit status: 0 it read what it was asked to, or stopped at the limit, the cap or on request; 1 the
- * model or the database could not be used; 2 nothing was tried (a wrong command line or setting).
+ * model or the database could not be used, another backfill is at work on that database, or all that
+ * was tried failed; 2 nothing was tried (a wrong command line or setting).
  */
 let args: ReturnType<typeof parseBackfillArgs>;
 try {
@@ -59,6 +61,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
 }
 
 const db = createDatabase(config.databaseUrl, { max: Math.min(ai.concurrency + 1, 5) });
+let release = async () => {};
 try {
   const clock = systemClock;
   const held = new HeldAiTagJobs();
@@ -89,6 +92,11 @@ try {
     );
   };
 
+  if (!args.dryRun)
+    release = await holdBackfill(config.databaseUrl, () => {
+      console.error('ai-backfill: the database connection broke: stopping');
+      stopping.abort();
+    });
   const plan = await backfill.plan(args.days);
   console.log(
     [
@@ -116,11 +124,12 @@ try {
         await today(),
       ].join('\n'),
     );
-    if (report.stop === 'unavailable' || report.stop === 'failing') process.exitCode = 1;
+    process.exitCode = exitStatus(report);
   }
 } catch (error) {
   console.error(`ai-backfill: ${(error as Error).message}`);
   process.exitCode = 1;
 } finally {
+  await release();
   await db.destroy();
 }

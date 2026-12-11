@@ -93,7 +93,8 @@ export function chargeFor(
  *   from the stored ones (data rule 3).
  * - Before a call, the posting's share of the day is reserved; over the cap there is no call, the
  *   code tags stay with the reason, and the job is queued again for 00:00 UTC the next day.
- * - A model no call can reach (ModelUnavailableError) is thrown on, with nothing written or charged.
+ * - A model no call can reach (ModelUnavailableError) is thrown on, with nothing written, and charged
+ *   only for what the model answered before.
  * - When the model's role turns a posting into a developer posting, or out of one, its verdict follows.
  * - The posting's job follows in the same transaction (attach-jobs.ts): a developer posting with no
  *   job is attached, with the text the job carries; a job whose posting's tags changed is brought up
@@ -127,10 +128,13 @@ export class AiTagPosting {
     try {
       result = await tagger.tag(job.input);
     } catch (error) {
-      // Any other throw is a bug (the tagger catches failed calls): the call may have been billed.
-      if (error instanceof ModelUnavailableError) await ledger.release(reservation.id);
+      const unavailable = error instanceof ModelUnavailableError;
+      const calls = unavailable ? error.calls : [];
+      if (unavailable && calls.length === 0) await ledger.release(reservation.id);
       else {
-        const settlement = chargeFor({ fallback: 'model_error', calls: [] }, reservation.amountUsd);
+        // Any other throw is a bug (the tagger catches failed calls): the call may have been billed.
+        const fallback = unavailable ? null : 'model_error';
+        const settlement = chargeFor({ fallback, calls }, reservation.amountUsd);
         await ledger.settle(reservation.id, settlement, clock.now());
       }
       throw error;

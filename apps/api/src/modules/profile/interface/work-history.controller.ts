@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Inject, Put, UseGuards } from '@nestjs/common';
-import { WorkHistory, type WorkHistoryResponse } from '@jobfily/shared';
+import { Body, ConflictException, Controller, Get, Inject, Put, UseGuards } from '@nestjs/common';
+import { ReplaceWorkHistory, type WorkHistoryResponse } from '@jobfily/shared';
 import type { CurrentUser } from '../../identity/application/sessions.js';
 import { SessionGuard, SignedIn } from '../../identity/interface/guards.js';
 import { problemsOf, refused } from '../../shortlist/interface/refused.js';
@@ -33,12 +33,18 @@ export class WorkHistoryController {
     return response(await this.getWorkHistory.execute(user.userId));
   }
 
-  /** Replaces the whole history (packages/shared WorkHistory); 400 naming each bad field. */
+  /**
+   * Replaces the whole history (packages/shared ReplaceWorkHistory); 400 naming each bad field, 409
+   * `changed` when another save came after the one `basedOn` names.
+   */
   @Put()
   async save(@SignedIn() user: CurrentUser, @Body() body: unknown): Promise<WorkHistoryResponse> {
-    const parsed = WorkHistory.safeParse(body);
+    const parsed = ReplaceWorkHistory.safeParse(body);
     if (!parsed.success) throw refused(problemsOf(parsed.error.issues));
-    const saved = await this.saveWorkHistory.execute(user.userId, parsed.data);
+    const { basedOn, ...history } = parsed.data;
+    const from = basedOn == null ? basedOn : new Date(basedOn);
+    const saved = await this.saveWorkHistory.execute(user.userId, history, from);
+    if (saved === 'changed') throw new ConflictException({ error: 'changed' });
     if ('refused' in saved) throw refused(saved.refused);
     return response(saved);
   }

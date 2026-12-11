@@ -194,6 +194,16 @@ describe('AiTagger: a model failure never throws, and keeps the code tags', () =
     await expect(new AiTagger(model(down)).tag(ios)).rejects.toBe(down);
   });
 
+  it('out of reach after the title check: the calls already made are told, so they can be charged', async () => {
+    const down = new ModelUnavailableError('the usage limit is reached');
+    const title = recorded.replies['yes-title'];
+    await expect(new AiTagger(model(title, down)).tag(sales)).rejects.toMatchObject({
+      name: 'ModelUnavailableError',
+      message: down.message,
+      calls: [{ kind: 'title', usage: title.usage }],
+    });
+  });
+
   it('with no code fallback (the ai-only eval), a failed read stores nothing but not_stated', async () => {
     const tagger = new AiTagger(model('Sure!'), { routing: 'full_read', fallBackToCode: false });
     const result = await tagger.tag(ios);
