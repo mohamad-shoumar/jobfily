@@ -1,0 +1,154 @@
+import { inTurn, pause, turn } from './react';
+
+/**
+ * Ashby's page sends each answer to Ashby as it changes, and only an answer that got there is in the
+ * application. A failed save leaves no sign on the page. The browser's own list of the page's
+ * requests does tell: one entry per request when it is over, with its start and HTTP status.
+ */
+
+/** saved; limited: Ashby turned it away for now (too many at once, or a failure); silent: nothing was sent. */
+export type Outcome = 'saved' | 'limited' | 'silent';
+
+interface Call {
+  op: string;
+  start: number;
+  status: number;
+}
+
+/** A change to the page, and the stretch of time in which the page sent it. */
+interface Change {
+  from: number;
+  to: number;
+}
+
+/**
+ * Saves may overlap (the server keeps them all); more than this many at once is not faster.
+ * Ashby answers 429 after about 100 requests a minute from one address, whatever they ask, and a form
+ * takes 10 to 50. Then one change at a time, as slowly as it lets them through.
+ */
+const AT_ONCE = 8;
+const SLOW_MS = 700;
+const ANSWER_MS = 10_000;
+
+const OP = /\/api\/non-user-graphql\?op=(\w+)/;
+export const SAVE = /^ApiSetFormValue$/;
+
+export class AshbyCalls {
+  private readonly calls: Call[] = [];
+  private readonly open = new Set<Change>();
+  private last: Change | null = null;
+  private readonly waiting = new Set<() => void>();
+  private notBefore = 0;
+  private slow = false;
+  private inLine = 0;
+  private readonly oneByOne = inTurn();
+
+  constructor() {
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as PerformanceResourceTiming[]) {
+        const op = OP.exec(entry.name)?.[1];
+        if (op) this.calls.push({ op, start: entry.startTime, status: entry.responseStatus });
+      }
+      for (const look of [...this.waiting]) look();
+    }).observe({ type: 'resource', buffered: true });
+  }
+
+  /**
+   * Makes a change that the page saves at once. Changes are made one after the other, their saves
+   * overlap. `make` answers false when there was nothing to change after all; then so does this.
+   */
+  async change(make: () => Promise<boolean | void> | void): Promise<Change | null> {
+    this.inLine++;
+    return this.oneByOne(async () => {
+      this.inLine--;
+      // Each reply holds the whole form, and the page draws it again from that. Replies can overtake
+      // each other, so the last change goes alone: its reply knows every answer, and every question
+      // those answers bring up.
+      if (this.inLine === 0) await this.settled();
+      await this.room();
+      const change: Change = { from: performance.now(), to: Infinity };
+      if (this.last) this.last.to = change.from;
+      this.last = change;
+      this.open.add(change);
+      try {
+        if ((await make()) === false) {
+          this.close(change);
+          return null;
+        }
+        // The page sends the save within these turns.
+        for (let i = 0; i < 3; i++) await turn();
+        return change;
+      } catch (error) {
+        this.close(change);
+        throw error;
+      }
+    });
+  }
+
+  /** How the save of a change ended. */
+  async outcome(change: Change, ms = ANSWER_MS): Promise<Outcome> {
+    const call = await this.call(SAVE, change, ms);
+    this.close(change);
+    return this.judge(call);
+  }
+
+  /** The first call of this kind the page made since `from`, once it is over. */
+  async since(op: RegExp, from: number, ms: number): Promise<Outcome> {
+    return this.judge(await this.call(op, { from, to: Infinity }, ms));
+  }
+
+  /** Whether a call of this kind was turned away since `from`. */
+  turnedAway(op: RegExp, from: number): boolean {
+    return this.calls.some((c) => op.test(c.op) && c.start >= from && c.status !== 200);
+  }
+
+  /** Waits until every change has had its answer. */
+  async settled(): Promise<void> {
+    await this.wait(() => this.open.size === 0, ANSWER_MS);
+  }
+
+  private close(change: Change): void {
+    this.open.delete(change);
+    for (const look of [...this.waiting]) look();
+  }
+
+  private judge(call: Call | null): Outcome {
+    if (!call) return 'silent';
+    if (call.status === 200) return 'saved';
+    this.slow = true;
+    this.notBefore = performance.now() + 2 * SLOW_MS;
+    return 'limited';
+  }
+
+  private async call(op: RegExp, within: Change, ms: number): Promise<Call | null> {
+    const find = () =>
+      this.calls.find((c) => op.test(c.op) && c.start >= within.from && c.start < within.to);
+    await this.wait(() => find() !== undefined, ms);
+    return find() ?? null;
+  }
+
+  /** Waits until the page may ask Ashby one more thing. */
+  async room(): Promise<void> {
+    await this.wait(() => this.open.size < (this.slow ? 1 : AT_ONCE), ANSWER_MS);
+    if (!this.slow) return;
+    const wait = this.notBefore - performance.now();
+    this.notBefore = Math.max(this.notBefore, performance.now()) + SLOW_MS;
+    if (wait > 0) await pause(wait);
+  }
+
+  private wait(done: () => boolean, ms: number): Promise<void> {
+    if (done()) return Promise.resolve();
+    return new Promise((resolve) => {
+      const end = () => {
+        clearTimeout(timer);
+        this.waiting.delete(look);
+        resolve();
+      };
+      const look = () => {
+        if (done()) end();
+      };
+      const timer = setTimeout(end, ms);
+      this.waiting.add(look);
+    });
+  }
+}
