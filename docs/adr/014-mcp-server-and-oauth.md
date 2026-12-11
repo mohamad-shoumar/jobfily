@@ -1,6 +1,6 @@
 # ADR 014: The MCP server and its OAuth
 
-**Status:** accepted, 2026-12-03; updated 2026-12-04 (the production web server, ADR 015); updated 2026-12-06 (a limit on `/oauth/authorize`; expired rows deleted daily; expired connections shown as expired)
+**Status:** accepted, 2026-12-03; updated 2026-12-04 (the production web server, ADR 015); updated 2026-12-06 (a limit on `/oauth/authorize`; expired rows deleted daily; expired connections shown as expired); updated 2026-12-11 (the extension's own resource and scope, ADR 018; scopes for the tracker and the profile)
 
 **Context:** users work with Jobfily from their own Claude or ChatGPT (ADR 012), so Jobfily is a remote MCP server, and adding it to an assistant must be one sign-in with the existing account (ADR 009). The assistant is someone else's software acting for the user, so it must get only what the user agreed to, for as long as the user wants, and never another user's data (data rule 7, eval 13).
 
@@ -18,6 +18,7 @@ The api is reached under the app's `/api` path (the web server's proxy, `apps/we
 | What                                           | URL                                                              |
 | ---------------------------------------------- | ---------------------------------------------------------------- |
 | MCP endpoint, the resource                     | `<origin>/api/mcp`                                               |
+| The extension's routes, the other resource     | `<origin>/api/autofill` (ADR 018)                                |
 | Protected resource metadata                    | `<origin>/.well-known/oauth-protected-resource/api/mcp`          |
 | Issuer, and its metadata                       | `<origin>`, `<origin>/.well-known/oauth-authorization-server`    |
 | Authorization, token, registration, revocation | `<origin>/api/oauth/authorize`, `/token`, `/register`, `/revoke` |
@@ -34,9 +35,9 @@ The web server must route the two `/.well-known/oauth-*` paths to the api as the
 
 ## The flow
 
-1. `/api/mcp` without a token answers 401 with `WWW-Authenticate: Bearer resource_metadata="…", scope="shortlist:read shortlist:write"`.
+1. `/api/mcp` without a token answers 401 with `WWW-Authenticate: Bearer resource_metadata="…", scope="…"`, naming the six scopes an assistant may have (below).
 2. The client reads both metadata documents and registers (or names its metadata document).
-3. `/oauth/authorize` checks the client and its redirect URI first; until both are trusted nothing goes to the redirect URI, and the browser lands on the consent page with a fixed reason (`?error=client` or `?error=redirect_uri`, never text from the request). Then: `response_type=code`, PKCE with S256 only, scopes this server has, and a `resource` that is this server's MCP endpoint (another is `invalid_target`; none binds the token to this server anyway). Those errors go back to the client with its `state` and `iss`.
+3. `/oauth/authorize` checks the client and its redirect URI first; until both are trusted nothing goes to the redirect URI, and the browser lands on the consent page with a fixed reason (`?error=client` or `?error=redirect_uri`, never text from the request). Then: `response_type=code`, PKCE with S256 only, scopes an assistant may have (none named asks for all of them), and a `resource` that is this server's MCP endpoint (another is `invalid_target`; none binds the token to this server anyway). The one other resource, `<origin>/api/autofill`, is for the Jobfily extension alone, with a scope no assistant can have (`modules/mcp/domain/access.ts`, ADR 018). Those errors go back to the client with its `state` and `iss`.
 4. The accepted request is kept for 10 minutes by the SHA-256 of its id, and the browser goes to the web app's consent page. Signed out, the page asks to sign in first and comes back afterwards (an email link opens a new page, so the page is remembered in localStorage for those 10 minutes; only a consent page of this site, or one of the web app's own signed-in pages from a fixed list, is ever returned to, `apps/web/src/identity/return-to.ts`).
 5. The consent page names the client, and how sure Jobfily is of that name (a metadata document's domain, or "a name the app gave itself"), the host the browser goes back to, each scope in plain words, and a warning when the client's only redirect URIs are this computer. Allow and Deny need the session and the app's `Origin` (SessionGuard). Inside another site's frame the page offers no Allow, and in production the browser does not frame it at all: Caddy sends `Content-Security-Policy: frame-ancestors 'none'` with every page (ADR 015; the deploy smoke test checks it in Chrome).
 6. Approving makes a code bound to the user, client, redirect URI, PKCE challenge, scopes and resource, for one minute; the client gets `code`, `state` and `iss`. Denying sends `access_denied`.
@@ -55,7 +56,7 @@ The web server must route the two `/.well-known/oauth-*` paths to the api as the
 
 `search_jobs` (the shortlist: saved filters, overrides for this call only, hidden jobs left out, paged, each row with its reasons), `get_job` (one job: tags with the ad's words, the link, the ad's text), `get_filters`, `set_filters`, `hide_job`, `unhide_job`. They call the shortlist's own use cases, the same ones `/me/...` uses, with the token's user; no tool takes a user id. Input schemas are zod; descriptions are written for an assistant.
 
-- **Scopes:** `shortlist:read` for the first three, `shortlist:write` for the rest. A call that needs a scope the token lacks is 403 with `error="insufficient_scope"`.
+- **Scopes:** `shortlist:read` for the first three, `shortlist:write` for the rest. Four more can be granted: `applications:read` and `applications:write` (the tracker, and the answers for a job's form), `profile:read` (the CV's text and the work history) and `profile:write` (replacing the work history); no tool uses them yet. The protected resource metadata lists these six, never the extension's `autofill`. A connection made before a scope existed does not have it: the user connects again. A call that needs a scope the token lacks is 403 with `error="insufficient_scope"`.
 - **Employer text is untrusted.** Titles, excerpts, quotes and the posting's text are copied from job ads; they are returned in their own fields (the text in `posting.text`, with a notice), never inside the server's instructions, capped (text 20,000 characters, titles 300, quotes 500, excerpts 1,000) and stripped of control characters, and every description says they are data, not instructions.
 - **No `search`/`fetch` pair.** ChatGPT asks for read-only `search(query)` and `fetch(id)` tools only for deep research and company knowledge; its apps and connectors do not need them. Jobfily's search is by filters, not free text, so a `search` that ignored its query would mislead; they can be added as thin wrappers if those uses are wanted.
 
@@ -69,7 +70,7 @@ The web server must route the two `/.well-known/oauth-*` paths to the api as the
 
 ## Data
 
-Migration 0010: `mcp_clients`, `mcp_authorization_requests`, `mcp_authorization_codes`, `mcp_grants`, `mcp_tokens`, `mcp_rate_limits` ([data-model.md](../data-model.md)). Connections and codes are per-user tables in `USER_SCOPED_TABLES`, and the deletion test makes a connection and an untraded code for the user before it deletes. The authorization store finds who holds a code or token by its hash before any user id is known, so, like identity's sign-in store, it runs on the plain database handle: the second documented exception to data rule 7. The user's own reads and changes (the account's list, disconnecting, logging out everywhere) go through `userScoped`.
+Migration 0010 (its scope lists widened by 0020): `mcp_clients`, `mcp_authorization_requests`, `mcp_authorization_codes`, `mcp_grants`, `mcp_tokens`, `mcp_rate_limits` ([data-model.md](../data-model.md)). Connections and codes are per-user tables in `USER_SCOPED_TABLES`, and the deletion test makes a connection and an untraded code for the user before it deletes. The authorization store finds who holds a code or token by its hash before any user id is known, so, like identity's sign-in store, it runs on the plain database handle: the second documented exception to data rule 7. The user's own reads and changes (the account's list, disconnecting, logging out everywhere) go through `userScoped`.
 
 ## Rejected
 

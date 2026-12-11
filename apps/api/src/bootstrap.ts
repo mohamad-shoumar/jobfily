@@ -50,7 +50,7 @@ function secureHeaders(app: INestApplication): void {
       res.setHeader('X-Frame-Options', 'DENY');
       res.setHeader('Referrer-Policy', 'no-referrer');
       // A person's own answers: without this the browser's cache still holds them after signing out.
-      if (/^\/me(?:[/?]|$)/i.test(req.url)) res.setHeader('Cache-Control', 'no-store');
+      if (/^\/(?:me|autofill)(?:[/?]|$)/i.test(req.url)) res.setHeader('Cache-Control', 'no-store');
       next();
     },
   );

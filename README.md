@@ -12,8 +12,8 @@ Jobfily is an AI-native job-search app for software developers. It reads the pub
 - **A tracker for what comes next.** Save a job from the shortlist and follow it from saved to applied, interviewing and an offer. Applied cards with no reply in 30 days close on their own.
 - **Works inside your own assistant.** Add Jobfily to Claude or ChatGPT as an MCP connector and sign in once: your assistant can search your shortlist, read a job's ad, change your filters and hide jobs. It runs on the plan you already pay for: no API keys ([ADR 006](docs/adr/006-no-user-api-keys.md), [ADR 014](docs/adr/014-mcp-server-and-oauth.md)).
 - **Nothing invented** _(planned)_. Whatever model writes your CV and answers, the server checks every number, skill, employer and quote against your profile, sends failing lines back, and asks you for what is missing ([ADR 010](docs/adr/010-prepare-agent.md)).
-- **Autofill** _(in progress)_. The Jobfily extension for Chrome, Edge, Brave and Arc opens a job's application form, fills it from your profile and CV, and leaves the rest to you. Click **Autofill** on a job: without the extension, the dialog gives the steps to build and load it for your Jobfily address.
-- **You press Submit.** Prepared answers come with copy buttons, or your own browser agent can fill the form. Jobfily never submits for you and never gets past bot checks ([ADR 007](docs/adr/007-user-presses-submit.md)).
+- **Autofill** _(in progress)_. Click **Autofill** on a job, and the Jobfily extension for Chrome, Edge, Brave and Arc opens its application form and fills it from your profile, work history, saved answers and CV, with no AI and no guesses; what it does not know, it leaves to you. Without the extension, the button gives the steps to install it ([ADR 018](docs/adr/018-extension-fills-the-user-submits.md)).
+- **You press Submit.** Jobfily never submits for you and never gets past bot checks ([ADR 007](docs/adr/007-user-presses-submit.md)).
 
 ## Quick start
 

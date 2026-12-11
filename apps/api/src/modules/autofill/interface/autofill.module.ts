@@ -2,6 +2,20 @@ import { Module } from '@nestjs/common';
 import { DATABASE } from '../../../database/database.module.js';
 import type { Database } from '../../../database/database.js';
 import { systemClock } from '../../../shared/clock.js';
+import { FetchHttpClient } from '../../catalog/infrastructure/http/fetch-http-client.js';
+import { GetAccount } from '../../identity/application/account.js';
+import {
+  IDENTITY_SETTINGS,
+  type IdentitySettings,
+} from '../../identity/interface/identity.tokens.js';
+import { AuthenticateBearer, CountConnectionRequest } from '../../mcp/application/oauth.js';
+import { mcpEndpoints } from '../../mcp/domain/resource.js';
+import { KyselyAuthorizationStore } from '../../mcp/infrastructure/kysely-authorization-store.js';
+import { GetProfile } from '../../profile/application/profile.js';
+import { GetWorkHistory } from '../../profile/application/work-history.js';
+import { ProfileModule } from '../../profile/interface/profile.module.js';
+import { SaveApplication } from '../../tracker/application/applications.js';
+import { TrackerModule } from '../../tracker/interface/tracker.module.js';
 import {
   DeleteSavedAnswer,
   ListJobAnswers,
@@ -9,16 +23,91 @@ import {
   SaveAnswersForAllJobs,
   SaveJobAnswers,
 } from '../application/answers.js';
+import { GetFormQuestions } from '../application/form-questions.js';
+import { GetFillPlan, ReportRun, SaveFormAnswers } from '../application/fill.js';
 import { KyselyJobAnswers, KyselySavedAnswers } from '../infrastructure/kysely-answers.js';
+import { KyselyFillJobs } from '../infrastructure/kysely-fill-jobs.js';
+import { JobSiteQuestions } from '../infrastructure/job-site-questions.js';
+import { KyselyRuns } from '../infrastructure/kysely-runs.js';
 import { AnswersController } from './answers.controller.js';
+import { AutofillController } from './autofill.controller.js';
 
 /**
  * Wiring only: the signed-in user's saved answers, /me/answers (SessionGuard comes from the global
- * identity module). The use cases other contexts call are exported. The worker never loads it.
+ * identity module), and the extension's routes, /autofill (ExtensionGuard). The use cases other
+ * contexts call are exported. The worker never loads it.
  */
 @Module({
-  controllers: [AnswersController],
+  imports: [ProfileModule, TrackerModule],
+  controllers: [AnswersController, AutofillController],
   providers: [
+    {
+      // For ExtensionGuard: the same tokens as the MCP server's, but only those issued for Autofill.
+      provide: AuthenticateBearer,
+      inject: [DATABASE, IDENTITY_SETTINGS],
+      useFactory: (db: Database, { appOrigin }: IdentitySettings) =>
+        new AuthenticateBearer(
+          new KyselyAuthorizationStore(db),
+          mcpEndpoints(appOrigin).autofillResource,
+          systemClock,
+        ),
+    },
+    {
+      provide: CountConnectionRequest,
+      inject: [DATABASE],
+      useFactory: (db: Database) =>
+        new CountConnectionRequest(new KyselyAuthorizationStore(db), systemClock),
+    },
+    {
+      provide: GetFillPlan,
+      inject: [DATABASE, GetAccount, GetProfile, GetWorkHistory, ListSavedAnswers, ListJobAnswers],
+      useFactory: (
+        db: Database,
+        account: GetAccount,
+        profile: GetProfile,
+        workHistory: GetWorkHistory,
+        savedAnswers: ListSavedAnswers,
+        jobAnswers: ListJobAnswers,
+      ) =>
+        new GetFillPlan(
+          new KyselyFillJobs(db),
+          account,
+          profile,
+          workHistory,
+          savedAnswers,
+          jobAnswers,
+        ),
+    },
+    {
+      provide: ReportRun,
+      inject: [DATABASE, SaveApplication],
+      useFactory: (db: Database, cards: SaveApplication) =>
+        new ReportRun(new KyselyRuns(db), cards, systemClock),
+    },
+    {
+      provide: SaveFormAnswers,
+      inject: [DATABASE, SaveAnswersForAllJobs, SaveJobAnswers, SaveApplication],
+      useFactory: (
+        db: Database,
+        forAllJobs: SaveAnswersForAllJobs,
+        forThisJob: SaveJobAnswers,
+        cards: SaveApplication,
+      ) => new SaveFormAnswers(new KyselyFillJobs(db), forAllJobs, forThisJob, cards),
+    },
+    {
+      provide: GetFormQuestions,
+      inject: [DATABASE],
+      useFactory: (db: Database) =>
+        new GetFormQuestions(
+          new KyselyRuns(db),
+          new KyselyFillJobs(db),
+          // Someone is waiting for the answer: one short try. A form's questions are a few KB, with
+          // the ad beside them.
+          new JobSiteQuestions(
+            new FetchHttpClient({ timeoutMs: 8000, maxRetries: 0, maxBodyBytes: 2_000_000 }),
+          ),
+        ),
+    },
     {
       provide: ListSavedAnswers,
       inject: [DATABASE],
@@ -46,6 +135,13 @@ import { AnswersController } from './answers.controller.js';
       useFactory: (db: Database) => new SaveJobAnswers(new KyselyJobAnswers(db), systemClock),
     },
   ],
-  exports: [ListSavedAnswers, SaveAnswersForAllJobs, ListJobAnswers, SaveJobAnswers],
+  exports: [
+    ListSavedAnswers,
+    SaveAnswersForAllJobs,
+    ListJobAnswers,
+    SaveJobAnswers,
+    SaveFormAnswers,
+    GetFormQuestions,
+  ],
 })
 export class AutofillModule {}

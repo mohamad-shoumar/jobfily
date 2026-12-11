@@ -1,6 +1,6 @@
 import { Controller, Get, Header, Inject } from '@nestjs/common';
 import type { McpEndpoints } from '../domain/resource.js';
-import { MCP_SCOPES } from '../domain/scopes.js';
+import { ASSISTANT_SCOPES } from '../domain/scopes.js';
 import { MCP_ENDPOINTS } from './mcp.tokens.js';
 
 /**
@@ -19,13 +19,16 @@ export class WellKnownController {
     return {
       resource: this.endpoints.resource,
       authorization_servers: [this.endpoints.issuer],
-      scopes_supported: [...MCP_SCOPES],
+      scopes_supported: [...ASSISTANT_SCOPES],
       bearer_methods_supported: ['header'],
       resource_name: 'Jobfily',
     };
   }
 
-  /** OAuth 2.0 Authorization Server Metadata (RFC 8414). */
+  /**
+   * OAuth 2.0 Authorization Server Metadata (RFC 8414). The extension's scope is left out, as the RFC
+   * allows: a client that asks for every scope listed here would be refused.
+   */
   @Get('oauth-authorization-server')
   @Header('Cache-Control', 'public, max-age=3600')
   authorizationServer() {
@@ -42,7 +45,7 @@ export class WellKnownController {
       code_challenge_methods_supported: ['S256'],
       token_endpoint_auth_methods_supported: ['none'],
       revocation_endpoint_auth_methods_supported: ['none'],
-      scopes_supported: [...MCP_SCOPES],
+      scopes_supported: [...ASSISTANT_SCOPES],
       client_id_metadata_document_supported: true,
       authorization_response_iss_parameter_supported: true,
     };

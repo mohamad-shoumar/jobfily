@@ -1,6 +1,6 @@
 # Jobfily: notes for agents
 
-Jobfily is an AI-native job-search app for developers. A shared job catalog is tagged once per job (code rules today; Claude Haiku, run through the Claude Code CLI behind the `TagModel` port, is being added, and every tag it gives quotes the posting and is checked by code), and a shortlist is one query over those tags. Users work through their own Claude or ChatGPT via Jobfily's MCP server; their assistant writes the tailored CV and answers, and the server's fact check keeps only lines backed by the user's profile. The user presses Submit. No API keys, no browser extension (ADRs 006, 007, 010, 012). How a thing is proven (tests, evals) matters as much as the thing.
+Jobfily is an AI-native job-search app for developers. A shared job catalog is tagged once per job (code rules today; Claude Haiku, run through the Claude Code CLI behind the `TagModel` port, is being added, and every tag it gives quotes the posting and is checked by code), and a shortlist is one query over those tags. Users work through their own Claude or ChatGPT via Jobfily's MCP server; their assistant writes the tailored CV and answers, and the server's fact check keeps only lines backed by the user's profile. A Chrome extension fills application forms from the user's saved answers, with no model (ADR 018). The user presses Submit. No API keys (ADRs 006, 007, 010, 012). How a thing is proven (tests, evals) matters as much as the thing.
 
 Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/evals.md` (evals 1-14), `docs/testing.md`, and decision records in `docs/adr/`.
 
@@ -9,7 +9,8 @@ Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/eval
 - pnpm workspace on Node 26:
   - `apps/api`: NestJS. One codebase, two processes: `main.api.ts` (HTTP) and `main.worker.ts` (queue). ADR 001.
   - `apps/web`: React + Vite.
-  - `packages/shared`: zod schemas shared by api and web.
+  - `apps/extension`: the Chrome extension (Manifest V3) that fills forms. ADR 018.
+  - `packages/shared`: zod schemas shared by api, web and extension.
   - `e2e`: Playwright.
 - Postgres 16 (Neon with Docker Compose, Render Postgres on Render; ADRs 002, 015, 017), Kysely with plain SQL migrations (ADR 011), and pg-boss as the queue in the same database (ADR 003).
 
@@ -25,7 +26,7 @@ Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/eval
 | `interface/`      | NestJS controllers, queue handlers, `*.module.ts` wiring                                  | everything                             |
 
 - **No Nest in use cases.** A use case is a plain class taking its ports in the constructor. The module wires it with `useFactory`; copy `modules/platform/`.
-- **Contexts:** `platform` (health, queue), `catalog` (boards, postings, jobs, tagger), `identity`, `shortlist`, `tracker`, `profile`, `places` (city search), `prepare`, `mcp`.
+- **Contexts:** `platform` (health, queue), `catalog` (boards, postings, jobs, tagger), `identity`, `shortlist`, `tracker`, `profile`, `autofill` (saved answers, the extension's routes), `places` (city search), `prepare`, `mcp`.
 - **Time comes from a `Clock`** (`src/shared/clock.ts`), never `new Date()` in a rule.
 - **Every per-user query goes through a repository method that takes `userId`** first, on `userScoped(db)` (`src/database/user-scope.ts`), which refuses a query on a per-user table that does not filter on its user (data rule 7). A new per-user table goes in `USER_SCOPED_TABLES`.
 
@@ -70,7 +71,7 @@ Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/eval
   - Error messages carry variable names, never values (`loadConfig`).
 - **We never ask for or hold a user's API key** (ADR 006). Personal AI runs in the user's own assistant through MCP; whatever it sends back is checked by the server's fact check before it is stored (ADR 010).
 - **Made-up profiles only** in tests and evals. No real person's CV, name or contact details.
-- **We never press Submit** on an application form (ADR 007).
+- **We never press Submit** on an application form (ADRs 007, 018). The extension's token works only on `/autofill`, and an assistant's never does.
 - **Stage files by path.** Never `git add -A`.
 
 ## Commands

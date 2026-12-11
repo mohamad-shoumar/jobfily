@@ -6,7 +6,13 @@ import { IDENTITY_SETTINGS } from '../../identity/interface/identity.tokens.js';
 import { AuthenticateBearer, CountConnectionRequest } from '../application/oauth.js';
 import { bearerChallenge } from '../domain/bearer.js';
 import type { McpEndpoints } from '../domain/resource.js';
-import { MCP_SCOPES, type ToolName, grants, scopeForTool, scopeText } from '../domain/scopes.js';
+import {
+  ASSISTANT_SCOPES,
+  type ToolName,
+  grants,
+  scopeForTool,
+  scopeText,
+} from '../domain/scopes.js';
 import { type ToolCallRecord, type ToolServices, buildMcpServer } from './mcp-tools.js';
 import { MCP_ENDPOINTS, MCP_TOOL_SERVICES } from './mcp.tokens.js';
 
@@ -58,7 +64,7 @@ export class McpController {
   private challenge(error?: 'invalid_token' | 'insufficient_scope', description?: string): string {
     return bearerChallenge({
       resourceMetadata: this.endpoints.resourceMetadata,
-      scope: scopeText(MCP_SCOPES),
+      scope: scopeText(ASSISTANT_SCOPES),
       ...(error ? { error } : {}),
       ...(description ? { description } : {}),
     });

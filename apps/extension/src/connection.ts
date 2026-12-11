@@ -12,8 +12,11 @@ export interface Store {
   remove(key: string): Promise<void>;
 }
 
-/** What the extension may do with the account; each is a line on the consent page. */
-const SCOPE = 'shortlist:read';
+/**
+ * What the extension may do with the account, as the consent page says it. Only the extension can get
+ * this scope, and its token works only at `resource` (ADR 018).
+ */
+const SCOPE = 'autofill';
 /** The consent page's request lives 10 minutes (ADR 014). */
 const CONNECTING_MS = 10 * 60 * 1000;
 /** An access token this close to its end is replaced first, so a request does not outlive it. */
@@ -100,7 +103,7 @@ export class JobfilyConnection {
         code_challenge_method: 'S256',
         scope: SCOPE,
         state,
-        resource: `${this.origin}/api/mcp`,
+        resource: `${this.origin}/api/autofill`,
       }).toString();
       return url.toString();
     });

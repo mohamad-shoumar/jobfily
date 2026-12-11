@@ -109,9 +109,8 @@ export class McpModule {
         },
         {
           provide: IssueTokens,
-          inject: [MCP_AUTHORIZATION_STORE, MCP_ENDPOINTS],
-          useFactory: (store: AuthorizationStore, e: McpEndpoints) =>
-            new IssueTokens(store, e, systemClock),
+          inject: [MCP_AUTHORIZATION_STORE],
+          useFactory: (store: AuthorizationStore) => new IssueTokens(store, systemClock),
         },
         {
           provide: RevokeToken,

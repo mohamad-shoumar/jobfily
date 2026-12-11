@@ -1,0 +1,295 @@
+{
+  "_source": "GET https://apply.workable.com/api/v1/jobs/2B87513646/form (board inbox-business-technologies), 2026-12-11",
+  "reply": [
+    {
+      "fields": [
+        {
+          "id": "firstname",
+          "label": "First name",
+          "required": true,
+          "maxLength": 127,
+          "type": "text"
+        },
+        {
+          "id": "lastname",
+          "label": "Last name",
+          "required": true,
+          "maxLength": 127,
+          "type": "text"
+        },
+        {
+          "id": "email",
+          "label": "Email",
+          "required": true,
+          "maxLength": 255,
+          "type": "email"
+        },
+        {
+          "id": "phone",
+          "label": "Phone",
+          "required": true,
+          "helper": "The hiring team may use this number to contact you about this job.",
+          "maxLength": 255,
+          "type": "phone"
+        }
+      ],
+      "name": "Personal information"
+    },
+    {
+      "fields": [
+        {
+          "id": "resume",
+          "label": "Resume",
+          "required": true,
+          "maxFileSize": 12000000,
+          "supportedFileTypes": [".pdf", ".doc", ".docx"],
+          "type": "file"
+        }
+      ],
+      "name": "Profile"
+    },
+    {
+      "fields": [
+        {
+          "id": "QA_12928967",
+          "label": "Maximum level of education",
+          "required": true,
+          "options": [
+            {
+              "name": "6673158",
+              "value": "Undergraduate"
+            },
+            {
+              "name": "6673159",
+              "value": "Bachelor's Degree"
+            },
+            {
+              "name": "6673160",
+              "value": "Master's Degree"
+            }
+          ],
+          "singleOption": true,
+          "type": "dropdown"
+        },
+        {
+          "id": "QA_12928968",
+          "label": "Bachelor's Degree Title",
+          "required": true,
+          "maxLength": 127,
+          "type": "text"
+        },
+        {
+          "id": "QA_12928969",
+          "label": "Graduating University",
+          "required": true,
+          "type": "paragraph"
+        },
+        {
+          "id": "QA_12928970",
+          "label": "Bachlelor's degree completion Date",
+          "required": true,
+          "type": "date"
+        },
+        {
+          "id": "QA_12928971",
+          "label": "What is the name of your Current/Last Employer?",
+          "required": true,
+          "maxLength": 127,
+          "type": "text"
+        },
+        {
+          "id": "QA_12928972",
+          "label": "Current/Last Designation",
+          "required": true,
+          "maxLength": 127,
+          "type": "text"
+        },
+        {
+          "id": "QA_12928973",
+          "label": "What is your Last Drawn Salary? (IN PKR per month before tax)",
+          "required": true,
+          "max": 9999999999999,
+          "type": "number"
+        },
+        {
+          "id": "QA_12928974",
+          "label": "What is your Expected Salary? (IN PKR per month before tax)",
+          "required": true,
+          "max": 9999999999999,
+          "type": "number"
+        },
+        {
+          "id": "QA_12928975",
+          "label": "How soon are you avaliable to join (Notice Period)?",
+          "required": true,
+          "maxLength": 127,
+          "type": "text"
+        },
+        {
+          "id": "QA_12928976",
+          "label": "Have you previously been employed by Inbox for any permanent or contractual role?",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "id": "QA_12928977",
+          "label": "Do you have any relatives currently working in our organization? If yes, please provide their names and your relationship to them.",
+          "required": true,
+          "type": "paragraph"
+        },
+        {
+          "id": "QA_12928978",
+          "label": "What benefits is your organization providing?",
+          "required": true,
+          "options": [
+            {
+              "name": "6673161",
+              "value": "Provident Fund"
+            },
+            {
+              "name": "6673162",
+              "value": "Gratuity"
+            },
+            {
+              "name": "6673163",
+              "value": "Life Insurance"
+            },
+            {
+              "name": "6673164",
+              "value": "Health Insurance"
+            },
+            {
+              "name": "6673165",
+              "value": "Mobile/Internet Allowance"
+            },
+            {
+              "name": "6673166",
+              "value": "Fuel Allowance"
+            },
+            {
+              "name": "6673167",
+              "value": "Transport Allowance"
+            },
+            {
+              "name": "6673168",
+              "value": "In-house Meal/Meal Allowance"
+            },
+            {
+              "name": "6673169",
+              "value": "Leave Enchasement"
+            },
+            {
+              "name": "6673170",
+              "value": "Referral Bonus"
+            },
+            {
+              "name": "6673171",
+              "value": "Annual Bonus"
+            },
+            {
+              "name": "6673172",
+              "value": "Dividends"
+            },
+            {
+              "name": "6673173",
+              "value": "Others"
+            }
+          ],
+          "singleOption": false,
+          "type": "multiple"
+        },
+        {
+          "id": "QA_12928979",
+          "label": "Please state \"other\" benefits if applicable.",
+          "required": true,
+          "type": "paragraph"
+        },
+        {
+          "id": "QA_12928980",
+          "label": "CNIC Number (without dashes)",
+          "required": true,
+          "type": "paragraph"
+        },
+        {
+          "id": "QA_12928981",
+          "label": "Gender",
+          "required": true,
+          "options": [
+            {
+              "name": "6673174",
+              "value": "Male"
+            },
+            {
+              "name": "6673175",
+              "value": "Female"
+            },
+            {
+              "name": "6673176",
+              "value": "Other"
+            },
+            {
+              "name": "6673177",
+              "value": "Do not want to specify"
+            }
+          ],
+          "singleOption": true,
+          "type": "dropdown"
+        },
+        {
+          "id": "QA_12928982",
+          "label": "Do you have a disability or chronic condition (physical, visual, auditory, cognitive, mental, emotional, or other) that substantially limits one or more major life activities, including mobility, communication, or learning? whayt should be answer field format",
+          "required": true,
+          "options": [
+            {
+              "name": "6673178",
+              "value": "Yes"
+            },
+            {
+              "name": "6673179",
+              "value": "No"
+            },
+            {
+              "name": "6673180",
+              "value": "Prefer not to say"
+            }
+          ],
+          "singleOption": true,
+          "type": "dropdown"
+        },
+        {
+          "id": "QA_12928983",
+          "label": "If you answered yes the above question, do you require any reasonable accommodation to participate in this program?",
+          "required": true,
+          "type": "paragraph"
+        },
+        {
+          "id": "QA_12928984",
+          "label": "Are you willing to travel as required by the role, without any limitations or conditions , both nationally and internationally ?",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "id": "QA_12928985",
+          "label": "Do you hold a valid Commvault Professional certification?",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "id": "QA_12928986",
+          "label": "Do you hold a valid EMC05 (Information and Storage Management) certification, or a recognised equivalent?",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "id": "QA_12928988",
+          "label": "Attach copy of above certificates combined if yes.",
+          "required": true,
+          "maxFileSize": 20000000,
+          "supportedFileTypes": [".pdf", ".doc", ".docx"],
+          "type": "file"
+        }
+      ],
+      "name": "Details"
+    }
+  ]
+}
