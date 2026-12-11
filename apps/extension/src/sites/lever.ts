@@ -64,6 +64,8 @@ const LOCATION_OF_JOB = 'opportunityLocationId';
 
 const UPLOAD_MS = 30_000;
 const SEARCH_MS = 10_000;
+/** After a connection that hung: the site's answers have taken up to 20 seconds to come back. */
+const SLOW_SEARCH_MS = 22_000;
 
 const form = () => document.querySelector<HTMLFormElement>('form#application-form');
 const isSelect = (control: Control): control is HTMLSelectElement => control.tagName === 'SELECT';
@@ -281,6 +283,7 @@ async function search(
   list: HTMLElement,
   query: string,
   city: City,
+  wait: number,
 ): Promise<HTMLElement | 'not_there' | 'no_answer'> {
   const options = () => [...list.querySelectorAll<HTMLElement>('.dropdown-location')];
   const nothingFound = list.querySelector<HTMLElement>('.dropdown-no-results');
@@ -292,7 +295,7 @@ async function search(
   // Only a key starts the search, and any will do. Never Enter, which can submit.
   control.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
   const answered = () => options().length > 0 || isShown(nothingFound);
-  await until(() => answered() || readerFound(city), SEARCH_MS);
+  await until(() => answered() || readerFound(city), wait);
   if (!answered()) return 'no_answer';
   const name = pickCity(
     options().map((option) => clean(option.textContent)),
@@ -308,14 +311,20 @@ async function findCity(
   const city = answer.place ?? cityFrom(answer.text);
   const list = control.parentElement?.querySelector<HTMLElement>('.dropdown-container');
   if (!city || !list) return { ok: false, why: 'no_option' };
-  let option: HTMLElement | undefined;
-  for (const query of [answer.text, ...cityQueries(city)]) {
-    const found = await search(control, list, query, city);
-    if (typeof found === 'object') option = found;
-    if (found !== 'not_there') break;
-  }
+  const look = async (wait: number) => {
+    for (const query of [answer.text, ...cityQueries(city)]) {
+      const found = await search(control, list, query, city, wait);
+      if (found !== 'not_there') return found;
+    }
+    return 'not_there';
+  };
+  const wasReading = isReading();
+  let found = await look(SEARCH_MS);
   // The CV reader would replace the city after it is picked.
   await until(() => !isReading(), UPLOAD_MS);
+  // Both go over one connection: when the reading hangs, so does the search.
+  if (found === 'no_answer' && wasReading && !readerFound(city)) found = await look(SLOW_SEARCH_MS);
+  const option = typeof found === 'object' ? found : null;
   if (!option && readerFound(city)) {
     setValue(control, pickedCity());
     list.style.display = 'none';
