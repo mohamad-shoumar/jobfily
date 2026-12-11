@@ -5,12 +5,29 @@ import {
   type ExtensionHello,
   ExtensionRequest,
 } from '@jobfily/shared';
+import { JobfilyApi } from './api';
 import { ORIGIN, openConnection } from './chrome';
+import { chromeBrowser } from './fill/browser';
+import { type Beside, Fills } from './fill/fills';
+import { ToWorker } from './fill/messages';
+import { NOTE } from './fill/keys';
+import { Runs } from './fill/runs';
+import { Note } from './fill/stored';
+import { sessionStore } from './page/store';
+import { formAddress } from './sites/index';
 
 const connection = openConnection();
+// The form's page keeps its notes here (and nowhere a message could get lost). Nothing secret is in it.
+const sessionOpen = chrome.storage.session.setAccessLevel({
+  accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS',
+});
+
+const api = new JobfilyApi(ORIGIN, async () => (await connection).accessToken(), fetch);
+const fills = new Fills(new Runs(sessionStore), api, chromeBrowser, formAddress, Date.now);
 
 async function answer(
   request: ExtensionRequest,
+  beside?: Beside,
 ): Promise<ExtensionHello | ExtensionConnect | ExtensionFinished | ExtensionAutofill> {
   const jobfily = await connection;
   switch (request.type) {
@@ -23,16 +40,56 @@ async function answer(
       return { url: await jobfily.begin() };
     case 'finish_connecting':
       return { result: await jobfily.finish(request.url) };
-    case 'autofill':
-      return { result: 'failed' };
+    case 'autofill': {
+      await sessionOpen;
+      // Answered at once; the form opens and fills after it.
+      const { result } = await fills.start(request.jobId, beside).catch(() => ({
+        result: 'failed' as const,
+      }));
+      return { result };
+    }
   }
 }
+
+// Chrome stops this worker whenever it is idle and starts it again for the next event, so every
+// listener is added here, at once, and none of them counts on what an earlier one remembered.
 
 // Messages from Jobfily's own pages. The manifest lets no other site send one; the origin is checked
 // again because a match pattern with no port allows every port.
 chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
   const request = ExtensionRequest.safeParse(message);
   if (sender.origin !== ORIGIN || !request.success) return;
-  answer(request.data).then(reply, () => reply({ error: 'failed' }));
+  const { tab } = sender;
+  answer(request.data, tab && { windowId: tab.windowId, index: tab.index }).then(reply, () =>
+    reply({ error: 'failed' }),
+  );
   return true; // The reply comes later.
+});
+
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  const asked = ToWorker.safeParse(message);
+  if (sender.id !== chrome.runtime.id || !asked.success) return;
+  // The options page speaks for the user; a form's page only for its own tab.
+  const own = sender.url?.startsWith(chrome.runtime.getURL('')) === true;
+  fills
+    .message(asked.data, { tabId: own ? null : (sender.tab?.id ?? -1) })
+    .then(reply, () => reply(null));
+  return true;
+});
+
+// Both: "loading" is the earliest moment a script can be asked for, "complete" the surest.
+chrome.tabs.onUpdated.addListener((tabId, { status }) => {
+  if (status !== undefined) void fills.pageLoaded(tabId);
+});
+chrome.tabs.onRemoved.addListener((tabId) => void fills.tabClosed(tabId));
+chrome.alarms.onAlarm.addListener(({ name }) => void fills.alarm(name));
+chrome.notifications.onClicked.addListener((id) => void fills.noticeClicked(id, null));
+chrome.notifications.onButtonClicked.addListener((id, n) => void fills.noticeClicked(id, n));
+chrome.storage.session.onChanged.addListener((changes) => {
+  for (const [key, { oldValue, newValue }] of Object.entries(changes)) {
+    const clickedAt = Note.safeParse(newValue).data?.clickedAt ?? null;
+    if (!key.startsWith(NOTE) || clickedAt === null) continue;
+    if (Note.safeParse(oldValue).data?.clickedAt !== clickedAt)
+      void fills.submitClicked(key.slice(NOTE.length));
+  }
 });

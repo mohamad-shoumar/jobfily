@@ -4,23 +4,12 @@ import { fromBase64 } from '../fill/base64';
 import { noteKey, runKey, type SessionStore } from '../fill/keys';
 import { hasOffer, NO_NOTE } from '../fill/run';
 import type { Note, Run } from '../fill/stored';
-import type { PageResult, ResumeFile, Site } from '../form/types';
+import type { PageResult, Site } from '../form/types';
+import { pageKey, type walkForm } from '../form/walk';
 import { Bar } from './bar';
 import { keptText } from '../fill/words';
+import { holdSubmitsBut } from './hold';
 import { answerKey, merge, toSave, TypedAnswers } from './typed';
-
-/** Fills the form from this page on, calling `page` after each of its pages. */
-export type WalkForm = (
-  site: Site,
-  plan: AutofillPlan,
-  resume: ResumeFile | null,
-  on: {
-    signal: AbortSignal;
-    progress(): void;
-    /** `goingOn`: the next page is about to be opened. Waits, since that may end this page. */
-    page(result: PageResult, goingOn: boolean): Promise<void>;
-  },
-) => Promise<void>;
 
 export interface PageStore extends SessionStore {
   /** Calls back with the new value (undefined when removed) of every change. */
@@ -29,7 +18,7 @@ export interface PageStore extends SessionStore {
 
 export interface FormPageParts {
   site: Site;
-  walk: WalkForm;
+  walk: typeof walkForm;
   send<M extends ToWorker>(message: M): Promise<Answers[M['type']] | null>;
   store: PageStore;
   now(): number;
@@ -65,7 +54,11 @@ export class FormPage {
     this.bar = new Bar(
       {
         goTo: (id) => this.goTo(id),
-        continueFilling: () => void this.send({ type: 'continue', run: this.run.id }),
+        continueFilling: () => {
+          // The user says go on: a page they came back to may be left again.
+          this.keep({ walked: [] });
+          void this.send({ type: 'continue', run: this.run.id });
+        },
         openOffer: () => this.keep({ ready: true }),
         changeOffer: (typed) => this.keep({ typed }),
         save: () => void this.save(),
@@ -130,6 +123,7 @@ export class FormPage {
       if (!material) throw new Error('Jobfily did not give what to fill with');
       const { plan, resume } = material;
       this.known = [...plan.savedAnswers, ...plan.jobAnswers];
+      holdSubmitsBut(() => this.parts.site.next(), signal);
       let told = this.parts.now();
       await this.parts.walk(
         this.parts.site,
@@ -137,6 +131,7 @@ export class FormPage {
         resume && { fileName: resume.fileName, bytes: fromBase64(resume.base64) },
         {
           signal,
+          walked: this.note.walked,
           progress: () => {
             if (this.parts.now() - told < PROGRESS_EVERY_MS) return;
             told = this.parts.now();
@@ -146,7 +141,8 @@ export class FormPage {
             if (signal.aborted) return;
             this.last = result;
             // Before the bar says so: the user may start typing at once.
-            if (!goingOn) this.fillOver(stop);
+            if (goingOn) this.keep({ walked: [...this.note.walked, pageKey(result)] });
+            else this.fillOver(stop);
             await this.send({ type: 'page', run, result, goingOn });
           },
         },

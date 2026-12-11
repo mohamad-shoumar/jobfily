@@ -70,5 +70,7 @@ export const Note = z.object({
   ready: z.boolean(),
   /** Answers already saved or turned down here: not offered again. */
   settled: z.array(z.string()),
+  /** The form's pages (pageKey) whose Next was pressed, so that the walk cannot go in circles. */
+  walked: z.array(z.string()),
 });
 export type Note = z.infer<typeof Note>;

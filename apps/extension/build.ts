@@ -1,4 +1,4 @@
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, defaultClientConditions } from 'vite';
@@ -6,10 +6,10 @@ import { buildSettings, manifest } from './src/manifest.ts';
 
 /**
  * Builds the unpacked extension into dist/ (or JOBFILY_EXTENSION_DIR): the manifest for
- * JOBFILY_ORIGIN, the options page, and each script as one self-contained file. One file each because
+ * JOBFILY_ORIGIN, the options page, the icons, and each script as one self-contained file. One file each because
  * a content script cannot import another file; not minified, so the code in the browser can be read.
  */
-const SCRIPTS = ['background', 'options'];
+const SCRIPTS = ['background', 'content', 'options'];
 
 const root = dirname(fileURLToPath(import.meta.url));
 const outDir = resolve(root, process.env.JOBFILY_EXTENSION_DIR || 'dist');
@@ -30,7 +30,7 @@ for (const [i, name] of SCRIPTS.entries())
       outDir,
       emptyOutDir: i === 0,
       minify: false,
-      target: 'chrome116',
+      target: 'chrome120',
       lib: {
         entry: join(root, `src/${name}.ts`),
         formats: ['iife'],
@@ -40,5 +40,8 @@ for (const [i, name] of SCRIPTS.entries())
     },
   });
 copyFileSync(join(root, 'src/options.html'), join(outDir, 'options.html'));
+mkdirSync(join(outDir, 'icons'), { recursive: true });
+for (const icon of Object.values(manifest(settings).icons))
+  copyFileSync(join(root, icon), join(outDir, icon));
 writeFileSync(join(outDir, 'manifest.json'), `${JSON.stringify(manifest(settings), null, 2)}\n`);
 console.warn(`Jobfily extension ${version} for ${settings.origin}: ${outDir}`);

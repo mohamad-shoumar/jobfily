@@ -12,7 +12,13 @@ export const FILL_LIMIT_MS = 60_000;
 /** After the user's submit click, the site has this long to show its success page. */
 export const SENT_LIMIT_MS = 30_000;
 
-export const NO_NOTE: Note = { clickedAt: null, typed: [], ready: false, settled: [] };
+export const NO_NOTE: Note = {
+  clickedAt: null,
+  typed: [],
+  ready: false,
+  settled: [],
+  walked: [],
+};
 export const hasOffer = (note: Note) =>
   note.typed.length > 0 && (note.ready || note.clickedAt !== null);
 
@@ -74,6 +80,9 @@ export function afterPage(
     case 'bot_check':
       return { ...run, state: 'needs_check', failure: null };
     case 'no_form':
+      // After the form's pages: a summary to read, or a last step with nothing to fill.
+      if (run.pages.length > 0) return { ...run, state: 'filled', failure: null, hasNext: false };
+      return fail(run, 'no_form');
     case 'submitted':
       return fail(run, 'no_form');
     case 'form': {

@@ -1,3 +1,4 @@
+import { FILLING, holdScriptedSubmits } from '../page/hold';
 import type { Beside } from './fills';
 
 export interface Notice {
@@ -46,6 +47,12 @@ export const chromeBrowser: Browser = {
 
   async inject(tabId) {
     try {
+      await chrome.scripting.executeScript({
+        target: { tabId },
+        world: 'MAIN',
+        func: holdScriptedSubmits,
+        args: [FILLING],
+      });
       await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
       return 'in';
     } catch {
