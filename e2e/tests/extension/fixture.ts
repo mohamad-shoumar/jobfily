@@ -63,7 +63,7 @@ export interface Card {
     total: number;
     needsYou: string[];
   } | null;
-  answers: { question: string; answer: string }[];
+  keptAnswers: number;
 }
 
 /**
@@ -129,6 +129,12 @@ export class Account {
     const answer = await this.api('GET', '/me/applications');
     const { applications } = (await answer.json()) as { applications: Card[] };
     return applications.find((card) => card.jobId === jobId);
+  }
+
+  /** The answers kept for this job only. */
+  async jobAnswers(jobId: string): Promise<{ question: string; answer: string }[]> {
+    const answer = await this.api('GET', `/me/applications/${jobId}/answers`);
+    return ((await answer.json()) as { answers: { question: string; answer: string }[] }).answers;
   }
 }
 
