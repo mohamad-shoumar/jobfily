@@ -6,6 +6,7 @@ import {
   type NotStated,
   type Tagged,
 } from '../taxonomy.js';
+import { RANK, titleLevel } from './level-words.js';
 import { notStated } from './not-stated.js';
 import { checkSkill, checkTag, type TagField } from './quote-check.js';
 import type { RoleValue } from './role-rules.js';
@@ -73,6 +74,17 @@ function pick<T>(
   return { tag: notStated(), source: 'not_stated' };
 }
 
+/** The title has the last word over a lower level, as in tagLevel: "Tech Lead" is never mid. */
+function atLeastTitle(
+  input: TaggerInput,
+  picked: { tag: Tagged<Level>; source: TagSource },
+): { tag: Tagged<Level>; source: TagSource } {
+  const title = titleLevel(input.title);
+  if (title === null || picked.tag.value === NOT_STATED) return picked;
+  if (RANK[picked.tag.value] >= RANK[title.level]) return picked;
+  return { tag: { value: title.level, evidence: title.evidence }, source: 'code' };
+}
+
 /**
  * The model's skills under their registry names, each kept only when its quote is found in the
  * posting and names it. A name the registry lacks is dropped: skills are stored as registry bits
@@ -97,6 +109,7 @@ function modelSkills(input: TaggerInput, skills: { name: string; quote: string }
  *    check);
  * 2. else the code tagger's tag for that field, when it passes the same check;
  * 3. else not_stated.
+ * A level below the one the title states is replaced by the title's.
  * Falling back to the code tag rather than straight to not_stated, because role is never
  * not_stated (evals/LABELLING.md) and the code tag is itself quoted and checked: a failed model quote
  * says the model is wrong there, not that the posting is silent. `code` is null to see the model on
@@ -109,7 +122,7 @@ export function mergeTags(
   code: PostingTags | null,
 ): MergedTags {
   const role = pick('role', input, model.role, code?.role ?? null);
-  const level = pick('level', input, model.level, code?.level ?? null);
+  const level = atLeastTitle(input, pick('level', input, model.level, code?.level ?? null));
   const yearsMin = pick('yearsMin', input, model.yearsMin, code?.yearsMin ?? null);
   const arrangement = pick('arrangement', input, model.arrangement, code?.arrangement ?? null);
   const countries = pick('countries', input, model.countries, code?.countries ?? null);

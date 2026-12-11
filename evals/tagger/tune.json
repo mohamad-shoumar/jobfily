@@ -2046,8 +2046,8 @@
    "evidence": "processing billions of asynchronous jobs"
   },
   "level": {
-   "value": "senior",
-   "evidence": "7+ years of professional experience"
+   "value": "staff_plus",
+   "evidence": "Staff"
   },
   "yearsMin": {
    "value": 7,
@@ -2702,8 +2702,8 @@
    "evidence": "join our Pre-Sales organization"
   },
   "level": {
-   "value": "mid",
-   "evidence": "Minimum of 3 years of experience with modern scripting languages"
+   "value": "senior",
+   "evidence": "Senior"
   },
   "yearsMin": {
    "value": 3,
@@ -3424,8 +3424,8 @@
    "evidence": "Senior Data Scientist"
   },
   "level": {
-   "value": "mid",
-   "evidence": "A minimum of 2-4 years of experience as a Data Scientist"
+   "value": "senior",
+   "evidence": "Senior"
   },
   "yearsMin": {
    "value": 2,
@@ -3913,8 +3913,8 @@
    "evidence": "(Frontend)"
   },
   "level": {
-   "value": "mid",
-   "evidence": "4+ years shipping production frontend"
+   "value": "senior",
+   "evidence": "Senior"
   },
   "yearsMin": {
    "value": 4,
@@ -5354,8 +5354,8 @@
    "evidence": "Robotics AI Engineer"
   },
   "level": {
-   "value": "mid",
-   "evidence": "4+ years of professional experience in developing software for robotics and machine learning"
+   "value": "senior",
+   "evidence": "Senior"
   },
   "yearsMin": {
    "value": 4,
@@ -7026,8 +7026,8 @@
    "evidence": "conducting enterprise level organizations' white-box risk assessments"
   },
   "level": {
-   "value": "mid",
-   "evidence": "3+ years of hands-on experience with securing large organizational networks"
+   "value": "senior",
+   "evidence": "Architect"
   },
   "yearsMin": {
    "value": 3,
@@ -9380,8 +9380,8 @@
    "evidence": "we need an experienced backend engineer to lead both"
   },
   "level": {
-   "value": "mid",
-   "evidence": "4+ years building production software"
+   "value": "senior",
+   "evidence": "Lead"
   },
   "yearsMin": {
    "value": 4,
@@ -10072,8 +10072,8 @@
    "evidence": "Lead Integration Build Engineer"
   },
   "level": {
-   "value": "mid",
-   "evidence": "2+ years of related engineering experience"
+   "value": "senior",
+   "evidence": "Lead"
   },
   "yearsMin": {
    "value": 2,
@@ -13306,8 +13306,8 @@
    "evidence": "Principal Power Systems Engineer"
   },
   "level": {
-   "value": "senior",
-   "evidence": "Bachelor’s degree with 6-9 years"
+   "value": "staff_plus",
+   "evidence": "Principal"
   },
   "yearsMin": {
    "value": 6,
@@ -14362,8 +14362,8 @@
    "evidence": "Software Engineer, Mobile"
   },
   "level": {
-   "value": "senior",
-   "evidence": "5+ years of professional software engineering experience"
+   "value": "staff_plus",
+   "evidence": "Staff"
   },
   "yearsMin": {
    "value": 5,
@@ -14423,8 +14423,8 @@
    "evidence": "Senior Security Engineer"
   },
   "level": {
-   "value": "mid",
-   "evidence": "3+ years of hands-on Cyber Threat Intelligence experience"
+   "value": "senior",
+   "evidence": "Senior"
   },
   "yearsMin": {
    "value": 3,
@@ -16528,8 +16528,8 @@
    "evidence": "Senior Clinical Research Scientist"
   },
   "level": {
-   "value": "mid",
-   "evidence": "3+ years of experience leading prospective human-subjects clinical research projects"
+   "value": "senior",
+   "evidence": "Senior"
   },
   "yearsMin": {
    "value": 3,
@@ -17030,8 +17030,8 @@
       "evidence": "Staff Forward Deployed Engineer"
     },
     "level": {
-      "value": "senior",
-      "evidence": "5-8 years of progressive experience"
+      "value": "staff_plus",
+      "evidence": "Staff"
     },
     "yearsMin": {
       "value": 5,
@@ -17691,8 +17691,8 @@
       "evidence": "Software Engineer, Mobile"
     },
     "level": {
-      "value": "mid",
-      "evidence": "You have at least 4 years of professional experience"
+      "value": "senior",
+      "evidence": "Senior"
     },
     "yearsMin": {
       "value": 4,
@@ -18690,8 +18690,8 @@
       "evidence": "Senior Software Engineer (Front End)"
     },
     "level": {
-      "value": "mid",
-      "evidence": "4+ years of software engineering"
+      "value": "senior",
+      "evidence": "Senior"
     },
     "yearsMin": {
       "value": 4,
@@ -21661,8 +21661,8 @@
       "evidence": "Senior Software Engineer (Backend)"
     },
     "level": {
-      "value": "mid",
-      "evidence": "3+ years of experience as a backend engineer"
+      "value": "senior",
+      "evidence": "Senior"
     },
     "yearsMin": {
       "value": 3,
@@ -21706,8 +21706,8 @@
       "evidence": "Senior Software Engineer - Backend"
     },
     "level": {
-      "value": "mid",
-      "evidence": "2+ years industry experience"
+      "value": "senior",
+      "evidence": "Senior"
     },
     "yearsMin": {
       "value": 2,
@@ -21904,8 +21904,8 @@
       "evidence": "Senior Backend Software Engineer"
     },
     "level": {
-      "value": "senior",
-      "evidence": "5+ years of software engineering experience"
+      "value": "staff_plus",
+      "evidence": "Staff"
     },
     "yearsMin": {
       "value": 5,
@@ -22388,8 +22388,8 @@
       "evidence": "Lead Software Engineer - Performance Marketing"
     },
     "level": {
-      "value": "mid",
-      "evidence": "4+ years of experience in playable ad or game development"
+      "value": "senior",
+      "evidence": "Lead"
     },
     "yearsMin": {
       "value": 4,
@@ -24870,8 +24870,8 @@
       "evidence": "Senior Security Risk Management Framework Engineer"
     },
     "level": {
-      "value": "mid",
-      "evidence": "Bachelor\u2019s degree + two years of relevant professional experience"
+      "value": "senior",
+      "evidence": "Senior"
     },
     "yearsMin": {
       "value": 2,
@@ -25808,8 +25808,8 @@
       "evidence": "Head of Forward Deployed Engineering"
     },
     "level": {
-      "value": "senior",
-      "evidence": "5+ years in forward deployed engineering"
+      "value": "staff_plus",
+      "evidence": "Head of"
     },
     "yearsMin": {
       "value": 5,
@@ -27408,8 +27408,8 @@
       "evidence": "Staff QA Engineer"
     },
     "level": {
-      "value": "senior",
-      "evidence": "7+ years of experience as an SDET"
+      "value": "staff_plus",
+      "evidence": "Staff"
     },
     "yearsMin": {
       "value": 7,

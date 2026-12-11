@@ -20,7 +20,7 @@ import { AI_TAG_QUEUE, type AiTagJob } from './ports/ai-tag-queue.js';
 const METABASE_URL = 'https://api.lever.co/v0/postings/metabase?mode=json';
 const ANALYTICS = '5eca795c-48dd-496a-be23-2181068a5450';
 const CI = 'ee8203b5-2cf7-4eae-afd6-3f9724761ad9';
-const AI_VERSION = 'code-v1+claude-haiku-5-5/prompt-v4';
+const AI_VERSION = 'code-v2+claude-haiku-5-5/prompt-v4';
 
 type Raw = Record<string, unknown>;
 const metabase = () => boardFixture('lever-metabase-2026-09.json') as Raw[];

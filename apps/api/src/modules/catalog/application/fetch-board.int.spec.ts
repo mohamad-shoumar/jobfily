@@ -206,6 +206,29 @@ describe('FetchBoard on real Postgres: writes only what changed (data rule 3)', 
     expect(await lastFetchedAt(metabaseBoard)).toEqual(T2);
   });
 
+  it('an unchanged posting tagged by older code rules is tagged again, and its job follows; once', async () => {
+    await fetchBoard(metabaseBoard);
+    const jobId = await jobOf(metabaseBoard, ANALYTICS);
+    const level = async () =>
+      await t.db
+        .selectFrom('jobs')
+        .select(['level', 'tagger_version'])
+        .where('id', '=', jobId!)
+        .executeTakeFirstOrThrow();
+    const right = await level();
+    for (const table of ['posting_tags', 'jobs'] as const)
+      await t.db.updateTable(table).set({ level: 'entry', tagger_version: 'code-v1' }).execute();
+
+    now = T2;
+    const result = await fetchBoard(metabaseBoard);
+    expect(result).toMatchObject({ added: 0, changed: 0, unchanged: 2, aiQueued: 0 });
+    expect(await level()).toEqual(right);
+
+    const before = await rows(metabaseBoard);
+    await fetchBoard(metabaseBoard);
+    expect((await rows(metabaseBoard)).get(ANALYTICS)!.xmin).toBe(before.get(ANALYTICS)!.xmin);
+  });
+
   it('a whitespace-only edit on the board is not a change', async () => {
     await fetchBoard(metabaseBoard);
     const before = await rows(metabaseBoard);
