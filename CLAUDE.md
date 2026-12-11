@@ -33,7 +33,7 @@ Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/eval
 ## The extension (`apps/extension`, map and rules in its README)
 
 - `fill/` is one run in the service worker, `form/` one page, `sites/` one adapter per job site plus a general one, `answers/` what to answer, `page/` what the user sees in the form's tab. `sites/` knows nothing about the user and `answers/` nothing about pages; `form/types.ts` is the contract between them.
-- **Every click on a button goes through `press()`** (`form/safety.ts`), which refuses one that could submit. Never focus a field or send Enter.
+- **Every click on a button goes through `press()`** (`form/safety.ts`), which refuses one that could submit, and Next and Continue: the user presses those. A fill never focuses a field or sends Enter.
 - **Never a guess.** An answer is what the user saved, or the question is left for them. Consents, signatures and person checks are always left. A new answer rule comes with the real questions it must answer and those it must leave (`answers/__fixtures__/questions.jsonl`).
 - **Adding a job site:** the seven steps in `apps/extension/README.md`. Its tests run on saved copies of its real forms.
 - **No permission is added** without a line on why in `manifest.ts`, ADR 018 and the privacy page.
