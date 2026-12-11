@@ -1,6 +1,12 @@
 import { EXTENSION_ID } from '@jobfily/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { findExtension, finishConnecting, startAutofill, startConnecting } from './extension';
+import {
+  findExtension,
+  finishConnecting,
+  onExtensionNews,
+  startAutofill,
+  startConnecting,
+} from './extension';
 
 // Chrome's messaging is the one stand-in; the real extension answers in e2e/tests/extension/.
 const chromeWith = (sendMessage: (id: string, message: unknown) => Promise<unknown>) =>
@@ -52,5 +58,35 @@ describe('talking to the extension', () => {
         : { result: 'failed' },
     );
     expect(await startAutofill('7')).toBe('already_filling');
+  });
+
+  it('hears news over one connection, and over a new one after Chrome stopped the extension', () => {
+    const ports: { says: () => void; ends: () => void }[] = [];
+    const connect = (id: string) => {
+      expect(id).toBe(EXTENSION_ID);
+      const port = { says: () => {}, ends: () => {} };
+      ports.push(port);
+      return {
+        onMessage: { addListener: (heard: () => void) => (port.says = heard) },
+        onDisconnect: { addListener: (ended: () => void) => (port.ends = ended) },
+      };
+    };
+    vi.stubGlobal('chrome', { runtime: { connect } });
+    const heard = vi.fn();
+    onExtensionNews(heard);
+    onExtensionNews(heard);
+    expect(ports).toHaveLength(1);
+    ports[0]!.says();
+    expect(heard).toHaveBeenCalledTimes(1);
+    ports[0]!.ends();
+    onExtensionNews(heard);
+    ports[1]!.says();
+    expect(heard).toHaveBeenCalledTimes(2);
+    ports[1]!.ends();
+  });
+
+  it('does without news in a browser where it cannot connect', () => {
+    vi.stubGlobal('chrome', { runtime: {} });
+    expect(() => onExtensionNews(() => {})).not.toThrow();
   });
 });

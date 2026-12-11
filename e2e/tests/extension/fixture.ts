@@ -97,6 +97,19 @@ export class Account {
     return account;
   }
 
+  /** Opens the web app's tracker in this browser, signed in. */
+  async openTracker({ context }: ExtensionBrowser): Promise<Page> {
+    await context.addCookies(
+      this.cookie.split('; ').map((pair) => {
+        const at = pair.indexOf('=');
+        return { name: pair.slice(0, at), value: pair.slice(at + 1), url: webUrl() };
+      }),
+    );
+    const page = context.pages()[0]!;
+    await page.goto(`${webUrl()}/tracker`);
+    return page;
+  }
+
   /** An open job of the catalog no other test of this worker uses. */
   newJob(): string {
     return String(++this.taken);
