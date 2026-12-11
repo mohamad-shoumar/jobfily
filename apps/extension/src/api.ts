@@ -39,7 +39,7 @@ export class JobfilyApi {
   }
 
   async applied(jobId: string): Promise<void> {
-    await this.call('POST', `jobs/${encodeURIComponent(jobId)}/applied`);
+    await this.call('POST', `jobs/${encodeURIComponent(jobId)}/applied`, {});
   }
 
   private async call(

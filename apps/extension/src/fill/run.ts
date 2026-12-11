@@ -3,7 +3,6 @@ import {
   AUTOFILL_STATES,
   type AutofillFailure,
   type AutofillReport,
-  type AutofillState,
   FormQuestion,
   questionKey,
 } from '@jobfily/shared';
@@ -177,21 +176,34 @@ export function counts(run: Run): { filled: number; total: number } {
   return { filled: Math.min(sum('filled'), total), total };
 }
 
+/** Jobfily takes no report longer than 100 KB; the rest is room for the headers of the JSON. */
+const MAX_REPORT_BYTES = 90_000;
+const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+
+/** Text Jobfily can store, cut to a length: no NUL, no half of a character. */
+const text = (value: string, max: number) =>
+  value.replaceAll('\0', '').trim().slice(0, max).toWellFormed().trim();
+
 /** What Jobfily is told, within the limits it accepts. */
 export function toReport(run: Run): AutofillReport {
-  const state: AutofillState = run.state;
-  return {
-    state,
+  const report: AutofillReport = {
+    state: run.state,
     failure: run.failure,
     ...counts(run),
     needsYou: needsYou(run)
-      .map((need) => need.question.trim().slice(0, 1000))
+      .map((need) => text(need.question, 300))
       .filter((question) => question !== '')
       .slice(0, 100),
-    ...(run.pages.length > 0 && {
-      questions: run.pages.flatMap((page) => page.questions).slice(0, 200),
-    }),
   };
+  if (run.pages.length === 0) return report;
+  const questions = run.pages.flatMap((page) => page.questions).slice(0, 200);
+  // A list of every country or school is most of a long form; it goes first.
+  for (const most of [300, 50, 10, 0]) {
+    const cut = questions.map((q) => ({ ...q, options: q.options.slice(0, most) }));
+    if (bytes({ ...report, questions: cut }) < MAX_REPORT_BYTES)
+      return { ...report, questions: cut };
+  }
+  return report;
 }
 
 /** A page's questions as Jobfily accepts them: too long ones cut, empty ones left out. */
@@ -199,9 +211,9 @@ export function cleanQuestions(questions: PageResult['questions']): FormQuestion
   return questions.flatMap((question) => {
     const clean = FormQuestion.safeParse({
       ...question,
-      question: question.question.trim().slice(0, 1000),
+      question: text(question.question, 1000),
       options: question.options
-        .map((option) => option.trim().slice(0, 300))
+        .map((option) => text(option, 300))
         .filter((option) => option !== '')
         .slice(0, 300),
     });
