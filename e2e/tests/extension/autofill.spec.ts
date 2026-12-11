@@ -125,7 +125,8 @@ test('a click on a question left scrolls to it, and the bar keeps off the submit
   const submit = (await other.getByRole('button', { name: 'Submit application' }).boundingBox())!;
   expect(box.x + box.width < submit.x || box.y > submit.y + submit.height).toBe(true);
   await bar(other).getByRole('button', { name: 'Hide Jobfily' }).click();
-  await expect(bar(other)).not.toContainText('need you');
+  // Folded, it still says how much is left.
+  await expect(bar(other)).toHaveText('Jobfily: 2 need you');
 });
 
 test('in a window of 1280 the bar lies beside a form as wide as the job sites make it', async ({

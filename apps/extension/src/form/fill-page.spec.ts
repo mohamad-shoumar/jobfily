@@ -114,12 +114,14 @@ describe('a page is filled', () => {
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     const late = document.createElement('div');
     late.innerHTML = '<label for="pronoun">Pronouns</label><input id="pronoun" name="pronouns">';
+    // Without the CV, whose upload takes a moment of its own.
+    const { 'Upload Resume': _, ...quick } = BREEZY;
     const form = document.querySelector('form')!;
     // Right after the last answer of the page as it was.
     box('Are you currently a student').addEventListener('change', () =>
-      setTimeout(() => form.append(late), 600),
+      setTimeout(() => form.append(late), 200),
     );
-    const result = await run({ ...BREEZY, Pronouns: text('they/them') });
+    const result = await run({ ...quick, Pronouns: text('they/them') });
     expect(held('Pronouns')).toEqual(['they/them']);
     expect(result.total).toBe(9);
   });
