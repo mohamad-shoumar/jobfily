@@ -86,11 +86,12 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
 
   type Method = 'get' | 'post' | 'put';
   /** A request of the extension's service worker, with this user's token. */
-  const asExtension = (user: User, method: Method, path: string) =>
-    request(api.app.getHttpServer())
-      [method](path)
+  const asExtension = (user: User, method: Method, path: string) => {
+    const http = request(api.app.getHttpServer());
+    return http[method](path)
       .set('Origin', EXTENSION)
       .set('Authorization', `Bearer ${user.extension.accessToken}`);
+  };
   const report = (user: User, jobId: string, body: object = FILLING) =>
     asExtension(user, 'put', `/autofill/jobs/${jobId}/run`).send(body);
   const cards = async (user: User) =>
@@ -133,7 +134,7 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
     it("has the user's own answers, work history, saved answers and CV name, and no one else's", async () => {
       const as = api.as(sam.cookie);
       await as('patch', '/me/profile')
-        .send({ answers: { name: { first: 'Sam', last: 'Example' } } })
+        .send({ answers: { citizenships: ['LB'] } })
         .expect(200);
       await as('put', '/me/work-history')
         .send({
@@ -142,9 +143,7 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
               company: 'Example Labs',
               title: 'Engineer',
               start: '2024-01',
-              end: null,
-              location: null,
-              summary: null,
+              current: true,
             },
           ],
           education: [],
@@ -163,7 +162,7 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
         .expect(200);
 
       const mine = await plan(sam, calder);
-      expect(mine.answers.name).toMatchObject({ first: 'Sam', last: 'Example' });
+      expect(mine.answers).toEqual({ citizenships: ['LB'] });
       expect(mine.workHistory.work).toMatchObject([{ company: 'Example Labs' }]);
       expect(mine.savedAnswers).toMatchObject([{ question: 'Notice period', answer: 'One month' }]);
       expect(mine.jobAnswers).toMatchObject([{ question: 'Why us?' }]);
@@ -255,7 +254,7 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
     });
 
     it('a hidden job is 409 and keeps nothing; a job that does not exist is 404', async () => {
-      await api.as(sam.cookie)('post', `/me/jobs/${calder}/hide`).send({}).expect(200);
+      await api.as(sam.cookie)('post', `/me/jobs/${calder}/hide`).send({}).expect(204);
       const refused = await report(sam, calder).expect(409);
       expect(refused.body).toMatchObject({ error: 'hidden' });
       expect(await cards(sam)).toEqual([]);
@@ -314,7 +313,7 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
     });
 
     it('a hidden job is 409 and a job that does not exist 404: nothing is kept, in either group', async () => {
-      await api.as(sam.cookie)('post', `/me/jobs/${calder}/hide`).send({}).expect(200);
+      await api.as(sam.cookie)('post', `/me/jobs/${calder}/hide`).send({}).expect(204);
       const both = { forAllJobs: [notice], forThisJob: [why] };
       await save(sam, calder, both).expect(409);
       await save(sam, '999999999', both).expect(404);
@@ -350,7 +349,7 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
     });
 
     it('a hidden job is 409; a job that does not exist is 404', async () => {
-      await api.as(sam.cookie)('post', `/me/jobs/${calder}/hide`).send({}).expect(200);
+      await api.as(sam.cookie)('post', `/me/jobs/${calder}/hide`).send({}).expect(204);
       await applied(sam, calder).expect(409);
       await applied(sam, '999999999').expect(404);
     });
@@ -478,7 +477,12 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
           .send(answers)
           .expect(200);
         await report(sam, calder, { ...asked, state: 'a-private-question' }).expect(400);
-        await api.as(sam.cookie)('post', `/me/jobs/${stripe}/hide`).send({}).expect(200);
+        // Cut off in the middle: a JSON error quotes the text around it.
+        await asExtension(sam, 'post', `/autofill/jobs/${calder}/answers`)
+          .set('Content-Type', 'application/json')
+          .send('{"forAllJobs":[{"answer":a-private-answer')
+          .expect(400);
+        await api.as(sam.cookie)('post', `/me/jobs/${stripe}/hide`).send({}).expect(204);
         await asExtension(sam, 'post', `/autofill/jobs/${stripe}/answers`)
           .send(answers)
           .expect(409);

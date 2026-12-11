@@ -1,0 +1,147 @@
+import type { AutofillReport, SaveAnswers } from '@jobfily/shared';
+import type { Clock } from '../../../shared/clock.js';
+import type { GetAccount } from '../../identity/application/account.js';
+import type { GetProfile, ProfileView } from '../../profile/application/profile.js';
+import type { GetWorkHistory, WorkHistoryView } from '../../profile/application/work-history.js';
+import { jobIdOf } from '../../shortlist/domain/hidden-jobs.js';
+import { nextRun, type StoredRun } from '../domain/run.js';
+import type {
+  AnswerView,
+  ListJobAnswers,
+  ListSavedAnswers,
+  SaveAnswersForAllJobs,
+  SaveAnswersResult,
+  SaveJobAnswers,
+} from './answers.js';
+import type { FillJob, FillJobs } from './ports/fill-jobs.js';
+import type { RunStore } from './ports/runs.js';
+
+/**
+ * Filling a job's application form with the extension (ADR 018). Every use case takes the user id
+ * first, from the extension's token, and touches only that user's rows (data rule 7).
+ */
+
+/** All the extension needs to fill one form. */
+export interface FillPlan {
+  job: FillJob;
+  email: string;
+  profile: ProfileView;
+  workHistory: WorkHistoryView;
+  savedAnswers: AnswerView[];
+  jobAnswers: AnswerView[];
+}
+
+export class GetFillPlan {
+  constructor(
+    private readonly jobs: FillJobs,
+    private readonly account: Pick<GetAccount, 'execute'>,
+    private readonly profile: Pick<GetProfile, 'execute'>,
+    private readonly workHistory: Pick<GetWorkHistory, 'execute'>,
+    private readonly savedAnswers: Pick<ListSavedAnswers, 'execute'>,
+    private readonly jobAnswers: Pick<ListJobAnswers, 'execute'>,
+  ) {}
+
+  async execute(userId: string, jobIdText: string): Promise<FillPlan | null> {
+    const jobId = jobIdOf(jobIdText);
+    if (jobId === null) return null;
+    const [job, account, profile, workHistory, savedAnswers, jobAnswers] = await Promise.all([
+      this.jobs.find(jobId),
+      this.account.execute(userId),
+      this.profile.execute(userId),
+      this.workHistory.execute(userId),
+      this.savedAnswers.execute(userId),
+      this.jobAnswers.execute(userId, jobId),
+    ]);
+    if (!job || !account) return null;
+    return { job, email: account.email, profile, workHistory, savedAnswers, jobAnswers };
+  }
+}
+
+/** Puts a job on the tracker (the tracker's SaveApplication). */
+export interface CardSaver {
+  execute(userId: string, jobId: string): Promise<{ kind: 'saved' | 'hidden' | 'not_found' }>;
+}
+
+/** hidden: the user hid the job, so it goes on no tracker, and nothing was kept. */
+export type WithCard<T> = { kind: 'done'; value: T } | { kind: 'hidden' } | { kind: 'not_found' };
+
+/**
+ * Runs `write`, which needs the job's card and gives null without one. A job not on the tracker yet
+ * is put there and `write` runs again.
+ */
+async function withCard<T>(
+  cards: CardSaver,
+  userId: string,
+  jobId: string,
+  write: () => Promise<T | null>,
+): Promise<WithCard<T>> {
+  let value = await write();
+  if (value === null) {
+    const { kind } = await cards.execute(userId, jobId);
+    if (kind !== 'saved') return { kind };
+    value = await write();
+  }
+  return value === null ? { kind: 'not_found' } : { kind: 'done', value };
+}
+
+/** Keeps how a fill goes, as the extension reports it. */
+export class ReportRun {
+  constructor(
+    private readonly runs: RunStore,
+    private readonly cards: CardSaver,
+    private readonly clock: Clock,
+  ) {}
+
+  async execute(
+    userId: string,
+    jobIdText: string,
+    report: AutofillReport,
+  ): Promise<WithCard<StoredRun>> {
+    const jobId = jobIdOf(jobIdText);
+    if (jobId === null) return { kind: 'not_found' };
+    const now = this.clock.now();
+    return withCard(this.cards, userId, jobId, () =>
+      this.runs.change(userId, jobId, (before) => nextRun(before, report, now)),
+    );
+  }
+}
+
+export interface SavedFormAnswers {
+  forAllJobs: SaveAnswersResult;
+  forThisJob: SaveAnswersResult;
+}
+
+/**
+ * Keeps the answers the user typed on a form and agreed to save, each group where they chose. An
+ * answer about the job's company is refused for all jobs, never moved to this job on its own: what is
+ * kept where is the user's choice. The job's own go first, so a hidden job keeps nothing at all.
+ */
+export class SaveFormAnswers {
+  constructor(
+    private readonly jobs: Pick<FillJobs, 'company'>,
+    private readonly forAllJobs: Pick<SaveAnswersForAllJobs, 'execute'>,
+    private readonly forThisJob: Pick<SaveJobAnswers, 'execute'>,
+    private readonly cards: CardSaver,
+  ) {}
+
+  async execute(
+    userId: string,
+    jobIdText: string,
+    given: SaveAnswers,
+  ): Promise<WithCard<SavedFormAnswers>> {
+    const jobId = jobIdOf(jobIdText);
+    const company = jobId === null ? null : await this.jobs.company(jobId);
+    if (jobId === null || company === null) return { kind: 'not_found' };
+    let forThisJob: SaveAnswersResult = { saved: [], refused: [] };
+    if (given.forThisJob.length > 0) {
+      const kept = await withCard(this.cards, userId, jobId, async () => {
+        const result = await this.forThisJob.execute(userId, jobId, given.forThisJob);
+        return result === 'no_application' ? null : result;
+      });
+      if (kept.kind !== 'done') return kept;
+      forThisJob = kept.value;
+    }
+    const forAllJobs = await this.forAllJobs.execute(userId, given.forAllJobs, company);
+    return { kind: 'done', value: { forAllJobs, forThisJob } };
+  }
+}

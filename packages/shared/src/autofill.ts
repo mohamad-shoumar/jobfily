@@ -125,6 +125,17 @@ export const SaveAnswers = z.object({
 });
 export type SaveAnswers = z.infer<typeof SaveAnswers>;
 
+/** Why an answer was not kept: too_many is past MAX_SAVED_ANSWERS or MAX_JOB_ANSWERS. */
+export const ANSWER_REFUSALS = ['no_question', 'bad_text', 'about_company', 'too_many'] as const;
+const KeptAnswers = z.object({
+  saved: z.array(SavedAnswer),
+  refused: z.array(z.object({ question: z.string(), reason: z.enum(ANSWER_REFUSALS) })),
+});
+
+/** The answer to SaveAnswers: what was kept where, and each answer that was not, with why. */
+export const SaveAnswersResponse = z.object({ forAllJobs: KeptAnswers, forThisJob: KeptAnswers });
+export type SaveAnswersResponse = z.infer<typeof SaveAnswersResponse>;
+
 /** GET /me/answers: the answers saved for all jobs, by question. */
 export const SavedAnswersResponse = z.object({ answers: z.array(SavedAnswer) });
 export type SavedAnswersResponse = z.infer<typeof SavedAnswersResponse>;

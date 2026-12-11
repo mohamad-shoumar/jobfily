@@ -9,6 +9,7 @@ import {
   RemoveApplication,
   SaveApplication,
 } from '../application/applications.js';
+import { MarkApplied } from '../application/mark-applied.js';
 import { KyselyApplications } from '../infrastructure/kysely-applications.js';
 import { ApplicationsController } from './applications.controller.js';
 
@@ -25,6 +26,7 @@ const USE_CASES = [
   SaveApplication,
   MoveApplication,
   RemoveApplication,
+  MarkApplied,
 ];
 
 /**
