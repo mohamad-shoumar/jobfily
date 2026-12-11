@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { FormQuestion } from '@jobfily/shared';
 import { describe, expect, it } from 'vitest';
 import { HttpStatusError } from '../../catalog/infrastructure/http/fetch-http-client.js';
+import { systemClock } from '../../../shared/clock.js';
 import type { FillJob } from '../application/ports/fill-jobs.js';
 import { JobSiteQuestions } from './job-site-questions.js';
 
@@ -34,12 +35,15 @@ function formOf(questions: FormQuestion[] | 'busy' | null): FormQuestion[] | nul
 /** Reads a job's questions from a site that answers with `answer`; the addresses asked. */
 async function read(of: FillJob, answer: () => unknown) {
   const asked: string[] = [];
-  const source = new JobSiteQuestions({
-    getJson: async (url) => {
-      asked.push(url);
-      return answer();
+  const source = new JobSiteQuestions(
+    {
+      getJson: async (url) => {
+        asked.push(url);
+        return answer();
+      },
     },
-  });
+    systemClock,
+  );
   return { questions: formOf(await source.read(of, 'sam')), asked };
 }
 /** "kind* question [options]", * for required: the whole form on one screen. */
