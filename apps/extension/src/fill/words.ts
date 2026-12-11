@@ -1,0 +1,82 @@
+import type { AutofillFailure } from '@jobfily/shared';
+import { counts, needsYou } from './run';
+import type { Run } from './stored';
+
+/** What the user reads about a run, in the bar and in notifications. */
+
+const FAILED: Record<AutofillFailure, { title: string; next: string }> = {
+  job_closed: {
+    title: 'This job is closed',
+    next: 'The company no longer takes applications for it.',
+  },
+  no_form: {
+    title: 'No application form found',
+    next: 'Open the form on this page, then click Continue filling.',
+  },
+  sign_in_needed: {
+    title: 'This site wants you to sign in',
+    next: 'Sign in, open the form, then click Continue filling.',
+  },
+  timed_out: {
+    title: 'Autofill stopped: the page took too long',
+    next: 'What is filled stays. Click Continue filling to try the rest.',
+  },
+  no_access: {
+    title: 'Jobfily may not fill forms on this site',
+    next: 'Allow other job sites in the extension’s options, then click Autofill again.',
+  },
+  tab_closed: {
+    title: 'Autofill stopped: the tab was closed',
+    next: 'Click Autofill on the job to start again.',
+  },
+  unexpected: {
+    title: 'Autofill did not work',
+    next: 'Click Autofill on the job to try again.',
+  },
+};
+
+export interface Words {
+  title: string;
+  next: string;
+}
+
+export function words(run: Run): Words {
+  switch (run.state) {
+    case 'filling':
+      return { title: 'Filling the form…', next: 'You check it and submit it yourself.' };
+    case 'needs_check':
+      return {
+        title: 'This site wants to know you are human',
+        next: 'Solve the check, then click Continue filling.',
+      };
+    case 'failed':
+      return FAILED[run.failure ?? 'unexpected'];
+    case 'filled': {
+      const { filled, total } = counts(run);
+      const left = needsYou(run).length;
+      if (left === 0)
+        return {
+          title: 'Ready for you to review and submit',
+          next: `${filled} of ${total} filled.`,
+        };
+      return {
+        title: `${filled} of ${total} filled, ${left} ${left === 1 ? 'needs' : 'need'} you`,
+        next: run.hasNext
+          ? 'Answer what is left, then click Continue filling for the next page.'
+          : 'Answer what is left, check the form and submit it.',
+      };
+    }
+  }
+}
+
+export const jobName = (run: Run) =>
+  run.title === '' ? 'Your application' : `${run.title} at ${run.company}`;
+
+export const offerTitle = (n: number) =>
+  `Save ${n} new ${n === 1 ? 'answer' : 'answers'} to Jobfily?`;
+export const WENT_THROUGH = 'Did it go through?';
+
+export function keptText({ saved, refused }: { saved: number; refused: number }): string {
+  const done = `Saved ${saved} ${saved === 1 ? 'answer' : 'answers'} to Jobfily.`;
+  return refused === 0 ? done : `${done} ${refused} could not be saved.`;
+}

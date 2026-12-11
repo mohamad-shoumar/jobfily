@@ -3,8 +3,17 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test as base, type BrowserContext, chromium, type Worker } from '@playwright/test';
+import {
+  test as base,
+  type BrowserContext,
+  chromium,
+  expect,
+  type Page,
+  type Worker,
+} from '@playwright/test';
+import { signIn } from '../app.js';
 import { webUrl } from '../mail.js';
+import { JobSites } from './job-sites.js';
 
 const extensionDir = fileURLToPath(new URL('../../../apps/extension', import.meta.url));
 
@@ -25,12 +34,102 @@ export interface ExtensionBrowser {
 
 interface Fixtures {
   extension: ExtensionBrowser;
+  /** The browser with the test account's connection in it. */
+  connected: ExtensionBrowser;
 }
 interface WorkerFixtures {
+  /** Every site but Jobfily, on this computer. */
+  sites: JobSites;
+  account: Account;
   /** The folder of the extension built for this run's web app (its port is new each run). */
   extensionBuild: string;
   /** More match patterns the extension may read without asking: where a test serves its forms. */
   extraHosts: string[];
+}
+
+/** global-setup.ts makes the open jobs first, then the closed ones; ids count up from 1. */
+const OPEN_JOBS = 400;
+
+/** A card of the tracker (GET /me/applications), as far as these tests read it. */
+export interface Card {
+  jobId: string;
+  company: string;
+  stage: string;
+  appliedHow: string | null;
+  autofill: {
+    state: string;
+    failure: string | null;
+    filled: number;
+    total: number;
+    needsYou: string[];
+  } | null;
+  answers: { question: string; answer: string }[];
+}
+
+/**
+ * One made-up user with a connected extension, for all the tests of a worker: the api lets an address
+ * sign in and register only so many times an hour. Each test takes jobs of its own.
+ */
+export class Account {
+  private taken = 0;
+  private constructor(
+    /** What the extension keeps of its connection. */
+    readonly connection: Record<string, unknown>,
+    private readonly cookie: string,
+  ) {}
+
+  static async create(page: Page, extension: ExtensionBrowser, email: string): Promise<Account> {
+    await signIn(page, email);
+    await page.goto(`${webUrl()}/account`);
+    const card = page.getByRole('region', { name: 'Browser extension' });
+    await card.getByRole('button', { name: 'Connect the extension' }).click();
+    await page.getByRole('button', { name: 'Allow' }).click();
+    await expect(page.getByRole('status')).toContainText('The Jobfily extension is connected');
+    const connection = await extension.worker.evaluate(() =>
+      chrome.storage.local.get('connection'),
+    );
+    const cookies = await page.context().cookies(webUrl());
+    const account = new Account(connection, cookies.map((c) => `${c.name}=${c.value}`).join('; '));
+    await account.api('PATCH', '/me/profile', {
+      answers: { contact: { fullName: 'Sam Example', phone: '+351 910 000 000' } },
+    });
+    await account.api('PUT', '/me/resume', Buffer.from('%PDF-1.4\nmade-up CV\n%%EOF'));
+    return account;
+  }
+
+  /** An open job of the catalog no other test of this worker uses. */
+  newJob(): string {
+    return String(++this.taken);
+  }
+
+  /** A job of the catalog that is closed. */
+  closedJob(): string {
+    return String(OPEN_JOBS + 1);
+  }
+
+  async api(method: string, path: string, body?: unknown): Promise<Response> {
+    const pdf = body instanceof Uint8Array;
+    const answer = await fetch(`${webUrl()}/api${path}`, {
+      method,
+      headers: {
+        cookie: this.cookie,
+        origin: webUrl(),
+        ...(pdf
+          ? { 'content-type': 'application/pdf', 'x-file-name': 'Sam_Example.pdf' }
+          : body !== undefined && { 'content-type': 'application/json' }),
+      },
+      ...(body !== undefined && { body: pdf ? (body as BodyInit) : JSON.stringify(body) }),
+    });
+    if (!answer.ok) throw new Error(`${method} ${path}: ${answer.status} ${await answer.text()}`);
+    return answer;
+  }
+
+  /** The job's card on the tracker. */
+  async card(jobId: string): Promise<Card | undefined> {
+    const answer = await this.api('GET', '/me/applications');
+    const { applications } = (await answer.json()) as { applications: Card[] };
+    return applications.find((card) => card.jobId === jobId);
+  }
 }
 
 export const test = base.extend<Fixtures, WorkerFixtures>({
@@ -56,38 +155,95 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     { scope: 'worker' },
   ],
 
-  extension: async ({ extensionBuild }, use) => {
-    const profile = mkdtempSync(join(tmpdir(), 'jobfily-profile-'));
-    const context = await chromium.launchPersistentContext(profile, {
-      // Full Chromium in its new headless mode: the default headless shell runs no extensions.
-      channel: 'chromium',
-      args: [`--disable-extensions-except=${extensionBuild}`, `--load-extension=${extensionBuild}`],
-    });
-    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
-    const id = new URL(worker.url()).host;
-    const devtools = await context.browser()!.newBrowserCDPSession();
-    const running = async () =>
-      (await devtools.send('Target.getTargets')).targetInfos.filter(
-        (target) => target.type === 'service_worker' && target.url === worker.url(),
-      );
-    await use({
-      context,
-      worker,
-      id,
-      async open(name) {
-        const page = await context.newPage();
-        await page.goto(`chrome-extension://${id}/${name}`);
-        return page;
-      },
-      async stopWorker() {
-        for (const { targetId } of await running())
-          await devtools.send('Target.closeTarget', { targetId });
-        while ((await running()).length > 0) await new Promise((r) => setTimeout(r, 10));
-      },
-    });
-    await context.close();
-    rmSync(profile, { recursive: true, force: true });
+  sites: [
+    // Playwright reads a fixture's needs from this pattern: it needs none.
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      const sites = await JobSites.start();
+      await use(sites);
+      await sites.stop();
+    },
+    { scope: 'worker' },
+  ],
+
+  account: [
+    async ({ extensionBuild, sites }, use, { workerIndex }) => {
+      const browser = await launch(extensionBuild, sites);
+      const email = `e2e-autofill-${workerIndex}-${Date.now()}@example.com`;
+      const account = await Account.create(browser.context.pages()[0]!, browser, email);
+      await browser.close();
+      await use(account);
+    },
+    { scope: 'worker' },
+  ],
+
+  extension: async ({ extensionBuild, sites }, use) => {
+    sites.reset();
+    const browser = await launch(extensionBuild, sites);
+    await use(browser);
+    await browser.close();
+  },
+
+  connected: async ({ extension, account }, use) => {
+    await extension.worker.evaluate((kept) => chrome.storage.local.set(kept), account.connection);
+    await use(extension);
   },
 });
+
+/** Once in some hundred starts Chrome does not start the extension's worker: then it is started again. */
+async function startChrome(extensionBuild: string, sites: JobSites, tries = 3) {
+  const profile = mkdtempSync(join(tmpdir(), 'jobfily-profile-'));
+  const context = await chromium.launchPersistentContext(profile, {
+    // Full Chromium in its new headless mode: the default headless shell runs no extensions.
+    channel: 'chromium',
+    args: [
+      `--disable-extensions-except=${extensionBuild}`,
+      `--load-extension=${extensionBuild}`,
+      ...sites.browserArgs,
+    ],
+  });
+  const worker =
+    context.serviceWorkers()[0] ??
+    (await context.waitForEvent('serviceworker', { timeout: 10_000 }).catch(() => null));
+  if (worker) return { context, worker, profile };
+  await context.close();
+  rmSync(profile, { recursive: true, force: true });
+  if (tries === 1) throw new Error('Chrome did not start the extension');
+  return startChrome(extensionBuild, sites, tries - 1);
+}
+
+async function launch(
+  extensionBuild: string,
+  sites: JobSites,
+): Promise<ExtensionBrowser & { close(): Promise<void> }> {
+  const { context, worker, profile } = await startChrome(extensionBuild, sites);
+  const id = new URL(worker.url()).host;
+  const devtools = await context.browser()!.newBrowserCDPSession();
+  const running = async () =>
+    (await devtools.send('Target.getTargets')).targetInfos.filter(
+      (target) => target.type === 'service_worker' && target.url === worker.url(),
+    );
+  return {
+    context,
+    worker,
+    id,
+    async open(name) {
+      const page = await context.newPage();
+      await page.goto(`chrome-extension://${id}/${name}`);
+      return page;
+    },
+    async stopWorker() {
+      const stopped = (await running()).map((target) => target.targetId);
+      for (const targetId of stopped) await devtools.send('Target.closeTarget', { targetId });
+      // The next event starts a new one, maybe at once.
+      while ((await running()).some((target) => stopped.includes(target.targetId)))
+        await new Promise((r) => setTimeout(r, 10));
+    },
+    async close() {
+      await context.close();
+      rmSync(profile, { recursive: true, force: true });
+    },
+  };
+}
 
 export { expect } from '@playwright/test';

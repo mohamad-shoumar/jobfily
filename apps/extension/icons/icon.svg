@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- A form with two filled lines, and a pen stroke that ticks the last one: you finish it. -->
+  <rect width="128" height="128" rx="28" fill="#af3a03" />
+  <rect x="30" y="32" width="68" height="14" rx="7" fill="#fbf1c7" />
+  <rect x="30" y="57" width="44" height="14" rx="7" fill="#fbf1c7" />
+  <path d="M34 89l15 15 47-41" fill="none" stroke="#fabd2f" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
