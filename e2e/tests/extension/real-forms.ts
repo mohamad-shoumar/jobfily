@@ -12,8 +12,9 @@ const FIXTURES = fileURLToPath(
 );
 
 interface Place {
-  /** Where the site shows its forms. */
+  /** Where the site shows its forms, and what its address of one ends in. */
   at: string;
+  end?: string;
   /** An address its script asks something of. */
   asks?: string;
   script: string;
@@ -21,7 +22,7 @@ interface Place {
 const PLACES: Record<string, Place> = {
   general: { at: `${SITE}/apply`, script: '' },
   greenhouse: {
-    at: 'job-boards.greenhouse.io/embed',
+    at: 'job-boards.greenhouse.io/example/jobs',
     asks: 'job-boards.greenhouse.io/uncacheable_attributes/presigned_fields',
     // Asks for its upload addresses once it listens, and shows a file by its name.
     script: `fetch('/uncacheable_attributes/presigned_fields');
@@ -32,12 +33,14 @@ const PLACES: Record<string, Place> = {
   },
   lever: {
     at: 'jobs.lever.co/example',
+    end: '/apply',
     // The messages about the CV's upload go away when there is no file to read.
     script: `document.querySelector('#resume-upload-input')?.addEventListener('change', () =>
       document.querySelectorAll('.resume-upload-working').forEach((e) => (e.style.display = 'none')));`,
   },
   workable: {
-    at: 'apply.workable.com/example',
+    at: 'apply.workable.com/example/j',
+    end: '/apply/',
     // Shows an uploaded file by its name.
     script: `addEventListener('change', ({ target }) => {
         const name = target.files?.[0]?.name;
@@ -48,6 +51,7 @@ const PLACES: Record<string, Place> = {
   },
   ashby: {
     at: 'jobs.ashbyhq.com/example',
+    end: '/application',
     asks: 'jobs.ashbyhq.com/api/non-user-graphql',
     // Sends each answer as it changes.
     script: `const call = (op) => fetch('/api/non-user-graphql?op=' + op);
@@ -72,17 +76,20 @@ export interface RealForm {
   /** Its file: "lever/keyloop". */
   name: string;
   address: string;
+  /** The posting it is on its job site; null on any other site, whose forms have no id we know. */
+  posting: { ats: string; externalId: string } | null;
   /** What to serve: the form, and what its script asks for. */
   pages: Record<string, string>;
 }
 
 export function realForm(site: string, file: string): RealForm {
-  const { at, asks, script } = PLACES[site]!;
+  const { at, end = '', asks, script } = PLACES[site]!;
   const html = readFileSync(join(FIXTURES, site, `${file}.html`), 'utf8');
-  const address = `${at}/${file}`;
+  const address = `${at}/${file}${end}`;
   return {
     name: `${site}/${file}`,
     address,
+    posting: site === 'general' ? null : { ats: site, externalId: file },
     pages: { [address]: `${html}<script>{${script}}</script>`, ...(asks && { [asks]: '{}' }) },
   };
 }

@@ -145,7 +145,7 @@ test('in a window of 1280 the bar lies beside a form as wide as the job sites ma
   expect((await bar(form).boundingBox())!.x).toBeGreaterThan(email.x + email.width);
 });
 
-test('a form with more pages is filled to its last page', async ({
+test('a form with more pages: the user presses Next, and the page that opens is filled', async ({
   connected: browser,
   account,
   sites,
@@ -154,6 +154,16 @@ test('a form with more pages is filled to its last page', async ({
   sites.serve({ [`${SITE}/step1`]: firstOfTwo('/step2'), [`${SITE}/step2`]: secondOfTwo });
   sites.nextFormsAre(`${SITE}/step1`);
   const form = await openForm(browser, job);
+  await expect(bar(form)).toContainText(
+    'This page is filled' +
+      'Check it and press Next yourself; the next page is filled when it opens.',
+  );
+  // Its card does not call it ready.
+  await expect
+    .poll(() => run(account, job))
+    .toMatchObject({ state: 'filled', needsYou: ['The next page of the form'] });
+  await expect(form).toHaveURL(`https://${SITE}/step1`);
+  await form.getByRole('button', { name: 'Next' }).click();
   await expect(form).toHaveURL(`https://${SITE}/step2`);
   await expect(bar(form)).toContainText('Ready for you to review and submit');
   await expect
@@ -318,6 +328,8 @@ test('Chrome stops the extension between two pages of a form: it goes on', async
   });
   sites.nextFormsAre(`${SITE}/step1`);
   const form = await openForm(browser, job);
+  await expect(bar(form)).toContainText('press Next yourself');
+  await form.getByRole('button', { name: 'Next' }).click({ noWaitAfter: true });
   await step2;
   await browser.stopWorker();
   load();
@@ -325,7 +337,7 @@ test('Chrome stops the extension between two pages of a form: it goes on', async
   await expect.poll(() => run(account, job)).toMatchObject({ state: 'filled', filled: 4 });
 });
 
-test('Autofill again starts over: the old page’s bar goes, and the new form is filled', async ({
+test('Autofill again goes back to the form still open, and keeps what the user typed there', async ({
   connected: browser,
   account,
   sites,
@@ -333,11 +345,16 @@ test('Autofill again starts over: the old page’s bar goes, and the new form is
   const job = account.newJob();
   sites.serve({ [`${SITE}/one`]: onePage() });
   sites.nextFormsAre(`${SITE}/one`);
-  const first = await openForm(browser, job);
-  await expect(bar(first)).toContainText('2 need you');
-  const second = await openForm(browser, job);
-  await expect(bar(second)).toContainText('2 need you');
-  await expect(bar(first)).toHaveCount(0);
+  const form = await openForm(browser, job);
+  await expect(bar(form)).toContainText('2 need you');
+  await form.getByLabel(NOTICE).fill('4');
+  await expect(bar(form).getByRole('button', { name: 'Save answers (1)' })).toBeVisible();
+  expect(await autofill(browser, job)).toBe('started');
+  await expect(bar(form)).toContainText('1 needs you');
+  await expect(form.getByLabel(NOTICE)).toHaveValue('4');
+  await expect(bar(form).getByRole('button', { name: 'Save answers (1)' })).toBeVisible();
+  expect(await frontTab(browser)).toBe(`https://${SITE}/one`);
+  expect(browser.context.pages()).toHaveLength(2);
 });
 
 test('two jobs at once: each form, its card and its answers stay its own', async ({
@@ -500,8 +517,9 @@ test('a copy of a real Lever form, from the click on Autofill to Applied', async
   account,
   sites,
 }) => {
-  const job = account.newJob();
-  const { address, pages } = realForm('lever', 'skaylink');
+  const copy = realForm('lever', 'skaylink');
+  const job = await account.jobOf(copy);
+  const { address, pages } = copy;
   const thanks = realForm('lever', 'thanks');
   // The site's own script checks the form and sends it.
   const sends = `<script>{
@@ -534,4 +552,189 @@ test('a copy of a real Lever form, from the click on Autofill to Applied', async
   await expect(bar(form).getByRole('region', { name: 'New answers' })).toContainText(
     'Frühstmöglicher Start',
   );
+});
+
+test('the tab is led to another job’s form while the first is filled: that one gets nothing', async ({
+  connected: browser,
+  account,
+  sites,
+}) => {
+  const copy = realForm('lever', 'skaylink');
+  const other = realForm('lever', 'keyloop');
+  const job = await account.jobOf(copy);
+  // The CV's upload takes its time.
+  sites.serve({ [copy.address]: copy.pages[copy.address]!.split('<script>{')[0]!, ...other.pages });
+  sites.nextFormsAre(copy.address);
+  const form = await openForm(browser, job);
+  await expect(form.locator('[name=email]')).toHaveValue(/e2e-autofill/);
+  await expect(bar(form)).toContainText('Filling the form');
+  await form.goto(`https://${other.address}`);
+  await expect
+    .poll(() => run(account, job))
+    .toMatchObject({ state: 'failed', failure: 'tab_closed' });
+  await form.waitForTimeout(2000);
+  await expect(bar(form)).toHaveCount(0);
+  await expect(form.locator('[name=name]')).toHaveValue('');
+  await expect(form.locator('[name=email]')).toHaveValue('');
+  expect(
+    await form.locator('[name=resume]').evaluate((e: HTMLInputElement) => e.files?.length),
+  ).toBe(0);
+  // Back on the first one, they can go on.
+  await form.goto(`https://${copy.address}`);
+  await expect(bar(form)).toContainText('you left the form');
+  await expect(bar(form).getByRole('button', { name: 'Continue filling' })).toBeVisible();
+});
+
+test('another job applied to by hand in the same tab: the first one is not marked as applied', async ({
+  connected: browser,
+  account,
+  sites,
+}) => {
+  const copy = realForm('lever', 'skaylink');
+  const other = realForm('lever', 'keyloop');
+  const thanks = realForm('lever', 'thanks');
+  const job = await account.jobOf(copy);
+  const sends = `<script>{
+    const button = document.querySelector('#btn-submit');
+    button.type = 'button';
+    button.addEventListener('click', () => document.querySelector('#application-form').submit());
+  }</script>`;
+  sites.serve({
+    ...copy.pages,
+    [other.address]: () =>
+      sites.posts.length === 0 ? other.pages[other.address] + sends : thanks.pages[thanks.address]!,
+  });
+  sites.nextFormsAre(copy.address);
+  const form = await openForm(browser, job);
+  await expect(bar(form)).toContainText(/\d+ of 16 filled/);
+  await form.goto(`https://${other.address}`);
+  await form.locator('[name=name]').fill('Sam');
+  await form.locator('#btn-submit').click();
+  await expect.poll(() => sites.posts.length).toBe(1);
+  await form.waitForTimeout(2000);
+  expect((await account.card(job))?.stage).toBe('saved');
+  await expect(bar(form)).toHaveCount(0);
+});
+
+test('a click on Submit while the form is filled is the user’s too early: the bar says to wait', async ({
+  connected: browser,
+  account,
+  sites,
+}) => {
+  const job = account.newJob();
+  // A page that keeps changing keeps the filler at work.
+  sites.serve({
+    [`${SITE}/busy`]: easyPage.replace(
+      '</body>',
+      `<p id="t"></p><img src="/slow"><script>setInterval(() => { document.getElementById('t').innerHTML = '<b>' + Date.now() + '</b>' }, 50)</script></body>`,
+    ),
+    [`${SITE}/slow`]: () => new Promise((done) => setTimeout(() => done(''), 6000)),
+  });
+  sites.nextFormsAre(`${SITE}/busy`);
+  const form = await openForm(browser, job);
+  await expect
+    .poll(
+      () => form.evaluate(() => document.documentElement.hasAttribute('data-jobfily-filling')),
+      { intervals: [20] },
+    )
+    .toBe(true);
+  await form.evaluate(() => (document.querySelector('form')!.noValidate = true));
+  await form.getByRole('button', { name: 'Submit application' }).click({ noWaitAfter: true });
+  await expect(bar(form)).toContainText('Still filling. Go on or submit when it is done.');
+  await expect(bar(form)).toContainText('Ready for you to review and submit', SOON);
+  await timePasses(browser);
+  await form.waitForTimeout(1000);
+  await expect(bar(form)).not.toContainText('Did it go through?');
+  expect(sites.posts).toEqual([]);
+});
+
+test('a submit the browser refused, as an answer is missing, is not asked about', async ({
+  connected: browser,
+  account,
+  sites,
+}) => {
+  sites.serve({ [`${SITE}/one`]: onePage() });
+  sites.nextFormsAre(`${SITE}/one`);
+  const form = await openForm(browser, account.newJob());
+  await expect(bar(form)).toContainText('2 need you');
+  await form.getByRole('button', { name: 'Submit application' }).click();
+  await form.waitForTimeout(300);
+  await timePasses(browser);
+  await form.waitForTimeout(1000);
+  await expect(bar(form)).not.toContainText('Did it go through?');
+});
+
+test('a filled form that was loaded again is empty: the bar says so and fills it on a click', async ({
+  connected: browser,
+  account,
+  sites,
+}) => {
+  sites.serve({ [`${SITE}/one`]: onePage() });
+  sites.nextFormsAre(`${SITE}/one`);
+  const form = await openForm(browser, account.newJob());
+  await expect(bar(form)).toContainText('2 need you');
+  await form.reload();
+  await expect(bar(form)).toContainText('This page was loaded again');
+  await expect(form.getByLabel('First Name')).toHaveValue('');
+  await bar(form).getByRole('button', { name: 'Continue filling' }).click();
+  await expect(bar(form)).toContainText('2 need you');
+  await expect(form.getByLabel('First Name')).toHaveValue('Sam');
+});
+
+test('a form that turns its page without opening a new one: the next page is filled after the click', async ({
+  connected: browser,
+  account,
+  sites,
+}) => {
+  const last = /<body>(.*)<\/body>/s.exec(secondOfTwo)![1]!;
+  sites.serve({
+    [`${SITE}/app`]: firstOfTwo('#2').replace(
+      '</body>',
+      `<template>${last}</template><script>addEventListener('hashchange', () => {
+        document.body.innerHTML = document.querySelector('template').innerHTML;
+      })</script></body>`,
+    ),
+  });
+  sites.nextFormsAre(`${SITE}/app`);
+  const form = await openForm(browser, account.newJob());
+  await expect(bar(form)).toContainText('press Next yourself');
+  await form.getByRole('button', { name: 'Next' }).click();
+  await expect(bar(form)).toContainText('Ready for you to review and submit');
+  await expect(bar(form)).toContainText('4 of 4 filled');
+});
+
+test('what the user typed is not shown on another site the tab is led to', async ({
+  connected: browser,
+  account,
+  sites,
+}) => {
+  sites.serve({
+    [`${SITE}/one`]: onePage(),
+    'job-boards.greenhouse.io/example': noForm,
+  });
+  sites.nextFormsAre(`${SITE}/one`);
+  const form = await openForm(browser, account.newJob());
+  await expect(bar(form)).toContainText('2 need you');
+  await form.getByLabel(NOTICE).fill('4');
+  await form.getByLabel(WHY).fill('I use your product.');
+  await expect(bar(form).getByRole('region', { name: 'New answers' })).toBeVisible();
+  await form.goto('https://job-boards.greenhouse.io/example');
+  await form.waitForTimeout(2000);
+  await expect(bar(form)).toHaveCount(0);
+  await expect.poll(() => shown(browser)).toEqual([expect.stringMatching(/^ask:/)]);
+});
+
+test('the extension is updated while it fills: the page says so once', async ({
+  connected: browser,
+  account,
+  sites,
+}) => {
+  const copy = realForm('lever', 'skaylink');
+  sites.serve({ [copy.address]: copy.pages[copy.address]!.split('<script>{')[0]! });
+  sites.nextFormsAre(copy.address);
+  const form = await openForm(browser, await account.jobOf(copy));
+  await expect(form.locator('[name=email]')).toHaveValue(/e2e-autofill/);
+  await expect(bar(form)).toContainText('Filling the form');
+  await browser.worker.evaluate(() => chrome.runtime.reload()).catch(() => undefined);
+  await expect(bar(form)).toContainText('The Jobfily extension was updated', { timeout: 50_000 });
 });
