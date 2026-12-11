@@ -1,19 +1,21 @@
-import type { Application, ApplicationStage } from '@jobfily/shared';
+import type { Application, ApplicationStage, MoveApplication } from '@jobfily/shared';
 import { useEffect, useRef, useState } from 'react';
+import { useFills } from '../autofill/AutofillProvider';
 import { isFailure } from '../http';
 import { messageFor } from '../messages';
 import { Link } from '../navigation';
 import { PATHS } from '../routes';
 import { useEndOn401 } from '../session';
+import { focusIfLost } from '../ui/focus';
 import { Loading, Problem } from '../ui/states';
 import { useLoad } from '../ui/use-load';
-import { getApplications, moveApplication, removeApplication } from './api';
+import { moveApplication, removeApplication } from './api';
 import { type Column, columnsOf, optimisticMove, STAGE_NAMES } from './board';
 import { TrackerCard } from './Card';
 
 /** Your tracker: every job you saved or applied to, by where it stands (GET /me/applications). */
 export function Tracker() {
-  const { data, error, loading, reload } = useLoad(getApplications);
+  const { data, error, loading, reload } = useLoad(useFills().load);
   return (
     <div className="stack">
       <h1 className="visually-hidden">Your tracker</h1>
@@ -49,6 +51,7 @@ const ENDED: ReadonlySet<ApplicationStage> = new Set(['rejected', 'closed']);
  */
 function Board({ loaded }: { loaded: Application[] }) {
   const endOn401 = useEndOn401();
+  const fills = useFills();
   const [cards, setCards] = useState(loaded);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState<{ jobId: string; text: string } | null>(null);
@@ -62,9 +65,13 @@ function Board({ loaded }: { loaded: Application[] }) {
   // The keyboard's focus goes to the card that takes a moved or removed one's place, or to the
   // stage's heading when it was the last.
   const elements = useRef(new Map<string, HTMLElement>());
-  const [focus, setFocus] = useState<{ key: string } | null>(null);
+  const [focus, setFocus] = useState<{ key: string; or?: ApplicationStage } | null>(null);
   useEffect(() => {
-    if (focus) elements.current.get(focus.key)?.focus();
+    if (!focus) return;
+    const { key, or } = focus;
+    if (or === undefined) elements.current.get(key)?.focus();
+    // Moved by someone else, with the keyboard on it: only if the card took the focus with it.
+    else focusIfLost(elements.current.get(key) ?? elements.current.get(or));
   }, [focus]);
   const keep = (key: string) => (el: HTMLElement | null) => {
     if (el) elements.current.set(key, el);
@@ -75,6 +82,27 @@ function Board({ loaded }: { loaded: Application[] }) {
     const at = column.findIndex((c) => c.jobId === card.jobId);
     setFocus({ key: (column[at + 1] ?? column[at - 1])?.jobId ?? card.stage });
   }
+
+  // The tracker read again: the extension may have marked a job applied, or another tab moved it.
+  const shown = useRef(cards);
+  useEffect(() => {
+    shown.current = cards;
+  }, [cards]);
+  useEffect(
+    () =>
+      fills.onCards((list) => {
+        const stages = new Map(shown.current.map((c) => [c.jobId, c.stage]));
+        const moved = list.filter((c) => (stages.get(c.jobId) ?? c.stage) !== c.stage);
+        const held = moved.find((c) =>
+          elements.current.get(c.jobId)?.contains(document.activeElement),
+        );
+        setCards(list);
+        if (moved.length > 0)
+          setSaid(moved.map((c) => `${c.title} is in ${STAGE_NAMES[c.stage]}.`).join(' '));
+        if (held) setFocus({ key: held.jobId, or: held.stage });
+      }),
+    [fills],
+  );
 
   const without = (list: Application[], jobId: string) => list.filter((c) => c.jobId !== jobId);
 
@@ -92,12 +120,16 @@ function Board({ loaded }: { loaded: Application[] }) {
     setProblem(null);
     setBusy((ids) => new Set(ids).add(card.jobId));
     try {
-      show(await ask());
+      const kept = await ask();
+      if (kept) fills.learnCard(kept);
+      else fills.forget(card.jobId);
+      show(kept);
       setSaid(done);
     } catch (error) {
       endOn401(error);
       if (isFailure(error, 'not_found')) {
         show(null);
+        fills.forget(card.jobId);
         setSaid(`${card.title} is no longer on your tracker.`);
       } else {
         show(card);
@@ -109,12 +141,12 @@ function Board({ loaded }: { loaded: Application[] }) {
     }
   }
 
-  const move = (card: Application, stage: ApplicationStage) =>
+  const move = (card: Application, to: MoveApplication) =>
     change(
       card,
-      optimisticMove(card, stage, new Date()),
-      () => moveApplication(card.jobId, { stage }),
-      `${card.title} is in ${STAGE_NAMES[stage]}.`,
+      optimisticMove(card, to, new Date()),
+      () => moveApplication(card.jobId, to),
+      `${card.title} is in ${STAGE_NAMES[to.stage]}.`,
     );
   const remove = (card: Application) =>
     change(
@@ -143,7 +175,7 @@ function Board({ loaded }: { loaded: Application[] }) {
             application={card}
             busy={busy.has(card.jobId)}
             problem={problem?.jobId === card.jobId ? problem.text : null}
-            onMove={(stage) => void move(card, stage)}
+            onMove={(to) => void move(card, to)}
             onRemove={() => void remove(card)}
             cardRef={keep(card.jobId)}
           />

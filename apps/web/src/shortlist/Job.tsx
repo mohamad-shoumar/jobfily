@@ -1,6 +1,7 @@
-import type { MyShortlistJob, ShortlistJob } from '@jobfily/shared';
+import type { MoveApplication, MyShortlistJob, ShortlistJob } from '@jobfily/shared';
 import type { Ref } from 'react';
-import { AutofillSlot } from '../tracker/AutofillSlot';
+import { AutofillSaid } from '../autofill/AutofillProvider';
+import { AutofillSlot, canFill, NeedsYou } from '../autofill/AutofillSlot';
 import { STAGE_NAMES } from '../tracker/board';
 import { SaveButton } from '../tracker/SaveButton';
 import { Drawer } from '../ui/Drawer';
@@ -76,6 +77,7 @@ export function JobRow({
   job,
   onOpen,
   onSave,
+  onMove,
   saveProblem = null,
   onHide,
   openRef,
@@ -86,6 +88,8 @@ export function JobRow({
   onOpen: () => void;
   /** Saves the job to your tracker, or takes it back. */
   onSave?: () => void;
+  /** Moves it on your tracker: applied, or closed. */
+  onMove?: (move: MoveApplication) => void;
   /** Why the last Save did not go through. */
   saveProblem?: string | null;
   onHide?: () => void;
@@ -132,7 +136,15 @@ export function JobRow({
             </p>
           )}
           <SaveProblem text={saveProblem} />
-          {onSave && <AutofillSlot job={job} />}
+          {onSave && onMove && (
+            <AutofillSlot
+              job={job}
+              stage={job.stage}
+              place="row"
+              onSave={() => job.stage === undefined && onSave()}
+              onMove={onMove}
+            />
+          )}
         </div>
         {(onSave || onHide) && (
           <div className="row-buttons">
@@ -163,6 +175,7 @@ export function JobDrawer({
   job,
   onClose,
   onSave,
+  onMove,
   saveProblem = null,
   onHide,
   onNext,
@@ -171,6 +184,7 @@ export function JobDrawer({
   job: MyShortlistJob | null;
   onClose: () => void;
   onSave?: () => void;
+  onMove?: (move: MoveApplication) => void;
   saveProblem?: string | null;
   /** A job set aside from here that is still on the list, and why. */
   problem?: { title: string; why: string };
@@ -181,20 +195,38 @@ export function JobDrawer({
   const quotes = job
     ? [...job.reasons.map((r) => r.quote ?? ''), ...job.matchedSkills.map((s) => s.quote ?? '')]
     : [];
+  const signedIn = onSave !== undefined && onMove !== undefined;
+  const fills = signedIn && canFill(job?.stage);
+  const posting =
+    job &&
+    (job.url ? (
+      <PostingLink job={job} className={fills ? 'button' : 'button primary grow'}>
+        Open the posting ↗
+      </PostingLink>
+    ) : (
+      <p className="muted grow">The posting is no longer online.</p>
+    ));
   return (
     <Drawer
       open={job !== null}
       onClose={onClose}
       title={job?.title ?? ''}
+      shows={job?.stage}
       footer={
         job && (
           <>
-            {job.url ? (
-              <PostingLink job={job} className="button primary grow">
-                Open the posting ↗
-              </PostingLink>
+            {fills ? (
+              <AutofillSlot
+                job={job}
+                stage={job.stage}
+                place="drawer"
+                onSave={() => job.stage === undefined && onSave()}
+                onMove={onMove}
+              >
+                {posting}
+              </AutofillSlot>
             ) : (
-              <p className="muted grow">The posting is no longer online.</p>
+              posting
             )}
             {onSave && <SaveButton title={job.title} stage={job.stage} onToggle={onSave} />}
             {onHide && (
@@ -203,7 +235,7 @@ export function JobDrawer({
               </button>
             )}
             {onNext && (
-              <button type="button" onClick={onNext}>
+              <button type="button" className="next-job" onClick={onNext}>
                 Next job
               </button>
             )}
@@ -214,6 +246,7 @@ export function JobDrawer({
       {job && (
         // A new job starts at its top, not where the one before was scrolled to.
         <div key={job.id} className="drawer-body">
+          {signedIn && <AutofillSaid />}
           {problem && (
             <p role="alert" className="job-problem">
               {problem.title} is still on your list. {problem.why}
@@ -229,7 +262,7 @@ export function JobDrawer({
             )}
           </p>
           <SaveProblem text={saveProblem} />
-          {onSave && <AutofillSlot job={job} />}
+          {fills && <NeedsYou jobId={job.id} />}
           <dl className="job-facts">
             <div>
               <dt className="label">Role</dt>

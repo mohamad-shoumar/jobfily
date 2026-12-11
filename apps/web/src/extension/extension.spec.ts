@@ -1,6 +1,6 @@
 import { EXTENSION_ID } from '@jobfily/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { findExtension, finishConnecting, startConnecting } from './extension';
+import { findExtension, finishConnecting, startAutofill, startConnecting } from './extension';
 
 // Chrome's messaging is the one stand-in; the real extension answers in e2e/tests/extension/.
 const chromeWith = (sendMessage: (id: string, message: unknown) => Promise<unknown>) =>
@@ -42,5 +42,15 @@ describe('talking to the extension', () => {
     expect(await findExtension()).toBeNull();
     expect(await startConnecting()).toBeNull();
     expect(await finishConnecting('https://x.example/')).toBe('absent');
+    expect(await startAutofill('7')).toBe('no_answer');
+  });
+
+  it('asks it to fill one job, and gives its answer', async () => {
+    chromeWith(async (_id, message) =>
+      (message as { jobId?: string }).jobId === '7'
+        ? { result: 'already_filling' }
+        : { result: 'failed' },
+    );
+    expect(await startAutofill('7')).toBe('already_filling');
   });
 });

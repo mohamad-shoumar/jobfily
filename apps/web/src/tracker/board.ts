@@ -3,6 +3,7 @@ import {
   APPLICATION_STAGES,
   type ApplicationStage,
   type ClosedReason,
+  type MoveApplication,
   NO_REPLY_DAYS,
 } from '@jobfily/shared';
 import { formatDay } from '../shortlist/format';
@@ -65,13 +66,17 @@ export function reasonLine(a: Application): string | null {
 }
 
 /** The card as the api will answer a move by hand (its rules: the tracker's `moveCard`). */
-export function optimisticMove(a: Application, stage: ApplicationStage, now: Date): Application {
+export function optimisticMove(
+  a: Application,
+  { stage, closedReason = 'not_interested' }: MoveApplication,
+  now: Date,
+): Application {
   const at = now.toISOString();
   const first = stage === 'applied' && a.appliedAt === null;
   return {
     ...a,
     stage,
-    closedReason: stage === 'closed' ? 'not_interested' : null,
+    closedReason: stage === 'closed' ? closedReason : null,
     appliedAt: first ? at : a.appliedAt,
     appliedHow: first ? 'by_hand' : a.appliedHow,
     stageChangedAt: at,

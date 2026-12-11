@@ -9,6 +9,7 @@ import { focusIfLost } from './focus';
 export function Drawer({
   open,
   title,
+  shows,
   onClose,
   children,
   footer,
@@ -16,6 +17,8 @@ export function Drawer({
   open: boolean;
   /** The drawer's heading, which also names the dialog. */
   title: ReactNode;
+  /** What it shows now: when that changes, a button with the keyboard's focus may be gone. */
+  shows?: string;
   onClose: () => void;
   children: ReactNode;
   /** Actions kept in view at the bottom, outside the scrolling part. */
@@ -41,7 +44,7 @@ export function Drawer({
   // What it shows changed, and the button that had the keyboard's focus is gone.
   useEffect(() => {
     if (open) focusIfLost(close.current);
-  }, [open, title]);
+  }, [open, title, shows]);
 
   return (
     <dialog
