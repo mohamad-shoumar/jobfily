@@ -33,7 +33,8 @@ export const newCard = (at: Date): Card => ({
  * The card after a move, or null when the move changes nothing (data rule 3). Any stage may follow
  * any other: the user knows better than we do where an application stands.
  *
- * - The first move to `applied` records when and how; nothing later changes or clears it.
+ * - The first move to `applied` records when and how, and later moves keep it, except one back to
+ *   Saved: that says they did not apply, so it is cleared and the next move to `applied` sets it.
  * - Interviewing, Offer or Rejected on a card never marked applied leaves the applied date empty:
  *   the user did apply, but no one knows when, and today's date would be a guess.
  * - Giving a closed card another reason corrects the reason, not when it was closed.
@@ -47,13 +48,14 @@ export function moveCard(card: Card, move: Move, now: Date): Card | null {
   }
   // Another process's clock may be a little behind the one that saved the card.
   const at = now < card.savedAt ? card.savedAt : now;
+  const before = move.stage === 'saved' ? { appliedAt: null, appliedHow: null } : card;
   const firstApplied = move.stage === 'applied' && card.appliedAt === null;
   return {
     ...card,
     stage: move.stage,
     closedReason: move.stage === 'closed' ? (move.closedReason ?? 'not_interested') : null,
-    appliedAt: firstApplied ? at : card.appliedAt,
-    appliedHow: firstApplied ? (move.appliedHow ?? 'by_hand') : card.appliedHow,
+    appliedAt: firstApplied ? at : before.appliedAt,
+    appliedHow: firstApplied ? (move.appliedHow ?? 'by_hand') : before.appliedHow,
     stageChangedAt: at,
   };
 }

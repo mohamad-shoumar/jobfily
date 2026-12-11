@@ -15,7 +15,8 @@ create table applications (
     constraint applications_closed_reason_check check (closed_reason in ('no_reply', 'job_closed',
       'not_interested')),
   saved_at         timestamptz not null,
-  -- When it was first applied to, and how that was learned. Kept when the card moves on, or back.
+  -- When it was first applied to, and how that was learned. Kept when the card moves on,
+  -- cleared when it goes back to saved.
   applied_at       timestamptz,
   applied_how      text
     constraint applications_applied_how_check check (applied_how in ('extension', 'by_hand',
