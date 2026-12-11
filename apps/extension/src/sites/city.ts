@@ -98,32 +98,37 @@ export function cityFrom(text: string): City | null {
 
 const withoutCity = (name: string) => plain(name).replace(/ city$/, '');
 
-/** The one option that is the user's city, or null when none is, or more than one could be. */
+/** The option that is the user's city, or null when none is, or when it could be one of several. */
 export function pickCity(options: string[], wanted: City): string | null {
   const home = country(wanted.country);
+  const name = plain(wanted.city);
   const places = options
     .map((option) => ({ option, parts: option.split(',').map((part) => part.trim()) }))
-    .filter(({ parts }) => parts.length > 1 && country(parts.at(-1)!) === home);
-  const exact = places.filter(({ parts }) => plain(parts[0]!) === plain(wanted.city));
+    .filter(({ parts }) => country(parts.at(-1)!) === home)
+    // "Berlin, Germany" before "Berlin, Berlin, Stadt, Berlin, DEU"; else in the site's own order.
+    .sort((a, b) => a.parts.length - b.parts.length);
+  const exact = places.filter(({ parts }) => plain(parts[0]!) === name);
   const named = exact.length
     ? exact
     : places.filter(({ parts }) => withoutCity(parts[0]!) === withoutCity(wanted.city));
 
-  if (wanted.region) {
+  // Elsewhere a region may go by another name ("Bavaria", "Bayern"); here it is another city.
+  const regionDecides = home === 'US' || home === 'CA';
+  if (wanted.region && (regionDecides || plain(wanted.region) !== name)) {
     const region = state(wanted.region);
-    const inRegion = named.filter(({ parts }) =>
+    const inRegion = named.find(({ parts }) =>
       parts.slice(1, -1).some((part) => state(part) === region),
     );
-    if (inRegion.length) return inRegion[0]!.option;
-    // Elsewhere a region may go by another name ("Bavaria", "Bayern"); here it is another city.
-    if (home === 'US' || home === 'CA') return null;
+    if (inRegion || regionDecides) return inRegion?.option ?? null;
   }
-  if (named.length === 1) return named[0]!.option;
-  // "Berlin, Germany" among other German Berlins is the city itself.
-  const itself = named.filter(({ parts }) =>
-    parts.slice(1, -1).every((part) => plain(part) === plain(wanted.city)),
+  // A city that names its own region: "São Paulo, BRA", not "São Paulo, Iporanga, São Paulo, BRA".
+  const itself = named.find(({ parts }) =>
+    parts.slice(1, -1).every((part) => plain(part) === name),
   );
-  return itself[0]?.option ?? null;
+  if (itself) return itself.option;
+  // All in one district, they are spellings of one place.
+  const districts = new Set(named.map(({ parts }) => plain(parts[1] ?? '')));
+  return districts.size === 1 ? named[0]!.option : null;
 }
 
 /**

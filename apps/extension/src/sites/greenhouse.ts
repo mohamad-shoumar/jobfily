@@ -235,7 +235,8 @@ async function choose(id: string, is: (text: string, at: number) => boolean): Pr
   option.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   // The phone's country shows "+44" for the option "United Kingdom +44".
   const holds = (value: string) => value === text || (id === 'country' && text.endsWith(value));
-  const held = await until(() => chosen(id).some(holds), 2_000);
+  // Declining to give a race also declines the question before it, and takes this one away.
+  const held = await until(() => !input(id) || chosen(id).some(holds), 2_000);
   await nextTask();
   return done(!!held);
 }
@@ -305,6 +306,9 @@ async function searchAndChoose(
   await close(id);
   return { ok: false, why: 'no_option' };
 }
+
+/** A school's name, however it is spelled: some lists have "The University of York". */
+const bare = (name: string) => plain(name).replace(/^the /, '');
 
 // ---- text ----
 
@@ -496,6 +500,6 @@ async function fillList(id: string, meaning: Meaning | null, answer: Answer): Pr
   return searchAndChoose(
     id,
     [name],
-    (options) => options.find((option) => plain(option) === plain(name)) ?? null,
+    (options) => options.find((option) => bare(option) === bare(name)) ?? null,
   );
 }
