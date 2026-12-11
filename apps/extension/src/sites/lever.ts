@@ -399,8 +399,8 @@ export const lever: Site = {
 
   order({ meaning, id }) {
     if (id === LOCATION_OF_JOB || meaning === 'country') return -1;
-    if (meaning === 'resume') return 1;
-    return meaning === 'location' ? 2 : 0;
+    // The CV reader fills in a city too. The user's own is searched meanwhile and picked after it.
+    return meaning === 'resume' || meaning === 'location' ? 1 : 0;
   },
 
   next: () => null,

@@ -398,6 +398,12 @@ export const greenhouse: Site = {
   },
 
   async openRows(counts) {
+    // The site puts the focus in a new row, and would take that for the user's.
+    const over = new AbortController();
+    addEventListener('focusin', (event) => event.stopImmediatePropagation(), {
+      capture: true,
+      signal: over.signal,
+    });
     for (const list of ['work', 'education'] as const) {
       const { box, row } = LISTS[list];
       const rows = () => form()?.querySelectorAll(`${box} ${row}`).length ?? 0;
@@ -410,6 +416,8 @@ export const greenhouse: Site = {
         await nextTask();
       }
     }
+    await nextTask();
+    over.abort();
   },
 
   fields() {
@@ -469,8 +477,12 @@ export const greenhouse: Site = {
     return [input(id)?.value ?? ''].filter((value) => value !== '');
   },
 
-  // "Current role" first: it turns the end date off.
-  order: ({ meaning }) => (meaning === 'is_current' ? -1 : 0),
+  // Mostly waiting for the site's server, each in its own list.
+  overlaps: ({ meaning }) => SEARCHED.has(meaning),
+
+  // "Current role" turns the end date off. The phone's number, with its country's code, also sets the
+  // phone's country, while choosing that country by hand makes the page focus the number.
+  order: ({ meaning }) => (meaning === 'is_current' || meaning === 'phone' ? -1 : 0),
 
   next: () => null,
   submit: () =>

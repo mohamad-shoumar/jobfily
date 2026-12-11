@@ -323,7 +323,6 @@ describe('order', () => {
   });
 
   it('searches the city and the schools beside the other fields', () => {
-    open('monzo-6635595-filled');
     const beside = (page: string) => {
       open(page);
       const { overlaps } = greenhouse;
