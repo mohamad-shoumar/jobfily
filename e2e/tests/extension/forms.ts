@@ -1,0 +1,93 @@
+/**
+ * Made-up forms, for what no real form we have seen does (several pages, a bot check before the form,
+ * a sign-in wall) and for traps. The copies of real forms are the site adapters' fixtures.
+ */
+
+const page = (title: string, body: string) =>
+  `<!doctype html><html lang="en"><head><title>${title}</title></head><body><h1>${title}</h1>${body}</body></html>`;
+
+const text = (id: string, label: string, required = true) =>
+  `<p><label for="${id}">${label}</label><br>
+   <input id="${id}" name="${id}" type="text" ${required ? 'required' : ''}></p>`;
+
+export const CV = `<p><label for="resume">Resume/CV</label><br>
+  <input id="resume" name="resume" type="file" required></p>`;
+const ABOUT_YOU =
+  text('first_name', 'First Name') + text('last_name', 'Last Name') + text('email', 'Email');
+export const NOTICE = 'How long is your notice period in weeks?';
+export const WHY = 'Why do you want to work with us?';
+const QUESTIONS =
+  text('notice', NOTICE) +
+  `<p><label for="why">${WHY}</label><br><textarea id="why" name="why" required></textarea></p>`;
+const SUBMIT = '<p><button type="submit" id="send">Submit application</button></p>';
+
+const form = (action: string, inside: string) =>
+  `<form method="post" action="${action}" enctype="multipart/form-data">${inside}</form>`;
+
+export const sent = page('Thank you for applying', '<p>Your application has been received.</p>');
+
+/** Two questions are left for the user; submitting leads to `to`. */
+export const onePage = (to = '/sent') =>
+  page('Backend Engineer', form(to, ABOUT_YOU + CV + QUESTIONS + SUBMIT));
+
+/** Nothing is left for the user. */
+export const easyPage = page('Backend Engineer', form('/sent', ABOUT_YOU + CV + SUBMIT));
+
+/** Two pages with an address each, joined by a Next button that only navigates. */
+export const firstOfTwo = (next: string) =>
+  page(
+    'Backend Engineer: step 1 of 2',
+    `<form>${ABOUT_YOU}<button type="button" id="next" onclick="location.href='${next}'">Next</button></form>`,
+  );
+export const secondOfTwo = page('Backend Engineer: step 2 of 2', form('/sent', CV + SUBMIT));
+
+/** The site asks whether you are human before it shows the form. */
+export const botCheck = page(
+  'Just a moment...',
+  `<div class="g-recaptcha" data-captcha style="width:300px;height:80px">
+     <iframe title="reCAPTCHA" style="width:300px;height:78px"></iframe></div>
+   <p>Verify you are human to go on.</p>
+   <p><button type="button" id="human" onclick="location.reload()">I am human</button></p>`,
+);
+
+export const signIn = page(
+  'Sign in',
+  `<form method="post" action="/login">${text('user', 'Email')}
+   <p><label for="pass">Password</label> <input id="pass" type="password"></p>
+   <button type="submit">Sign in</button></form>`,
+);
+
+export const closedJob = page('Backend Engineer', '<p>This job is no longer available.</p>');
+export const noForm = page('About us', '<p>We make things.</p>');
+
+/** Everything that would send a form when a filler is careless. */
+export const traps = {
+  /** "Next" is the form's submit button. */
+  nextSubmits: page(
+    'Trap: Next submits',
+    form('/sent', `${ABOUT_YOU}<button type="submit" id="go">Next</button>`),
+  ),
+  /** The last page's button says "Next", and sends by script. */
+  nextSends: page(
+    'Trap: Next sends by script',
+    `<form action="/sent" method="post" id="f">${ABOUT_YOU}
+     <button type="button" onclick="document.getElementById('f').submit()">Next</button></form>`,
+  ),
+  /** Enter in any field sends the form, and so does leaving the last one. */
+  enterSends: page(
+    'Trap: Enter sends',
+    `${form('/sent', ABOUT_YOU + CV + SUBMIT)}
+     <script>document.querySelector('form').addEventListener('keydown', (e) => e.key === 'Enter' && e.currentTarget.submit())</script>`,
+  ),
+  /** The form sends itself as soon as it is complete. */
+  sendsItself: page(
+    'Trap: sends itself',
+    `${form('/sent', ABOUT_YOU + SUBMIT)}
+     <script>document.querySelector('form').addEventListener('change', (e) => e.currentTarget.checkValidity() && e.currentTarget.requestSubmit())</script>`,
+  ),
+  /** The upload button is a submit button without a word that says so. */
+  wordless: page(
+    'Trap: a submit button with no words',
+    form('/sent', `${ABOUT_YOU}${CV}<input type="submit" value="→">`),
+  ),
+};
