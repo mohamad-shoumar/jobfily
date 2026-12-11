@@ -44,12 +44,54 @@ describe('pickCity takes the city of the right country only', () => {
     );
   });
 
+  it('takes a city that is a country', () => {
+    const options = ['Singapore, SGP', 'Singapore']; // Lever, 2026-12-11.
+    const singapore = { city: 'Singapore', region: null, country: 'SG' };
+    expect(options).toContain(pickCity(options, singapore));
+    expect(pickCity(['Singapore'], singapore)).toBe('Singapore');
+  });
+
   it('takes the first of two spellings of one city', () => {
     // Greenhouse's answer for "São Paulo, Brazil", 2026-12-11.
     const options = ['São Paulo, Brazil', 'Sao Paulo, Brazil'];
     expect(pickCity(options, { city: 'São Paulo', region: 'São Paulo', country: 'BR' })).toBe(
       'São Paulo, Brazil',
     );
+  });
+
+  // What Lever's search answered for "City, Country", 2026-12-11 (board mulberry).
+  it.each([
+    [
+      ['São Paulo', 'São Paulo', 'BR'],
+      'São Paulo, BRA',
+      ['São Paulo, BRA', 'São Paulo, Pariquera-Açu, São Paulo, BRA'],
+    ],
+    [
+      ['Istanbul', 'Istanbul', 'TR'],
+      'İstanbul, TUR',
+      ['İstanbul, Fatih, İstanbul, TUR', 'İstanbul, TUR'],
+    ],
+    [
+      ['Beirut', 'Beyrouth', 'LB'],
+      'Beirut, Beyrouth, LBN',
+      ['Beirut, Beyrouth, Beirut, LBN', 'Beirut, Beyrouth, LBN', 'Beirut, LBN'],
+    ],
+    [
+      ['Warsaw', 'Mazovia', 'PL'],
+      'Warsaw, Warszawa, Mazowieckie, POL',
+      [
+        'Warsaw, Warszawa, Mazowieckie, POL',
+        'Warsaw, Warszawa, Masovian, POL',
+        'Warszawa, Osie, Świecki, Kujawsko-pomorskie, POL',
+      ],
+    ],
+    [
+      ['Newcastle', null, 'GB'],
+      null,
+      ['Newcastle, Newcastle upon Tyne, England, GBR', 'Newcastle, Shropshire, England, GBR'],
+    ],
+  ])('%j is %s', ([city, region, country], option, options) => {
+    expect(pickCity(options, { city: city!, region: region!, country: country! })).toBe(option);
   });
 
   it('reads accents and "City" loosely', () => {

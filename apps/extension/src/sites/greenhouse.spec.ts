@@ -252,6 +252,16 @@ describe('fill', () => {
     expect(result).toEqual({ ok: false, why: 'refused' });
   });
 
+  it('counts a question that goes away once answered as answered', async () => {
+    // Declining to give a race does this: the site then declines the question before it too.
+    open('gitlab-8962191002');
+    const gender = ask(greenhouse, 'Gender');
+    const leave = () => gender.element.closest('.select')!.remove();
+    document.addEventListener('click', leave, { once: true });
+    const answer = { kind: 'options' as const, options: ['Decline To Self Identify'] };
+    expect(await greenhouse.fill(gender, answer, null)).toEqual({ ok: true });
+  });
+
   it('clicks nothing when the list has no such option', async () => {
     open('gitlab-8962191002');
     const clicked = vi.fn();
