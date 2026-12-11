@@ -358,8 +358,7 @@ describe('the list of jobs', () => {
   const ofJobs = () =>
     workable
       .fields()
-      .filter((f) => f.row?.list === 'work')
-      .sort((a, b) => workable.order(a) - workable.order(b));
+      .filter((f) => f.row?.list === 'work');
   const answerTo = (f: Field) => jobs[f.row!.index]?.[f.meaning ?? ''];
   const shown = () =>
     [...document.querySelectorAll('[data-ui="group"]')].map((entry) =>
@@ -410,13 +409,19 @@ describe('the list of jobs', () => {
       '0 start_date': ['March 2022'],
       '0 is_current': ['Yes'],
       '1 end_date': ['February 2022'],
-      '1 is_current': [],
+      '1 is_current': ['No'],
     });
     expect(held).not.toHaveProperty('0 end_date');
   });
 
-  it('can be given the answers one at a time', async () => {
-    for (const f of ofJobs()) {
+  it('takes the jobs while the CV is sent', async () => {
+    const cv = workable.fields().find((f) => f.meaning === 'resume');
+    const all = [...ofJobs(), ...(cv ? [cv] : []), ...workable.fields().filter((f) => !f.row)];
+    expect(new Set(all.map((f) => workable.order(f))).size).toBe(1);
+  });
+
+  it('can be given the answers one at a time, the oldest job first', async () => {
+    for (const f of ofJobs().sort((a, b) => b.row!.index - a.row!.index)) {
       const answer = answerTo(f);
       if (answer && f.meaning !== 'is_current' && f.meaning !== 'end_date')
         expect(await workable.fill(f, answer, null)).toEqual({ ok: true });
