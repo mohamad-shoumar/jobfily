@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { scrollsSideways } from './app.js';
 import { webUrl } from './mail.js';
 
 test('the privacy page is linked from the footer and the sign-in page, and says what is stored, for how long, and how to delete it', async ({
@@ -56,4 +57,16 @@ test('the privacy page is linked from the footer and the sign-in page, and says 
     .getByRole('link', { name: /privacy/i })
     .click();
   await expect(page).toHaveURL(`${webUrl()}/privacy`);
+});
+
+test('the privacy page reads at every width: nothing scrolls sideways, and each text has room', async ({
+  page,
+}) => {
+  await page.goto(`${webUrl()}/privacy`);
+  for (const width of [360, 700, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await scrollsSideways(page), `at ${width}`).toBe(false);
+    for (const text of await page.getByRole('definition').all())
+      expect((await text.boundingBox())!.width, `at ${width}`).toBeGreaterThan(200);
+  }
 });
