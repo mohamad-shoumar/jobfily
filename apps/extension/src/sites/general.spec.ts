@@ -239,6 +239,95 @@ describe('what a page is', () => {
   });
 });
 
+describe('what a box is asked for', () => {
+  const FORM = (boxes: string) =>
+    show(`<form id="application"><label>Email <input type="email" name="email"></label>
+      <input type="file" name="cv" aria-label="Resume/CV">${boxes}</form>`);
+  const labelled = (label: string, box: string) =>
+    `<div><label for="x">${label}</label>${box.replace('<input', '<input id="x"')}</div>`;
+
+  it.each([
+    'Enter your full name',
+    'Select your country',
+    'Type of contract you want',
+    'Choose a start date',
+    'Search radius',
+    'Answer in one line',
+  ])('a label is the question, also when it starts like a hint: %s', (label) => {
+    FORM(labelled(label, '<input name="q">'));
+    expect(ask(general, label).question).toBe(label);
+  });
+
+  it.each(['Select...', 'Please select', 'Type here', 'Enter text', 'Choose an option', 'Search'])(
+    'a hint is no question: %s',
+    (hint) => {
+      FORM(`<div><p>Your pet</p><input name="q" aria-label="${hint}"></div>`);
+      expect(ask(general, 'Your pet').meaning).toBeNull();
+    },
+  );
+
+  it.each([
+    ['Who can vouch for you?', '<input name="email_2" autocomplete="email">'],
+    ['Person to notify', '<input name="contact_name">'],
+    ['Emergency contact', '<input name="phone">'],
+    ['Name of your referee', '<input name="name">'],
+    ["Your manager's email", '<input type="email" name="email">'],
+  ])('a label that asks for somebody else wins over the box’s name: %s', (label, box) => {
+    FORM(labelled(label, box));
+    expect(ask(general, label).meaning).toBeNull();
+  });
+
+  it('a label in a language we do not read leaves the box its name', () => {
+    FORM(labelled('Puhelinnumero', '<input name="phone">'));
+    expect(ask(general, 'Puhelinnumero').meaning).toBe('phone');
+  });
+
+  it.each([
+    'Leave this field empty',
+    'Leave this blank',
+    'If you are human, leave this field blank.',
+    'Please leave empty',
+    'Do not fill in this field',
+  ])('a box that must stay empty is no question: %s', (label) => {
+    FORM(labelled(label, '<input name="website">'));
+    expect(general.fields().map((field) => field.question)).toEqual(['Email', 'Resume/CV']);
+  });
+
+  it('a box that may stay empty is one', () => {
+    FORM(labelled('Middle name (leave blank if you have none)', '<input name="q">'));
+    expect(ask(general, 'Middle name').userOnly).toBe(false);
+  });
+
+  it('a box for something that is not the CV does not get it', () => {
+    show(`<form id="application"><label>Email <input type="email" name="email"></label>
+      <p><label for="p">Photo (not your CV)</label><input id="p" type="file"></p>
+      <p><label for="o">Anything not in your resume</label><input id="o" type="file"></p>
+      <p><label for="r">Resume/CV</label><input id="r" type="file"></p></form>`);
+    const files = general.fields().filter((field) => field.kind === 'file');
+    expect(files.map((field) => [field.question, field.meaning])).toEqual([
+      ['Photo (not your CV)', null],
+      ['Anything not in your resume', null],
+      ['Resume/CV', 'resume'],
+    ]);
+  });
+
+  it.each([
+    'opacity: 0.01',
+    'position: absolute; top: -5000px',
+    'position: absolute; left: -9999px',
+    'position: absolute; z-index: -1',
+    'clip-path: inset(100%)',
+    'clip-path: inset(50%)',
+    'position: absolute; clip: rect(0px, 0px, 0px, 0px)',
+    'position: absolute; clip: rect(1px, 1px, 1px, 1px)',
+  ])('a box people cannot see is no question: %s', (style) => {
+    FORM(`<div style="${style}"><label>Religion <input name="q"></label>
+      <label>Date of birth <select name="r"><option>1990</option></select></label>
+      <label><input type="checkbox" name="s">I have a disability</label></div>`);
+    expect(general.fields().map((field) => field.question)).toEqual(['Email', 'Resume/CV']);
+  });
+});
+
 describe('the buttons', () => {
   it.each([
     ['breezy', null, 'Submit Application'],
