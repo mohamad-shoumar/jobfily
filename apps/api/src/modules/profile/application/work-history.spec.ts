@@ -16,6 +16,7 @@ class MemoryWorkHistories implements WorkHistoryStore {
   }
   async save(userId: string, history: StoredWorkHistory) {
     this.rows.set(userId, history);
+    return history.updatedAt;
   }
 }
 

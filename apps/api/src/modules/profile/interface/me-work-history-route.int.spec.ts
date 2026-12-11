@@ -78,6 +78,22 @@ describe('/me/work-history', { timeout: 120_000 }, () => {
     expect(await read(cookie)).toMatchObject({ work: [], education: [SCHOOL] });
   });
 
+  it('PUT with basedOn answers 409 changed when another save came first, and keeps that one', async () => {
+    const { cookie } = await api.newUser();
+    const put = (body: object) => api.as(cookie)('put', '/me/work-history').send(body);
+    const first = (await put({ work: [JOB], education: [], basedOn: null }).expect(200)).body as {
+      updatedAt: string;
+    };
+    const mine = { work: [], education: [SCHOOL] };
+    expect((await put({ ...mine, basedOn: null }).expect(409)).body).toMatchObject({
+      error: 'changed',
+    });
+    expect(await read(cookie)).toEqual(first);
+    await put({ ...mine, basedOn: 'yesterday' }).expect(400);
+    await put({ ...mine, basedOn: first.updatedAt }).expect(200);
+    expect(await read(cookie)).toMatchObject(mine);
+  });
+
   it('refuses a bad value with 400 naming the field, and keeps what was saved', async () => {
     const { cookie } = await api.newUser();
     const put = (body: object) => api.as(cookie)('put', '/me/work-history').send(body);

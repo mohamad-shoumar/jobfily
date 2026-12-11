@@ -365,6 +365,15 @@ describe('the tools on the tracker, the CV and the forms (ADR 014)', { timeout: 
       expect((await history(sam)).work).toMatchObject([{ company: JOB_1.company }]);
     });
 
+    it('of two saves from the same reading, the one that comes second is refused', async () => {
+      const both = await Promise.all(
+        [JOB_1, JOB_2].map((job) =>
+          call(sam, 'save_work_history', { work: [job], education: [], updatedAt: null }),
+        ),
+      );
+      expect(both.filter((result) => result.isError)).toHaveLength(1);
+    });
+
     it('a year with no month is left blank, never guessed, and the assistant is told which', async () => {
       const saved = await data(sam, 'save_work_history', {
         work: [{ ...JOB_2, start: '2020', end: '2022-02' }],
@@ -554,7 +563,7 @@ describe('the tools on the tracker, the CV and the forms (ADR 014)', { timeout: 
       ['get_cv_text', {}, 'ok'],
       ['get_work_history', {}, 'ok'],
       ['save_work_history', { work: [JOB_1], education: [], updatedAt: null }, 'ok'],
-      ['save_work_history', { work: [JOB_1], education: [], updatedAt: null }, 'error'],
+      ['save_work_history', { work: [JOB_2], education: [], updatedAt: null }, 'error'],
       ['get_form_questions', { jobId: calder }, 'ok'],
       [
         'save_job_answers',
