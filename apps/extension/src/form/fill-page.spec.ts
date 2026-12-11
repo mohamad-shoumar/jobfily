@@ -379,6 +379,17 @@ describe('what is left is marked', () => {
   });
 });
 
+it('a page that is followed by another is filled and left there: the user presses Next', async () => {
+  openPage('general', 'jobvite-page-1');
+  const clicked = vi.fn();
+  document.addEventListener('click', clicked);
+  const result = await run({ 'First Name': text('Sam'), 'Last Name': text('Example') });
+  document.removeEventListener('click', clicked);
+  expect(held('First Name')).toEqual(['Sam']);
+  expect(result.hasNext).toBe(true);
+  expect(clicked).not.toHaveBeenCalled();
+});
+
 it('a page that is no form is said as it is, and nothing is touched', async () => {
   openPage('general', 'jazzhr-closed');
   const before = document.body.innerHTML;

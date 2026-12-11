@@ -30,6 +30,15 @@ describe('press never clicks a button that could submit', () => {
     '<a href="#" id="resumator-submit-resume">Submit Application</a>',
     '<button type="submit">Send Application</button>',
     '<input type="button" value="Finish application">',
+    // The next page may be the employer's copy of this one, or an account.
+    '<button>Next</button>',
+    '<button type="button">Continue</button>',
+    '<button type="submit">Save and continue</button>',
+    '<button>Continue with Google</button>',
+    '<input type="button" value="Proceed">',
+    '<button aria-label="Next page"></button>',
+    '<button>Weiter</button>',
+    '<button>Suivant</button>',
   ])('%s', (html) => {
     const element = button(html);
     const clicked = vi.fn();
@@ -39,9 +48,8 @@ describe('press never clicks a button that could submit', () => {
   });
 
   it.each([
-    '<button>Next</button>',
-    '<button>Continue</button>',
-    '<button type="submit">Save and continue</button>',
+    '<button>Weitere hinzufügen</button>',
+    '<button data-ui="save-section">Update</button>',
     '<button type="submit" data-option="yes">Yes</button>',
     '<button>Add another</button>',
   ])('%s is clicked', (html) => {
@@ -56,7 +64,7 @@ describe('press never clicks a button that could submit', () => {
 
 describe('holdSubmits', () => {
   it('stops a submit anywhere on the page until released', () => {
-    const form = button('<form><button type="submit">Next</button></form>') as HTMLFormElement;
+    const form = button('<form><button type="submit">Yes</button></form>') as HTMLFormElement;
     const seen = vi.fn((event: Event) => event.preventDefault());
     form.addEventListener('submit', seen);
     const release = holdSubmits(document);

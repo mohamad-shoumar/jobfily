@@ -263,20 +263,18 @@ describe('the buttons', () => {
     show(`<main>${around}<form id="application"><label>Email <input type="email"></label>
       <label>CV <input type="file" name="cv"></label>${button}</form></main>`);
 
-  it('a submit button on an only page is never next, whatever it says', () => {
-    for (const words of ['Next', 'Continue', 'Save and continue', 'Proceed']) {
-      FORM(`<button type="submit">${words}</button>`);
-      expect(general.next(), words).toBeNull();
-      FORM(`<button>${words}</button>`);
-      expect(general.next(), words).toBeNull();
+  it.each(['submit', 'button'])('a %s button that says it goes on is next, and not submit', (type) => {
+    for (const words of ['Next', 'Continue', 'Save and continue', 'Proceed', 'Weiter']) {
+      FORM(`<button type="${type}">${words}</button>`);
+      expect(general.next()?.textContent, words).toBe(words);
+      expect(general.submit(), words).toBeNull();
     }
   });
 
-  it('a submit button is next where the page says that more pages follow, and not on the last', () => {
-    FORM('<button type="submit">Save and continue</button>', '<p>Step 1 of 3</p>');
-    expect(general.next()?.textContent).toBe('Save and continue');
-    FORM('<button type="submit">Save and continue</button>', '<p>Step 3 of 3</p>');
+  it('where the form can be sent there is no next page', () => {
+    FORM('<button type="button">Next</button><button>Submit application</button>');
     expect(general.next()).toBeNull();
+    expect(general.submit()?.textContent).toBe('Submit application');
   });
 
   it('a button that goes on with another account is not next', () => {

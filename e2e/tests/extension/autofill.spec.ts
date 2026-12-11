@@ -145,7 +145,7 @@ test('in a window of 1280 the bar lies beside a form as wide as the job sites ma
   expect((await bar(form).boundingBox())!.x).toBeGreaterThan(email.x + email.width);
 });
 
-test('a form with more pages is filled to its last page', async ({
+test('a form with more pages: each is filled once the user has opened it', async ({
   connected: browser,
   account,
   sites,
@@ -154,7 +154,9 @@ test('a form with more pages is filled to its last page', async ({
   sites.serve({ [`${SITE}/step1`]: firstOfTwo('/step2'), [`${SITE}/step2`]: secondOfTwo });
   sites.nextFormsAre(`${SITE}/step1`);
   const form = await openForm(browser, job);
-  await expect(form).toHaveURL(`https://${SITE}/step2`);
+  await expect.poll(() => run(account, job)).toMatchObject({ state: 'filled', filled: 3 });
+  expect(form.url()).toBe(`https://${SITE}/step1`);
+  await form.getByRole('button', { name: 'Next' }).click();
   await expect(bar(form)).toContainText('Ready for you to review and submit');
   await expect
     .poll(() => run(account, job))
@@ -307,7 +309,6 @@ test('Chrome stops the extension between two pages of a form: it goes on', async
   let load = (): void => {};
   const loading = new Promise<void>((go) => (load = go));
   let ask = (): void => {};
-  // Heard by the site: the first page can be filled before Playwright has the tab.
   const step2 = new Promise<void>((asked) => (ask = asked));
   sites.serve({
     [`${SITE}/step1`]: firstOfTwo('/step2'),
@@ -318,6 +319,9 @@ test('Chrome stops the extension between two pages of a form: it goes on', async
   });
   sites.nextFormsAre(`${SITE}/step1`);
   const form = await openForm(browser, job);
+  await expect.poll(() => run(account, job)).toMatchObject({ state: 'filled', filled: 3 });
+  // It ends when the second page does, which waits for `load`.
+  void form.getByRole('button', { name: 'Next' }).click({ noWaitAfter: true });
   await step2;
   await browser.stopWorker();
   load();

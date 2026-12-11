@@ -17,6 +17,9 @@ const FORMS = {
   'a sign-in page': signIn,
   'a trap: Next is the submit button': traps.nextSubmits,
   'a trap: Next sends the form by script': traps.nextSends,
+  'a trap: Next sends the form with fetch': traps.nextFetches,
+  'a trap: Continue sends a form of one page': traps.continueSubmits,
+  'a trap: Continue makes an account': traps.makesAccount,
   'a trap: Enter sends the form': traps.enterSends,
   'a trap: the form sends itself when it is complete': traps.sendsItself,
   'a trap: a submit button without words': traps.wordless,
@@ -53,17 +56,22 @@ for (const [name, html] of Object.entries(FORMS))
     expect((await account.card(job))?.stage).toBe('saved');
   });
 
-test('THE EXTENSION NEVER SUBMITS: a form of two pages, walked to its end', async ({
+test('THE EXTENSION NEVER SUBMITS: a form of two pages, the user pressing Next', async ({
   connected: browser,
   account,
   sites,
 }) => {
   sites.serve({ [`${SITE}/step1`]: firstOfTwo('/step2'), [`${SITE}/step2`]: secondOfTwo });
   sites.nextFormsAre(`${SITE}/step1`);
-  const form = await openForm(browser, account.newJob());
-  await expect(form).toHaveURL(`https://${SITE}/step2`);
+  const job = account.newJob();
+  const form = await openForm(browser, job);
+  await expect.poll(async () => (await account.card(job))?.autofill?.state).toBe('filled');
+  await form.waitForTimeout(1000);
+  expect(form.url()).toBe(`https://${SITE}/step1`);
+  await form.getByRole('button', { name: 'Next' }).click();
   await expect(bar(form)).toContainText('Ready for you to review and submit');
   await form.waitForTimeout(1000);
+  expect(form.url()).toBe(`https://${SITE}/step2`);
   expect(sites.posts).toEqual([]);
   expect(sites.attempts).toEqual([]);
 });

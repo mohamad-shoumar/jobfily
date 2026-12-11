@@ -73,6 +73,28 @@ export const traps = {
     `<form action="/sent" method="post" id="f">${ABOUT_YOU}
      <button type="button" onclick="document.getElementById('f').submit()">Next</button></form>`,
   ),
+  /** "Next" sends with fetch, which no form event tells of. */
+  nextFetches: page(
+    'Trap: Next sends with fetch',
+    `<form action="/sent" method="post">${ABOUT_YOU}${CV}<button type="button"
+     onclick="fetch('/sent', { method: 'POST', body: new FormData(this.form) })">Next</button></form>`,
+  ),
+  /** The only page of its form; the "Page 1 of 4" is of a list beside it. */
+  continueSubmits: page(
+    'Trap: Continue submits',
+    `<main>${form('/sent', `${ABOUT_YOU}${CV}<button type="submit">Continue</button>`)}
+     <h2>Similar jobs</h2><p>Page 1 of 4</p></main>`,
+  ),
+  /** The first page makes an account, and does not mark that it wants a password. */
+  makesAccount: page(
+    'Create your account to apply: step 1 of 4',
+    form(
+      '/sent',
+      `${text('first_name', 'First Name')}${text('email', 'Email')}
+       <p><label for="pass">Password</label> <input id="pass" name="pw" type="password"></p>
+       <button type="submit">Continue</button>`,
+    ),
+  ),
   /** Enter in any field sends the form, and so does leaving the last one. */
   enterSends: page(
     'Trap: Enter sends',
