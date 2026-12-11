@@ -14,8 +14,9 @@ export function levelOfYears(years: number): Level {
 
 /**
  * The level: a title word, else a level the description asks for, set against the required years.
- * One bracket apart, the years win; two or more, the words win (LABELLING, level). It reads the years
- * tagYears already found, so the two can't disagree.
+ * Years one bracket above the words win ("Intermediate", 7+ years); otherwise the words do, so a
+ * "Senior" or "Lead" job is never shown as mid (LABELLING, level). It reads the years tagYears
+ * already found, so the two can't disagree.
  */
 export function tagLevel(input: TaggerInput, years: Tagged<number>): Tagged<Level> {
   const stated = titleLevel(input.title) ?? askedLevel(input.descriptionText);
@@ -25,7 +26,7 @@ export function tagLevel(input: TaggerInput, years: Tagged<number>): Tagged<Leve
       : { level: levelOfYears(years.value), evidence: years.evidence };
   const chosen =
     stated !== null && fromYears !== null
-      ? Math.abs(RANK[stated.level] - RANK[fromYears.level]) === 1
+      ? RANK[fromYears.level] - RANK[stated.level] === 1
         ? fromYears
         : stated
       : (stated ?? fromYears);

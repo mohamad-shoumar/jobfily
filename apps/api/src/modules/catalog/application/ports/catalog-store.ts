@@ -37,6 +37,8 @@ export interface StoredPosting {
   firstSeen: Date;
   /** It has a stored print: it was attached under the pair rule (migration 0006). */
   printed: boolean;
+  /** What made its stored tags; null when it has none. */
+  taggerVersion: string | null;
 }
 
 /** What a posting's stored tags say about the model's read of it (see aiPassDone). */

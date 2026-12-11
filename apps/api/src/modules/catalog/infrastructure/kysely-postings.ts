@@ -22,7 +22,17 @@ export class KyselyPostings implements PostingRepository {
   async openOnBoard(boardId: string): Promise<StoredPosting[]> {
     const rows = await this.db
       .selectFrom('postings')
-      .select(['id', 'external_id', 'content_hash', 'verdict', 'job_id', 'first_seen', 'dedup_key'])
+      .leftJoin('posting_tags', 'posting_tags.posting_id', 'postings.id')
+      .select([
+        'postings.id',
+        'external_id',
+        'postings.content_hash',
+        'verdict',
+        'job_id',
+        'first_seen',
+        'dedup_key',
+        'tagger_version',
+      ])
       .where('board_id', '=', boardId)
       .where('closed_at', 'is', null)
       .execute();
@@ -34,6 +44,7 @@ export class KyselyPostings implements PostingRepository {
       jobId: r.job_id,
       firstSeen: r.first_seen,
       printed: r.dedup_key !== null,
+      taggerVersion: r.tagger_version,
     }));
   }
 

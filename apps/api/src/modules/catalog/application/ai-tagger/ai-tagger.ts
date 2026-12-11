@@ -33,7 +33,7 @@ export interface AiTagResult {
   fallbackDetail: string | null;
   /** The title check's answer, when the posting had one. */
   titleVerdict: TitleVerdict | null;
-  /** "code-v1+<model>/prompt-<version>": which rules, model and prompts made these tags. */
+  /** "code-v2+<model>/prompt-<version>": which rules, model and prompts made these tags. */
   taggerVersion: string;
   /** Tokens per model call, title check first. */
   calls: { kind: 'title' | 'read'; usage: ModelUsage }[];

@@ -7,7 +7,11 @@ import { tagPosting } from './tag-posting.js';
 import type { PostingTags, TaggerInput } from './types.js';
 
 /** The code rules' version, stored with tags they made alone. Bump when a rule changes what it tags. */
-export const CODE_TAGGER_VERSION = 'code-v1';
+export const CODE_TAGGER_VERSION = 'code-v2';
+
+/** Tags an older version of the code rules made alone: the next fetch makes them again. */
+export const fromOlderCodeRules = (version: string | null): boolean =>
+  version !== null && version !== CODE_TAGGER_VERSION && /^code-v\d+$/.test(version);
 
 /**
  * Why a posting's tags are not the model's (the CHECK list of posting_tags.ai_fallback):
