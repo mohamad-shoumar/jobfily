@@ -57,7 +57,6 @@ async function open() {
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const box = (name: string) => screen.getByRole('textbox', { name });
 const comeBack = () => window.dispatchEvent(new Event('focus'));
-const settled = () => new Promise((r) => setTimeout(r, 20));
 
 describe('the saved answers', () => {
   it('Edit on another answer keeps what is being typed in the first', async () => {
@@ -72,10 +71,10 @@ describe('the saved answers', () => {
   it('coming back to the page shows what was saved elsewhere meanwhile', async () => {
     await open();
     stored.set('Why remote?', 'Saved from a form');
-    stored.set('Pronouns?', 'They');
+    stored.set('Pronouns?', 'They/them');
     comeBack();
     expect(await screen.findByText('Saved from a form')).toBeVisible();
-    expect(screen.getByText('Pronouns?')).toBeVisible();
+    expect(screen.getByText('They/them')).toBeVisible();
   });
 
   it('an answer being typed stays when it was saved or deleted elsewhere, and says so', async () => {
@@ -87,9 +86,9 @@ describe('the saved answers', () => {
     expect(await screen.findByText(/saved somewhere else/)).toBeVisible();
     expect(box('Why remote?')).toHaveValue('Quiet and focus');
     stored.delete('Why remote?');
-    stored.set('Pronouns?', 'They');
+    stored.set('Pronouns?', 'They/them');
     comeBack();
-    await screen.findByText('Pronouns?');
+    await screen.findByText('They/them');
     expect(box('Why remote?')).toHaveValue('Quiet and focus');
   });
 
@@ -108,11 +107,11 @@ describe('the saved answers', () => {
     holdNextSave = true;
     await userEvent.click(button('Save'));
     await userEvent.click(button(/^Delete\s*Notice period/));
-    await waitFor(() => expect(screen.queryByText('Notice period?')).toBeNull());
+    await screen.findByText('Answer deleted.');
     giveLate!();
     const list = screen.getByRole('list');
-    expect(await within(list).findByText('Quiet and focus')).toBeVisible();
-    await settled();
-    expect(screen.queryByText('Notice period?')).toBeNull();
+    await waitFor(() => expect(within(list).queryByRole('textbox')).toBeNull());
+    expect(list).toHaveTextContent('Quiet and focus');
+    expect(list).not.toHaveTextContent('Notice period?');
   });
 });
