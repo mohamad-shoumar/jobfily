@@ -39,7 +39,6 @@ export function newRun(id: string, jobId: string, now: number): Run {
     attempt: 1,
     deadline: now + FILL_LIMIT_MS,
     reportedAt: 0,
-    untold: 0,
     pages: [],
     hasNext: false,
     asking: false,

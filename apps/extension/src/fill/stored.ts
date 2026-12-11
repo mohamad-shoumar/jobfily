@@ -42,8 +42,6 @@ export const Run = z.object({
   /** While filling: the moment it counts as failed if the page says nothing more. */
   deadline: z.number(),
   reportedAt: z.number(),
-  /** How often Jobfily could not be told how it stands now. */
-  untold: z.number(),
   /** The form's pages so far, in order. */
   pages: z.array(Page),
   /** The form goes on after the last page filled. */
