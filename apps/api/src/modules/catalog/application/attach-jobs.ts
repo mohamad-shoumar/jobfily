@@ -79,6 +79,9 @@ const earliest = (dates: (Date | null)[]): Date | null =>
  * - A posting that leaves a job, or a job that lost a posting, may leave it with no open posting:
  *   it is closed. A closed posting listed again brings back its own job when nothing open holds its
  *   opening and its key is still its own.
+ * - When a posting moves to another job and leaves its old one closed (an employer edited its title
+ *   or place), what users did with the old job goes along: their cards, answers, fills and "not for
+ *   me" (ports/user-work.ts).
  * - Every job touched is brought up to date from its lead posting (domain/jobs/lead-posting.ts):
  *   all tags, their words and the tagger version from that one posting, and the title, description
  *   and excerpt from it when its text is in hand (no extra fetch); otherwise the job keeps its text.
@@ -169,9 +172,12 @@ export async function attachToJobs(
   const refresh = new Set(work.touched);
   const moves: { postingId: string; jobId: string }[] = [];
   const inHandOf = new Map<string, Item[]>(); // job id -> its postings in hand
-  for (const item of items) {
+  const jobIdNow = (item: Item): string => {
     const ref = placed.jobOf.get(item.postingId)!;
-    const jobId = idOf.get(ref) ?? ref;
+    return idOf.get(ref) ?? ref;
+  };
+  for (const item of items) {
+    const jobId = jobIdNow(item);
     const before = jobIdOf(item);
     if (jobId !== before) moves.push({ postingId: item.postingId, jobId });
     if (before !== null) refresh.add(before);
@@ -212,7 +218,29 @@ export async function attachToJobs(
   }
   // The one path that closes a job: none of its postings is open any more.
   result.closed = await repos.jobs.closeWhereNoOpenPosting(empty, at);
+  await carryUserWork(
+    repos,
+    items.map((item) => ({ postingId: item.postingId, from: jobIdOf(item), to: jobIdNow(item) })),
+  );
   return result;
+}
+
+const byPosting = (a: { postingId: string }, b: { postingId: string }) =>
+  BigInt(a.postingId) < BigInt(b.postingId) ? -1 : 1;
+
+/** Each job a posting left, if it is closed now, hands what users did with it to that posting's job. */
+async function carryUserWork(
+  repos: CatalogRepositories,
+  postings: { postingId: string; from: string | null; to: string }[],
+): Promise<void> {
+  const next = new Map<string, string>();
+  // Postings that left one job for two: the oldest decides.
+  for (const { from, to } of [...postings].sort(byPosting))
+    if (from !== null && from !== to && !next.has(from)) next.set(from, to);
+  if (next.size === 0) return;
+  const jobs = await repos.jobs.find([...next.keys()]);
+  for (const [from, to] of next)
+    if (jobs.get(from)?.status === 'closed') await repos.userWork.carry(from, to);
 }
 
 /** A new job, from the posting that opens it: its company, key, tags, text and date. */

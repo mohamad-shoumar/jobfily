@@ -5,6 +5,7 @@ import type { StoredTags } from '../../domain/tagger/stored-tags.js';
 import type { BoardRegion, Ats } from '../../domain/taxonomy.js';
 import type { PostingVerdict } from '../../domain/verdict.js';
 import type { AiTagQueue } from './ai-tag-queue.js';
+import type { UserWork } from './user-work.js';
 
 /** A board as the fetch needs it, with its company: the company's name is part of each job's key. */
 export interface BoardToFetch {
@@ -225,6 +226,7 @@ export interface CatalogRepositories {
   postings: PostingRepository;
   jobs: JobRepository;
   tags: PostingTagRepository;
+  userWork: UserWork;
   /** In a transaction, a queued job commits with the transaction's writes (ADR 003). */
   aiTagQueue: AiTagQueue;
 }
