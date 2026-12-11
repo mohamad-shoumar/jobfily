@@ -20,6 +20,8 @@ export interface Ask {
   whole: string;
   /** Countries named only around the sentence ("This role is based in Spain."). */
   around: Named[];
+  /** The other sentences as written, without the company's name. */
+  context: string;
   /** It asks for more than one word: "if so, which?", "please specify". */
   wantsMore: boolean;
 }
@@ -41,7 +43,7 @@ export const wordSet = (words: string) => new Set(words.trim().split(/\s+/));
 
 /** A label without its polite words: "Please share your LinkedIn URL" → "linkedin url". */
 const POLITE =
-  /\b(?:please|kindly|share|provide|enter|add|give|tell|confirm|fill|type|input|us|what|whats|is|are|do|you|your|the|a|an|of|in|to|our|with|which|currently|i|my|here|votre|ihre?|dein|deine|mein|tu|su)\b/g;
+  /(?<=^(?:please )?)(?:enter|type|input)\b|\b(?:please|kindly|share|provide|add|give|tell|confirm|fill|us|what|whats|is|are|do|you|your|the|a|an|of|in|to|our|with|which|currently|i|my|here|votre|ihre?|dein|deine|mein|tu|su)\b/g;
 export const core = (ask: string) => ask.replace(POLITE, ' ').replace(/\s+/g, ' ').trim();
 
 /** Without examples: they name things that are not being asked. */
@@ -124,11 +126,25 @@ export function asksOf(field: Field, options: string[], plan: AutofillPlan, toda
         written,
         whole,
         around: plain(around, plan).named,
+        context: withoutCompany(around, plan.job.company),
         wantsMore:
           more.length > 0 || MORE.test(whole) || (followUp && /\bif (?:so|yes)\b/i.test(sentence)),
       };
     });
 }
+
+/** Every Word Of A Title Has A Capital: there it says nothing about names. */
+const TITLE = /\s(?:You|To|Your|For|Willing|YOU|TO|YOUR|FOR|WILLING)\b/;
+/** Whether every word is a name, or a word places are called by: "Greater Seattle Area". */
+export const isPlace = (words: string, { written }: Ask) =>
+  words.split(' ').every(
+    (word) =>
+      /^(?:COUNTRY|HOMECITY|EUROPE|area|city|bay|region|and|or|the)$/.test(word) ||
+      // A word with "+" or "#" is no place.
+      (!TITLE.test(written) &&
+        /^[\p{L}\d]+$/u.test(word) &&
+        new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'iu').exec(written)?.[0].match(/^\p{Lu}/u)),
+  );
 
 /** "If yes, ...", "If located in the US, ...": about another answer, or somebody else's case. */
 const CONDITION = /^(?:if|wenn|falls|si|als) /;

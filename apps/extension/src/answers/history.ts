@@ -1,7 +1,7 @@
 import { questionKey, type AutofillPlan } from '@jobfily/shared';
 import type { Answer } from '../form/types';
 import { bandOf, byName, isChoice, isText, only, text, yesNo } from './options';
-import { core, saysOnly, wordSet, type Ask } from './wording';
+import { core, wordSet, type Ask } from './wording';
 
 /** The user's jobs and schools: a form's rows, and the questions they answer. */
 
@@ -39,6 +39,16 @@ const SUBJECTS: [string, RegExp][] = [
   ['science', /\bof science\b|\b[bm] ?sc\b|\b[bm] ?s\b/],
   ['arts', /\bof arts?\b|\b[bm] ?a\b/],
 ];
+const DEGREE_WORDS =
+  wordSet(`degree degrees diploma certificate level qualification or equivalent honours honors hons and of in a an the
+  s science sciences arts art engineering technology commerce business administration philosophy college
+  university undergraduate postgraduate graduate completed`);
+/** An option that names a degree and nothing else: not "Some college", "Bachelor’s (in progress)". */
+function isDegree(option: string): boolean {
+  const key = questionKey(option.replace(/['’]s\b/g, 's'));
+  const rest = LEVELS.reduce((left, [, words]) => left.replace(new RegExp(words, 'g'), ' '), key);
+  return rest.split(' ').every((word) => word === '' || DEGREE_WORDS.has(word));
+}
 const subjectOf = (degree: string) =>
   SUBJECTS.find(([, words]) => words.test(questionKey(degree)))?.[0] ?? null;
 
@@ -47,7 +57,7 @@ function degreeOption(options: string[], degree: string): Answer | null {
   const exact = byName(options, degree);
   const level = levelOf(degree);
   if (exact || level === null) return exact;
-  const same = options.filter((option) => levelOf(option) === level);
+  const same = options.filter((option) => levelOf(option) === level && isDegree(option));
   if (level === 'mba') return only(same, () => true);
   const subject = subjectOf(degree);
   return (
@@ -185,11 +195,17 @@ export function currentJob(ask: Ask): Answer | null {
 
 const YEARS =
   /^how many years(?: of)?(?: (?:total|overall|professional|work|working|relevant)){0,3} experience\b|^(?:total )?years of (?:professional |work )?experience$/;
-const YEAR_WORDS = wordSet(
-  'how many years total overall professional work working experience full time',
-);
-const NO_INTERNSHIPS =
-  / (?:not including|excluding|without|outside of) (?:any )?internships?(?: .*)?$/;
+/** Any other word, also "here" or "in this role", narrows what is counted. */
+const YEAR_WORDS =
+  wordSet(`how many years of in total overall professional work working experience full
+  time do you have what is are your the please`);
+const NO_INTERNSHIPS = / (?:not including|excluding|without|outside of) (?:any )?internships?\b/;
+const YEAR_BAND = wordSet('year years yr yrs of experience');
+/** Work of the kind these jobs ask about. */
+const DEVELOPS =
+  /\b(?:software|back ?end|front ?end|full ?stack|web|mobile|ios|android|devops|machine learning|ml|ai|data|platform|cloud|infrastructure|embedded|site reliability)\b.*\b(?:engineer|developer|programmer|architect|lead)\b|^(?:(?:senior|lead|principal|staff|junior) )?(?:developer|programmer|sre)\b/;
+const TRAINS =
+  /\b(?:intern|internship|trainee|apprentice|praktik\w+|stage|stagiaire|werkstudent\w*)\b/;
 
 /** All months worked, each counted once, in years; null when a job's dates are missing. */
 function yearsWorked(work: Work[], today: Date): number | null {
@@ -207,17 +223,21 @@ function yearsWorked(work: Work[], today: Date): number | null {
 /** Only all of it: how much was with one tool, or "relevant", is for the user to say. */
 export function experience(ask: Ask): Answer | null {
   const asked = ask.ask.replace(NO_INTERNSHIPS, '');
-  if (!YEARS.test(asked) || !saysOnly(asked, YEAR_WORDS)) return null;
+  if (!YEARS.test(asked) || !asked.split(' ').every((word) => YEAR_WORDS.has(word))) return null;
   const { work } = ask.plan.workHistory;
-  const trainee = work.some((job) =>
-    /\b(?:intern|internship|trainee|praktikum|stage|werkstudent)\b/i.test(job.title),
-  );
-  if (asked !== ask.ask && trainee) return null;
-  const years = yearsWorked(work, ask.today);
+  const counts = work.filter((job) => {
+    const title = questionKey(job.title);
+    return DEVELOPS.test(title) && !TRAINS.test(title);
+  });
+  // Whether a year as a baker or an intern counts is for them to say, when it would change the answer.
+  const answers = [counts, work].map((jobs) => yearsIn(ask, yearsWorked(jobs, ask.today)));
+  return JSON.stringify(answers[0]) === JSON.stringify(answers[1]) ? answers[0]! : null;
+}
+function yearsIn(ask: Ask, years: number | null): Answer | null {
   if (years === null) return null;
   if (isText(ask) || ask.field.kind === 'number') return text(String(Math.floor(years)));
   const holds = (count: number) => (option: string) => {
-    const band = bandOf(option);
+    const band = bandOf(option, YEAR_BAND);
     return band !== null && band.low <= count && count <= band.high;
   };
   return ask.options.some(holds(years))
@@ -235,6 +255,7 @@ const finished = (school: School, today: Date) =>
   school.end !== null && monthIndex(school.end) <= thisMonth(today);
 
 export function education(ask: Ask): Answer | null {
+  if (/\bhigh school\b/.test(questionKey(ask.field.section ?? ''))) return null;
   const schools = ask.plan.workHistory.education;
   const done = schools.filter((school) => finished(school, ask.today));
   const label = core(ask.ask);
@@ -256,7 +277,7 @@ export function education(ask: Ask): Answer | null {
   }
   const last = schools.length === 1 ? schools[0]! : null;
   if (!last || !isText(ask)) return null;
-  if (label === 'degree') return text(last.degree);
+  if (label === 'degree') return text(done.length > 0 ? last.degree : null);
   if (/^(?:school|university|school name|name university)$/.test(label)) return text(last.school);
   return /^(?:discipline|field study|major)$/.test(label) ? text(last.field) : null;
 }

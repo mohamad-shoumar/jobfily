@@ -1,6 +1,6 @@
 import { questionKey } from '@jobfily/shared';
 import type { Answer } from '../form/types';
-import { plain, saysOnly, withoutExamples, type Ask } from './wording';
+import { plain, saysOnly, withoutExamples, wordSet, type Ask } from './wording';
 
 /** Choosing among the form's own options. An answer is an option word for word, or nothing. */
 
@@ -78,7 +78,13 @@ const toNumber = (written: string) => {
   const digits = written.replace(/[\sk]/gi, '').replace(/[.,](?=\d{3}(?!\d))/g, '');
   return Number(digits.replace(',', '.')) * (thousands ? 1000 : 1);
 };
-export function bandOf(option: string): Band | null {
+const RANGE =
+  wordSet(`under less than below fewer up to within or more max maximum over above and at
+  least between from min minimum k gbp usd eur cad aud chf inr pln sek nok dkk nzd sgd`);
+/** Null when it says anything the range words and `words` do not: "5+ years with Python". */
+export function bandOf(option: string, words: Set<string>): Band | null {
+  const said = questionKey(option.replace(NUMBER, ' ').replace(/[£$€+<>~]/g, ' ')).split(' ');
+  if (!said.every((word) => word === '' || RANGE.has(word) || words.has(word))) return null;
   const numbers = (option.match(NUMBER) ?? []).map(toNumber);
   const [low, high] = numbers;
   if (low === undefined || numbers.length > 2 || numbers.some(Number.isNaN)) return null;
