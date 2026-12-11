@@ -70,9 +70,17 @@ function waitMessage(seconds: number | null): string {
   return `Too many tries. Please wait ${minutes} minute${minutes === 1 ? '' : 's'} and try again.`;
 }
 
+/** Why the api refused a CV, by its error code. */
+const CV_REFUSED: Record<string, string> = {
+  pdf_only: 'That file is not a PDF. Save your CV as a PDF and add it again.',
+  too_large: 'That file is over 5 MB. Please send a smaller PDF.',
+};
+
 /** One message for any failure. */
 export function messageFor(error: unknown): string {
   if (!(error instanceof ApiFailure)) return SOMETHING_WRONG;
+  const cvRefused = error.code === null ? undefined : CV_REFUSED[error.code];
+  if (cvRefused) return cvRefused;
   switch (error.kind) {
     case 'unavailable':
       return UNAVAILABLE;

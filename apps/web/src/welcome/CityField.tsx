@@ -73,6 +73,12 @@ export function CityField({
     setTyped(null);
   }
 
+  /** The keyboard left the box: the list closes, and a search still on its way opens nothing. */
+  function leave() {
+    setOpen(false);
+    setTyped(null);
+  }
+
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (!open || places.length === 0) {
       if (e.key === 'ArrowDown' && places.length > 0) {
@@ -99,7 +105,13 @@ export function CityField({
 
   const showing = open && places.length > 0;
   return (
-    <div className="field span-all combo" ref={box}>
+    <div
+      className="field span-all combo"
+      ref={box}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) leave();
+      }}
+    >
       <label htmlFor={id} className="field-label">
         City
       </label>
@@ -120,7 +132,15 @@ export function CityField({
         }}
         onKeyDown={onKeyDown}
       />
-      <ul id={listId} role="listbox" aria-label="Places" className="combo-list" hidden={!showing}>
+      {/* A list that scrolls would otherwise be a stop for the Tab key. */}
+      <ul
+        id={listId}
+        role="listbox"
+        aria-label="Places"
+        className="combo-list"
+        tabIndex={-1}
+        hidden={!showing}
+      >
         {places.map((p, i) => (
           <li
             key={`${p.city}-${p.region ?? ''}-${p.country}`}

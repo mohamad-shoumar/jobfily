@@ -38,6 +38,15 @@ describe('what kind of failure an api answer is', () => {
 });
 
 describe('what the page says about a failure: its own words, never the api text', () => {
+  it('a refused CV says why: not a PDF inside, or too big', () => {
+    expect(messageFor(failureOf(415, { error: 'pdf_only' }, null))).toBe(
+      'That file is not a PDF. Save your CV as a PDF and add it again.',
+    );
+    expect(messageFor(failureOf(413, { error: 'too_large' }, null))).toBe(
+      'That file is over 5 MB. Please send a smaller PDF.',
+    );
+  });
+
   it('a refused filter is told in plain words, by its field', () => {
     expect(problemMessage('roles: pick at least one role (data rule 8)')).toBe(
       'Pick at least one role.',

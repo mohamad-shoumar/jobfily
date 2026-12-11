@@ -112,7 +112,8 @@ export const TRAVEL = ['none', 'some', 'often'] as const;
 export const PAY_PERIODS = ['year', 'month', 'hour'] as const;
 export const ADJUSTMENTS = YES_NO_PREFER;
 
-const money = z.number().int().min(0).max(100_000_000).nullable().optional();
+/** Ten billion: a year's pay in a currency of small units, such as the Vietnamese dong, fits. */
+const money = z.number().int().min(0).max(10_000_000_000).nullable().optional();
 
 /** Where you live, as application forms ask it. */
 export const HomeAnswers = z.object({

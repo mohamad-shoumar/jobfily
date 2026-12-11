@@ -25,13 +25,14 @@ export function Consent({ me }: { me: Me }) {
   const requestId = params.get('request') ?? '';
   const [view, setView] = useState<ConsentResponse | null | undefined>(undefined);
   const [failed, setFailed] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   const [sending, setSending] = useState(false);
   const [finished, setFinished] = useState<string | null>(null);
 
   useEffect(() => {
     if (error !== null || !me || me === 'failed') return;
     getConsent(requestId).then(setView, setFailed);
-  }, [error, me, requestId]);
+  }, [error, me, requestId, attempt]);
 
   useEffect(() => {
     if (me === null && error === null)
@@ -76,7 +77,16 @@ export function Consent({ me }: { me: Me }) {
         <SignIn />
       </section>
     );
-  if (failed !== null) return <Problem error={failed} />;
+  if (failed !== null)
+    return (
+      <Problem
+        error={failed}
+        onRetry={() => {
+          setFailed(null);
+          setAttempt((a) => a + 1);
+        }}
+      />
+    );
   if (view === undefined) return <Loading>Loading…</Loading>;
   if (view === null)
     return (

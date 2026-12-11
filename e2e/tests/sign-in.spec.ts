@@ -58,3 +58,29 @@ test('an email link works once: opened again, it says so and signs no one in', a
   await page.goto(webUrl);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
+
+test('a newer link pasted into the tab of an old one is used, and one the api could not check can be tried again', async ({
+  page,
+}) => {
+  const webUrl = process.env.E2E_WEB_URL!;
+  const email = `e2e-again-${Date.now()}@example.com`;
+  await page.goto(webUrl);
+  await page.getByLabel('Email').fill(email);
+  await page.getByRole('button', { name: 'Continue with email' }).click();
+  await expect(page.getByRole('status', { name: 'Sign-in' })).toContainText('Check your email');
+  const link = await linkFromApiLog(email);
+
+  await page.goto(`${webUrl}/sign-in/email#token=old`);
+  await expect(page.getByRole('alert')).toContainText('has expired or was already used');
+
+  // The same page with another fragment: the browser loads nothing by itself. The api is down.
+  await page.route('**/api/auth/email/verify', (route) => route.fulfill({ status: 503 }));
+  await page.goto(link);
+  await expect(page.getByRole('alert')).toContainText('not answering right now');
+  await expect(page.getByRole('alert')).not.toContainText('expired');
+  await expect(page).toHaveURL(`${webUrl}/sign-in/email`);
+
+  await page.unroute('**/api/auth/email/verify');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page).toHaveURL(`${webUrl}/welcome`);
+});

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FIELD_NAMES,
+  filtersForCountries,
   isSupported,
   nextStep,
   notifyLine,
@@ -70,6 +71,33 @@ describe('the countries step', () => {
     expect(withWorkCountries(saved, []).countries).toEqual(['DE']);
   });
 
+  it('keeps the filters with your work countries as you change them, until you pick other countries there', () => {
+    const rows = (...codes: string[]) => codes.map((country) => ({ country }));
+    const fromSteps = { ...saved, countries: ['PT', 'ES'], remote: true };
+    // A country added or swapped on a second visit reaches the shortlist too, in any order.
+    expect(filtersForCountries(fromSteps, rows('ES', 'PT'), rows('ES', 'PT', 'GB'))).toMatchObject({
+      countries: ['ES', 'PT', 'GB'],
+      remote: true,
+    });
+    // Remote jobs turned off in the filters stay off.
+    expect(
+      filtersForCountries({ ...fromSteps, remote: false }, rows('PT', 'ES'), rows('PT'))?.remote,
+    ).toBe(false);
+    // The last one taken away: no country is asked for any more.
+    expect(filtersForCountries(fromSteps, rows('PT', 'ES'), [])).toMatchObject({
+      countries: [],
+      remote: false,
+    });
+    // Nothing chosen yet: the first countries go in.
+    const none = { ...saved, countries: [], remote: false };
+    expect(filtersForCountries(none, [], rows('NL'))?.countries).toEqual(['NL']);
+    // Countries set in the filters themselves stay as they are.
+    expect(filtersForCountries(saved, rows('PT'), rows('PT', 'GB'))).toBeNull();
+    // Nothing to change.
+    expect(filtersForCountries(none, [], [])).toBeNull();
+    expect(filtersForCountries(fromSteps, rows('PT', 'ES'), rows('PT', 'ES'))).toBeNull();
+  });
+
   it('sends only the filters, never the saved date of the response', () => {
     const response = { ...saved, updatedAt: '2026-12-01T00:00:00Z' };
     expect(Object.keys(withWorkCountries(response, []))).not.toContain('updatedAt');
@@ -81,6 +109,8 @@ describe('pay boxes', () => {
     expect(wholeNumber('70,000')).toBe(70000);
     expect(wholeNumber(' 85 000 ')).toBe(85000);
     expect(wholeNumber('  ')).toBeNull();
+    // A year's pay in Vietnamese dong.
+    expect(wholeNumber('1,200,000,000')).toBe(1_200_000_000);
   });
 
   it('refuse a decimal or words, rather than reading 45.50 as 4550', () => {

@@ -30,6 +30,7 @@ import {
   ResumeDrop,
 } from './Steps';
 import {
+  filtersForCountries,
   isSupported,
   nextStep,
   previousStep,
@@ -37,7 +38,6 @@ import {
   type Step,
   stepFrom,
   wholeNumber,
-  withWorkCountries,
 } from './flow';
 
 /** The address of a step; kept in the address bar so a reload stays on it. */
@@ -218,7 +218,12 @@ export function Welcome({ me }: { me: MeResponse }) {
 
   // The browser's back and forward buttons move between steps.
   useEffect(() => {
-    const onPop = () => setStep(stepFrom(window.location.search));
+    const onPop = () => {
+      setProblem(null);
+      setNote(null);
+      setSoon(null);
+      setStep(stepFrom(window.location.search));
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -283,7 +288,7 @@ export function Welcome({ me }: { me: MeResponse }) {
     return <Problem error={loadProblem} onRetry={() => setAttempt((a) => a + 1)} />;
   if (!profile) return <Loading>Loading…</Loading>;
 
-  const frame = { step, busy, problem, onBack };
+  const frame = { step, busy, problem, note, onBack };
 
   let body;
   switch (step) {
@@ -336,6 +341,7 @@ export function Welcome({ me }: { me: MeResponse }) {
             onFile={(file) => {
               const why = fileProblem(file);
               if (why) {
+                setProblem(null);
                 setNote(why);
                 return;
               }
@@ -397,7 +403,7 @@ export function Welcome({ me }: { me: MeResponse }) {
           onSubmit={() =>
             void run(async () => {
               const workCountries = answers.workCountries ?? [];
-              await save({
+              const updated = await patchProfile({
                 answers: {
                   citizenships: answers.citizenships ?? [],
                   workCountries,
@@ -407,9 +413,15 @@ export function Welcome({ me }: { me: MeResponse }) {
                   },
                 },
               });
-              // The shortlist looks in these countries, unless you set countries yourself.
-              if (saved && saved.countries.length === 0 && workCountries.length > 0)
-                setSaved(await saveFilters(withWorkCountries(saved, workCountries)));
+              // The shortlist looks in these countries, unless you set countries yourself. Until it
+              // does, the earlier ones are kept here, so Continue tries again after a failed save.
+              const before = profile.answers.workCountries ?? [];
+              const filters = saved && filtersForCountries(saved, before, workCountries);
+              if (filters) {
+                setProfile({ ...updated, answers: { ...updated.answers, workCountries: before } });
+                setSaved(await saveFilters(filters));
+              }
+              setProfile(updated);
               go('answers');
             })
           }
@@ -479,7 +491,7 @@ export function Welcome({ me }: { me: MeResponse }) {
           onSubmit={() => void finish()}
           submitLabel="See my shortlist"
           extraActions={
-            <button type="button" className="quiet" onClick={() => void finish()}>
+            <button type="button" className="quiet" disabled={busy} onClick={() => void finish()}>
               I&rsquo;ll do this later
             </button>
           }
@@ -493,11 +505,6 @@ export function Welcome({ me }: { me: MeResponse }) {
   return (
     <section aria-label="Welcome" className="welcome">
       <StepTrail step={step} />
-      {note && (
-        <p role="alert" className="notice notice-warning">
-          {note}
-        </p>
-      )}
       {body}
       {step === 'field' && (
         <FieldSoon

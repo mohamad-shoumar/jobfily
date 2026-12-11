@@ -24,4 +24,11 @@ test('the account page shows who you are and the MCP address, and Delete account
   await expect(page.getByRole('status', { name: 'Account deleted' })).toBeVisible();
   await expect(header(page).getByRole('link', { name: 'Sign in' })).toBeVisible();
   expect((await page.request.get(`${webUrl()}/api/me`)).status()).toBe(401);
+
+  // Said once: it is not there again when you come back to the home page.
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' }).click();
+  await expect(page).toHaveURL(`${webUrl()}/privacy`);
+  await header(page).getByRole('link', { name: 'Jobfily' }).click();
+  await expect(page).toHaveURL(`${webUrl()}/`);
+  await expect(page.getByRole('status', { name: 'Account deleted' })).toHaveCount(0);
 });
