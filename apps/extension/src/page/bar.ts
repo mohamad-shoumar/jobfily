@@ -1,0 +1,207 @@
+import type { Run, Typed } from '../fill/run';
+import { words } from '../fill/words';
+import { COLORS, DARK_COLORS } from './colors';
+import { button, el, redraw } from './dom';
+import { askView, OFFER_STYLES, offerView } from './offer';
+import { type Corner, freeCorner } from './place';
+
+/** What the bar shows now. */
+export interface View {
+  run: Run;
+  /** Questions of this page still empty. */
+  left: { id: string; question: string; required: boolean }[];
+  /** New answers typed so far. */
+  typed: Typed[];
+  /** The offer to save them is open. */
+  offering: boolean;
+  /** One line about the last thing done: "Saved 2 answers." */
+  said: string;
+}
+
+export interface BarEvents {
+  goTo(id: string): void;
+  continueFilling(): void;
+  openOffer(): void;
+  changeOffer(typed: Typed[]): void;
+  save(): void;
+  dismissOffer(): void;
+  wentThrough(yes: boolean): void;
+}
+
+const MARGIN = 12;
+const MAX_LEFT = 8;
+
+const STYLES = `
+:host { all: initial; }
+.bar {
+  ${COLORS}
+  position: fixed; z-index: 2147483647; box-sizing: border-box; width: min(320px, calc(100vw - 24px));
+  max-height: min(70vh, 520px); overflow: auto; padding: 12px 14px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--back); color: var(--text); box-shadow: 0 6px 24px rgb(0 0 0 / .18);
+  font: 14px/1.4 system-ui, sans-serif; text-align: left;
+}
+.bar.folded { width: auto; padding: 4px 6px; border-radius: 999px; }
+@media (prefers-color-scheme: dark) {
+  .bar { ${DARK_COLORS} }
+}
+.top-right { top: 12px; right: 12px; } .top-left { top: 12px; left: 12px; }
+.bottom-right { bottom: 12px; right: 12px; } .bottom-left { bottom: 12px; left: 12px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--soft); font-size: 12px; }
+h2 { font-size: 14px; font-weight: 600; margin: 10px 0 4px; }
+p { margin: 2px 0 0; } .status b { display: block; } .soft { color: var(--soft); }
+button { font: inherit; cursor: pointer; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: none; color: inherit; }
+button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button.link { display: block; width: 100%; padding: 4px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; text-align: left; overflow-wrap: anywhere; }
+button.link:hover { text-decoration: underline; }
+button.close { border: 0; padding: 2px 6px; }
+${OFFER_STYLES}`;
+
+/**
+ * Jobfily's small box on the form's page. It lives in a shadow root, so the page's styles and the
+ * filler's search for fields do not reach it, and it moves to another corner when it would lie over
+ * one of the form's buttons.
+ */
+export class Bar {
+  private readonly host = el('div');
+  private readonly box = el('section', { className: 'bar top-right' });
+  private readonly status = el('div', { className: 'status' });
+  private readonly rest = el('div');
+  private folded = false;
+  private shown = '';
+  private readonly ends = new AbortController();
+
+  constructor(
+    private readonly on: BarEvents,
+    /** The form's buttons, which must stay free. */
+    private readonly keepFree: () => (HTMLElement | null)[],
+  ) {
+    const root = this.host.attachShadow({ mode: 'open' });
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(STYLES);
+    root.adoptedStyleSheets = [sheet];
+    this.box.setAttribute('aria-label', 'Jobfily');
+    // Read out when it changes, without taking the user away from the form.
+    this.status.setAttribute('role', 'status');
+    root.append(this.box);
+    // The page must not take a key or click in the bar for one in its form.
+    for (const type of ['keydown', 'keypress', 'keyup', 'click', 'mousedown', 'mouseup', 'submit'])
+      this.host.addEventListener(type, (event) => event.stopPropagation());
+    const { signal } = this.ends;
+    const move = () => this.place();
+    addEventListener('scroll', move, { passive: true, capture: true, signal });
+    addEventListener('resize', move, { signal });
+  }
+
+  show(view: View): void {
+    if (!this.host.isConnected) document.documentElement.append(this.host);
+    // Drawn again only when something changed: a drawn-again button loses the keyboard's place.
+    const now = JSON.stringify([view, this.folded]);
+    if (now === this.shown) return this.place();
+    this.shown = now;
+    redraw(this.box, () => this.draw(view));
+    this.place();
+  }
+
+  hide(): void {
+    this.host.remove();
+    this.shown = '';
+  }
+
+  remove(): void {
+    this.ends.abort();
+    this.host.remove();
+  }
+
+  private draw(view: View): void {
+    const { run } = view;
+    this.box.classList.toggle('folded', this.folded);
+    const fold = button(this.folded ? 'Jobfily' : '✕', () => {
+      this.folded = !this.folded;
+      this.show(view);
+    });
+    fold.className = 'close';
+    fold.dataset.key = 'fold';
+    fold.setAttribute('aria-label', this.folded ? 'Show Jobfily' : 'Hide Jobfily');
+    fold.setAttribute('aria-expanded', String(!this.folded));
+    if (this.folded) return this.box.replaceChildren(fold);
+
+    const { title, next } = run.applied
+      ? { title: 'Applied', next: 'Jobfily has marked this job as applied.' }
+      : words(run);
+    const line = view.said || next;
+    if (this.status.textContent !== title + line)
+      this.status.replaceChildren(el('b', { textContent: title }), el('p', {}, line));
+
+    const canGoOn =
+      !run.applied &&
+      (run.state === 'needs_check' ||
+        (run.state === 'filled' && run.hasNext) ||
+        (run.state === 'failed' && run.failure !== 'job_closed' && run.failure !== 'no_access'));
+    const left = run.applied || run.state === 'filling' ? [] : view.left;
+    this.rest.replaceChildren(
+      ...[
+        left.length > 0 &&
+          el(
+            'nav',
+            { ariaLabel: 'Left for you' },
+            el('h2', { textContent: 'Left for you' }),
+            ...left.slice(0, MAX_LEFT).map((need) => {
+              const go = button(need.required ? `${need.question} *` : need.question, () =>
+                this.on.goTo(need.id),
+              );
+              go.className = 'link';
+              return go;
+            }),
+            left.length > MAX_LEFT &&
+              el('p', { className: 'soft', textContent: `and ${left.length - MAX_LEFT} more` }),
+          ),
+        (canGoOn || (view.typed.length > 0 && !view.offering)) &&
+          el(
+            'p',
+            { className: 'buttons' },
+            canGoOn && button('Continue filling', this.on.continueFilling, 'main'),
+            view.typed.length > 0 &&
+              !view.offering &&
+              button(`Save answers (${view.typed.length})`, this.on.openOffer),
+          ),
+        run.asking &&
+          askView({
+            yes: () => this.on.wentThrough(true),
+            no: () => this.on.wentThrough(false),
+          }),
+        view.offering &&
+          view.typed.length > 0 &&
+          offerView(view.typed, run.company, {
+            change: this.on.changeOffer,
+            save: this.on.save,
+            dismiss: this.on.dismissOffer,
+          }),
+      ].filter((part) => part !== false),
+    );
+    this.box.replaceChildren(
+      el('header', {}, el('span', { textContent: 'Jobfily' }), fold),
+      this.status,
+      this.rest,
+    );
+  }
+
+  private corner: Corner = 'top-right';
+  private place(): void {
+    if (!this.host.isConnected) return;
+    const avoid = this.keepFree().flatMap((item) => {
+      const box = item?.getBoundingClientRect();
+      return box && box.width > 0 ? [box] : [];
+    });
+    const corner = freeCorner(
+      this.box.getBoundingClientRect(),
+      { width: document.documentElement.clientWidth, height: innerHeight },
+      MARGIN,
+      avoid,
+    );
+    if (corner === this.corner) return;
+    this.box.classList.replace(this.corner, corner);
+    this.corner = corner;
+  }
+}
