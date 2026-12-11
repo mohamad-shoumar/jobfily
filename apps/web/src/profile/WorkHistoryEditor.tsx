@@ -1,6 +1,6 @@
 import type { WorkHistoryResponse } from '@jobfily/shared';
 import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from 'react';
-import { ApiFailure, isFailure } from '../http';
+import { ApiFailure } from '../http';
 import { useLeaveWarning } from '../navigation';
 import { Loading, Problem } from '../ui/states';
 import { useLoad } from '../ui/use-load';
@@ -247,14 +247,7 @@ function Editor({ loaded }: { loaded: WorkHistoryResponse }) {
           another tab. Saving here replaces it; discard your changes to see it.
         </p>
       )}
-      {isFailure(failed, 'signed_out') ? (
-        <p role="alert" className="notice notice-warning">
-          You are signed out. Nothing you wrote is lost: sign in again in another tab, then save
-          here.
-        </p>
-      ) : (
-        failed !== null && <Problem error={failed} />
-      )}
+      {failed !== null && <Problem error={failed} />}
       <div className={changed ? 'save-bar waiting' : 'save-bar'}>
         <button type="submit" className="primary" disabled={busy || !changed} aria-busy={busy}>
           Save work history
