@@ -15,13 +15,14 @@ describe('two rules that disagree leave the question', () => {
   });
 });
 
-describe('a question that starts with a condition is left', () => {
+// The form's markup may say "location" of such a box too, which is enough for a plain question.
+describe('a question that starts with a condition is left, whatever its box is called', () => {
   it.each([
-    ['Where are you currently located?', 'If not, where are you currently located?'],
-    ['What is your current location?', 'If yes, what is your current location?'],
-    ['Phone', 'If you are in Berlin, phone'],
-  ])('%s', (question, conditional) => {
-    expect(text(question)).not.toBeNull();
-    expect(text(conditional)).toBeNull();
+    ['What is your current location?', 'If not, what is your current location?', 'location'],
+    ['Phone', 'If you need a visa, phone', 'phone'],
+    ['Email', 'If yes, email', 'email'],
+  ] as const)('%s', (question, conditional, meaning) => {
+    expect(text(question, {}, { meaning })).not.toBeNull();
+    expect(text(conditional, {}, { meaning })).toBeNull();
   });
 });
