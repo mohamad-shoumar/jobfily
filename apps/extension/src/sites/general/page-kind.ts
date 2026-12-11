@@ -1,7 +1,6 @@
 import type { PageKind } from '../../form/types';
 import { isBotCheck } from './captcha';
 import { fileMeaning, meaningOf } from './meaning';
-import { morePagesFollow } from './pages';
 import { nearbyLabel, tiedLabel } from './labels';
 import { drawn, inSight, textOf } from './visible';
 
@@ -23,7 +22,7 @@ function saysOfItself(form: Element): string {
 
 /**
  * How much a form looks like a job application; null when it is something else. A form counts only
- * with a sign of its own (a CV box, its name, its steps, the page's address): a contact form asks
+ * with a sign of its own (a CV box, its name, the page’s address): a contact form asks
  * for a name and an email too.
  */
 function score(form: Element): number | null {
@@ -45,8 +44,7 @@ function score(form: Element): number | null {
   const signs =
     Number(resume) * 4 +
     Number(APPLIES.test(spaced(itself))) * 3 +
-    Number(APPLIES.test(spaced(address))) * 2 +
-    Number(morePagesFollow(form)) * 2;
+    Number(APPLIES.test(spaced(address))) * 2;
   if (signs === 0) return null;
   const meanings = new Set(shown.filter((box) => inSight(box)).map(meaningOf));
   const asks = ['email', 'phone', 'first_name', 'full_name'].filter((meaning) =>

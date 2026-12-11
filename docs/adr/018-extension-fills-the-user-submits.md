@@ -4,13 +4,13 @@
 
 **Context:** applying means typing the same answers into form after form. ADR 007 started with copy buttons and no extension, to spare a second install, and said we would look again if users asked for one. Most of a form is asked everywhere (name, work history, right to work, the CV), the user has already told Jobfily the answers, and nothing but software in the user's own browser can put them in the form on the job site's page. What ADR 007 says about submitting does not change.
 
-**Decision:** a Chrome extension, "Autofill". The user clicks Autofill on a job in the web app; the extension opens the job's application form in a new tab, fills what it knows by code from the user's profile, work history, saved answers and CV, goes through the form's pages, and stops before Submit. It says what it filled and what is left. The user reads the form, finishes it and submits it. No AI model takes part: an answer comes from what the user saved, or the question is left for them.
+**Decision:** a Chrome extension, "Autofill". The user clicks Autofill on a job in the web app; the extension opens the job's application form in a new tab, fills what it knows by code from the user's profile, work history, saved answers and CV, and stops there. On a form with more pages the user presses Next, and each page is filled when it opens. It says what it filled and what is left. The user reads the form, finishes it and submits it. No AI model takes part: an answer comes from what the user saved, or the question is left for them.
 
 ## What it never does
 
 - **It never submits.** Two things see to that (`apps/extension/src/form/safety.ts`, `src/page/hold.ts`, with their own tests):
-  - Every click on a button (the next page, "Add another", a Yes/No button, the one that opens a list) goes through one function, which refuses a button whose words could mean "submit" in the languages seen on job sites. It never focuses a field or sends Enter.
-  - While it fills, the page's submit events and `form.submit()` called by its scripts are stopped, except the one its Next button starts. The hold ends with the fill, so the user's own click on Submit works.
+  - Every click on a button ("Add another", a Yes/No button, the one that opens a list) goes through one function, which refuses a button whose words could mean "submit" in the languages seen on job sites. It refuses "Next" and "Continue" too: on some forms that button sends the application or makes an account, whatever the page says about its steps. It never focuses a field or sends Enter.
+  - While it fills, the page's submit events and `form.submit()` called by its scripts are stopped. The hold ends with the fill, so the user's own click on Submit works.
 - It never types a password, creates an account, or signs in to a job site. A form behind a sign-in is left to the user, and the run says so.
 - It never answers or gets past a bot check. It stops and tells the user to pass it.
 - It never ticks a consent or signs for the user, and never guesses: a question with no saved answer is listed as theirs.
@@ -83,7 +83,6 @@ Greenhouse, Lever, Ashby and Workable each have an adapter that knows their mark
 | a page that says nothing                                               | 60 s, then `timed_out`; the web app and the assistants read a fill silent for 2 minutes, or waiting at a check for an hour, the same way |
 | one field, one file                                                    | 15 s, 45 s; then it is left to the user                                                                                                  |
 | looking at a page again for questions its answers revealed             | 5 times                                                                                                                                  |
-| pages of one form                                                      | 12                                                                                                                                       |
 | waiting for the site's thank-you page after the user's click on Submit | 30 s, then it asks                                                                                                                       |
 | one connection's requests                                              | 120 a minute                                                                                                                             |
 

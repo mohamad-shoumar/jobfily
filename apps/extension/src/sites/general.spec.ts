@@ -263,13 +263,16 @@ describe('the buttons', () => {
     show(`<main>${around}<form id="application"><label>Email <input type="email"></label>
       <label>CV <input type="file" name="cv"></label>${button}</form></main>`);
 
-  it.each(['submit', 'button'])('a %s button that says it goes on is next, and not submit', (type) => {
-    for (const words of ['Next', 'Continue', 'Save and continue', 'Proceed', 'Weiter']) {
-      FORM(`<button type="${type}">${words}</button>`);
-      expect(general.next()?.textContent, words).toBe(words);
-      expect(general.submit(), words).toBeNull();
-    }
-  });
+  it.each(['submit', 'button'])(
+    'a %s button that says it goes on is next, and not submit',
+    (type) => {
+      for (const words of ['Next', 'Continue', 'Save and continue', 'Proceed', 'Weiter']) {
+        FORM(`<button type="${type}">${words}</button>`);
+        expect(general.next()?.textContent, words).toBe(words);
+        expect(general.submit(), words).toBeNull();
+      }
+    },
+  );
 
   it('where the form can be sent there is no next page', () => {
     FORM('<button type="button">Next</button><button>Submit application</button>');

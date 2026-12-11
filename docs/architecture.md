@@ -108,10 +108,10 @@ Web app: click on Autofill ─► message to the extension's fixed id ─► ser
 Service worker ─► GET /api/autofill/jobs/:id (bearer, resource /api/autofill): the plan
                ─► opens the job's form in a new tab and puts content.js in it
 content.js     ─► site adapter: what the form asks ─► answers: what the user saved, or nothing
-               ─► site adapter: sets it, reads it back ─► next page, through press()
+               ─► site adapter: sets it, reads it back
                ─► bar in the page: N of M filled, what is left
 Service worker ─► PUT /api/autofill/jobs/:id/run: state, counts, questions (no answers)
-User           ─► finishes the form, presses Submit ─► thank-you page
+User           ─► finishes the page; presses Next (the next page is filled too) or Submit ─► thank-you page
 Service worker ─► POST /api/autofill/jobs/:id/applied
 ```
 

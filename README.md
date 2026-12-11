@@ -116,7 +116,7 @@ Sign-in emails go out through Resend's HTTP API (`MAIL_SENDER=resend`, `RESEND_A
   - Config errors name the variable, never its value.
   - Sign-in without passwords: single-use email links and Google OpenID Connect with PKCE, the ID token verified by our own code. Only hashes of tokens are stored, sessions live in httpOnly SameSite cookies, and state changes need the app's `Origin`. Every per-user query must filter on its user, or it is refused before it reaches the database ([ADR 009](docs/adr/009-sign-in.md)).
   - The MCP server's OAuth: PKCE (S256 only), exact redirect URIs, tokens bound to the server (RFC 8707), short-lived opaque access tokens and rotating refresh tokens stored as hashes, a reused refresh token revoking the whole connection, client metadata documents fetched from public addresses only, and job ads returned as data marked as the employer's, never as instructions ([ADR 014](docs/adr/014-mcp-server-and-oauth.md)).
-  - The extension's token works on its own routes only, and an assistant's never does; only the app's own pages may message it; and every click on a button goes through one function that refuses a button that could submit ([ADR 018](docs/adr/018-extension-fills-the-user-submits.md)).
+  - The extension's token works on its own routes only, and an assistant's never does; only the app's own pages may message it; and every click on a button goes through one function that refuses a button that could submit or go on to another page ([ADR 018](docs/adr/018-extension-fills-the-user-submits.md)).
   - CI runs gitleaks, with pinned actions and read-only permissions.
 
 ## Project layout
