@@ -110,11 +110,7 @@ export class CatalogWorker implements OnApplicationBootstrap {
     await this.queue.work<FetchBoardJob>(
       FETCH_BOARD_QUEUE,
       async (job) => {
-        const since = job.data.aiBackfillSince;
-        const result = await this.fetchBoard.execute(
-          job.data.boardId,
-          since ? { aiBackfillSince: new Date(since) } : {},
-        );
+        const result = await this.fetchBoard.execute(job.data.boardId);
         // A failed fetch is an answer, not a crash: the job completes, the board keeps its old
         // last_fetched_at, and tomorrow's fetch tries again.
         if (result.outcome === 'fetched') this.logger.log(describeFetch(result));
