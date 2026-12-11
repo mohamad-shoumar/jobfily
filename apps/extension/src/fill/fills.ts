@@ -52,12 +52,21 @@ export class Fills {
     private readonly now: () => number,
   ) {}
 
-  /** Starts a job's fill, from nothing. The form opens after the answer. */
+  /**
+   * Starts a job's fill, from nothing, for the account signed in on the page that asks. The form opens
+   * after the answer.
+   */
   async start(
     jobId: string,
+    email: string,
     beside?: Beside,
   ): Promise<{ result: ExtensionAutofill['result']; done: Promise<unknown> }> {
-    if (!(await this.api.connected())) return { result: 'not_connected', done: Promise.resolve() };
+    const asked = this.get(jobId);
+    const refused = await asked.plan.then(
+      (plan) => (plan.email === email ? null : 'not_connected'),
+      (error) => (error instanceof NotConnected ? 'not_connected' : 'failed'),
+    );
+    if (refused) return { result: refused, done: Promise.resolve() };
     let busy = false;
     let before: Run | null = null;
     const run = await this.runs.put(jobId, (old) => {
@@ -72,7 +81,7 @@ export class Fills {
     }
     await this.browser.alarm(FILL + run.id, run.deadline);
     if (before) await this.leave(before);
-    this.prepare(run);
+    this.prepared.set(run.id, asked);
     return { result: 'started', done: this.open(run, beside) };
   }
 
@@ -194,11 +203,16 @@ export class Fills {
   private prepare(run: Run): Prepared {
     const known = this.prepared.get(run.id);
     if (known) return known;
-    const asked = { plan: this.api.plan(run.jobId), resume: this.api.resume() };
+    const asked = this.get(run.jobId);
+    this.prepared.set(run.id, asked);
+    return asked;
+  }
+
+  private get(jobId: string): Prepared {
+    const asked = { plan: this.api.plan(jobId), resume: this.api.resume() };
     // Whoever awaits them handles the failure; one nobody awaits is not an error.
     asked.plan.catch(() => {});
     asked.resume.catch(() => {});
-    this.prepared.set(run.id, asked);
     return asked;
   }
 

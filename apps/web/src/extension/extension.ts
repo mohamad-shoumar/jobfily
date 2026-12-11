@@ -1,6 +1,7 @@
 import {
   EXTENSION_ID,
   EXTENSION_NEWS,
+  ExtensionAccount,
   ExtensionAutofill,
   ExtensionConnect,
   ExtensionFinished,
@@ -44,9 +45,18 @@ async function ask(message: ExtensionRequest, withinMs: number): Promise<unknown
   }
 }
 
-/** The Jobfily extension in this browser: its version and whether it is connected; null without one. */
+/** The Jobfily extension in this browser; null without one. */
 export async function findExtension(): Promise<ExtensionHello | null> {
   return ExtensionHello.safeParse(await ask({ type: 'hello' }, HELLO_WITHIN_MS)).data ?? null;
+}
+
+/**
+ * Whether the extension is connected to this account; null without an extension, or when it could not
+ * ask the api.
+ */
+export async function isConnectedTo(email: string): Promise<boolean | null> {
+  const answer = await ask({ type: 'account', email }, ANSWER_WITHIN_MS);
+  return ExtensionAccount.safeParse(answer).data?.connected ?? null;
 }
 
 /** Where to send this tab to connect the extension; null when it could not start. */
@@ -63,11 +73,15 @@ export async function finishConnecting(
   return ExtensionFinished.safeParse(answer).data?.result ?? 'absent';
 }
 
-/** Has the extension open this job's form and fill it; "no_answer" when it does not reply. */
+/**
+ * Has the extension open this job's form and fill it for the account signed in here; "no_answer" when
+ * it does not reply.
+ */
 export async function startAutofill(
   jobId: string,
+  email: string,
 ): Promise<ExtensionAutofill['result'] | 'no_answer'> {
-  const answer = await ask({ type: 'autofill', jobId }, ANSWER_WITHIN_MS);
+  const answer = await ask({ type: 'autofill', jobId, email }, ANSWER_WITHIN_MS);
   return ExtensionAutofill.safeParse(answer).data?.result ?? 'no_answer';
 }
 

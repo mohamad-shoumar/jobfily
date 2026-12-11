@@ -67,7 +67,7 @@ async function open(change: Partial<Application> = {}) {
   shown = card(change);
   render(
     <SessionContext.Provider value={{ ended: vi.fn() } as unknown as Session}>
-      <AutofillProvider>
+      <AutofillProvider me={{ email: 'sam@example.com' }}>
         <Tracker />
       </AutofillProvider>
     </SessionContext.Provider>,

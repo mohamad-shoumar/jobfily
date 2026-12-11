@@ -22,21 +22,29 @@ export const EXTENSION_REDIRECT_URI = `https://${EXTENSION_ID}.chromiumapp.org/c
  */
 export const EXTENSION_NEWS = 'news';
 
+const email = z.string().min(1).max(320);
+
 /** What a page may ask the extension. */
 export const ExtensionRequest = z.discriminatedUnion('type', [
-  /** Are you installed, and connected to an account? */
+  /** Are you installed? */
   z.object({ type: z.literal('hello') }),
+  /** Are you connected to this account, the one signed in on the page? */
+  z.object({ type: z.literal('account'), email }),
   /** Start connecting: where should this tab go? */
   z.object({ type: z.literal('connect') }),
   /** The user answered on the consent page; this is the address the answer was for. */
   z.object({ type: z.literal('finish_connecting'), url: z.string().max(4000) }),
-  /** Open this job's application form in a new tab and fill it. */
-  z.object({ type: z.literal('autofill'), jobId: z.string().min(1).max(20) }),
+  /** Open this job's application form in a new tab and fill it, for the account signed in on the page. */
+  z.object({ type: z.literal('autofill'), jobId: z.string().min(1).max(20), email }),
 ]);
 export type ExtensionRequest = z.infer<typeof ExtensionRequest>;
 
-export const ExtensionHello = z.object({ version: z.string(), connected: z.boolean() });
+export const ExtensionHello = z.object({ version: z.string() });
 export type ExtensionHello = z.infer<typeof ExtensionHello>;
+
+/** Only yes or no: which other account it is connected to is not the page's to know. */
+export const ExtensionAccount = z.object({ connected: z.boolean() });
+export type ExtensionAccount = z.infer<typeof ExtensionAccount>;
 
 export const ExtensionConnect = z.object({ url: z.string() });
 export type ExtensionConnect = z.infer<typeof ExtensionConnect>;
@@ -51,7 +59,8 @@ export const ExtensionFinished = z.object({
 export type ExtensionFinished = z.infer<typeof ExtensionFinished>;
 
 /**
- * The answer to `autofill`, given at once; how the fill goes is on the job's card (AutofillRun).
+ * The answer to `autofill`, given before the form opens; how the fill goes is on the job's card
+ * (AutofillRun). not_connected: to no account, or to another one than the page's.
  * already_filling: this job's form is being filled now.
  */
 export const ExtensionAutofill = z.object({

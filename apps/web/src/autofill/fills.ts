@@ -11,7 +11,7 @@ import { type Click, type View, viewOf } from './view';
 export interface World {
   /** The extension in this browser; null without one. */
   hello: () => Promise<ExtensionHello | null>;
-  fill: typeof startAutofill;
+  fill: (jobId: string) => ReturnType<typeof startAutofill>;
   /** Has the extension say when the api knows more about a fill, while Chrome keeps it awake. */
   onNews: (heard: () => void) => void;
   /** Every card of the tracker, each with its last run. */

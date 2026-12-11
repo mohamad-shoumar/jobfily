@@ -1,4 +1,5 @@
-import { openConnection } from './chrome';
+import { JobfilyApi } from './api';
+import { ORIGIN, openConnection } from './chrome';
 import type { ToWorker } from './fill/messages';
 import { hasOffer } from './fill/run';
 import { Runs } from './fill/runs';
@@ -37,15 +38,20 @@ function account(): void {
   const connect = element('connect');
   const disconnect = element('disconnect');
   const connection = openConnection();
+  const api = new JobfilyApi(
+    ORIGIN,
+    async (refused) => (await connection).accessToken(refused),
+    fetch,
+  );
 
-  /** Asks for a token, so a connection Jobfily has ended shows as not connected. */
+  /** Asks Jobfily, so a connection it has ended shows as not connected. */
   async function show(): Promise<void> {
-    const jobfily = await connection;
     let connected: boolean;
     try {
-      connected = (await jobfily.accessToken()) !== null;
+      const email = await api.account();
+      connected = email !== null;
       status.textContent = connected
-        ? 'Connected to your Jobfily account.'
+        ? `Connected to your Jobfily account, ${email}.`
         : 'Not connected to a Jobfily account.';
     } catch {
       connected = true;

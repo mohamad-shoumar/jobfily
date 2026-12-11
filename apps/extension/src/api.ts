@@ -1,6 +1,7 @@
 import {
   AutofillPlan,
   type AutofillReport,
+  MeResponse,
   type SaveAnswers,
   SaveAnswersResponse,
 } from '@jobfily/shared';
@@ -16,12 +17,19 @@ export class NotConnected extends Error {
 export class JobfilyApi {
   constructor(
     private readonly origin: string,
-    private readonly accessToken: () => Promise<string | null>,
+    /** `refused`: the token Jobfily did not take, so a newer one is needed. */
+    private readonly accessToken: (refused?: string) => Promise<string | null>,
     private readonly request: typeof fetch,
   ) {}
 
-  async connected(): Promise<boolean> {
-    return (await this.accessToken()) !== null;
+  /** The email of the account the extension is connected to; null when there is none. */
+  async account(): Promise<string | null> {
+    try {
+      return MeResponse.parse(await (await this.call('GET', 'account')).json()).email;
+    } catch (error) {
+      if (error instanceof NotConnected) return null;
+      throw error;
+    }
   }
 
   async plan(jobId: string): Promise<AutofillPlan> {
@@ -53,8 +61,9 @@ export class JobfilyApi {
     path: string,
     body?: unknown,
     allowed: number[] = [],
+    refused?: string,
   ): Promise<Response> {
-    const token = await this.accessToken();
+    const token = await this.accessToken(refused);
     if (token === null) throw new NotConnected('not connected to a Jobfily account');
     const request = this.request;
     const answer = await request(`${this.origin}/api/autofill/${path}`, {
@@ -67,7 +76,11 @@ export class JobfilyApi {
       credentials: 'omit',
       signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
     });
-    if (answer.status === 401) throw new NotConnected('Jobfily ended the connection');
+    if (answer.status === 401) {
+      if (refused !== undefined) throw new NotConnected('Jobfily refused a new token too');
+      // Disconnected at Jobfily, most often: asking for a new token finds out, and forgets the connection.
+      return this.call(method, path, body, allowed, token);
+    }
     if (!answer.ok && !allowed.includes(answer.status))
       throw new Error(`Jobfily answered ${answer.status} to ${method} ${path}`);
     return answer;

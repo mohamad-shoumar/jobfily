@@ -1,5 +1,6 @@
 import {
   EXTENSION_NEWS,
+  type ExtensionAccount,
   type ExtensionAutofill,
   type ExtensionConnect,
   type ExtensionFinished,
@@ -23,28 +24,33 @@ const sessionOpen = chrome.storage.session.setAccessLevel({
   accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS',
 });
 
-const api = new JobfilyApi(ORIGIN, async () => (await connection).accessToken(), fetch);
+const api = new JobfilyApi(
+  ORIGIN,
+  async (refused) => (await connection).accessToken(refused),
+  fetch,
+);
 const fills = new Fills(new Runs(sessionStore), api, chromeBrowser, formAddress, Date.now);
 
 async function answer(
   request: ExtensionRequest,
   beside?: Beside,
-): Promise<ExtensionHello | ExtensionConnect | ExtensionFinished | ExtensionAutofill> {
+): Promise<
+  ExtensionHello | ExtensionAccount | ExtensionConnect | ExtensionFinished | ExtensionAutofill
+> {
   const jobfily = await connection;
   switch (request.type) {
     case 'hello':
-      return {
-        version: chrome.runtime.getManifest().version,
-        connected: await jobfily.connected(),
-      };
+      return { version: chrome.runtime.getManifest().version };
+    case 'account':
+      return { connected: (await api.account()) === request.email };
     case 'connect':
       return { url: await jobfily.begin() };
     case 'finish_connecting':
       return { result: await jobfily.finish(request.url) };
     case 'autofill': {
       await sessionOpen;
-      // Answered at once; the form opens and fills after it.
-      const { result } = await fills.start(request.jobId, beside).catch(() => ({
+      // The form opens and fills after the answer.
+      const { result } = await fills.start(request.jobId, request.email, beside).catch(() => ({
         result: 'failed' as const,
       }));
       return { result };
