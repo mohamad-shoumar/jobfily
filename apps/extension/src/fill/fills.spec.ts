@@ -5,6 +5,7 @@ import type { PageResult } from '../form/types';
 import type { Browser, Notice } from './browser';
 import { Fills } from './fills';
 import type { SessionStore } from './keys';
+import type { Answers } from './messages';
 import { NO_NOTE } from './run';
 import { Runs } from './runs';
 import type { Note } from './stored';
@@ -28,7 +29,7 @@ class Session implements SessionStore {
 }
 
 class Chrome implements Browser {
-  tabs: { id: number; url: string }[] = [];
+  tabs: { id: number; url: string; opened: string }[] = [];
   put: 'in' | 'loading' | 'no_access' | 'broken' = 'in';
   active: number | null = null;
   notices = new Map<string, Notice>();
@@ -41,7 +42,7 @@ class Chrome implements Browser {
     this.told.push(this.knows());
   }
   async openTab(url: string) {
-    this.tabs.push({ id: 100 + this.tabs.length, url });
+    this.tabs.push({ id: 100 + this.tabs.length, url, opened: url });
     return (this.active = this.tabs.at(-1)!.id);
   }
   async inject() {
@@ -53,8 +54,8 @@ class Chrome implements Browser {
   async activeTab() {
     return this.active;
   }
-  async originOf() {
-    return 'https://forms.example';
+  async addressOf(tabId: number) {
+    return this.tabs.find((tab) => tab.id === tabId)?.url ?? '';
   }
   async alarm(name: string, at: number) {
     this.alarms.set(name, at);
@@ -181,12 +182,19 @@ describe('running an Autofill', () => {
     return started.result;
   };
   const run = async (jobId = '1') => (await runs.all()).find((r) => r.jobId === jobId)!;
-  const tab = (jobId = '1') => chrome.tabs.findLast((t) => t.url.endsWith(`/${jobId}`))!.id;
-  const page = async (over: Partial<PageResult> = {}, goingOn = false, jobId = '1') =>
+  const tab = (jobId = '1') => chrome.tabs.findLast((t) => t.opened.endsWith(`/${jobId}`))!.id;
+  const page = async (over: Partial<PageResult> = {}, jobId = '1') =>
     fills.message(
-      { type: 'page', run: (await run(jobId)).id, result: result(over), goingOn },
+      { type: 'page', run: (await run(jobId)).id, result: result(over) },
       { tabId: tab(jobId) },
     );
+  /** A page opened in the job's tab and asks whose it is. */
+  const hello = async (jobId = '1', from = '') =>
+    (await fills.message({ type: 'hello', from }, { tabId: tab(jobId) })) as Answers['hello'];
+  /** The job's tab shows another page. */
+  const leadTo = (url: string, jobId = '1') => {
+    chrome.tabs.find((t) => t.id === tab(jobId))!.url = url;
+  };
   const last = (jobId = '1') => reports.findLast((r) => r.jobId === jobId)!.report;
   const note = async (over: Partial<Note>, jobId = '1') =>
     runs.keepNote((await run(jobId)).id, { ...NO_NOTE, ...over });
@@ -196,9 +204,9 @@ describe('running an Autofill', () => {
     expect(await start()).toBe('started');
     expect(chrome.tabs.map((t) => t.url)).toEqual(['https://forms.example/1']);
     expect(last().state).toBe('filling');
-    const hello = await fills.message({ type: 'hello' }, { tabId: tab() });
-    expect(hello).toMatchObject({ jobId: '1', state: 'filling' });
-    const material = await fills.message({ type: 'material', run: hello!.id }, { tabId: tab() });
+    const { run: here } = (await hello())!;
+    expect(here).toMatchObject({ jobId: '1', state: 'filling' });
+    const material = await fills.message({ type: 'material', run: here.id }, { tabId: tab() });
     expect(material?.plan.email).toBe('sam@example.com');
     expect(material?.resume).toEqual({ fileName: 'Sam_Example.pdf', base64: btoa('\x01\x02\x03') });
 
@@ -242,7 +250,7 @@ describe('running an Autofill', () => {
   it('after the worker was stopped, the page still gets its plan, and its end is reported', async () => {
     await start();
     newWorker();
-    const { id } = (await fills.message({ type: 'hello' }, { tabId: tab() }))!;
+    const { id } = (await hello())!.run;
     expect(await fills.message({ type: 'material', run: id }, { tabId: tab() })).not.toBeNull();
     newWorker();
     await page();
@@ -294,6 +302,7 @@ describe('running an Autofill', () => {
 
   it('after a bot check, the form behind it is filled on Continue filling, or when its page opens', async () => {
     await start();
+    await hello();
     await page({ page: 'bot_check', questions: [], filled: 0, total: 0 });
     expect(last().state).toBe('needs_check');
     const { id } = await run();
@@ -303,26 +312,104 @@ describe('running an Autofill', () => {
     await fills.noticeClicked(id, 0);
     expect(await run()).toMatchObject({ state: 'filling', attempt: 2 });
     await page({ page: 'bot_check', questions: [], filled: 0, total: 0 });
-    expect(await fills.message({ type: 'hello' }, { tabId: tab() })).toMatchObject({
-      state: 'filling',
-      attempt: 3,
+    expect((await hello())?.run).toMatchObject({ state: 'filling', attempt: 3 });
+  });
+
+  it('the form’s next page is filled when the user’s click in the form led to it, not after a submit', async () => {
+    await start();
+    await hello();
+    await page({ hasNext: true });
+    // Loaded again by the user: what to do is theirs.
+    expect((await hello())?.run.state).toBe('filled');
+    await note({ wentAt: now });
+    leadTo('https://forms.example/1/step-2');
+    expect((await hello())?.run.state).toBe('filling');
+    await page({ hasNext: true });
+    await note({ wentAt: now, clickedAt: now });
+    expect((await hello())?.run.state).toBe('filled');
+  });
+
+  describe('the user leads the tab to another job’s form', () => {
+    const lever = (id: string) => `https://jobs.lever.co/example/${id}/apply`;
+    beforeEach(async () => {
+      jobs.set('1', job('1', { ats: 'lever', externalId: 'one', url: `${lever('one')}/1` }));
+      await start();
+      await hello();
+    });
+    const material = async () =>
+      fills.message({ type: 'material', run: (await run()).id }, { tabId: tab() });
+
+    it('while it fills: that form gets nothing, and the fill is over', async () => {
+      const { id } = await run();
+      expect(await material()).not.toBeNull();
+      leadTo(lever('two'));
+      expect(await fills.message({ type: 'material', run: id }, { tabId: tab() })).toBeNull();
+      expect(await hello()).toBeNull();
+      expect(last()).toMatchObject({ state: 'failed', failure: 'tab_closed' });
+      // Back on the run's own form they can go on.
+      leadTo(lever('one'));
+      expect((await hello())?.run.state).toBe('failed');
+      await fills.message({ type: 'continue', run: id }, { tabId: tab() });
+      expect(await material()).not.toBeNull();
+    });
+
+    it('at a bot check or after it: neither that page nor Continue filling resumes the run there', async () => {
+      await page({ page: 'bot_check', questions: [], filled: 0, total: 0 });
+      const { id } = await run();
+      leadTo(lever('two'));
+      expect(await hello()).toBeNull();
+      await fills.message({ type: 'continue', run: id }, { tabId: tab() });
+      await fills.noticeClicked(id, 0);
+      expect((await run()).state).toBe('needs_check');
+    });
+
+    it('its thank-you page does not mark the run’s job as applied', async () => {
+      await page();
+      await note({ clickedAt: now, wentAt: now });
+      const { id } = await run();
+      leadTo('https://jobs.lever.co/example/two/thanks');
+      expect(await fills.message({ type: 'applied', run: id }, { tabId: tab() })).toBe(false);
+      expect(applied).toEqual([]);
+      leadTo('https://jobs.lever.co/example/one/thanks');
+      expect(await fills.message({ type: 'applied', run: id }, { tabId: tab() })).toBe(true);
+    });
+
+    it('what is open about the run is asked in a notification, not on that page', async () => {
+      await page();
+      await note({ clickedAt: now, wentAt: now });
+      const { id } = await run();
+      leadTo(lever('two'));
+      await hello();
+      await fills.alarm(`sent:${id}`);
+      expect(chrome.notices.get(`ask:${id}`)?.title).toBe('Did it go through?');
     });
   });
 
-  it('a form goes on to its next page after the user opened it, but not after they submitted', async () => {
+  it('behind a sign-in on another site, the form is filled only after the user says so', async () => {
     await start();
-    await page({ hasNext: true });
-    expect((await fills.message({ type: 'hello' }, { tabId: tab() }))?.state).toBe('filling');
-    await page({ hasNext: true });
-    await note({ clickedAt: now });
-    expect((await fills.message({ type: 'hello' }, { tabId: tab() }))?.state).toBe('filled');
+    await hello();
+    await page({ page: 'sign_in', questions: [], filled: 0, total: 0 });
+    leadTo('https://accounts.example.net/form');
+    expect(await hello()).toMatchObject({ place: 'ask', run: { state: 'failed' } });
+    const { id } = await run();
+    expect(await fills.message({ type: 'material', run: id }, { tabId: tab() })).toBeNull();
+    await fills.message({ type: 'continue', run: id }, { tabId: tab() });
+    expect(await fills.message({ type: 'material', run: id }, { tabId: tab() })).not.toBeNull();
+  });
+
+  it('a tab Chrome gave another id is still the run’s', async () => {
+    await start();
+    await page();
+    const old = tab();
+    await fills.tabReplaced(old, 777);
+    expect((await run()).tabId).toBe(777);
   });
 
   it('two jobs at once: each page reaches its own job only', async () => {
     await Promise.all([start('1'), start('2')]);
     await Promise.all([
-      page({ filled: 1 }, false, '1'),
-      page({ page: 'sign_in', questions: [], filled: 0, total: 0 }, false, '2'),
+      page({ filled: 1 }, '1'),
+      page({ page: 'sign_in', questions: [], filled: 0, total: 0 }, '2'),
     ]);
     expect(last('1')).toMatchObject({ state: 'filled', filled: 1 });
     expect(last('2')).toMatchObject({ state: 'failed', failure: 'sign_in_needed' });
@@ -336,23 +423,69 @@ describe('running an Autofill', () => {
     await page();
     await start('2');
     chrome.active = tab('1');
-    await page({}, false, '2');
+    await page({}, '2');
     expect(chrome.active).toBe(tab('1'));
     expect(chrome.notices.has((await run('2')).id)).toBe(true);
   });
 
-  it('starting again is a new run: the old page and its answers have no part in it', async () => {
+  it('Autofill again on a form still open goes on there: nothing the user did is lost', async () => {
     await start();
+    await hello();
     await page({ filled: 1, total: 3 });
-    const old = (await run()).id;
+    const { id } = await run();
     await note({ typed: [typed as Note['typed'][0]], ready: true });
+    chrome.active = 7;
+    expect(await start()).toBe('started');
+    expect(chrome.tabs).toHaveLength(1);
+    expect(chrome.active).toBe(tab());
+    expect(await run()).toMatchObject({ id, state: 'filling', attempt: 2 });
+    expect((await runs.note(id)).typed).toHaveLength(1);
+  });
+
+  it('Autofill again after an unsettled submit asks about that one first', async () => {
+    await start();
+    await hello();
+    await page();
+    await note({ clickedAt: now, wentAt: now });
+    const { id } = await run();
+    await fills.tabClosed(tab());
+    chrome.notices.clear();
+    expect(await start()).toBe('started');
+    expect(chrome.tabs).toHaveLength(1);
+    expect(chrome.notices.get(`ask:${id}`)?.title).toBe('Did it go through?');
+    expect(chrome.optionsOpened).toBe(1);
+  });
+
+  it('starting again after a failure is a new run: the old page has no part in it', async () => {
+    await start();
+    await hello();
+    await page({ page: 'no_form', questions: [], filled: 0, total: 0 });
+    const old = (await run()).id;
     expect(await start()).toBe('started');
     expect(await run()).toMatchObject({ state: 'filling', pages: [], attempt: 1 });
     expect((await run()).id).not.toBe(old);
-    expect(await runs.note(old)).toEqual(NO_NOTE);
-    const late = { type: 'page', run: old, result: result(), goingOn: false } as const;
+    const late = { type: 'page', run: old, result: result() } as const;
     await fills.message(late, { tabId: 100 });
     expect((await run()).state).toBe('filling');
+  });
+
+  it('Jobfily away when a fill ends is told later, with the form’s tab open or closed', async () => {
+    await start();
+    await hello();
+    down = true;
+    await page({ filled: 4, total: 6 });
+    const { id } = await run();
+    expect(last().state).toBe('filling');
+    expect(chrome.alarms.get(`tell:${id}`)).toBe(now + 30_000);
+    await fills.alarm(`tell:${id}`);
+    expect(chrome.alarms.get(`tell:${id}`)).toBe(now + 60_000);
+    await fills.tabClosed(tab());
+    down = false;
+    newWorker();
+    await fills.alarm(`tell:${id}`);
+    expect(last()).toMatchObject({ state: 'filled', filled: 4 });
+    expect(chrome.alarms.size).toBe(0);
+    expect(session.kept.size).toBe(0);
   });
 
   it('Jobfily out of reach: the fill fails in words, and nothing breaks', async () => {
@@ -364,6 +497,7 @@ describe('running an Autofill', () => {
 
   it('tells Jobfily’s pages to look each time Jobfily knows more, and not before', async () => {
     await start();
+    await hello();
     await page();
     expect(chrome.told).toEqual(['filling', 'filled']);
     await note({ clickedAt: now });
@@ -381,6 +515,7 @@ describe('running an Autofill', () => {
   describe('applied', () => {
     beforeEach(async () => {
       await start();
+      await hello();
       await page();
     });
     const say = async (type: 'applied' | 'not_applied', tabId: number | null = tab()) =>
@@ -428,6 +563,19 @@ describe('running an Autofill', () => {
       await fills.noticeClicked(`ask:${id}`, button);
       expect(applied).toEqual(said);
       expect(session.kept.size).toBe(0);
+    });
+
+    it('is still said by the site after a No that came too early', async () => {
+      await note({ denied: true });
+      expect(await say('applied')).toBe(true);
+    });
+
+    it('a No leaves the answers typed before the click on offer', async () => {
+      await note({ clickedAt: now, typed: [typed as Note['typed'][0]] });
+      const { id } = await run();
+      await fills.tabClosed(tab());
+      await fills.message({ type: 'not_applied', run: id }, { tabId: null });
+      expect(await runs.note(id)).toMatchObject({ clickedAt: null, ready: true });
     });
 
     it('is asked again when Jobfily could not be told', async () => {
