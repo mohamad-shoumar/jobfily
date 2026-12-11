@@ -315,7 +315,18 @@ export class Fills {
       // The site may have changed the address of its page meanwhile.
       form: r.form?.startsWith(`${origin}/`) ? url : r.form,
     }));
-    if (changed) await this.ended(changed);
+    if (!changed) return null;
+    if (result.page === 'submitted' && changed.state === 'filled') return this.sentByNext(changed);
+    await this.ended(changed);
+    return null;
+  }
+
+  /** The button called Next or Continue, which the user pressed, was the one that sends the form. */
+  private async sentByNext(run: Run): Promise<null> {
+    this.browser.clearAlarm(FILL + run.id);
+    await this.runs.keepNote(run.id, { ...(await this.runs.note(run.id)), clickedAt: this.now() });
+    await this.report(run.id);
+    await this.applied(run, false);
     return null;
   }
 

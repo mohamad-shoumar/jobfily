@@ -81,10 +81,9 @@ export function afterPage(run: Run, result: PageResult, origin: string): Run {
     case 'bot_check':
       return { ...run, state: 'needs_check', failure: null };
     case 'no_form':
-      // After the form's pages: a summary to read, or a last step with nothing to fill.
-      if (run.pages.length > 0) return { ...run, state: 'filled', failure: null, hasNext: false };
-      return fail(run, 'no_form');
     case 'submitted':
+      // After the form's pages: a summary to read, a last step with nothing to fill, or the thanks.
+      if (run.pages.length > 0) return { ...run, state: 'filled', failure: null, hasNext: false };
       return fail(run, 'no_form');
     case 'form': {
       const page: Page = {

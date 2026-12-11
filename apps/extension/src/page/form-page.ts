@@ -304,13 +304,17 @@ export class FormPage {
   }
 
   private turning = false;
-  /** A form can turn its page without opening a new one: then none of its questions is still there. */
+  /**
+   * A form can turn its page without opening a new one: then none of its questions is still there.
+   * Or it was the only page, and the site says thank you.
+   */
   private async watchNextPage(): Promise<void> {
     const ids = () => this.parts.site.fields().map((field) => field.id);
     const before = new Set(ids());
     const turned = () => {
       const now = ids();
-      return now.length > 0 && !now.some((id) => before.has(id)) ? true : null;
+      const next = now.length > 0 && !now.some((id) => before.has(id));
+      return next || this.parts.site.submitted() ? true : null;
     };
     if (before.size === 0 || this.turning) return;
     this.turning = true;
