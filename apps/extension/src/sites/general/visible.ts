@@ -30,6 +30,8 @@ export function inSight(element: Element): boolean {
   // A page that is not laid out (a test's) has no sizes to judge by.
   const laidOut = document.documentElement.getBoundingClientRect().width > 0;
   let { left, top, right, bottom } = element.getBoundingClientRect();
+  const squeezed = () => laidOut && (right - left <= 2 || bottom - top <= 2);
+  if (squeezed()) return false;
   let opacity = 1;
   let position = '';
   for (let at: Element | null = element; at && at !== document.body; at = at.parentElement) {
@@ -46,6 +48,7 @@ export function inSight(element: Element): boolean {
         [left, top] = [Math.max(left, box.left), Math.max(top, box.top)];
         [right, bottom] = [Math.min(right, box.right), Math.min(bottom, box.bottom)];
       }
+      if (squeezed()) return false;
     }
     if (/absolute|fixed/.test(style.position)) {
       if (parseFloat(style.left) < -999 || parseFloat(style.top) < -999) return false;
@@ -53,9 +56,7 @@ export function inSight(element: Element): boolean {
     }
     if (cuts && style.position !== 'static') position = style.position;
   }
-  if (!laidOut) return true;
-  const onPage = right + window.scrollX > 0 && bottom + window.scrollY > 0;
-  return right - left > 2 && bottom - top > 2 && onPage;
+  return !laidOut || (right + window.scrollX > 0 && bottom + window.scrollY > 0);
 }
 
 /** Elements whose words are not part of what is around them. */
