@@ -275,13 +275,13 @@ function readerFound(city: City): boolean {
   return pickCity([`${address.city}, ${address.country.code}`], city) !== null;
 }
 
-/** Searches once; gives the option of the list that is the city. */
+/** Searches once; gives the option of the list that is the city, if it has it. */
 async function search(
   control: HTMLInputElement | HTMLTextAreaElement,
   list: HTMLElement,
   query: string,
   city: City,
-): Promise<HTMLElement | undefined> {
+): Promise<HTMLElement | 'not_there' | 'no_answer'> {
   const options = () => [...list.querySelectorAll<HTMLElement>('.dropdown-location')];
   const nothingFound = list.querySelector<HTMLElement>('.dropdown-no-results');
   // What an earlier search left would read as the answer to this one.
@@ -291,12 +291,14 @@ async function search(
   emitInput(control);
   // Only a key starts the search, and any will do. Never Enter, which can submit.
   control.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
-  await until(() => options().length > 0 || isShown(nothingFound) || readerFound(city), SEARCH_MS);
+  const answered = () => options().length > 0 || isShown(nothingFound);
+  await until(() => answered() || readerFound(city), SEARCH_MS);
+  if (!answered()) return 'no_answer';
   const name = pickCity(
     options().map((option) => clean(option.textContent)),
     city,
   );
-  return options().find((option) => clean(option.textContent) === name);
+  return options().find((option) => clean(option.textContent) === name) ?? 'not_there';
 }
 
 async function findCity(
@@ -308,8 +310,9 @@ async function findCity(
   if (!city || !list) return { ok: false, why: 'no_option' };
   let option: HTMLElement | undefined;
   for (const query of [answer.text, ...cityQueries(city)]) {
-    option = await search(control, list, query, city);
-    if (option || readerFound(city)) break;
+    const found = await search(control, list, query, city);
+    if (typeof found === 'object') option = found;
+    if (found !== 'not_there') break;
   }
   // The CV reader would replace the city after it is picked.
   await until(() => !isReading(), UPLOAD_MS);
@@ -414,6 +417,9 @@ export const lever: Site = {
       ? []
       : [first.value];
   },
+
+  // It waits for the CV, and needs as long.
+  overlaps: ({ meaning }) => meaning === 'location',
 
   order({ meaning, id }) {
     if (id === LOCATION_OF_JOB || meaning === 'country') return -1;
