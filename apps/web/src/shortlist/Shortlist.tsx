@@ -349,7 +349,7 @@ export function MyShortlist({
   const [form, setForm] = useState<ShortlistForm>(() => fromSaved(saved));
   const [jobs, setJobs] = useState<MyShortlistJob[]>([]);
   const [saveProblem, setSaveProblem] = useState<{ jobId: string; text: string } | null>(null);
-  const toggling = useRef(new Set<string>());
+  const lastToggle = useRef(new Map<string, object>());
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [page, setPage] = useState<MyShortlistResponse | null>(null);
   const [listProblem, setListProblem] = useState<unknown>(null);
@@ -438,24 +438,24 @@ export function MyShortlist({
 
   /**
    * Save: the job goes on the tracker at once, or comes off it again while it is only saved. If the
-   * api refuses, it goes back, and its row says why. A second click waits for the first's answer.
+   * api refuses, it goes back, and its row says why. Only the last click's answer is shown, whatever came before it.
    */
   function toggleSaved(job: MyShortlistJob) {
-    if (toggling.current.has(job.id)) return;
-    toggling.current.add(job.id);
-    const show = (stage: ApplicationStage | undefined) =>
-      setJobs((before) => before.map((j) => (j.id === job.id ? { ...j, stage } : j)));
+    const click = {};
+    lastToggle.current.set(job.id, click);
+    const isLast = () => lastToggle.current.get(job.id) === click;
+    const show = (stage: ApplicationStage | undefined) => {
+      if (isLast()) setJobs((before) => before.map((j) => (j.id === job.id ? { ...j, stage } : j)));
+    };
     setSaveProblem(null);
     show(job.stage === undefined ? 'saved' : undefined);
     const asked =
       job.stage === undefined ? saveJob(job.id).then((card) => card.stage) : unsaveJob(job.id);
-    asked
-      .then(show, (error: unknown) => {
-        endOn401(error);
-        show(job.stage);
-        setSaveProblem({ jobId: job.id, text: messageFor(error) });
-      })
-      .finally(() => toggling.current.delete(job.id));
+    asked.then(show, (error: unknown) => {
+      endOn401(error);
+      show(job.stage);
+      if (isLast()) setSaveProblem({ jobId: job.id, text: messageFor(error) });
+    });
   }
 
   const formProps = {

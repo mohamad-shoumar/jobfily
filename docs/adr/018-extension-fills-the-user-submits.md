@@ -1,0 +1,81 @@
+# ADR 018: An extension fills the form; the user submits
+
+**Status:** accepted, 2026-12-11; replaces the "no extension" part of [ADR 007](007-user-presses-submit.md)
+
+**Context:** applying means typing the same answers into form after form. ADR 007 started with copy buttons and no extension, to spare a second install, and said we would look again if users asked for one. Most of a form is asked everywhere (name, work history, right to work, the CV), the user has already told Jobfily the answers, and nothing but software in the user's own browser can put them in the form on the job site's page. What ADR 007 says about submitting does not change.
+
+**Decision:** a Chrome extension, "Autofill". The user clicks Autofill on a job in the web app; the extension opens the job's application form in a new tab, fills what it knows by code from the user's profile, work history, saved answers and CV, goes through the form's pages, and stops before Submit. It says what it filled and what is left. The user reads the form, finishes it and submits it. No AI model takes part: an answer comes from what the user saved, or the question is left for them.
+
+## What it never does
+
+- **It never submits.** It presses only buttons that go to a form's next page, and refuses one that could send the application (`apps/extension/src/form/safety.ts`, with its own tests).
+- It never types a password, creates an account, or signs in to a job site. A form behind a sign-in is left to the user, and the run says so.
+- It never answers or gets past a bot check. It stops and tells the user to pass it.
+- It never ticks a consent or signs for the user, and never guesses: a question with no saved answer is listed as theirs.
+- It saves an answer the user typed on a form only when the user agrees to save it.
+
+## What it may do in the browser, and why
+
+| Permission                                                                                                            | Why                                                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `storage`                                                                                                             | keep the connection to the account and the state of a fill                                                                   |
+| `scripting`                                                                                                           | put the form filler in an application page                                                                                   |
+| `notifications`                                                                                                       | say when a form is ready, or needs the user                                                                                  |
+| `alarms`                                                                                                              | end a fill that hangs                                                                                                        |
+| The Jobfily address; `*.greenhouse.io`, `jobs.lever.co`, `jobs.eu.lever.co`, `jobs.ashbyhq.com`, `apply.workable.com` | the api, and the forms: every board in the catalog is on one of these four job sites                                         |
+| Any other https site: **optional**                                                                                    | some companies show the form on their own site. Chrome asks the user for that one site, when it is needed, after their click |
+
+It does not ask for `tabs` or `webNavigation`, which Chrome words as "Read your browsing history", and a test of the manifest keeps it so.
+
+## What it reads and sends
+
+The extension talks to Jobfily only. Five routes (`/autofill`, contracts in `packages/shared/src/autofill.ts`):
+
+| Route                                | What it is for                                                                                                                                                                                                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /autofill/jobs/:jobId`          | the plan: the posting to apply to, the account's email, the profile's answers, the work history, the saved answers (for every job, and for this one), the CV's name and size                                                         |
+| `GET /autofill/resume`               | the CV as a PDF, to attach to the form                                                                                                                                                                                               |
+| `PUT /autofill/jobs/:jobId/run`      | how the fill goes: its state, how many questions are filled, the questions left for the user, and the form's questions (never their answers). The job goes on the user's tracker if it is not there; a job they hid is refused (409) |
+| `POST /autofill/jobs/:jobId/answers` | answers the user typed and agreed to save, for every job or for this one. One about this company is refused for every job, and the answer says what was kept where                                                                   |
+| `POST /autofill/jobs/:jobId/applied` | the site thanked the user for their application: the card moves to Applied, and never back from a later stage                                                                                                                        |
+
+- The posting in the plan is the open one the job shows; a closed job says so before a tab is opened.
+- A new "filling" after a run ended (filled, failed, or silent for 2 minutes) starts a new run with its own start. The form's questions are kept until a run gives them again.
+- Questions and answers are never logged. A run's log line holds the user's and the job's id, the state and the counts.
+- What the form's questions are can also be answered without a fill (`GetFormQuestions`): from the last run, else from the job site's own public address where it has one and its robots.txt allows it. That is Greenhouse and Workable; Lever has no such address, and Ashby's robots.txt disallows it. Those requests go through the catalog's HTTP client, at its pace and only to its list of hosts.
+
+## How it signs in
+
+It is a public OAuth client of the server in [ADR 014](014-mcp-server-and-oauth.md), with the same consent page, tokens, rotation and Disconnect. It differs in two ways.
+
+**The code never passes through a tab's address.** Chrome's own `launchWebAuthFlow` hangs when the user signs in by email link, because the link opens another tab. So the consent page opens in an ordinary tab, and hands its answer to the extension in a message, which Chrome delivers to our extension id only. The extension checks `state` and `iss` and trades the code with its PKCE verifier. If another program starts a connection in the extension's name, the code still goes to the extension, which did not ask for it and drops it.
+
+**Its token is for its routes, and only its token is.** The server has two resources (RFC 8707):
+
+| Resource                | Who           | Scopes                                                                                                                                                                                                 |
+| ----------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `<origin>/api/mcp`      | assistants    | `shortlist:read`, `shortlist:write`, `applications:read`, `applications:write`, `profile:read`, `profile:write`; all of them when a request names none                                                 |
+| `<origin>/api/autofill` | the extension | `autofill`, which must be asked for, and is granted only to a request whose redirect URI is the extension's. Nothing is ever opened at that address, so no other program can receive a code sent to it |
+
+A token works at the resource it was issued for and nowhere else, so an assistant can never read the profile's answers or the CV through these routes, whatever it asks for, and the extension's token is refused by the MCP server. The rule is one function with its table of cases (`modules/mcp/domain/access.ts`).
+
+`ExtensionGuard` lets a request in when, in this order: its `Origin` is the extension's, or there is none (Chrome sends none with the extension's GETs), never a web page's, the app's own included; its bearer token is live and for this resource; its connection is under 120 requests a minute (counted with ADR 014's); and it has the scope. The session cookie is never read, so being signed in to the web app is worth nothing here. The api sends no CORS headers, so no page can read an answer.
+
+In the browser, the tokens are kept in `chrome.storage.local`, closed to the scripts that run in pages, and requests are sent without cookies.
+
+## Rejected
+
+- **`shortlist:read` or another assistant's scope for the extension.** Every assistant could then call its routes.
+- **A scope alone, with one resource.** One forgotten check would let a token cross over; with two resources the token itself says where it belongs.
+- **The web app's session cookie for the extension.** Its requests would look like the user's own clicks to every route, and any script that could make the browser send one would have the same power.
+- **Filling from the server** in a browser of our own: it needs the user's sign-ins, looks like a bot because it is one, and takes the form out of the user's sight.
+- **A model that reads the form and answers it.** Slower, costs money for each form, and could write something untrue. An answer that needs writing is the work of the user's own assistant (ADR 006): once it is saved for the job, the extension fills it like any other.
+- **Firefox and Safari** for now: one browser first.
+
+**Consequences:**
+
+- One more install for those who want it. Everything else works without the extension, copy buttons included.
+- Each job site's form is read by code written for it, so a site that changes its form breaks that part until it is fixed. The run then says what was left, and the user fills it by hand.
+- The profile's personal answers leave the server for the user's browser, over the connection they approved, and go into the form in front of them.
+
+**Measured by:** `modules/autofill/interface/autofill-routes.int.spec.ts` (every route with no token, an assistant's, the session cookie alone, another user's, a revoked one, and from a web page; nothing private in the log), `modules/mcp/domain/access.spec.ts`, `e2e/tests/extension/`.

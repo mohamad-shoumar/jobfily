@@ -77,7 +77,7 @@ Every one of these tables references the user on delete cascade (data rule 1), s
 
 ## Not over MCP yet
 
-No MCP tool reads or changes the profile or the CV. The answers include personal details an assistant does not need to search jobs, and a scope for them should come with the first tool that has a reason to use them (Prepare).
+No MCP tool reads or changes the profile or the CV yet. The scopes for the CV's text and the work history exist (`profile:read`, `profile:write`, ADR 014); none covers the answers, which hold personal details an assistant does not need.
 
 **Consequences:**
 
