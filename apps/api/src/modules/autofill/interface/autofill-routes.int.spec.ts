@@ -102,7 +102,7 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
       appliedHow: string | null;
       appliedAt: string | null;
       autofill: { state: string; startedAt: string } | null;
-      answers: { question: string }[];
+      keptAnswers: number;
     }[];
 
   describe('GET /autofill/jobs/:jobId: all it needs to fill one form', () => {
@@ -317,7 +317,7 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
         forThisJob: { saved: [why], refused: [{ question: '???', reason: 'no_question' }] },
       });
       expect(await cards(sam)).toMatchObject([
-        { jobId: calder, stage: 'saved', answers: [{ question: 'Why us?' }] },
+        { jobId: calder, stage: 'saved', keptAnswers: 1 },
       ]);
       const mine = await api.as(sam.cookie)('get', '/me/answers').expect(200);
       expect(mine.body.answers).toMatchObject([notice]);
