@@ -1,5 +1,6 @@
 import type { ConnectionsResponse, MeResponse } from '@jobfily/shared';
 import { useState } from 'react';
+import { ExtensionCard } from '../extension/ExtensionCard';
 import { Link } from '../navigation';
 import { McpSteps } from '../pages/McpSteps';
 import { PATHS } from '../routes';
@@ -219,6 +220,8 @@ export function Account({ me }: { me: MeResponse }) {
         <h2>Connected assistants</h2>
         <Connections />
       </section>
+
+      <ExtensionCard />
 
       <section className="card stack">
         <h2>Add Jobfily to Claude or ChatGPT</h2>

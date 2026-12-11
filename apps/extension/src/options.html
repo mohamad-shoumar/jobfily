@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Jobfily extension</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      body {
+        max-width: 34rem;
+        margin: 3rem auto;
+        padding: 0 1rem;
+      }
+      button {
+        font: inherit;
+        padding: 0.5rem 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Jobfily extension</h1>
+    <p id="status" role="status">Checking…</p>
+    <button id="connect" type="button" hidden>Connect to Jobfily</button>
+    <button id="disconnect" type="button" hidden>Disconnect</button>
+    <script src="options.js"></script>
+  </body>
+</html>

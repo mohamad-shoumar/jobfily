@@ -128,17 +128,3 @@ export const SavedAnswersResponse = z.object({ answers: z.array(SavedAnswer) });
 export type SavedAnswersResponse = z.infer<typeof SavedAnswersResponse>;
 
 /** PUT /me/answers: saves or changes one; DELETE /me/answers?question=... removes one. */
-
-/** What the web app and the extension say to each other (chrome.runtime.sendMessage). */
-export const ExtensionRequest = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('hello') }),
-  z.object({ type: z.literal('autofill'), jobId: z.string().min(1).max(20) }),
-]);
-export type ExtensionRequest = z.infer<typeof ExtensionRequest>;
-export const ExtensionReply = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('hello'), version: z.string(), connected: z.boolean() }),
-  z.object({ type: z.literal('started') }),
-  /** not_connected: the extension is opening Jobfily's sign-in for itself first. */
-  z.object({ type: z.literal('refused'), reason: z.enum(['not_connected', 'busy', 'invalid']) }),
-]);
-export type ExtensionReply = z.infer<typeof ExtensionReply>;

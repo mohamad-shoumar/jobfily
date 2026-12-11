@@ -11,6 +11,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@testcontainers/postgresql": "^12.2.2",
+    "@types/chrome": "0.3.9",
     "@types/node": "^26.6.11"
   }
 }
