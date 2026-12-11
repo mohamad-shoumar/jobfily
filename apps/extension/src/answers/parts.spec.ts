@@ -288,7 +288,11 @@ describe('places, terms and labels', () => {
 describe('an answer kept for all jobs is for questions that are the same everywhere', () => {
   const kept = (question: string, answer: string, options: string[] = []) =>
     ask(
-      { company: 'Zeta Systems', saved: { [question]: answer }, answers: {} },
+      {
+        company: 'Zeta Systems',
+        saved: { [question]: answer },
+        answers: { citizenships: [], workCountries: [] },
+      },
       fieldOf(question, options.length > 0 ? 'choice' : 'text', options),
     );
 

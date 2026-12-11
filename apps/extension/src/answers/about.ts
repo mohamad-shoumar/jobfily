@@ -32,7 +32,7 @@ const bare = (option: string) =>
   questionKey(
     withoutExamples(option).replace(/\((?!\s*not hispanic)([^)]*)\)/gi, (written, inside: string) =>
       // "(Chinese)" narrows it; a longer text only explains it.
-      inside.trim().split(/\s+/).length > 3 ? ' ' : written,
+      /^\s*incl/i.test(inside) || inside.trim().split(/\s+/).length > 3 ? ' ' : written,
     ),
   );
 

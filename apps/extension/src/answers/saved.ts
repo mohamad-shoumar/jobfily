@@ -44,25 +44,70 @@ export function keptForJob(ask: Ask): Answer | null | undefined {
   return kept && !mayBeConsent(ask.field, ask.options) ? fit(ask, kept.answer) : undefined;
 }
 
-/** The same words mean something else at the next company, or after another question. */
-const FOLLOW_UP =
-  /^(?:if|wenn|falls) |\b(?:please specify|specify other|above|previous question|previous answer|anything else)\b|^(?:(?:please )?(?:explain|elaborate|describe)(?: why)?|other|why|comments?|details?|notes?|message|additional (?:information|comments?|details))$/;
+/**
+ * An answer kept for all jobs is used only for a question of a kind that is the same at every company.
+ * A wording no rule knows is left: most questions of yes and no are about this job, or a consent.
+ */
+const TOOL =
+  '(?!the |these |those |this |our |all |any |such |similar |each |following |required )';
+const SAME_EVERYWHERE = anyOf([
+  'how did you (?:first )?(?:hear|find out|learn) about (?:us|this (?:job|role|position|opportunity))$',
+  // What they know and have done.
+  `(?:how many )?years (?:of )?(?:\\w+ ){0,3}experience (?:do you have )?(?:with|in|using) ${TOOL}`,
+  `do you have (?:(?:any|prior|previous|professional|commercial|hands on|work|working) )*experience (?:working )?(?:with|in|using) ${TOOL}`,
+  '(?:which|what)(?: of these)?(?: programming| spoken)? languages (?:do|can) you',
+  '(?:level of|proficiency in|fluency in) (?:english|german|french|spanish|dutch|italian|portuguese|polish)',
+  '(?:english|german|french|spanish|dutch|italian|portuguese|polish) (?:level|proficiency|fluency)',
+  '(?:highest )?level of education|gpa|grade point average',
+  '(?:driving|drivers?) licen[cs]e',
+  'favou?rite (?:programming )?(?:language|editor|framework|book|tool)',
+  // About themselves, in their own words.
+  '^(?:please )?(?:describe|tell(?: me)? about|share) (?:an?|the|your) .*you(?:r|ve|d)?|what are you looking for',
+  '(?:about|describe|introduce) yourself|(?:hobby|hobbies|pastimes|superpower|fun fact)|(?:free|spare) time',
+  '(?:are you|youre|you are|you were) (?:most |the most )?proud(?:est)? of|your (?:proudest|biggest|greatest) (?:achievement|accomplishment|strength|weakness|challenge)s?',
+  'your (?:strengths|weaknesses)|motivates you|(?:a|any) (?:time|situation) (?:when |where |in which )?you|a (?:\\w+ )?project (?:that )?you',
+]);
+/** The whole label. */
+const SAME_LABEL =
+  /^(?:your |other )?(?:linkedin|github|gitlab|portfolio|personal website|website|blog|twitter|stack ?overflow|kaggle|middle name|languages|skills|hobbies|interests|strengths|weaknesses|introduction|bio|about me|summary)(?: (?:profile|url|link|page))*$/;
+/** Of such kinds too, but it points at one job, one company, one place or one day, or wants a promise. */
 const BOUND_TO_JOB = anyOf([
   'here|we|company|firm|organi[sz]ation|employer|employees?|employed|staff|colleagues?|subsidiar\\w+',
-  'apply|applying|applied|application|interviewed|hir(?:e|ed|ing)|join|joining|message to|worked (?:for|at)',
+  'apply|applying|applied|application|interview\\w*|hir(?:e|ed|ing)|join|joining|message to|worked (?:for|at)',
   'referr?(?:ed|al)|relatives?|related to|family members?|friends?|know (?:any|some)(?:one|body)',
-  'attract\\w*|excites?|interests? you|posting|vacancy|opening',
-  '(?:the|this) (?:job|team|product|mission|platform|posting|location|country|city|area|office)',
+  'attract\\w*|excites?|interests? you|interested|posting|vacancy|opening|job|role|position|(?:the|this|our|which|what) team|department',
+  'product|mission|platform|client|customer|recruiter|offers?|industry|sector|domain|field',
+  // What this posting asks for.
+  'requir\\w+|must|minimum|necessary|needed|relevant|following|listed|above|below|mentioned|described|stack|fit|suitable|qualif\\w+|criteria|candidate',
   // Another place, range or sum.
-  'offices?|commut\\w+|on ?site|hybrid|in person|relocat\\w+|locals?|location|miles|km|kilomet\\w+|distance',
+  'offices?|commut\\w+|on ?site|hybrid|in person|relocat\\w+|locals?|location|miles|km|kilomet\\w+|distance|country|countries|city',
   'range|budget|package|you (?:currently )?(?:live|reside|based|located)|(?:live|living|residing|based|located) (?:in|near|within)',
+  // What may have changed, or is theirs to give each time.
+  'current(?:ly)?|now|today|recent(?:ly)?|permission|permit|allow|agree|sign|willing',
 ]);
-const PERMISSION =
-  /\b(?:visas?|sponsor\w*|permits?|authori[sz]\w+|immigration|citizens?|residents?|legally|employable|(?:right|eligible|allowed) to (?:work|be employed))\b/;
-const PAY = /\b(?:salary|compensation|remuneration|pay|rate(?! your)|ctc|gehalt\w*)\b/;
-const START = /\b(?:start(?:ing)? date|(?:can|could|to) start|available|availability)\b/;
+/** Boxes for anything, about whatever came before. */
+const FOLLOW_UP =
+  /^(?:if|wenn|falls) |\b(?:please specify|specify other|previous question|previous answer|anything else)\b/;
+const PAY = /\b(?:salary|compensation|remuneration|pay|ctc|gehalt\w*)\b/;
+const PAY_WANTED =
+  /^(?:(?:what (?:is|are) )?your |my )?(?:(?:desired|expected|target|minimum|annual|yearly|gross|base|total) )*(?:salary|compensation|remuneration|pay|ctc|gehalt\w*)(?: (?:expectations?|requirements?|desired|expected|per|year|month|hour|annum|gross|gbp|usd|eur|cad|aud|chf|inr))*$/;
+const START =
+  /^(?:(?:when|how soon|what date) (?:can|could|are|would) you (?:able to |available to )?(?:start|begin|join)|(?:(?:your|earliest|possible|available|expected) )*(?:start(?:ing)?(?: date)?|availability|date available))$/;
 /** "Dear Acme team", "your company". */
 const TO_ONE_COMPANY = /^(?:hi|hello|hey|dear)\b|\byour (?:company|team|product|mission|firm)\b/;
+
+const MONTH =
+  /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\b|\b\d{1,2}[./]\d{1,2}\b/i;
+/** "Next Monday" was said on another day. */
+const FROM_THAT_DAY =
+  /\b(?:next|tomorrow|today|tonight|this (?:week|month|year|\w+day)|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
+/** Whether a time written as text may have passed: its last month is over, or it names no year. */
+function mayHavePassed(answer: string, today: Date): boolean {
+  if (FROM_THAT_DAY.test(answer)) return true;
+  const years = answer.match(/\b20\d\d\b/g)?.map(Number) ?? [];
+  if (years.length === 0) return MONTH.test(answer);
+  return Math.max(...years) <= today.getFullYear();
+}
 
 /** An answer kept for all jobs, when it holds for this one too. */
 export function keptForAll(ask: Ask): Answer | null {
@@ -70,29 +115,29 @@ export function keptForAll(ask: Ask): Answer | null {
   const kept = find(ask.plan.savedAnswers, question);
   if (!kept || ask.field.meaning === 'cover_letter' || mayBeConsent(ask.field, ask.options))
     return null;
-  const key = questionKey(question);
-  if (isAboutCompany(question, kept.answer, ask.plan.job.company)) {
-    // "How did you hear about us?" is about the user, unless the answer names the company.
-    if (
-      !/^how did you (?:hear|find out|learn) about (?:us|this (?:job|role|position|opportunity))\b/.test(
-        key,
-      )
-    )
-      return null;
-    if (isAboutCompany('', kept.answer, ask.plan.job.company)) return null;
-  } else if (BOUND_TO_JOB.test(key)) return null;
+  // In "tell us about yourself" the company only asks.
+  const asked = question.replace(/\b(tell|share with) us\b/gi, '$1');
+  const key = questionKey(asked);
+  const { company } = ask.plan.job;
+  const heard = /^how did you (?:first )?(?:hear|find out|learn) about\b/.test(key);
+  if (isAboutCompany(heard ? '' : asked, kept.answer, company)) return null;
   if (FOLLOW_UP.test(key) || TO_ONE_COMPANY.test(questionKey(kept.answer))) return null;
-  if (PERMISSION.test(key) && ask.named.length === 0) return null;
-  if (START.test(key) && !mayStart(ask)) return null;
-  if (PAY.test(key) && !isPaidThere(question, kept.answer, ask.plan)) return null;
-  const answer = fit(ask, kept.answer);
-  // A start date that has passed says nothing about this job.
-  const { today } = ask;
-  if (
-    answer?.kind === 'date' &&
-    new Date(`${answer.date}T23:59:59`) < today &&
-    !/\bbirth\b/.test(key)
-  )
-    return null;
-  return answer;
+  if (ask.named.length > 0 || /\b(?:EUROPE|COMPANY)\b/.test(ask.ask)) return null;
+
+  const isPay = PAY.test(key);
+  const isStart = START.test(key);
+  if (isPay && !(PAY_WANTED.test(key) && isPaidThere(question, kept.answer, ask.plan))) return null;
+  if (isStart && (!mayStart(ask) || datePassed(ask, kept.answer))) return null;
+  const same =
+    isPay ||
+    isStart ||
+    SAME_LABEL.test(key) ||
+    (SAME_EVERYWHERE.test(key) && (heard || !BOUND_TO_JOB.test(key)));
+  return same ? fit(ask, kept.answer) : null;
 }
+
+/** A start that has passed says nothing about this job. */
+const datePassed = ({ today }: Ask, answer: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(answer.trim())
+    ? new Date(`${answer.trim()}T23:59:59`) < today
+    : mayHavePassed(answer, today);

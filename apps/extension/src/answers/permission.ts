@@ -97,6 +97,11 @@ function verdict(reading: Reading, there: Standing, ask: Ask): Truth {
 /** "I do", "I will not": the answer word again. */
 const ECHO =
   /^(?:i )?(?:(?:do|will|would|am|can)( not)?|(dont|wont|wouldnt|cannot|cant|im not))(?: (?:need|require)(?: (?:it|one|this))?)?$/;
+/** Whether a text only says yes (true) or no again; undefined when it says more. */
+function echoes(said: string): boolean | undefined {
+  const found = said.match(ECHO);
+  return found ? (found[1] ?? found[2]) === undefined : undefined;
+}
 /** Never what a user who told us says. */
 const NOT_SAID =
   /\b(?:unknown|unsure|not sure|dont know|do not know|discuss)\b|^(?:(?:i )?(?:have |hold )?(?:an? )?other\b.*|none of (?:the above|these)|n a|not applicable)$/;
@@ -122,15 +127,16 @@ function partIsSo(part: string, there: Standing, plan: AutofillPlan): Truth {
   const [{ about, what, not: denied }, ...others] = reading.claims as [Claim, ...Claim[]];
   if (others.length > 0) return so;
   // "Sponsored" says they have a visa; "sponsorship" that they need one.
-  if (about === 'sponsored' && /\bsponsored\b/.test(said)) return null;
+  if (about === 'sponsored' && /\bsponsored\b/.test(said)) return there.free ? denied : null;
   // True of a citizen too, but it reads as if they may not work.
   if (denied && about === 'holds' && there.free) return null;
   return denied && what === 'RESIDENT' ? null : so;
 }
 
 /** Whether every part of a text is so. */
-function allSo(text: string, there: Standing, plan: AutofillPlan): Truth {
-  const parts = partsOf(text, JOINS);
+function allSo(text: string, says: Truth, there: Standing, plan: AutofillPlan): Truth {
+  // In "Yes, I do, and ..." the first part is the answer word again.
+  const parts = partsOf(text, JOINS).filter((part) => echoes(plain(part, plan).text) !== says);
   const truths = parts.map((part) => partIsSo(part, there, plan));
   // "A citizen, a resident, or a refugee" lists people, of whom the user may be one.
   if (truths.includes(false)) return parts.length > 1 && /,.*\bor\b/i.test(text) ? null : false;
@@ -143,12 +149,11 @@ function optionIsSo(option: string, value: Truth, there: Standing, plan: Autofil
   const { text: said } = plain(rest, plan);
   if (isDecline(option) || NOT_SAID.test(said)) return false;
   const answers = says === null ? true : value === null ? null : says === value;
-  const echo = said.match(ECHO);
-  if (said === '' || (echo && ((echo[1] ?? echo[2] ?? null) === null) === says)) return answers;
+  if (said === '' || (says !== null && echoes(said) === says)) return answers;
   // "Citizen/resident" is one of the two; "not a citizen / resident" may be either.
-  const adds = allSo(rest.replace(/\s*\/\s*/g, ' or '), there, plan);
+  const adds = allSo(rest.replace(/\s*\/\s*/g, ' or '), says, there, plan);
   const isDenied = /^(?:i am |im )?(?:not|non|no)\b/.test(said) && rest.includes('/');
-  if (isDenied && adds !== allSo(rest.replace(/\//g, ','), there, plan)) return null;
+  if (isDenied && adds !== allSo(rest.replace(/\//g, ','), says, there, plan)) return null;
   // "No, I need a visa" may be meant by someone whose answer is yes, for now.
   if (answers === false) return adds ? null : false;
   return adds === false ? false : answers && adds;

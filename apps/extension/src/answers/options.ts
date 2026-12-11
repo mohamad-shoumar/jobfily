@@ -45,7 +45,7 @@ const NEGATIONS = new Set(['not', 'dont', 'no', 'cannot', 'cant', 'any', 'im', '
 
 /** What may follow each part: the next, and "asides": "require, or will require, sponsorship". */
 const ASIDE = /,\s*((?:and|or|now|currently)\b[^,]{0,40}),/gi;
-const PART_ENDS = /,(?!\s*or\b)|[;:!?()[\]|–—]+|\.(?=\s|$)|\s-+\s|\s-|-\s/i;
+const PART_ENDS = /,(?!\s*or\b)|[;:!?()[\]|–—]+|(?<=\p{Ll}{2})\.(?=\s|$)|\s-+\s|\s-|-\s/iu;
 /**
  * The parts of an option that each say something: "I need sponsorship, I have a visa" says two things,
  * and is so only when both are. `words` are those that join two as well: "and", "with", "as".
