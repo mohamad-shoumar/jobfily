@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { NOT_DEVELOPER, ROLES } from '../taxonomy.js';
 import { tagRole } from './role.js';
 import type { TaggerInput } from './types.js';
+import { cpuMs } from '../../../../testing/cpu-ms.js';
 
 /**
  * Every title and description line below is copied from a real posting: the labelled tune split
@@ -415,14 +416,10 @@ describe('tagRole on long input (ReDoS guard)', () => {
     'Senior Global Solutions Architect',
     'Information Security Engineer',
   ])('a 200 KB description under %s is tagged in under 100 ms', (title) => {
-    const started = performance.now();
-    tagRole(posting(title, long));
-    expect(performance.now() - started).toBeLessThan(100);
+    expect(cpuMs(() => tagRole(posting(title, long)))).toBeLessThan(100);
   });
 
   it('a 200 KB title of repeated manager words is tagged in under 100 ms', () => {
-    const started = performance.now();
-    tagRole(posting('Manager, '.repeat(22_000), long));
-    expect(performance.now() - started).toBeLessThan(100);
+    expect(cpuMs(() => tagRole(posting('Manager, '.repeat(22_000), long)))).toBeLessThan(100);
   });
 });

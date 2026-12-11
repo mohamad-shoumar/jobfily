@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TaggerInput } from './types.js';
 import { tagYears } from './years.js';
+import { cpuMs } from '../../../../testing/cpu-ms.js';
 
 // Every description below is trimmed from a real posting in evals/tagger/tune.json (id in the comment).
 const posting = (title: string, descriptionText: string): TaggerInput => ({
@@ -777,12 +778,9 @@ describe('tagYears: speed', () => {
     // so a garbage-collection pause is not either. A runaway regex is slow on every run.
     tagYears(posting('Senior Data Scientist', lines));
     for (const descriptionText of [many, oneLine]) {
-      const runs = [0, 1, 2].map(() => {
-        const start = performance.now();
-        tagYears(posting('Senior Data Scientist', descriptionText));
-        return performance.now() - start;
-      });
-      expect(Math.min(...runs)).toBeLessThan(100);
+      expect(cpuMs(() => tagYears(posting('Senior Data Scientist', descriptionText)))).toBeLessThan(
+        100,
+      );
     }
   });
 });

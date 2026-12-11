@@ -3,6 +3,7 @@ import { SKILLS } from '../skills/index.js';
 import longest from './__fixtures__/skills-longest-tune-posting.json' with { type: 'json' };
 import { createSkillMatcher, tagSkills } from './skills.js';
 import type { SkillTag } from './types.js';
+import { cpuMs } from '../../../../testing/cpu-ms.js';
 
 // Every sentence below is copied from a real posting: evals/tagger/tune.json unless a comment names
 // the board it came from in the 2026-11-28 bulk fetch.
@@ -525,18 +526,6 @@ describe('createSkillMatcher: the registry decides what is matched', () => {
 // Stryker's instrumented copy checks the active mutant on every statement, which makes any timing
 // meaningless there; the plain unit run (`pnpm test:unit`) is where these limits are enforced.
 const instrumented = '__stryker__' in globalThis;
-
-/**
- * Milliseconds of CPU this process spent running `work`. CPU time, not wall time: parallel agents and
- * CI neighbours can stall this process for 100+ ms between two instructions, which is not the
- * tagger's cost.
- */
-function cpuMs(work: () => unknown): number {
-  const before = process.cpuUsage();
-  work();
-  const spent = process.cpuUsage(before);
-  return (spent.user + spent.system) / 1000;
-}
 
 describe.skipIf(instrumented)(
   'tagSkills: speed (the daily fetch needs 500 postings a minute for the whole tagger)',

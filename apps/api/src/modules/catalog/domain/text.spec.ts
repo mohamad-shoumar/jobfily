@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_HTML_CHARS, htmlToText } from './text.js';
+import { cpuMs } from '../../../testing/cpu-ms.js';
 
 describe('htmlToText', () => {
   it('reads Greenhouse content, which is HTML escaped once more', () => {
@@ -99,17 +100,6 @@ describe('htmlToText', () => {
   });
 });
 
-/** How long one call takes, in ms: the fastest of three runs, so a garbage-collection pause is not counted. */
-function msFor(run: () => unknown): number {
-  let best = Infinity;
-  for (let i = 0; i < 3; i++) {
-    const start = performance.now();
-    run();
-    best = Math.min(best, performance.now() - start);
-  }
-  return best;
-}
-
 /** A string of `length` chars made by repeating `unit`. */
 const fill = (unit: string, length: number) =>
   unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
@@ -122,23 +112,23 @@ describe('htmlToText on hostile input', () => {
   const KB80 = 80_000;
 
   it('80 KB of "<" with no ">" is read in well under 100 ms', () => {
-    expect(msFor(() => htmlToText('<'.repeat(KB80)))).toBeLessThan(100);
+    expect(cpuMs(() => htmlToText('<'.repeat(KB80)))).toBeLessThan(100);
   });
 
   it('80 KB of "<p" (a block tag that never closes) is read in well under 100 ms', () => {
-    expect(msFor(() => htmlToText(fill('<p', KB80)))).toBeLessThan(100);
+    expect(cpuMs(() => htmlToText(fill('<p', KB80)))).toBeLessThan(100);
   });
 
   it('80 KB of "<li" (a list item that never closes) is read in well under 100 ms', () => {
-    expect(msFor(() => htmlToText(fill('<li', KB80)))).toBeLessThan(100);
+    expect(cpuMs(() => htmlToText(fill('<li', KB80)))).toBeLessThan(100);
   });
 
   it('80 KB of "<script " (an opening tag that never ends) is read in well under 100 ms', () => {
-    expect(msFor(() => htmlToText(fill('<script ', KB80)))).toBeLessThan(100);
+    expect(cpuMs(() => htmlToText(fill('<script ', KB80)))).toBeLessThan(100);
   });
 
   it('80 KB of "<script>a</style>" (scripts that never close) is read in well under 100 ms', () => {
-    expect(msFor(() => htmlToText(fill('<script>a</style>', KB80)))).toBeLessThan(100);
+    expect(cpuMs(() => htmlToText(fill('<script>a</style>', KB80)))).toBeLessThan(100);
   });
 
   it.each([
@@ -150,7 +140,7 @@ describe('htmlToText on hostile input', () => {
     ['"<style><script></script>"', fill('<style><script></script>', MAX_HTML_CHARS)],
   ])('%s at the full cap (2M chars) is read in linear time, well under 1 s', (_name, html) => {
     // Linear code takes about 0.1 s here; the quadratic regexes would take many minutes.
-    expect(msFor(() => htmlToText(html))).toBeLessThan(1000);
+    expect(cpuMs(() => htmlToText(html))).toBeLessThan(1000);
   });
 
   it('a "<script>" with no "</script>" is kept as text, as before', () => {
