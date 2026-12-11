@@ -1,0 +1,426 @@
+// @vitest-environment jsdom
+import { FormQuestion } from '@jobfily/shared';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Answer, Field, ResumeFile } from '../form/types';
+import { general } from './general';
+import { addBrowserParts } from './general/browser-parts';
+import { kindWithoutForm } from './general/page-kind';
+import { ask, openPage } from './open-page';
+
+/** Real public application forms that are on none of the sites with an adapter of their own. */
+const open = (name: string) => openPage('general', name);
+const show = (html: string, title = '') => {
+  document.title = title;
+  document.body.innerHTML = html;
+};
+const resume: ResumeFile = {
+  fileName: 'Sam_Example.pdf',
+  bytes: new TextEncoder().encode('%PDF-1.4'),
+};
+const fill = (field: Field, answer: Answer) => general.fill(field, answer, resume);
+const text = (value: string): Answer => ({ kind: 'text', text: value });
+const pick = (...options: string[]): Answer => ({ kind: 'options', options });
+/** "kind* question": a star for required, "(user)" for one that is never filled. */
+const asked = () =>
+  general
+    .fields()
+    .map(
+      (f) =>
+        `${f.kind}${f.required ? '*' : ''}${f.userOnly ? ' (user)' : ''} ${f.question.slice(0, 40)}`,
+    );
+
+beforeAll(addBrowserParts);
+
+const FORMS = [
+  'breezy',
+  'jazzhr',
+  'jobvite-page-1',
+  'jobvite-page-2',
+  'jobvite-page-3',
+  'personio',
+  'pinpoint',
+  'recruitee',
+  'rippling',
+  'teamtailor',
+];
+
+describe('the questions of a form, in its own words and order', () => {
+  it('Breezy: the box people cannot see is not a question', () => {
+    open('breezy');
+    expect(document.querySelector('[name^="hp_"]')).not.toBeNull();
+    expect(asked()).toEqual([
+      'file* Upload Resume',
+      'text* Full Name',
+      'text* Email Address',
+      'long_text Cover Letter',
+      'yes_no* Are you eligible to work in the United S',
+      'text* What was your undergraduate GPA?',
+      'yes_no* Are you currently a student?',
+      'text What is your Beli username?',
+    ]);
+  });
+
+  it('JazzHR: checkboxes under one question are one question, and the captcha is the user’s', () => {
+    open('jazzhr');
+    expect(ask(general, 'How many years of professional')).toMatchObject({
+      kind: 'multi_choice',
+      required: true,
+      options: ['0-2 years', '2-5 years', '5+ years'],
+    });
+    expect(asked().at(-1)).toBe('text* (user) Human Check');
+    expect(general.fields()).toHaveLength(24);
+  });
+
+  it('Teamtailor: a menu and the hidden radios behind it are one question', () => {
+    open('teamtailor');
+    expect(asked()).toEqual([
+      'choice* How did you hear about Tibber?',
+      'yes_no* Are you authorised to work in any of the',
+      'choice* Which best describes your experience wit',
+      'text* What is your current notice period and e',
+      'text* First name',
+      'text* Last name',
+      'text* Email',
+      'text* Phone',
+      'file* Upload resume',
+      'file Additional files',
+      'long_text Cover letter',
+      'yes_no (user) Yes, Tibber can contact me directly abou',
+    ]);
+  });
+
+  it('Rippling: labels tied by aria only, and the dial code’s list is no question', () => {
+    open('rippling');
+    expect(asked()).toEqual([
+      'file* CV',
+      'text* First name',
+      'text* Last name',
+      'text* Email',
+      'choice Pronouns',
+      'text Current company',
+      'text* Phone number',
+      'text* Location',
+      'text* LinkedIn Link',
+      'file Cover letter',
+      'choice Gender',
+      'choice Please identify your race',
+      'choice Are you Hispanic/Latino?',
+      'choice Veteran Status',
+      'choice (user) Tick Yes or No to indicate your agreemen',
+    ]);
+  });
+
+  it('Pinpoint: a consent is the user’s, and a section’s title is not a question', () => {
+    open('pinpoint');
+    expect(general.fields()).toHaveLength(14);
+    expect(ask(general, 'Allow us to process')).toMatchObject({ userOnly: true, required: true });
+    expect(ask(general, 'First Name').section).toBe('Personal Details');
+  });
+
+  it('Personio: a star on the name’s title counts for both its boxes', () => {
+    open('personio');
+    expect(asked().slice(0, 4)).toEqual(['text* First', 'text* Last', 'text* Email', 'text Phone']);
+    expect(ask(general, 'CV')).toMatchObject({ meaning: 'resume', required: true });
+  });
+
+  it('Jobvite: the date beside a signature is the user’s', () => {
+    open('jobvite-page-2');
+    expect(asked()).toEqual([
+      'choice* Choose One',
+      'text* Your Name',
+      'date* (user) Today’s Date'.replace('’', "'"),
+    ]);
+  });
+
+  it.each(FORMS)('%s: every question can be sent to Jobfily, and has an id of its own', (name) => {
+    open(name);
+    const fields = general.fields();
+    expect(fields.length).toBeGreaterThan(0);
+    for (const { question, kind, required, options } of fields)
+      expect(FormQuestion.safeParse({ question, kind, required, options }).success).toBe(true);
+    expect(new Set(fields.map((field) => field.id)).size).toBe(fields.length);
+    expect(general.fields().map((field) => field.id)).toEqual(fields.map((field) => field.id));
+  });
+
+  it.each(FORMS)('%s: nothing is said to be held by a form nobody touched', (name) => {
+    open(name);
+    const held = general.fields().filter((field) => general.read(field).length > 0);
+    expect(held.map((field) => field.question)).toEqual([]);
+  });
+
+  it.each([
+    ['breezy', 'Upload Resume'],
+    ['jazzhr', 'Resume'],
+    ['jobvite-page-1', 'Add Resume'],
+    ['personio', 'CV'],
+    ['pinpoint', 'Attach Résumé / CV'],
+    ['recruitee', 'CV or resume'],
+    ['rippling', 'CV'],
+    ['teamtailor', 'Upload resume'],
+  ])('%s: exactly one file box is for the CV', (name, question) => {
+    open(name);
+    const forResume = general.fields().filter((field) => field.meaning === 'resume');
+    expect(forResume.map((field) => field.question)).toEqual([question]);
+  });
+
+  it('what the markup says a box is, whatever its label says', () => {
+    open('recruitee');
+    const meanings = general.fields().map((field) => field.meaning);
+    expect(meanings.slice(0, 5)).toEqual(['full_name', 'email', 'phone', 'resume', 'cover_letter']);
+  });
+});
+
+describe('what a page is', () => {
+  it.each(FORMS)('%s is a form', async (name) => {
+    open(name);
+    expect(await general.ready(AbortSignal.timeout(5000))).toBe('form');
+  });
+
+  it('a closed JazzHR job says so', async () => {
+    open('jazzhr-closed');
+    expect(await general.ready(AbortSignal.timeout(5000))).toBe('job_closed');
+  });
+
+  it.each(['breezy-list', 'jazzhr-search', 'teamtailor-posting'])(
+    '%s: search forms, lists and postings are no application form',
+    (name) => {
+      open(name);
+      expect(general.fields()).toEqual([]);
+      expect(kindWithoutForm()).toBe('no_form');
+      expect(general.next()).toBeNull();
+    },
+  );
+
+  it.each([
+    ['job_closed', '<p>We are no longer accepting applications for this role.</p>'],
+    ['job_closed', '<h1>This job is no longer available</h1>'],
+    ['job_closed', '<p>The position you are looking for has been filled.</p>'],
+    ['submitted', '<h2>Thank you for applying!</h2>'],
+    ['submitted', '<p>Your application has been received.</p>'],
+    ['sign_in', '<form><input type="email"><input type="password"></form>'],
+    ['bot_check', '<p>Verify you are human by completing the action below.</p>'],
+    ['no_form', '<p>Once this role has been filled we will remove this page.</p>'],
+    ['no_form', '<p>If this job is no longer available, look at our other jobs.</p>'],
+    ['no_form', '<p>When your application has been submitted you will get an email.</p>'],
+    ['no_form', '<p>Our office is closed on Fridays.</p>'],
+  ])('%s: %s', (kind, html) => {
+    show(html);
+    expect(kindWithoutForm()).toBe(kind);
+  });
+
+  it('questions outside any form element are still a form', () => {
+    show(`<header><input name="q"></header><main id="apply"><label>Full name <input name="name"></label>
+      <label>Email <input type="email" name="email"></label><label>CV <input type="file" name="cv"></label></main>`);
+    expect(general.fields().map((field) => field.question)).toEqual(['Full name', 'Email', 'CV']);
+  });
+
+  it('a newsletter or contact form is not an application form', () => {
+    show(`<form id="newsletter"><input type="email" name="email"><button>Subscribe</button></form>
+      <form id="contact"><label>Name <input name="name"></label><label>Email <input type="email"></label>
+      <label>Message <textarea></textarea></label><button>Send</button></form>`);
+    expect(general.fields()).toEqual([]);
+  });
+
+  it('a form with a password box beside its questions is still a form, and the password the user’s', () => {
+    show(`<form id="application"><label>Full name <input name="name"></label>
+      <label>Email <input type="email" name="email"></label><label>CV <input type="file" name="cv"></label>
+      <label>Password <input type="password"></label></form>`);
+    expect(ask(general, 'Password').userOnly).toBe(true);
+  });
+});
+
+describe('the buttons', () => {
+  it.each([
+    ['breezy', null, 'Submit Application'],
+    ['jazzhr', null, 'Submit Application'],
+    ['jobvite-page-1', 'Next', null],
+    ['jobvite-page-2', 'Next', null],
+    ['jobvite-page-3', null, 'Send Application'],
+    ['personio', null, 'Submit Application'],
+    ['pinpoint', null, 'Submit Application'],
+    ['recruitee', null, 'Send'],
+    ['rippling', null, 'Apply'],
+  ])('%s: next is %s, submit is %s', (name, next, submit) => {
+    open(name);
+    const first = (button: HTMLElement | null) => button?.textContent?.trim() ?? null;
+    if (next === null) expect(general.next()).toBeNull();
+    else expect(first(general.next())).toMatch(new RegExp(`^${next}`));
+    if (submit === null) expect(general.submit()).toBeNull();
+    else expect(first(general.submit())).toMatch(new RegExp(`^${submit}`));
+  });
+
+  const FORM = (button: string, around = '') =>
+    show(`<main>${around}<form id="application"><label>Email <input type="email"></label>
+      <label>CV <input type="file" name="cv"></label>${button}</form></main>`);
+
+  it('a submit button on an only page is never next, whatever it says', () => {
+    for (const words of ['Next', 'Continue', 'Save and continue', 'Proceed']) {
+      FORM(`<button type="submit">${words}</button>`);
+      expect(general.next(), words).toBeNull();
+      FORM(`<button>${words}</button>`);
+      expect(general.next(), words).toBeNull();
+    }
+  });
+
+  it('a submit button is next where the page says that more pages follow, and not on the last', () => {
+    FORM('<button type="submit">Save and continue</button>', '<p>Step 1 of 3</p>');
+    expect(general.next()?.textContent).toBe('Save and continue');
+    FORM('<button type="submit">Save and continue</button>', '<p>Step 3 of 3</p>');
+    expect(general.next()).toBeNull();
+  });
+
+  it('a button that goes on with another account is not next', () => {
+    FORM('<button type="button">Continue with LinkedIn</button>', '<p>Step 1 of 3</p>');
+    expect(general.next()).toBeNull();
+  });
+});
+
+describe('setting an answer', () => {
+  it('a text box gets the text and the events a page listens for', async () => {
+    open('breezy');
+    const field = ask(general, 'Full Name');
+    const heard: string[] = [];
+    for (const name of ['input', 'change', 'focusout'])
+      field.element.addEventListener(name, () => heard.push(name));
+    expect(await fill(field, text('Sam Example'))).toEqual({ ok: true });
+    expect(general.read(field)).toEqual(['Sam Example']);
+    expect(heard).toEqual(['input', 'change', 'focusout']);
+  });
+
+  it('a list is set by an option’s words; its "no answer" line is no answer', async () => {
+    open('jazzhr');
+    const field = ask(general, 'What is your current U.S. work');
+    expect(field.options).not.toContain('-- No answer --');
+    expect(await fill(field, pick('Permanent Resident'))).toEqual({ ok: true });
+    expect(general.read(field)).toEqual(['Permanent Resident']);
+    expect(await fill(field, pick('Something else'))).toEqual({ ok: false, why: 'no_option' });
+    expect(general.read(field)).toEqual(['Permanent Resident']);
+  });
+
+  it('checkboxes are ticked to exactly what was chosen', async () => {
+    open('jazzhr');
+    const field = ask(general, 'How many years of professional');
+    await fill(field, pick('0-2 years', '5+ years'));
+    expect(general.read(field)).toEqual(['0-2 years', '5+ years']);
+    await fill(field, pick('2-5 years'));
+    expect(general.read(field)).toEqual(['2-5 years']);
+  });
+
+  it('radios', async () => {
+    open('recruitee');
+    const field = ask(general, 'I confirm my availability');
+    expect(await fill(field, pick('Yes'))).toEqual({ ok: true });
+    expect(general.read(field)).toEqual(['Yes']);
+  });
+
+  it('a menu is opened and its item clicked', async () => {
+    open('teamtailor');
+    const trigger = document.querySelector<HTMLElement>('#trigger-dropdown-557adbd8')!;
+    const menu = document.querySelector<HTMLElement>('#dropdown-557adbd8')!;
+    // What the site's own script does.
+    trigger.addEventListener('click', () => (menu.hidden = !menu.hidden));
+    for (const item of menu.querySelectorAll<HTMLElement>('[role="menuitemradio"]'))
+      item.addEventListener('click', () => {
+        document.querySelector('#id_12160592_selected')!.textContent = item.textContent;
+        menu.hidden = true;
+      });
+    const field = ask(general, 'How did you hear');
+    const options = await general.options(field);
+    expect(options).toContain('Referred by a friend or colleague');
+    expect(menu.hidden).toBe(true);
+    expect(general.read(field)).toEqual([]);
+    expect(await fill(field, pick('Referred by a friend or colleague'))).toEqual({ ok: true });
+    expect(general.read(field)).toEqual(['Referred by a friend or colleague']);
+    expect(menu.hidden).toBe(true);
+  });
+
+  it('"Choose not to disclose" is an answer, not a list’s empty line', async () => {
+    open('rippling');
+    const field = ask(general, 'Gender');
+    const trigger = document.querySelector<HTMLElement>('#field-59')!;
+    const empty = trigger.textContent;
+    expect(general.read(field)).toEqual([]);
+    trigger.textContent = 'Choose not to disclose';
+    expect(general.read(field)).toEqual(['Choose not to disclose']);
+    trigger.textContent = empty;
+    expect(general.read(field)).toEqual([]);
+  });
+
+  it('a phone number leaves out the code its own box already shows, and is not set beside another', async () => {
+    open('rippling');
+    const field = ask(general, 'Phone number');
+    expect(await fill(field, text('+44 7700 900123'))).toEqual({ ok: true });
+    expect(general.read(field)).toEqual(['7700900123']);
+    expect(await fill(field, text('+49 1512 3456789'))).toEqual({ ok: false, why: 'refused' });
+  });
+
+  it('a date is written the way its box asks for', async () => {
+    const date: Answer = { kind: 'date', date: '2027-02-01' };
+    for (const [box, value] of [
+      ['<input type="date">', '2027-02-01'],
+      ['<input type="month">', '2027-02'],
+      ['<input type="text" placeholder="DD/MM/YYYY">', '01/02/2027'],
+      ['<input type="text" placeholder="mm-dd-yyyy">', '02-01-2027'],
+      ['<input type="text" placeholder="TT.MM.JJJJ">', '01.02.2027'],
+    ] as const) {
+      show(`<form id="application"><label>Start ${box}</label>
+        <label>Email <input type="email"></label><input type="file" name="cv"></form>`);
+      const field = ask(general, 'Start');
+      expect(field.kind).toBe('date');
+      expect(await fill(field, date)).toEqual({ ok: true });
+      expect(general.read(field)).toEqual([value]);
+    }
+  });
+
+  it('a text longer than the box takes is refused, not cut', async () => {
+    open('breezy');
+    const field = ask(general, 'What is your Beli username');
+    (field.element as HTMLInputElement).maxLength = 5;
+    expect(await fill(field, text('sam.example'))).toEqual({ ok: false, why: 'refused' });
+    expect(general.read(field)).toEqual([]);
+  });
+
+  it('the CV goes into its own box, and is still held when the page puts its name in the box’s place', async () => {
+    open('teamtailor');
+    const box = document.querySelector<HTMLInputElement>('#candidate_resume_remote_url')!;
+    const given = vi.fn();
+    box.addEventListener('change', () => {
+      given([...box.files!].map((file) => file.name));
+      const name = document.createElement('div');
+      name.textContent = 'Sam_Example.pdf';
+      box.replaceWith(name);
+    });
+    const field = ask(general, 'Upload resume');
+    expect(await fill(field, { kind: 'resume' })).toEqual({ ok: true });
+    expect(given).toHaveBeenCalledExactlyOnceWith(['Sam_Example.pdf']);
+    const now = ask(general, 'Upload resume');
+    expect(now.id).toBe(field.id);
+    expect(general.read(now)).toEqual(['Sam_Example.pdf']);
+  });
+
+  it('an upload is over when the page’s spinner is gone, and refused when it says it failed', async () => {
+    open('teamtailor');
+    const box = document.querySelector<HTMLInputElement>('#candidate_resume_remote_url')!;
+    const note = document.createElement('p');
+    const spinner = Object.assign(document.createElement('i'), { className: 'spinner' });
+    let over = false;
+    box.addEventListener('change', () => {
+      box.after(note, spinner);
+      setTimeout(() => {
+        over = true;
+        note.textContent = 'Upload failed. Please try again.';
+        spinner.remove();
+      }, 80);
+    });
+    const result = await fill(ask(general, 'Upload resume'), { kind: 'resume' });
+    expect(over).toBe(true);
+    expect(result).toEqual({ ok: false, why: 'refused' });
+  });
+
+  it('a form that fills itself from the CV gets the CV before anything else', () => {
+    open('rippling');
+    expect(general.order(ask(general, 'CV'))).toBeLessThan(general.order(ask(general, 'Email')));
+    open('breezy');
+    expect(general.order(ask(general, 'Upload Resume'))).toBe(0);
+  });
+});

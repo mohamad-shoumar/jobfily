@@ -1,0 +1,210 @@
+<!doctype html>
+<!-- Beli, "Software Engineer", beli.breezy.hr (Breezy): read 2026-12-11; text and options cut, hidden values removed. -->
+<title>Software Engineer</title>
+<body>
+  <div id="react-root">
+    <div>
+      <div>
+        <div>
+          <form name="form" novalidate="" action="">
+            <div>
+              <ul>
+                <li>
+                  <a href="#">
+                    <div>
+                      <span>Upload Resume</span>
+                      <span title="Required">*</span>
+                    </div>
+                  </a>
+                </li>
+                <li>
+                  <a href="#"><span>Use My Indeed Resume</span></a>
+                </li>
+                <li>
+                  <a href="#"><span>Apply Using LinkedIn</span></a>
+                </li>
+              </ul>
+              <div>
+                <input id="resume_required" type="hidden" value="" />
+                <div>
+                  <input
+                    id="main-attachment"
+                    name="cResume"
+                    type="file"
+                    required=""
+                    accept=".pdf, .doc, .docx, .txt, .rtd, .pages"
+                    hidden=""
+                  />
+                  <div hidden=""><span>A resume is required</span></div>
+                  <div hidden=""><span>The file attachment is limited to 50MB</span></div>
+                </div>
+              </div>
+              <div>
+                <h2>Personal Details</h2>
+                <h3>
+                  <span>Full Name</span>
+                  <span title="Required">*</span>
+                </h3>
+                <input required="" placeholder="Full Name" type="text" name="cName" />
+                <div hidden=""><span>A full name is required</span></div>
+                <h3>
+                  <span>Email Address</span>
+                  <span title="Required">*</span>
+                </h3>
+                <input required="" placeholder="Email Address" type="email" name="cEmail" />
+                <div hidden="">
+                  <span>An email is required</span>
+                  <span hidden="">An email is required</span>
+                </div>
+                <div hidden=""><span hidden="">A phone number is required</span></div>
+                <ul></ul>
+                <div hidden=""><span hidden="">Please agree to receive SMS messages</span></div>
+              </div>
+              <div>
+                <h3><span>Cover Letter</span></h3>
+                <textarea name="cCoverLetter" placeholder=""></textarea>
+                <div hidden=""><span hidden="">A cover letter is required</span></div>
+              </div>
+              <div aria-hidden="true" style="opacity: 0; position: absolute; left: -9999px">
+                <label for="hp_7f2b" style="position: absolute; left: -9999px"></label>
+                <input
+                  id="hp_7f2b"
+                  tabindex="-1"
+                  autocomplete="hp-4f3c9a"
+                  type="text"
+                  name="hp_7f2b"
+                  style="position: absolute; left: -9999px"
+                />
+                <input id="form_token" type="hidden" value="" />
+              </div>
+            </div>
+            <input id="questions" type="hidden" value="" />
+            <input id="questionnaireVersion" type="hidden" value="" />
+            <ul>
+              <li>
+                <div>
+                  <h3>
+                    <span>Are you eligible to work in the United States without sponsorship?</span>
+                    <span title="Required">*</span>
+                  </h3>
+                  <ul>
+                    <li>
+                      <label>
+                        <input
+                          required=""
+                          type="radio"
+                          value="Yes"
+                          name="section_1762115334332_question_0"
+                        />
+                        <span>Yes</span>
+                      </label>
+                    </li>
+                    <li>
+                      <label>
+                        <input
+                          required=""
+                          type="radio"
+                          value="No"
+                          name="section_1762115334332_question_0"
+                        />
+                        <span>No</span>
+                      </label>
+                    </li>
+                  </ul>
+                  <div hidden=""><span>A response is required</span></div>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h3>
+                    <span>What was your undergraduate GPA?</span>
+                    <span title="Required">*</span>
+                  </h3>
+                  <input
+                    required=""
+                    placeholder=""
+                    type="text"
+                    name="section_1762115334332_question_1"
+                  />
+                  <div hidden=""><span>A response is required</span></div>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h3>
+                    <span>Are you currently a student?</span>
+                    <span title="Required">*</span>
+                  </h3>
+                  <ul>
+                    <li>
+                      <label>
+                        <input
+                          required=""
+                          type="radio"
+                          value="Yes"
+                          name="section_1762115334332_question_2"
+                        />
+                        <span>Yes</span>
+                      </label>
+                    </li>
+                    <li>
+                      <label>
+                        <input
+                          required=""
+                          type="radio"
+                          value="No"
+                          name="section_1762115334332_question_2"
+                        />
+                        <span>No</span>
+                      </label>
+                    </li>
+                  </ul>
+                  <div hidden=""><span>A response is required</span></div>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h3>
+                    <span>What is your Beli username?</span>
+                    <span title="Required" hidden="">*</span>
+                  </h3>
+                  <input placeholder="" type="text" name="section_1762115334332_question_3" />
+                  <div hidden=""><span hidden="">A response is required</span></div>
+                </div>
+              </li>
+            </ul>
+            <div hidden="">
+              <div>
+                <h2><span>You're nearly done</span></h2>
+                <div>Click the Submit button below to finish.</div>
+              </div>
+            </div>
+            <div>
+              <ul>
+                <li hidden="">
+                  <button type="button">
+                    <i hidden=""></i>
+                    <span>Back</span>
+                  </button>
+                </li>
+                <li hidden="">
+                  <button type="button">
+                    <i hidden=""></i>
+                    <span>Continue</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button">
+                    <i hidden=""></i>
+                    <span>Submit Application</span>
+                  </button>
+                </li>
+              </ul>
+              <div hidden=""><span>Your application contains errors</span></div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
