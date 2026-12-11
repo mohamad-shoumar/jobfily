@@ -1,8 +1,10 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ApiModule } from './api.module.js';
 import { loadConfig } from './config/config.js';
+import { readJsonBodies } from './json-body.js';
 import { loadIdentityConfig } from './modules/identity/interface/identity.config.js';
 import type { IdentityOverrides } from './modules/identity/interface/identity.module.js';
 import type { McpOverrides } from './modules/mcp/interface/mcp.module.js';
@@ -22,13 +24,14 @@ export async function createApi(
   const config = loadConfig(env);
   const platform = loadPlatformConfig(env);
   const identity = loadIdentityConfig(env);
-  const app = await NestFactory.create(
+  const app = await NestFactory.create<NestExpressApplication>(
     ApiModule.forRoot(config, platform, identity, overrides.identity, overrides.mcp),
     { logger: ['error', 'warn', 'log'] },
   );
   // The client IP (the sign-in rate limit counts by it) is read through this many proxies only.
   app.getHttpAdapter().getInstance().set('trust proxy', config.trustProxyHops);
   secureHeaders(app);
+  readJsonBodies(app);
   app.enableShutdownHooks();
   return app;
 }
