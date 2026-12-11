@@ -5,7 +5,7 @@ import { type ExtensionBrowser, expect } from './fixture.js';
 /** Where the made-up forms are: the extension is built with permission for it. */
 export const SITE = 'apply.example.com';
 
-/** Clicks Autofill on a job, as the web app does: a message from a Jobfily page. */
+/** Clicks Autofill on a job, as the web app does: a message from a page signed in to `browser.email`. */
 export async function autofill(browser: ExtensionBrowser, jobId: string): Promise<string> {
   let app = browser.context.pages().find((page) => page.url().startsWith(webUrl()));
   if (!app) {
@@ -13,8 +13,8 @@ export async function autofill(browser: ExtensionBrowser, jobId: string): Promis
     await app.goto(webUrl());
   }
   const answer = await app.evaluate(
-    ([id, job]) => chrome.runtime.sendMessage(id!, { type: 'autofill', jobId: job }),
-    [browser.id, jobId],
+    ([id, job, email]) => chrome.runtime.sendMessage(id!, { type: 'autofill', jobId: job, email }),
+    [browser.id, jobId, browser.email],
   );
   return (answer as { result: string }).result;
 }

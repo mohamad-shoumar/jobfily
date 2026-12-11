@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   findExtension,
   finishConnecting,
+  isConnectedTo,
   onExtensionNews,
   startAutofill,
   startConnecting,
@@ -18,13 +19,23 @@ describe('talking to the extension', () => {
     vi.useRealTimers();
   });
 
-  it('finds the extension, by its id, and whether it is connected', async () => {
+  it('finds the extension, by its id', async () => {
     chromeWith(async (id, message) =>
       id === EXTENSION_ID && (message as { type: string }).type === 'hello'
-        ? { version: '0.1.0', connected: true }
+        ? { version: '0.1.0' }
         : undefined,
     );
-    expect(await findExtension()).toEqual({ version: '0.1.0', connected: true });
+    expect(await findExtension()).toEqual({ version: '0.1.0' });
+  });
+
+  it('asks whether it is connected to the account signed in here, and knows when it cannot say', async () => {
+    chromeWith(async (_id, message) => ({
+      connected: (message as { email?: string }).email === 'sam@example.com',
+    }));
+    expect(await isConnectedTo('sam@example.com')).toBe(true);
+    expect(await isConnectedTo('alex@example.com')).toBe(false);
+    chromeWith(async () => ({ error: 'failed' }));
+    expect(await isConnectedTo('sam@example.com')).toBeNull();
   });
 
   it('finds none in a browser without chrome.runtime, and none when only another extension is there', async () => {
@@ -48,16 +59,17 @@ describe('talking to the extension', () => {
     expect(await findExtension()).toBeNull();
     expect(await startConnecting()).toBeNull();
     expect(await finishConnecting('https://x.example/')).toBe('absent');
-    expect(await startAutofill('7')).toBe('no_answer');
+    expect(await startAutofill('7', 'sam@example.com')).toBe('no_answer');
   });
 
-  it('asks it to fill one job, and gives its answer', async () => {
-    chromeWith(async (_id, message) =>
-      (message as { jobId?: string }).jobId === '7'
-        ? { result: 'already_filling' }
-        : { result: 'failed' },
-    );
-    expect(await startAutofill('7')).toBe('already_filling');
+  it('asks it to fill one job for the account signed in here, and gives its answer', async () => {
+    chromeWith(async (_id, message) => {
+      const { jobId, email } = message as { jobId?: string; email?: string };
+      return {
+        result: jobId === '7' && email === 'sam@example.com' ? 'already_filling' : 'failed',
+      };
+    });
+    expect(await startAutofill('7', 'sam@example.com')).toBe('already_filling');
   });
 
   it('hears news over one connection, and over a new one after Chrome stopped the extension', () => {

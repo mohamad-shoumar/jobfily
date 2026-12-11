@@ -293,7 +293,7 @@ test('a move made while the tracker is being read is not undone by what was read
 });
 
 test('not connected: the job is saved, and Connect starts connecting', async ({ page }) => {
-  await installExtension(page, { connected: false, reply: 'not_connected' });
+  await installExtension(page, { reply: 'not_connected' });
   await newUser(page, 'unconnected');
   const row = jobs(page).first();
   const title = await titleOf(row);

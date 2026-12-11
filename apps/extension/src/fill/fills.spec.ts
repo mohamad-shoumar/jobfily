@@ -175,8 +175,8 @@ describe('running an Autofill', () => {
     );
   }
 
-  const start = async (jobId = '1') => {
-    const started = await fills.start(jobId);
+  const start = async (jobId = '1', email = 'sam@example.com') => {
+    const started = await fills.start(jobId, email);
     await started.done;
     return started.result;
   };
@@ -219,6 +219,13 @@ describe('running an Autofill', () => {
     token = null;
     expect(await start()).toBe('not_connected');
     expect(chrome.tabs).toEqual([]);
+  });
+
+  it('opens nothing, and tells nobody, when the page is signed in to another account', async () => {
+    expect(await start('1', 'alex@example.com')).toBe('not_connected');
+    expect(chrome.tabs).toEqual([]);
+    expect(reports).toEqual([]);
+    expect(session.kept.size).toBe(0);
   });
 
   it('a closed job is reported without opening its form', async () => {
@@ -355,11 +362,12 @@ describe('running an Autofill', () => {
     expect((await run()).state).toBe('filling');
   });
 
-  it('Jobfily out of reach: the fill fails in words, and nothing breaks', async () => {
+  it('Jobfily out of reach: the click says so, and nothing is begun', async () => {
     down = true;
-    expect(await start()).toBe('started');
+    expect(await start()).toBe('failed');
     expect(chrome.tabs).toEqual([]);
-    expect([...chrome.notices.values()][0]?.title).toBe('Autofill did not work');
+    expect(session.kept.size).toBe(0);
+    expect(chrome.alarms.size).toBe(0);
   });
 
   it('tells Jobfily’s pages to look each time Jobfily knows more, and not before', async () => {
