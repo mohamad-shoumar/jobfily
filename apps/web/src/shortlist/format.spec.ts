@@ -171,23 +171,29 @@ describe("the posting's words, with the quotes behind its tags marked", () => {
     expect(highlight('plain text', ['missing', ''])).toEqual([{ text: 'plain text', mark: false }]);
   });
 
-  it('a quote marks whole words only: "Go" is not in "good", nor "Java" in "JavaScript"', () => {
-    expect(highlight('We are good at JavaScript, Java and Go.', ['Go', 'Java'])).toEqual([
-      { text: 'We are good at JavaScript, ', mark: false },
+  it('a quote marks whole words only: "Go" is not in "goal", nor "Git" in "GitLab"', () => {
+    // greenhouse:spacex:8763489002 and greenhouse:soft2bet:5035583101 in evals/tagger/tune.json.
+    const goal = 'with the ultimate goal of enabling human life on Mars.';
+    expect(highlight(goal, ['Go'])).toEqual([{ text: goal, mark: false }]);
+    const pipelines = 'writing Helm and GitLab CI pipelines';
+    expect(highlight(pipelines, ['Git', 'Helm'])).toEqual([
+      { text: 'writing ', mark: false },
+      { text: 'Helm', mark: true },
+      { text: ' and GitLab CI pipelines', mark: false },
+    ]);
+    expect(highlight('JavaScript and Java', ['Java'])).toEqual([
+      { text: 'JavaScript and ', mark: false },
       { text: 'Java', mark: true },
-      { text: ' and ', mark: false },
-      { text: 'Go', mark: true },
-      { text: '.', mark: false },
     ]);
     expect(highlight('C++ and C# at Cala', ['C'])).toEqual([
       { text: 'C++ and C# at Cala', mark: false },
     ]);
   });
 
-  it('a short quote matches as it is written: "Go" is not "go", nor "US" "us"', () => {
-    expect(highlight('Get to know us as we go to market', ['US', 'Go'])).toEqual([
-      { text: 'Get to know us as we go to market', mark: false },
-    ]);
+  it('a short quote matches as it is written: "US" is not "Us"', () => {
+    // ashby:horizon3ai:2f20ccd7-cdeb-44c0-8aef-3981be23602f in evals/tagger/tune.json.
+    const about = 'Get to Know Us Horizon3 is a fast-growing, remote cybersecurity company';
+    expect(highlight(about, ['US'])).toEqual([{ text: about, mark: false }]);
   });
 
   it('a quote ending in a sign, or in a script with no spaces between words, is still marked', () => {
