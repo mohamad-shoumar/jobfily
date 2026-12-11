@@ -21,7 +21,7 @@
 
 ## Answers are optional and never guessed
 
-- **Every answer is optional.** An answer never given is blank, and blank means Prepare leaves that question on the form for you. Nothing is filled in by default: not your country from your IP, not "no" for a visa, not a pay figure.
+- **Every answer is optional.** An answer never given is blank, and blank means Autofill (ADR 018) leaves that question on the form for you. Nothing is filled in by default: not your country from your IP, not "no" for a visa, not a pay figure.
 - **Grouped, and a group is saved whole.** The answers are kept in groups (home, contact, citizenships, work countries, work, background, pay, voluntary, notes) in one `jsonb` column. A PATCH replaces each group it names whole and keeps the groups it leaves out, so the web app can save one step of the onboarding at a time, and an answer you cleared inside a group stays cleared instead of being merged back. Two saves at once each keep the other's groups: the row is held while one is written.
 - **Checked on the way in and on the way out.** Every value is checked by the shared contract when saved (a country is two letters, a link is http or https, a choice is one of its list). What is read back goes through the same contract, group by group, so a group that no longer fits (a choice since removed from a list) reads as blank rather than breaking the page.
 - **The field** is the broad field of work you are in, from a fixed list the database also checks (a test compares the two): software, sales and marketing, finance, healthcare, arts and media, law, education and social work. Only software is supported today; the others are kept so we know what people asked for. Picking one of the others, you may also ask to be emailed once when it opens (`notifyWhenFieldOpens`, migration 0016); changing the field takes that request back, and so does Stop on the Account page. Changing the field changes nothing else. (Migration 0015 replaced the first list, which named kinds of developer work such as AI/ML or data and picked the shortlist's starting roles; each of those became software.)
@@ -48,8 +48,8 @@ An answer the user agreed to keep is stored with its question and reused when an
 
 Gender, pronouns, whether you are transgender, sexual orientation, ethnicity, Hispanic or Latino, disability, veteran status, neurodivergence, date of birth, marital status, religion, place of birth, other names and dependants are asked by some forms and are nobody's business otherwise.
 
-- Each one is optional, and each choice question has "prefer not to say". The two are different: "prefer not to say" is an answer Prepare gives for you; blank leaves the question for you on the form, every time.
-- They are kept only so that Prepare can answer those questions on forms. They are never used to rank or filter jobs.
+- Each one is optional, and each choice question has "prefer not to say". The two are different: "prefer not to say" is an answer Autofill gives for you; blank leaves the question for you on the form, every time.
+- They are kept only so that Autofill can answer those questions on forms. They are never used to rank or filter jobs.
 
 ## Deleted with the account
 

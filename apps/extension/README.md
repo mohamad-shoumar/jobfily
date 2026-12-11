@@ -30,7 +30,7 @@ The service worker can be stopped by Chrome at any moment, so it keeps nothing i
 
 - **Every click on a button goes through `press()`** (`form/safety.ts`), which refuses a button whose words could mean "submit" in any of the languages it knows. No `button.click()` anywhere else. Radios, checkboxes and the options of a list are set directly; never by focusing a field or sending Enter, which can submit a form.
 - **Submits are held while a form is filled**: the page's own submit events, and `form.submit()` called by its scripts. The user's own click on Submit works again as soon as the fill has ended.
-- **Never a guess.** An answer is what the user saved, or the question is theirs. A question with a word the rules do not know, two rules that disagree, or no option that says the answer word for word: left. Consents, signatures and "are you human" questions are always left.
+- **Never a guess.** An answer is what the user saved, or the question is theirs. A question with a word the rules do not know, two rules that disagree, or a list with no option that says it: left. Consents, signatures and "are you human" questions are always left.
 - **What is in a field stays.** A field that holds a value, or that the user touched, is not written over.
 - **Read back.** A field counts as filled only when the page shows the answer after it was set.
 
