@@ -306,12 +306,17 @@ test('Chrome stops the extension between two pages of a form: it goes on', async
   const job = account.newJob();
   let load = (): void => {};
   const loading = new Promise<void>((go) => (load = go));
+  let ask = (): void => {};
+  // Heard by the site: the first page can be filled before Playwright has the tab.
+  const step2 = new Promise<void>((asked) => (ask = asked));
   sites.serve({
     [`${SITE}/step1`]: firstOfTwo('/step2'),
-    [`${SITE}/step2`]: () => loading.then(() => secondOfTwo),
+    [`${SITE}/step2`]: () => {
+      ask();
+      return loading.then(() => secondOfTwo);
+    },
   });
   sites.nextFormsAre(`${SITE}/step1`);
-  const step2 = browser.context.waitForEvent('request', (r) => r.url().endsWith('/step2'));
   const form = await openForm(browser, job);
   await step2;
   await browser.stopWorker();
