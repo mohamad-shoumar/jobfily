@@ -25,7 +25,7 @@ const REFRESH_BEFORE_MS = 60 * 1000;
 /** No answer for this long is a failure: the lock must not wait for ever. */
 const ANSWER_WITHIN_MS = 15 * 1000;
 
-const CONNECTION = 'connection';
+export const CONNECTION = 'connection';
 const CONNECTING = 'connecting';
 
 const Connection = z.object({

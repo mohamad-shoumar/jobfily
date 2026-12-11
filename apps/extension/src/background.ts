@@ -9,6 +9,7 @@ import {
 } from '@jobfily/shared';
 import { JobfilyApi } from './api';
 import { ORIGIN, openConnection } from './chrome';
+import { CONNECTION } from './connection';
 import { chromeBrowser, listens } from './fill/browser';
 import { type Beside, Fills } from './fill/fills';
 import { ToWorker } from './fill/messages';
@@ -97,6 +98,12 @@ chrome.tabs.onRemoved.addListener((tabId) => void fills.tabClosed(tabId));
 chrome.alarms.onAlarm.addListener(({ name }) => void fills.alarm(name));
 chrome.notifications.onClicked.addListener((id) => void fills.noticeClicked(id, null));
 chrome.notifications.onButtonClicked.addListener((id, n) => void fills.noticeClicked(id, n));
+chrome.storage.local.onChanged.addListener(({ [CONNECTION]: changed }) => {
+  // A refresh keeps the client id; each connecting has a new one.
+  const clientId = (kept: unknown) => (kept as { clientId?: string } | undefined)?.clientId;
+  if (changed?.oldValue && clientId(changed.oldValue) !== clientId(changed.newValue))
+    void fills.forgetAll();
+});
 chrome.storage.session.onChanged.addListener((changes) => {
   for (const [key, { oldValue, newValue }] of Object.entries(changes)) {
     const clickedAt = Note.safeParse(newValue).data?.clickedAt ?? null;

@@ -432,6 +432,11 @@ export class Fills {
     return null;
   }
 
+  /** The account is disconnected, or another one connected: what was typed under it is not the next one's. */
+  async forgetAll(): Promise<void> {
+    for (const run of await this.runs.all()) await this.leave(run);
+  }
+
   /** The job is started again: the old try's page and notices are left alone from here on. */
   private async leave(run: Run): Promise<void> {
     this.prepared.delete(run.id);
