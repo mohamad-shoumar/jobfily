@@ -67,7 +67,7 @@ export class Fills {
   private installing = false;
   private shown: Shown;
   private turn = 0;
-  /** The tracker was read once: from then on it is read again when the user comes back. */
+  /** A card is known here: from then on the tracker is read again when the user comes back. */
   private read = false;
   private reading: Promise<Application[]> | null = null;
   private newsAt = 0;
@@ -179,6 +179,7 @@ export class Fills {
   /** A card the api answered to a change made on the page. */
   learnCard(card: Application): void {
     this.known.set(card.jobId, knownOf(card));
+    this.read = true;
     const asked = this.clicks.get(card.jobId);
     // Answered as the fill was starting: a run that has ended is the one before it.
     if (asked && card.autofill && card.autofill.state !== 'filling')
