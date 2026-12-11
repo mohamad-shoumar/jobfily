@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { createDeflate, deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { pages, says, stream } from '../../../testing/pdf.js';
 import { MAX_RESUME_PAGES, MAX_RESUME_TEXT } from '../domain/resume-text.js';
 import { ChildProcessPdfText, sandbox } from './pdf-text.js';
 
@@ -10,50 +11,6 @@ import { ChildProcessPdfText, sandbox } from './pdf-text.js';
 // with pypdf, AES-256), read by the real library in its own process.
 const fixture = (name: string) =>
   readFileSync(new URL(`./__fixtures__/${name}.pdf`, import.meta.url));
-
-/** A small PDF from its objects, numbered from 1; the first is the catalog. */
-function pdf(objects: (string | Buffer)[]): Buffer {
-  const parts = [Buffer.from('%PDF-1.7\n')];
-  const offsets: number[] = [];
-  const size = () => parts.reduce((n, p) => n + p.length, 0);
-  for (const [i, object] of objects.entries()) {
-    offsets.push(size());
-    parts.push(Buffer.from(`${i + 1} 0 obj\n`), Buffer.from(object), Buffer.from('\nendobj\n'));
-  }
-  const start = size();
-  const rows = offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
-  parts.push(
-    Buffer.from(
-      `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${rows}` +
-        `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`,
-    ),
-  );
-  return Buffer.concat(parts);
-}
-
-const stream = (data: Buffer, filter = '') =>
-  Buffer.concat([
-    Buffer.from(`<< /Length ${data.length} ${filter} >>\nstream\n`),
-    data,
-    Buffer.from('\nendstream'),
-  ]);
-
-/** A document of one page per content stream. */
-function pages(contents: Buffer[]): Buffer {
-  const kid = (i: number) => 4 + 2 * i;
-  return pdf([
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    `<< /Type /Pages /Count ${contents.length} /Kids [${contents.map((_, i) => `${kid(i)} 0 R`).join(' ')}] >>`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-    ...contents.flatMap((content, i) => [
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${kid(i) + 1} 0 R
-        /Resources << /Font << /F1 3 0 R >> >> >>`,
-      content,
-    ]),
-  ]);
-}
-const says = (text: string) =>
-  stream(Buffer.from(`BT /F1 10 Tf 12 TL 40 750 Td ${text.replace(/.+/g, '($&) Tj T*')} ET`));
 
 /** 512 MB of spaces, compressed twice: a few kilobytes. */
 async function bomb(): Promise<Buffer> {

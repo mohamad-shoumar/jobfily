@@ -31,6 +31,11 @@ describe('GetResumeText', () => {
     expect(await new GetResumeText(onlySam, reader('Developer')).execute('alex')).toBe('none');
   });
 
+  it('is scanned when the PDF opens and holds no text: the user can then give another', async () => {
+    const scan = { read: async () => ({ text: ' \n', pages: 1, cut: false }) };
+    expect(await new GetResumeText(onlySam, scan).execute('sam')).toBe('scanned');
+  });
+
   it('is unreadable when the PDF cannot be read', async () => {
     expect(await new GetResumeText(onlySam, reader(null)).execute('sam')).toBe('unreadable');
   });

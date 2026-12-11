@@ -45,7 +45,13 @@ describe("an employer's text handed to an assistant", () => {
     expect(untrusted(null, 10)).toEqual({ text: null, truncated: false });
   });
 
-  it('the limits: a description 20,000 characters, a title 300, a quote 500, an excerpt 1,000', () => {
-    expect(TEXT_LIMITS).toEqual({ description: 20_000, title: 300, quote: 500, excerpt: 1_000 });
+  it('the limits: an ad 20,000 characters, a title 300, a quote 500, an excerpt 1,000, and a form 60,000 in all', () => {
+    expect(TEXT_LIMITS).toMatchObject({ description: 20_000, title: 300, quote: 500 });
+    expect(TEXT_LIMITS.excerpt).toBe(1_000);
+    // One question whole, with its longest list of options, is never more than a form may be.
+    expect(TEXT_LIMITS.question + TEXT_LIMITS.options + TEXT_LIMITS.answer).toBeLessThan(
+      TEXT_LIMITS.form,
+    );
+    expect(TEXT_LIMITS.form + TEXT_LIMITS.otherAnswers).toBe(60_000);
   });
 });

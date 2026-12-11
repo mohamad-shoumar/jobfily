@@ -193,7 +193,7 @@ Code and tests cite these as "data rule N".
    - That handle refuses, before the query is sent, a query on a per-user table without `<user column> = <value>` joined by AND, a raw query, an insert with no user, and an update that moves rows to another user.
    - `USER_SCOPED_TABLES` lists the per-user tables. A test keeps it equal to the tables with a `user_id` column.
    - The exceptions are the stores that find who a user is before there is an id to filter on: identity's sign-in store (by email link, Google subject or session token, ADR 009) and the MCP authorization store (by code or token hash, ADR 014); the worker's daily clean-up of expired rows, which deletes by expiry alone and reads no one's data; and the worker's daily closing of tracker cards with no reply, which picks cards by their stage and date alone and reads no one's data.
-   - A test signs in as user B and asks for user A's data. The answer is 404, the same as for a row that does not exist, never 403 (eval 13). Over MCP, user B's token likewise never reads or changes A's filters, hidden jobs or connections.
+   - A test signs in as user B and asks for user A's data. The answer is 404, the same as for a row that does not exist, never 403 (eval 13). Over MCP, user B's token likewise never reads or changes A's filters, hidden jobs, tracker, answers, CV, work history or connections.
    - Postgres row-level security is the upgrade if this layer is ever bypassed.
 8. **The API refuses a shortlist with no filters.** No role gives a 400, before any query; no date adds "last 30 days" of listing dates (ADR 005).
 9. **"Why us" reads only the company's open postings.**

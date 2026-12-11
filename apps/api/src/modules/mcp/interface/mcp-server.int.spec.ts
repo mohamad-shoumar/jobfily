@@ -21,7 +21,7 @@ import {
 import { createTestDatabase, type TestDatabase } from '../../../testing/test-database.js';
 import { storeTuneJobs, tunePosting } from '../../../testing/tune-catalog.js';
 import { sha256 } from '../domain/hash.js';
-import { ASSISTANT_SCOPES } from '../domain/scopes.js';
+import { ASSISTANT_SCOPES, TOOL_SCOPES } from '../domain/scopes.js';
 
 // The MCP server and its authorization server through the real NestJS api on real Postgres, behind
 // the app origin's routing (/api, /.well-known), with the SDK's own client over Streamable HTTP. The
@@ -205,14 +205,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
         loopbackOnly: true,
       });
       const { tools } = await ada.listTools();
-      expect(tools.map((tool) => tool.name).sort()).toEqual([
-        'get_filters',
-        'get_job',
-        'hide_job',
-        'search_jobs',
-        'set_filters',
-        'unhide_job',
-      ]);
+      expect(tools.map((tool) => tool.name).sort()).toEqual(Object.keys(TOOL_SCOPES).sort());
       for (const tool of tools) expect(tool.description!.length).toBeGreaterThan(40);
     });
 
@@ -229,7 +222,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
         redirectHost: 'claude.ai',
         loopbackOnly: false,
       });
-      expect((await claude.listTools()).tools).toHaveLength(6);
+      expect((await claude.listTools()).tools).toHaveLength(13);
       await claude.close();
     });
 

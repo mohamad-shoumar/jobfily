@@ -5,8 +5,8 @@ import type { ResumeStore } from './ports/resumes.js';
 /**
  * The text of the user's stored CV, for their own assistant (an MCP tool; there is no web route). It
  * is read from the PDF each time and never stored. The text is the user's document: data, never
- * instructions. 'none' with no CV; 'unreadable' when the PDF is broken, needs a password or holds
- * no text (a scan).
+ * instructions. 'none' with no CV; 'scanned' when its pages hold no text, only pictures; 'unreadable'
+ * when the PDF is broken, needs a password or runs into a limit.
  */
 export class GetResumeText {
   constructor(
@@ -14,11 +14,14 @@ export class GetResumeText {
     private readonly reader: PdfTextReader,
   ) {}
 
-  async execute(userId: string): Promise<({ kind: 'text' } & ResumeText) | 'none' | 'unreadable'> {
+  async execute(
+    userId: string,
+  ): Promise<({ kind: 'text' } & ResumeText) | 'none' | 'scanned' | 'unreadable'> {
     const file = await this.resumes.file(userId);
     if (!file) return 'none';
     const read = await this.reader.read(file.content);
-    const text = read ? resumeText(read) : 'unreadable';
-    return text === 'unreadable' ? text : { kind: 'text', ...text };
+    if (!read) return 'unreadable';
+    const text = resumeText(read);
+    return text === 'scanned' ? text : { kind: 'text', ...text };
   }
 }

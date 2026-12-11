@@ -2,6 +2,13 @@ import { type DynamicModule, Module } from '@nestjs/common';
 import { DATABASE } from '../../../database/database.module.js';
 import type { Database } from '../../../database/database.js';
 import { systemClock } from '../../../shared/clock.js';
+import { ListJobAnswers } from '../../autofill/application/answers.js';
+import { SaveFormAnswers } from '../../autofill/application/fill.js';
+import { GetFormQuestions } from '../../autofill/application/form-questions.js';
+import { AutofillModule } from '../../autofill/interface/autofill.module.js';
+import { GetResumeText } from '../../profile/application/resume-text.js';
+import { GetWorkHistory, SaveWorkHistory } from '../../profile/application/work-history.js';
+import { ProfileModule } from '../../profile/interface/profile.module.js';
 import { GetJob } from '../../shortlist/application/get-job.js';
 import {
   GetMyShortlist,
@@ -11,6 +18,13 @@ import {
   UnhideJob,
 } from '../../shortlist/application/my-shortlist.js';
 import { ShortlistModule } from '../../shortlist/interface/shortlist.module.js';
+import {
+  GetApplication,
+  ListApplications,
+  MoveApplication,
+  SaveApplication,
+} from '../../tracker/application/applications.js';
+import { TrackerModule } from '../../tracker/interface/tracker.module.js';
 import { RegisterClient, ResolveClient } from '../application/clients.js';
 import { DisconnectConnection, ListConnections } from '../application/connections.js';
 import {
@@ -51,7 +65,7 @@ export interface McpOverrides {
 /**
  * Wiring only (ADR 014): the MCP server at /mcp and its authorization server at /oauth and
  * /.well-known, in the api process only. Every URL comes from the app's origin (PUBLIC_BASE_URL).
- * The tools call the shortlist's own use cases.
+ * The tools call the other contexts' own use cases, which their modules export.
  */
 @Module({})
 export class McpModule {
@@ -59,7 +73,7 @@ export class McpModule {
     const endpoints = mcpEndpoints(appOrigin);
     return {
       module: McpModule,
-      imports: [ShortlistModule],
+      imports: [ShortlistModule, TrackerModule, ProfileModule, AutofillModule],
       controllers: [WellKnownController, OAuthController, ConnectionsController, McpController],
       providers: [
         { provide: MCP_ENDPOINTS, useValue: endpoints },
@@ -141,7 +155,24 @@ export class McpModule {
         },
         {
           provide: MCP_TOOL_SERVICES,
-          inject: [GetMyShortlist, GetJob, GetSavedFilters, SaveFilters, HideJob, UnhideJob],
+          inject: [
+            GetMyShortlist,
+            GetJob,
+            GetSavedFilters,
+            SaveFilters,
+            HideJob,
+            UnhideJob,
+            ListApplications,
+            GetApplication,
+            SaveApplication,
+            MoveApplication,
+            GetResumeText,
+            GetWorkHistory,
+            SaveWorkHistory,
+            GetFormQuestions,
+            ListJobAnswers,
+            SaveFormAnswers,
+          ],
           useFactory: (
             getMyShortlist: GetMyShortlist,
             getJob: GetJob,
@@ -149,6 +180,16 @@ export class McpModule {
             saveFilters: SaveFilters,
             hideJob: HideJob,
             unhideJob: UnhideJob,
+            listApplications: ListApplications,
+            getApplication: GetApplication,
+            saveApplication: SaveApplication,
+            moveApplication: MoveApplication,
+            getResumeText: GetResumeText,
+            getWorkHistory: GetWorkHistory,
+            saveWorkHistory: SaveWorkHistory,
+            getFormQuestions: GetFormQuestions,
+            listJobAnswers: ListJobAnswers,
+            saveFormAnswers: SaveFormAnswers,
           ): ToolServices => ({
             getMyShortlist,
             getJob,
@@ -156,6 +197,16 @@ export class McpModule {
             saveFilters,
             hideJob,
             unhideJob,
+            listApplications,
+            getApplication,
+            saveApplication,
+            moveApplication,
+            getResumeText,
+            getWorkHistory,
+            saveWorkHistory,
+            getFormQuestions,
+            listJobAnswers,
+            saveFormAnswers,
           }),
         },
       ],

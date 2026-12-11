@@ -81,10 +81,15 @@ export const connectExtension = (api: SignedInApi, cookie: string): Promise<Conn
     resource: `${APP}/api/autofill`,
   });
 
-/** An assistant, connected over MCP with every scope one may have. */
-export const connectAssistant = (api: SignedInApi, cookie: string): Promise<Connected> =>
+/** An assistant, connected over MCP with every scope one may have, or only these. */
+export const connectAssistant = (
+  api: SignedInApi,
+  cookie: string,
+  scope?: string,
+): Promise<Connected> =>
   connectClient(api, cookie, {
     name: 'Some assistant',
     redirectUri: 'http://127.0.0.1:43123/callback',
+    ...(scope === undefined ? {} : { scope }),
     resource: `${APP}/api/mcp`,
   });

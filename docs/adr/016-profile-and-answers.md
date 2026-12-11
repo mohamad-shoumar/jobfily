@@ -1,6 +1,6 @@
 # ADR 016: The profile: your field, the answers forms ask, and your CV as a PDF
 
-**Status:** accepted, 2026-12-09. Extended 2026-12-11: the work history, the saved answers, and reading the CV's text.
+**Status:** accepted, 2026-12-09. Extended 2026-12-11: the work history, the saved answers, reading the CV's text, and both over MCP.
 
 **Context:** after the first sign-in, the web app asks a few questions once (the onboarding), so that later Prepare (ADR 010) can fill application forms without asking again: the field you work in, where you live, how to reach you, the countries you may work in and whether you need a visa there, how you like to work, pay, and the voluntary self-identification questions many forms ask. It also takes your CV. These are some of the most personal things Jobfily will hold, so what is stored, how it is checked, and how it goes away must be settled before anything is built on it.
 
@@ -63,7 +63,7 @@ Every one of these tables references the user on delete cascade (data rule 1), s
 
 ## The CV's text, read on request
 
-`GetResumeText` gives the text of the stored PDF to the parts of the api that need it, so the user's own assistant can read their CV. There is no web route for it, and the text is never stored or logged. It answers `none` when there is no CV, and `unreadable` when the PDF is broken, needs a password, or runs into a limit below; a scan reads as empty text.
+`GetResumeText` gives the text of the stored PDF to the parts of the api that need it, so the user's own assistant can read their CV. There is no web route for it, and the text is never stored or logged. It answers `none` when there is no CV, and `unreadable` when the PDF is broken, needs a password, or runs into a limit below, and `scanned` when it holds pages with no text, so the user can be told what to do about each.
 
 **The library is `unpdf` 2.2.3, pinned.** It is Mozilla's pdf.js (6.5.438) built for servers: one package of about 3 MB with no dependencies and no install script. `pdfjs-dist` holds the same parser, but unpacks to 38 MB and asks for a native canvas package, which reading text never needs. The text comes in the order the PDF draws it, which is the reading order on ordinary CVs; a test holds a one-column and a two-column one.
 
@@ -75,9 +75,9 @@ Every one of these tables references the user on delete cascade (data rule 1), s
 - **20 pages and 30,000 characters**; past either, the text is cut and says so (`truncated`).
 - **One PDF at a time** for the whole api, the next ones waiting, so several large CVs at once cannot add up. A normal CV takes about half a second on half a CPU.
 
-## Not over MCP yet
+## Over MCP
 
-No MCP tool reads or changes the profile or the CV yet. The scopes for the CV's text and the work history exist (`profile:read`, `profile:write`, ADR 014); none covers the answers, which hold personal details an assistant does not need.
+The user's own assistant can read the CV's text and the work history (`profile:read`), replace the work history (`profile:write`), and read and save the answers kept for one job (`applications:read`, `applications:write`); the tools are in ADR 014. It never gets the profile's answers, the voluntary ones among them, or the answers saved for every job: they hold personal details it does not need, and Autofill fills them in without it. The CV itself holds the user's name and contact details, which the consent page says.
 
 **Consequences:**
 

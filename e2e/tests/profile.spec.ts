@@ -32,7 +32,9 @@ test('a work history written by hand is saved whole, reads back after a reload, 
   await expect(page).toHaveTitle('Your profile · Jobfily');
   const work = history(page);
   await expect(work).toContainText('No jobs yet');
-  await expect(page.getByRole('main')).toContainText('Fill my Jobfily work history from my CV');
+  await expect(page.getByRole('main')).toContainText(
+    'Read my CV on Jobfily and fill in my work history and education. Show me what you will save first.',
+  );
 
   // What is wrong shows next to the field, and the first such field gets the keyboard.
   await work.getByRole('button', { name: 'Add a job' }).click();

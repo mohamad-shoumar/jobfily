@@ -41,7 +41,8 @@ export function Home() {
             </li>
             <li>
               <strong>Inside your own assistant.</strong> Add Jobfily to Claude or ChatGPT to search
-              your shortlist from there.
+              your shortlist, keep your tracker, fill in your work history from your CV and draft
+              answers for a job&rsquo;s form. You check them and submit.
             </li>
           </ul>
         </section>

@@ -4,7 +4,8 @@ import { PATHS } from '../routes';
 import { SavedAnswers } from './SavedAnswers';
 import { WorkHistoryEditor } from './WorkHistoryEditor';
 
-const ASK = 'Fill my Jobfily work history from my CV';
+const ASK =
+  'Read my CV on Jobfily and fill in my work history and education. Show me what you will save first.';
 
 /** Your profile: the jobs, schools and answers application forms ask for again and again. */
 export function Profile() {
