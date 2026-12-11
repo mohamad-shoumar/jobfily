@@ -95,6 +95,18 @@ So a job keeps the model's reading while a second board's copy of the opening ha
 - `profiles.field_notify_at` is when the user asked to be emailed once their field gets jobs (`notifyWhenFieldOpens` on `PATCH /me/profile`), null when they have not. It is only for a field with no jobs yet: the api refuses asking (400 naming `notifyWhenFieldOpens`) while the field, as the patch leaves it, is `software` or none, and a CHECK refuses the same. Asking again keeps the first time (rule 3); `false` clears it; a patch that changes the field to another value clears it, unless the same patch asks again, which is a new request timed then. Saving the same field again changes nothing. The profile answers only whether you asked (`notifyWhenFieldOpens: true`), never when. It is on the profile row, so deleting the account deletes it (rule 1). Migration 0016 added it; its down drops it.
 - `resumes` holds the PDF as uploaded, always `application/pdf`, so there is no content-type column. The database refuses a `size_bytes` that is not the content's own length. Reading the CV's details (`GET /me/profile`) never selects `content`. No text is read from the PDF yet (ADR 016).
 
+**The tracker (migration 0017)**
+
+| Table        | One row per                             | Main columns                                                                                                                                  | Indexes                                                                    |
+| ------------ | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| applications | job a user saved or applied to (a card) | stage (`saved`, `applied`, `interviewing`, `offer`, `rejected`, `closed`), closed_reason, saved_at, applied_at, applied_how, stage_changed_at | (user_id, job_id) primary key; (stage_changed_at) where stage is `applied` |
+
+- A per-user table (rules 1, 6, 7). Its CHECK lists equal `APPLICATION_STAGES`, `CLOSED_REASONS` and `APPLIED_HOW` in `packages/shared`, compared by a test. The database also refuses a closed card with no reason, a reason on a card that is not closed, an Applied card with no date, and a date before the card was saved.
+- A card can move from any stage to any other (`modules/tracker/domain/card.ts`); a move to the stage it is in writes nothing (rule 3). The first move to `applied` records when and how it was learned (`by_hand`, `extension` or `assistant`), and no later move changes either. A card moved straight to a later stage keeps `applied_at` empty: the date is not guessed.
+- Hiding a job ("not for me") deletes its card while it is only `saved`; a card past that stays. Saving a hidden job is refused. Both lock the user's row first (`src/database/hold-user.ts`), so a hide and a save of one job at the same moment never leave it both hidden and saved.
+- The worker closes `applied` cards on which nothing changed for 30 days (`no_reply`), once a day. A later reply is one move away.
+- Removing a card deletes its row and, with it, the answers kept for that job only (`application_answers`) and its last fill (`autofill_runs`; both migration 0019). The tracker shows those answers and that fill; a fill that has said nothing for 2 minutes reads as timed out.
+
 **The MCP server's OAuth (migration 0010, ADR 014)**
 
 | Table                      | One row per                                       | Main columns                                                                                                                                               | Indexes                                          |
@@ -138,8 +150,7 @@ A used refresh token revokes its connection when it comes back, so a connection'
 | --------------------------------------- | ---------------------------------------------------------------------------- |
 | profile facts                           | the user's facts and CV bullets, read from the stored CV (ADR 016)           |
 | answer_bank                             | question, answer, profile facts used                                         |
-| user_jobs                               | seen / saved ("not for me" is `hidden_jobs`, above)                          |
-| applications                            | stage, how Applied was confirmed, dates                                      |
+| user_jobs                               | jobs already seen ("not for me" and saved jobs are above)                    |
 | form_questions                          | per posting: the application form's questions (json), fetched_at             |
 | prepared_applications, prepared_answers | one per job prepared; per answer: field, kind, answer, source, what it cites |
 
@@ -158,7 +169,7 @@ Code and tests cite these as "data rule N".
 7. **No user sees another's data.** Every per-user query goes through a repository method that takes the `userId` first and runs on `userScoped(db)` (`apps/api/src/database/user-scope.ts`).
    - That handle refuses, before the query is sent, a query on a per-user table without `<user column> = <value>` joined by AND, a raw query, an insert with no user, and an update that moves rows to another user.
    - `USER_SCOPED_TABLES` lists the per-user tables. A test keeps it equal to the tables with a `user_id` column.
-   - The exceptions are the stores that find who a user is before there is an id to filter on: identity's sign-in store (by email link, Google subject or session token, ADR 009) and the MCP authorization store (by code or token hash, ADR 014); and the worker's daily clean-up of expired rows, which deletes by expiry alone and reads no one's data.
+   - The exceptions are the stores that find who a user is before there is an id to filter on: identity's sign-in store (by email link, Google subject or session token, ADR 009) and the MCP authorization store (by code or token hash, ADR 014); the worker's daily clean-up of expired rows, which deletes by expiry alone and reads no one's data; and the worker's daily closing of tracker cards with no reply, which picks cards by their stage and date alone and reads no one's data.
    - A test signs in as user B and asks for user A's data. The answer is 404, the same as for a row that does not exist, never 403 (eval 13). Over MCP, user B's token likewise never reads or changes A's filters, hidden jobs or connections.
    - Postgres row-level security is the upgrade if this layer is ever bypassed.
 8. **The API refuses a shortlist with no filters.** No role gives a 400, before any query; no date adds "last 30 days" of listing dates (ADR 005).

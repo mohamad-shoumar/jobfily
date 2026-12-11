@@ -130,6 +130,18 @@
   color: var(--text);
 }
 
+/* Signed in on a phone: the name and Account on one line, the two pages under them. */
+@media (max-width: 40rem) {
+  .signed-in .brand-row {
+    display: contents;
+  }
+
+  .signed-in .brand-row nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
 /* The pages as big words: the one you are on in ink, the others muted. */
 .tabs {
   display: flex;
@@ -620,8 +632,8 @@
   }
 }
 
-/* Not for me: a round icon button at the row's end. */
-.dismiss {
+/* A round icon button at the row's end: Save, Not for me. */
+.round-button {
   display: inline-grid;
   place-items: center;
   width: var(--control-height);
@@ -635,7 +647,7 @@
   justify-self: end;
 }
 
-.dismiss:hover {
+.round-button:hover {
   border-color: var(--border);
   color: var(--text);
 }

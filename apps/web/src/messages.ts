@@ -9,6 +9,12 @@ const UNKNOWN_FILTER = 'These filters could not be used. Please check them and t
 const SOMETHING_WRONG = 'Something went wrong. Please try again.';
 const UNAVAILABLE = 'Jobfily is not answering right now. Please try again in a moment.';
 
+/** Refusals the api names by a code. */
+const CODES: Record<string, string> = {
+  hidden: 'You marked this job "not for me". Show it again from your account page first.',
+  moved: 'This job has moved on your tracker since. Reload the page to see where it is.',
+};
+
 /** A refused answer of the profile in plain words, chosen by its path ("answers.contact.phone"). */
 function answerMessage(path: string): string {
   const [, group, field] = path.split('.');
@@ -66,7 +72,9 @@ export function messageFor(error: unknown): string {
         ? UNKNOWN_FILTER
         : [...new Set(error.problems.map(problemMessage))].join(' ');
     default:
-      return SOMETHING_WRONG;
+      return error.code !== null && Object.hasOwn(CODES, error.code)
+        ? CODES[error.code]!
+        : SOMETHING_WRONG;
   }
 }
 

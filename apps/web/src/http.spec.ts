@@ -50,6 +50,13 @@ describe('what the page says about a failure: its own words, never the api text'
     );
   });
 
+  it('a save or a removal the tracker refuses says why; an unknown code gets the fixed sentence', () => {
+    const refused = (code: string) => messageFor(failureOf(409, { error: code }, null));
+    expect(refused('hidden')).toContain('You marked this job "not for me"');
+    expect(refused('moved')).toContain('This job has moved on your tracker since');
+    expect(refused('constructor')).toBe('Something went wrong. Please try again.');
+  });
+
   it('asking to be emailed about a field that has jobs is told in plain words', () => {
     expect(problemMessage('notifyWhenFieldOpens: only for a field with no jobs yet')).toBe(
       'Emails are only for a field Jobfily has no jobs in yet. Pick your field and try again.',
