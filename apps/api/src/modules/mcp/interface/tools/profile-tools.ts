@@ -23,7 +23,7 @@ const DATE = z
   .string()
   .nullish()
   .describe(
-    'YYYY-MM. "2020" when the CV gives no month: a form needs the month, so it is left blank. Ask the user for it before saving',
+    'YYYY-MM. "2020" when the CV gives no month: a form needs the month, so it is left blank. Ask the user for the exact month before saving; never an estimate',
   );
 const line = (what: string, max: number) =>
   z.string().describe(`${what}, at most ${max} characters`);
