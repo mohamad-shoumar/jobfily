@@ -187,7 +187,7 @@ test('every failure in plain words; Retry starts again, and never shows the old 
     sign_in_needed: 'This site needs an account: not supported yet',
     timed_out: 'took too long',
     no_access: 'may not fill forms on this site',
-    tab_closed: 'tab was closed',
+    tab_closed: 'closed or left the form',
     unexpected: 'went wrong',
   };
   await installExtension(page);

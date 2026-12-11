@@ -281,10 +281,22 @@ async function startChrome(extensionBuild: string, sites: JobSites, tries = 3) {
   return startChrome(extensionBuild, sites, tries - 1);
 }
 
+/**
+ * Every browser here connects from this computer's address, and the api lets an address register 20
+ * clients an hour (ADR 014): the tests start their count anew, so they do not use it up for each other.
+ */
+async function forgetRegistrations(): Promise<void> {
+  const db = new Client({ connectionString: process.env.E2E_DATABASE_URL! });
+  await db.connect();
+  await db.query(`delete from mcp_rate_limits where scope = 'registration'`);
+  await db.end();
+}
+
 async function launch(
   extensionBuild: string,
   sites: JobSites,
 ): Promise<ExtensionBrowser & { close(): Promise<void> }> {
+  await forgetRegistrations();
   const { context, worker, profile } = await startChrome(extensionBuild, sites);
   const id = new URL(worker.url()).host;
   const devtools = await context.browser()!.newBrowserCDPSession();
