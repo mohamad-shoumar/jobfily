@@ -110,6 +110,20 @@ describe('a page is filled', () => {
     expect(result.total).toBe(9);
   });
 
+  it('in a hidden tab, questions that the page’s slowed timers bring late are filled too', async () => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const late = document.createElement('div');
+    late.innerHTML = '<label for="pronoun">Pronouns</label><input id="pronoun" name="pronouns">';
+    const form = document.querySelector('form')!;
+    // Right after the last answer of the page as it was.
+    box('Are you currently a student').addEventListener('change', () =>
+      setTimeout(() => form.append(late), 600),
+    );
+    const result = await run({ ...BREEZY, Pronouns: text('they/them') });
+    expect(held('Pronouns')).toEqual(['they/them']);
+    expect(result.total).toBe(9);
+  });
+
   it('a field the page empties at first is set once more', async () => {
     const name = box('Full Name');
     let times = 0;
@@ -258,18 +272,22 @@ describe('fields are filled side by side only on a site that says it takes them 
     return { three, most, done };
   };
   const all = Object.fromEntries(['One', 'Two', 'Three', 'Last'].map((id) => [id, text('x')]));
-  const options = { signal: AbortSignal.timeout(5000), now: Date.now, answers: knowing(all) };
+  const options = () => ({
+    signal: AbortSignal.timeout(5000),
+    now: Date.now,
+    answers: knowing(all),
+  });
 
   it('together, but a later order still waits', async () => {
     const { three, most, done } = site(true);
-    expect(await fillPage(three, PLAN, resume, options)).toMatchObject({ filled: 4, total: 4 });
+    expect(await fillPage(three, PLAN, resume, options())).toMatchObject({ filled: 4, total: 4 });
     expect(most.atOnce).toBe(3);
     expect(done.at(-1)).toBe('Last');
   });
 
   it('one at a time otherwise', async () => {
     const { three, most } = site(undefined);
-    expect(await fillPage(three, PLAN, resume, options)).toMatchObject({ filled: 4, total: 4 });
+    expect(await fillPage(three, PLAN, resume, options())).toMatchObject({ filled: 4, total: 4 });
     expect(most.atOnce).toBe(1);
   });
 });
