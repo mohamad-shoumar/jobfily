@@ -469,25 +469,6 @@ describe('running an Autofill', () => {
     expect((await run()).state).toBe('filling');
   });
 
-  it('Jobfily away when a fill ends is told later, with the form’s tab open or closed', async () => {
-    await start();
-    await hello();
-    down = true;
-    await page({ filled: 4, total: 6 });
-    const { id } = await run();
-    expect(last().state).toBe('filling');
-    expect(chrome.alarms.get(`tell:${id}`)).toBe(now + 30_000);
-    await fills.alarm(`tell:${id}`);
-    expect(chrome.alarms.get(`tell:${id}`)).toBe(now + 60_000);
-    await fills.tabClosed(tab());
-    down = false;
-    newWorker();
-    await fills.alarm(`tell:${id}`);
-    expect(last()).toMatchObject({ state: 'filled', filled: 4 });
-    expect(chrome.alarms.size).toBe(0);
-    expect(session.kept.size).toBe(0);
-  });
-
   it('Jobfily out of reach: the fill fails in words, and nothing breaks', async () => {
     down = true;
     expect(await start()).toBe('started');
@@ -568,14 +549,6 @@ describe('running an Autofill', () => {
     it('is still said by the site after a No that came too early', async () => {
       await note({ denied: true });
       expect(await say('applied')).toBe(true);
-    });
-
-    it('a No leaves the answers typed before the click on offer', async () => {
-      await note({ clickedAt: now, typed: [typed as Note['typed'][0]] });
-      const { id } = await run();
-      await fills.tabClosed(tab());
-      await fills.message({ type: 'not_applied', run: id }, { tabId: null });
-      expect(await runs.note(id)).toMatchObject({ clickedAt: null, ready: true });
     });
 
     it('is asked again when Jobfily could not be told', async () => {

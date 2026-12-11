@@ -29,6 +29,7 @@ The service worker can be stopped by Chrome at any moment, so it keeps nothing i
 ## Rules
 
 - **Every click on a button goes through `press()`** (`form/safety.ts`), which refuses a button whose words could mean "submit" in any of the languages it knows, and one that says "Next" or "Continue": the page cannot be trusted to say that it does not send. On a form with more pages the user presses Next, and the page that opens is filled. No `button.click()` anywhere else. The linter refuses a new direct click; the files that click a radio, a checkbox or an option are named in `eslint.config.js`. Radios, checkboxes and the options of a list are set directly; never by focusing a field or sending Enter, which can submit a form.
+- **A run belongs to its job's form, not to its tab** (`fill/place.ts`): the plan, the CV, the bar and "applied" are for a page that is the form, and every message that needs one of them asks.
 - **Submits are held while a form is filled**: the page's own submit events, and `form.submit()` called by its scripts. The user's own click on Submit works again as soon as the fill has ended.
 - **Never a guess.** An answer is what the user saved, or the question is theirs. A question with a word the rules do not know, two rules that disagree, or a list with no option that says it, and nothing more than is known: left. Consents, signatures and "are you human" questions are always left.
 - **What is in a field stays.** A field that holds a value, or that the user touched, is not written over.
@@ -41,7 +42,7 @@ Any form that needs no account is already tried by the general filler once the u
 1. Add its boards to the catalog: `ATS` in `apps/api/src/modules/catalog/domain/taxonomy.ts` (its `CHECK` lists need a migration), a board reader, and the `ats` list of the plan in `packages/shared/src/autofill.ts`.
 2. Save some of its real forms in `src/sites/__fixtures__/<site>/`, scripts taken out: short and long ones, one with a list of jobs or schools if it has them, a closed job and its "thank you" page. No real applicant's details.
 3. Write the spec against them, then the adapter: a `Site` (`form/types.ts`) that finds the fields, sets and reads each kind, gives the Next button (only to tell the user of it) and knows the page after a submit.
-4. Add it to `SITES` in `src/sites/index.ts`: its hosts, the adapter, and the address where a job's form opens.
+4. Add it to `SITES` in `src/sites/index.ts`: its hosts, the adapter, the address where a job's form opens, and where its addresses hold the posting's id.
 5. Add its hosts to `JOB_SITES` in `src/manifest.ts` and to `manifest.spec.ts`. Chrome switches the extension off on update until the user accepts a new site, so add only the hosts its forms are on.
 6. Give it a place in `PLACES` in `e2e/tests/extension/real-forms.ts`, so the never-submits test covers every saved form of it.
 7. Name it where the sites are named: the install dialog, the privacy page, the README and ADR 018.

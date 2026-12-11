@@ -186,9 +186,10 @@ export function Privacy() {
         <h2 id="extension">The browser extension</h2>
         <p>
           Autofill needs the Jobfily extension, which you install and connect yourself. It starts
-          only when you click Autofill on a job, and works only in the tabs it opens itself. It
-          never submits an application, ticks a consent box, signs, or passes a &ldquo;are you
-          human&rdquo; check: those are yours.
+          only when you click Autofill on a job, and works only in the tabs it opens itself, on that
+          job&rsquo;s form: another page you open there gets nothing. It never submits an
+          application, goes on to a form&rsquo;s next page, ticks a consent box, signs, or passes a
+          &ldquo;are you human&rdquo; check: those are yours.
         </p>
         <dl className="facts">
           <dt>What it reads</dt>
@@ -202,8 +203,8 @@ export function Privacy() {
           <dd>
             What it writes in the form, and your CV. Some sites keep answers while the form is being
             filled, and most take the CV as soon as it is attached: they have these before you press
-            Submit, as they would if you typed them yourself. That site&rsquo;s own privacy notice
-            applies.
+            Submit, as they would if you typed them yourself. On a form with more pages, pressing
+            Next may send the page before it. That site&rsquo;s own privacy notice applies.
           </dd>
 
           <dt>What Jobfily gets</dt>

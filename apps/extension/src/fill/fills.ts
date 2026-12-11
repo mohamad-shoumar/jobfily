@@ -27,11 +27,6 @@ const REPORT_EVERY_MS = 45_000;
 const FILL = 'fill:';
 const SENT = 'sent:';
 const ASK = 'ask:';
-const TELL = 'tell:';
-
-/** When Jobfily could not be told how a run went, it is tried again after this, each time longer. */
-const TELL_AGAIN_MS = 30_000;
-const TELL_AGAIN_TIMES = 10;
 
 /** Where the click came from: the form opens beside it. */
 export interface Beside {
@@ -346,24 +341,13 @@ export class Fills {
         if (!run) return;
         try {
           await this.api.report(run.jobId, toReport(run));
-          if (run.untold > 0) await this.toldAtLast(runId);
           return this.browser.tellPages();
         } catch (error) {
-          // The fill goes on without it.
+          // The fill goes on without it; the job's card shows a silent run as failed.
           if (error instanceof NotConnected) return;
         }
       }
-      // Until then the job's card shows a silent run as failed, though its form may be filled.
-      const run = await this.runs.change(runId, (r) => ({ ...r, untold: r.untold + 1 }));
-      if (run && run.untold <= TELL_AGAIN_TIMES)
-        await this.browser.alarm(TELL + runId, this.now() + TELL_AGAIN_MS * run.untold);
     });
-  }
-
-  private async toldAtLast(runId: string): Promise<void> {
-    this.browser.clearAlarm(TELL + runId);
-    await this.runs.change(runId, (r) => ({ ...r, untold: 0 }));
-    await this.forgetWhenDone(runId);
   }
 
   /** The user clicked the form's submit button (the page wrote it in its note). */
@@ -384,10 +368,6 @@ export class Fills {
       else await this.failed(run.id, 'timed_out');
     }
     if (name.startsWith(SENT)) await this.ask(name.slice(SENT.length));
-    if (name.startsWith(TELL)) {
-      await this.report(name.slice(TELL.length));
-      await this.forgetWhenDone(name.slice(TELL.length));
-    }
   }
 
   /** The submit click led to no success page: only the user knows. */
@@ -431,7 +411,8 @@ export class Fills {
     this.browser.clearAlarm(SENT + run.id);
     this.browser.clearNotice(ASK + run.id);
     // From here only this click is taken back; the page keeps its own note while it is open.
-    if (run.tabId === null) await this.forgetClick(run.id);
+    if (run.tabId === null)
+      await this.runs.keepNote(run.id, { ...(await this.runs.note(run.id)), clickedAt: null });
     await this.runs.change(run.id, (r) => ({ ...r, asking: false }));
     await this.forgetWhenDone(run.id);
     return null;
@@ -505,8 +486,7 @@ export class Fills {
   /** A run whose tab is gone stays only while something is asked of the user. */
   private async forgetWhenDone(runId: string): Promise<null> {
     const run = await this.runs.byId(runId);
-    const told = run && (run.untold === 0 || run.untold > TELL_AGAIN_TIMES);
-    if (told && run.tabId === null && !run.asking && !hasOffer(await this.runs.note(runId))) {
+    if (run && run.tabId === null && !run.asking && !hasOffer(await this.runs.note(runId))) {
       this.browser.clearNotice(ASK + runId);
       await this.runs.forget(run);
     }
@@ -516,7 +496,7 @@ export class Fills {
   /** The job is started again: the old try's page and notices are left alone from here on. */
   private async leave(run: Run): Promise<void> {
     this.prepared.delete(run.id);
-    for (const name of [FILL, SENT, TELL]) this.browser.clearAlarm(name + run.id);
+    for (const name of [FILL, SENT]) this.browser.clearAlarm(name + run.id);
     this.browser.clearNotice(run.id);
     this.browser.clearNotice(ASK + run.id);
     await this.runs.forget(run);
