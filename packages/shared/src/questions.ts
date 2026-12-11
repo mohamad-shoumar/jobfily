@@ -5,8 +5,8 @@
 
 // Control characters (except tab and line breaks), and what shows as nothing: zero-width spaces and
 // joiners, soft hyphens, direction marks, tag characters.
-// eslint-disable-next-line no-control-regex
 const INVISIBLE =
+  // eslint-disable-next-line no-control-regex
   /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]|\p{Default_Ignorable_Code_Point}/gu;
 
 /** The text as a person sees it: a word with a hidden character in it is that word. */

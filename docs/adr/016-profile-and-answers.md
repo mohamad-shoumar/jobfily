@@ -38,7 +38,7 @@ Many forms ask for every job and school again, one box at a time. The user keeps
 
 ## Saved answers
 
-An answer the user agreed to keep is stored with its question and reused when another form asks the same one. Two askings are the same when `questionKey` says so: case, accents, punctuation and a "required" mark do not matter; any other wording is another question.
+An answer the user agreed to keep is stored with its question and reused when another form asks the same one. Two askings are the same when `questionKey` says so: case, punctuation, the accents on Latin letters, characters nobody sees and a "required" mark do not matter; any other wording is another question, and so is another currency, `<`, `>` or `%`.
 
 - **For every job, or for one job only.** An answer about one company must never fill another company's form. `isAboutCompany` decides by the question (it names the company, "us", "our" or this role, or asks for a cover letter) and by the answer (it names the company). Saving such an answer for every job is refused and the caller is told which and why; it can be kept with that job's card instead (`application_answers`), and goes when the card goes. The rule errs towards refusing: "Tell us about yourself" counts as about one company.
 - **At most 300 for every job and 100 a job.** Past that, new questions are refused and saved ones can still be changed.
