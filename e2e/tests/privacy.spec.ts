@@ -34,6 +34,7 @@ test('the privacy page is linked from the footer and the sign-in page, and says 
   await expect(main).toContainText('only when an assistant you connected asks for it');
   await expect(main).toContainText('An assistant never gets your voluntary answers');
   await expect(main).toContainText('moves it to Closed');
+  await expect(main).toContainText('comes back when you show it again');
 
   const extension = main.getByRole('region', { name: 'The browser extension' });
   await expect(extension).toContainText('only in the tabs it opens itself');

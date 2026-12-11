@@ -88,8 +88,9 @@ export function Privacy() {
             Each job you save or use Autofill on: its stage, when you saved it and applied, why it
             was closed, and the answers kept for that job. A job that stays in Applied for 30 days
             with no change is taken as &ldquo;no reply&rdquo;: Jobfily moves it to Closed, deletes
-            nothing, and you can move it back. Kept until you remove the job from your{' '}
-            <Link to={PATHS.tracker}>tracker</Link>, hide it while it is only saved, or delete your
+            nothing, and you can move it back. A saved job you mark &ldquo;not for me&rdquo; leaves
+            the tracker and comes back when you show it again. Kept until you remove the job from
+            your <Link to={PATHS.tracker}>tracker</Link> or take back its Save, or delete your
             account.
           </dd>
 
