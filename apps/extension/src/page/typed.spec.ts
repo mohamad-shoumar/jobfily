@@ -78,6 +78,26 @@ describe('the answers the user types', () => {
     expect(watcher.now()).toEqual([]);
   });
 
+  it('are not ticked when they look like a number that says who someone is, also while it is typed', () => {
+    const watcher = new TypedAnswers(site, 'Example Labs', []);
+    for (const number of ['123-45-67-89', 'QQ 12 34 56 C', '85010112345']) {
+      type(watcher, NOTICE, number);
+      expect(watcher.now()[0], number).toMatchObject({ save: false });
+    }
+    for (const answer of ['90 days', '60000', 'From 2027 on, after 30 days', '10+']) {
+      type(watcher, NOTICE, answer);
+      expect(watcher.now()[0], answer).toMatchObject({ save: true });
+    }
+    const onPage = new Set(['what is your notice period']);
+    type(watcher, NOTICE, '8501');
+    const begun = watcher.now();
+    type(watcher, NOTICE, '85010112345');
+    const [whole] = merge(begun, watcher.now(), onPage, []);
+    expect(whole).toMatchObject({ save: false });
+    // Ticked by hand, it stays so.
+    expect(merge([{ ...whole!, save: true }], watcher.now(), onPage, [])[0]?.save).toBe(true);
+  });
+
   it('are still theirs after Continue filling', () => {
     const watcher = new TypedAnswers(site, 'Example Labs', []);
     type(watcher, NOTICE, 'One month');
@@ -115,6 +135,17 @@ describe('what may be offered for saving', () => {
     'What languages do you speak?',
     'Describe a race condition you fixed.',
     'How did you hear about this job?',
+    // Near the words for a number, a birth, an illness or a union, and about none of them.
+    'Are you authorized to work in the European Union?',
+    'Are you a citizen of a European Union member state?',
+    'Do you have experience in health tech?',
+    'Haben Sie Erfahrung im Gesundheitswesen?',
+    'Do you have a valid driver’s license?',
+    '¿Puede trabajar sin supervisión?',
+    'Have you written an RFC?',
+    'How many ALTER TABLE migrations have you run on a live database?',
+    'Wie viele Jahre Berufserfahrung haben Sie?',
+    'Quel est votre préavis ?',
   ])('yes: %s', (question) => expect(savable(field(question))).toBe(true));
 
   it.each([
@@ -132,6 +163,44 @@ describe('what may be offered for saving', () => {
     'I agree to the Privacy Policy',
     'Do you consent to the processing of your data?',
     'Signature',
+    'Social Insurance Number (SIN)',
+    'NI number',
+    'Aadhaar number',
+    'PAN number',
+    'Driver’s license number',
+    'Emirates ID',
+    'BSN',
+    'PESEL',
+    'Steuer-ID',
+    'Sozialversicherungsnummer',
+    'Numéro de sécurité sociale',
+    'DNI / NIE',
+    'Codice fiscale',
+    'CPF',
+    'Personal identification number',
+    'Passwort',
+    'Mot de passe',
+    'Contraseña',
+    'Wachtwoord',
+    'Bestätigungscode',
+    'Geburtsdatum',
+    'Date de naissance',
+    'Fecha de nacimiento',
+    'Geboortedatum',
+    'Geschlecht',
+    'Sexe',
+    'Familienstand',
+    'Estado civil',
+    'Konfession',
+    'Ethnische Zugehörigkeit',
+    'Schwerbehinderung',
+    'Avez-vous une reconnaissance de travailleur handicapé ?',
+    '¿Tiene alguna discapacidad?',
+    'Do you have any health conditions?',
+    'Haben Sie gesundheitliche Einschränkungen?',
+    'Trade union membership',
+    'Are you a member of a union?',
+    'Gewerkschaftszugehörigkeit',
   ])('never: %s', (question) => expect(savable(field(question))).toBe(false));
 
   it('never by what the form says the field is: a file, a consent, a survey, a secret', () => {
