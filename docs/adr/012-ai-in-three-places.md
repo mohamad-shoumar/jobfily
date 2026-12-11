@@ -18,10 +18,11 @@
 - **Fallback reasons are stored.** When the model's tags are not used, `ai_fallback` records why (`model_error`, `invalid_reply`, `over_cap`), and the code tags stay.
 - **A daily spend cap.** `CATALOG_AI_DAILY_USD` caps each UTC day, counted from the cost the CLI reports at API list price (`catalog_ai_spend`).
   - Before calling the model, a worker reserves a fixed share for the posting. The check and the reservation happen under one advisory lock for the day, so several workers cannot pass the cap together. Afterwards the reported cost replaces the reservation.
-  - A call that failed or reported no cost is charged the reservation.
+  - A call that failed or reported no cost is charged the reservation. A model no call can reach (the CLI is missing, signed out or at its plan's usage limit) charges nothing: the posting is left unread, and the log says what to do (amended 2026-12-11).
   - Over the cap, no call is made: the code tags stay, `over_cap` is stored, and the job is queued again for 00:00 UTC the next day. It is not lost, and it is not retried in a loop.
   - The cap can be passed only by what calls in flight cost beyond their reservations.
-- **Backfill.** `pnpm ai-backfill [--days N] [--dry-run]` queues the same jobs for recent open postings the model has not read, under the same cap. It works through a fetch of their boards, which reads the text again.
+- **Backfill** (amended 2026-12-11). `pnpm ai-backfill [--days N] [--limit N] [--dry-run]` reads recent open postings the model has not read, under the same cap, in its own process. It fetches their boards, which reads the text again, and hands each unread posting to the same use case the worker runs. It first queued those fetches for the worker, but any worker takes a fetch job, also one with the AI tagger off, and then nothing is read.
+- **A deployed catalog is tagged from a maintainer's computer.** The servers have no CLI and no model key, so `pnpm tag-render` (`src/deploy/`) opens the Render database to that computer, runs the backfill on it and closes it again ([deploy-render.md](../deploy-render.md#12-tag-the-catalog-from-your-computer-optional)).
 
 **Rejected:** user API keys (ADR 006); running per-user ranking or writing on our servers for every user.
 

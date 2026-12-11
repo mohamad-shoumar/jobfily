@@ -72,7 +72,10 @@ function aiTagger(options: AiTargetOptions): TaggerTarget {
       : `ai-only: ${tagger.version}, a full read of every posting, no code fallback`,
     costSource: COST_SOURCE,
     tag: async (posting) => {
-      const result = await tagger.tag(taggerInput(posting));
+      const result = await tagger.tag(taggerInput(posting)).catch((error: Error) => {
+        failedCall(`${error.name}: ${error.message}`); // the CLI is missing or signed out
+        throw error;
+      });
       if (result.fallback === 'model_error') failedCall(result.fallbackDetail);
       // After the routed call, so a title check it already made is served from the recording.
       const audit = routed ? await tagger.checkTitle(posting.title) : null;

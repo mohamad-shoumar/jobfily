@@ -15,12 +15,13 @@ export const FETCH_BOARD_QUEUE = 'catalog.fetch-board';
 
 export interface FetchBoardJob {
   boardId: string;
-  /** ISO time: also queue the AI tagger for unchanged postings first seen since then (the backfill). */
-  aiBackfillSince?: string;
 }
 
 export interface FetchBoardOptions {
-  /** Also queue the AI tagger for unchanged open postings first seen since then that it has not read. */
+  /**
+   * Also queue the AI tagger for unchanged open postings first seen since then that it has not read
+   * (the backfill, ai-backfill.ts).
+   */
   aiBackfillSince?: Date;
 }
 

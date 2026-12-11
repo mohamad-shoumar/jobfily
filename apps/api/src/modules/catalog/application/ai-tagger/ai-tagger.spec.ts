@@ -5,7 +5,12 @@ import { tagPosting } from '../../domain/tagger/tag-posting.js';
 import type { PostingTags, TaggerInput } from '../../domain/tagger/types.js';
 import { findSkill } from '../../domain/skills/index.js';
 import { ARRANGEMENTS, LEVELS, NOT_DEVELOPER, NOT_STATED, ROLES } from '../../domain/taxonomy.js';
-import type { ModelPrompt, ModelReply, TagModel } from '../ports/tag-model.js';
+import {
+  type ModelPrompt,
+  type ModelReply,
+  ModelUnavailableError,
+  type TagModel,
+} from '../ports/tag-model.js';
 import recorded from './__fixtures__/deepseek-replies-2026-12-03.json' with { type: 'json' };
 import { AiTagger } from './ai-tagger.js';
 import { PROMPT_VERSION } from './prompts.js';
@@ -182,6 +187,11 @@ describe('AiTagger: a model failure never throws, and keeps the code tags', () =
     expect(result.fallback).toBe('model_error');
     expect(result.tags).toEqual(tagPosting(sales));
     expect(m.prompts).toHaveLength(1);
+  });
+
+  it('a model no call can reach (signed out) is thrown on: nothing was read, so nothing is recorded', async () => {
+    const down = new ModelUnavailableError('claude is not signed in');
+    await expect(new AiTagger(model(down)).tag(ios)).rejects.toBe(down);
   });
 
   it('with no code fallback (the ai-only eval), a failed read stores nothing but not_stated', async () => {

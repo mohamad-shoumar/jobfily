@@ -2,7 +2,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { ModelPrompt, ModelReply, TagModel } from '../../application/ports/tag-model.js';
+import {
+  type ModelPrompt,
+  type ModelReply,
+  ModelUnavailableError,
+  type TagModel,
+} from '../../application/ports/tag-model.js';
 import { spawnProcess, type ProcessResult, type ProcessRunner } from './process-runner.js';
 import { TagModelError } from './tag-model-error.js';
 
@@ -25,7 +30,18 @@ export interface ClaudeCliOptions {
   maxOutputBytes: number;
   /** Where each call's empty working folder is made. */
   tempRoot: string;
+  /** The environment the CLI gets, less OUR_SECRETS. */
+  env: Record<string, string | undefined>;
 }
+
+/** Settings of ours the CLI has no use for. */
+const OUR_SECRETS = new Set([
+  'DATABASE_URL',
+  'RENDER_API_KEY',
+  'RENDER_API_KEY_FILE',
+  'RESEND_API_KEY',
+  'GOOGLE_CLIENT_SECRET',
+]);
 
 const DEFAULTS: ClaudeCliOptions = {
   run: spawnProcess,
@@ -35,6 +51,7 @@ const DEFAULTS: ClaudeCliOptions = {
   timeoutMs: 120_000,
   maxOutputBytes: 1_000_000,
   tempRoot: tmpdir(),
+  env: process.env,
 };
 
 /** The part of `claude -p --output-format json` we read; everything else is ignored. */
@@ -59,6 +76,18 @@ const Result = z.object({
 const word = (value: unknown, otherwise: string): string =>
   typeof value === 'string' && /^[a-z0-9_.-]{1,60}$/i.test(value) ? value : otherwise;
 
+const signedOut = (command: string) =>
+  new ModelUnavailableError(
+    `${command} is not signed in: run \`${command}\`, sign in with /login, and try again`,
+  );
+const notFound = (command: string) =>
+  new ModelUnavailableError(
+    `${command} was not found: install the Claude Code CLI and put it on PATH`,
+  );
+
+/** The shell's "command not found": a wrapper script on PATH with no CLI behind it. */
+const EXIT_NOT_FOUND = 127;
+
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -73,6 +102,10 @@ function parseJson(text: string): unknown {
  * no saved session, started in a new empty folder that is removed afterwards. The fixed instructions
  * go in --system-prompt and the posting on stdin, never as an argument. The program is started from an
  * argument list with no shell, and stopped after a timeout or once its output passes a size cap.
+ *
+ * FORCE_PROMPT_CACHING_5M: the CLI writes each prompt to the provider's prompt cache, for an hour at
+ * twice the input price unless told otherwise. The instructions are read again within seconds and the
+ * posting never, so the 5-minute cache, at 1.25 times, loses nothing.
  */
 export class ClaudeCliTagModel implements TagModel {
   readonly name: string;
@@ -81,6 +114,11 @@ export class ClaudeCliTagModel implements TagModel {
   constructor(options: Partial<ClaudeCliOptions> = {}) {
     this.options = { ...DEFAULTS, ...options };
     this.name = this.options.model;
+  }
+
+  private env(): Record<string, string | undefined> {
+    const ours = Object.entries(this.options.env).filter(([name]) => !OUR_SECRETS.has(name));
+    return { ...Object.fromEntries(ours), FORCE_PROMPT_CACHING_5M: '1' };
   }
 
   private args(prompt: ModelPrompt): string[] {
@@ -111,12 +149,14 @@ export class ClaudeCliTagModel implements TagModel {
         command,
         args: this.args(prompt),
         cwd,
+        env: this.env(),
         stdin: prompt.user,
         timeoutMs,
         maxOutputBytes,
       });
     } catch (error) {
       const code = (error as { code?: unknown } | null)?.code;
+      if (code === 'ENOENT') throw notFound(command);
       throw new TagModelError(`could not start ${command} (${word(code, 'unknown')})`);
     } finally {
       await rm(cwd, { recursive: true, force: true });
@@ -135,9 +175,20 @@ export class ClaudeCliTagModel implements TagModel {
       if (result.exitCode === null) {
         throw new TagModelError(`${command} was stopped by ${word(result.signal, 'a signal')}`);
       }
-      const kind = (data as { subtype?: unknown } | undefined)?.subtype;
-      const suffix = kind === undefined ? '' : ` (${word(kind, 'unknown')})`;
-      throw new TagModelError(`${command} exited with status ${result.exitCode}${suffix}`);
+      if (result.exitCode === EXIT_NOT_FOUND) throw notFound(command);
+      const { subtype, api_error, api_error_status } = (data ?? {}) as Record<string, unknown>;
+      if (api_error === 'no_credential' || api_error_status === 401) throw signedOut(command);
+      if (api_error_status === 429) {
+        throw new ModelUnavailableError(`${command}'s usage limit is reached: try again later`);
+      }
+      const why = [
+        // The CLI also says "success" when the API refused the call.
+        ...(subtype === undefined || subtype === 'success' ? [] : [word(subtype, 'unknown')]),
+        ...(typeof api_error_status === 'number' ? [`API status ${api_error_status}`] : []),
+      ].join(', ');
+      throw new TagModelError(
+        `${command} exited with status ${result.exitCode}${why === '' ? '' : ` (${why})`}`,
+      );
     }
     if (data === undefined) throw new TagModelError(`${command} output is not JSON`);
     const parsed = Result.safeParse(data);

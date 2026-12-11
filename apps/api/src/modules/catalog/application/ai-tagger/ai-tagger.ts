@@ -9,7 +9,12 @@ import {
 import { CODE_TAGGER_VERSION } from '../../domain/tagger/stored-tags.js';
 import { tagPosting } from '../../domain/tagger/tag-posting.js';
 import type { PostingTags, TaggerInput } from '../../domain/tagger/types.js';
-import type { ModelPrompt, ModelUsage, TagModel } from '../ports/tag-model.js';
+import {
+  type ModelPrompt,
+  ModelUnavailableError,
+  type ModelUsage,
+  type TagModel,
+} from '../ports/tag-model.js';
 import { PROMPT_VERSION, readPrompt, titlePrompt } from './prompts.js';
 import { parseReadReply, parseTitleReply } from './replies.js';
 
@@ -70,9 +75,9 @@ type Asked<T> = { ok: true; value: T } | ({ ok: false } & Failed);
 
 /**
  * The catalog's AI tagger (ADR 012): the code tagger first, then the model where routing says so,
- * each model tag kept only when its quote passes the quote check (mergeTags). It never throws for a
- * model's sake: an error, a timeout or a reply that is not valid JSON keeps the code tags for that
- * posting, with the reason recorded.
+ * each model tag kept only when its quote passes the quote check (mergeTags). A failed call, a timeout
+ * or a reply that is not valid JSON keeps the code tags for that posting, with the reason recorded.
+ * Only a model no call can reach (ModelUnavailableError) is thrown on.
  */
 export class AiTagger {
   private readonly options: AiTaggerOptions;
@@ -147,6 +152,7 @@ export class AiTagger {
       calls.push({ kind, usage: reply.usage });
       content = reply.content;
     } catch (error) {
+      if (error instanceof ModelUnavailableError) throw error;
       return { ok: false, fallback: 'model_error', detail: detail(error) };
     }
     const value = parse(content);

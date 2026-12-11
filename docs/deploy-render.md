@@ -36,7 +36,7 @@ All three are on paid plans: the pre-deploy command, SSH and backups need them.
 - Your list of job boards, as a CSV file (step 7).
 - Docker on your computer, for loading the boards list (step 7).
 
-Not set up by this guide: the catalog AI tagger. It needs the Claude Code CLI signed in where the worker runs, and the image does not include it, so `CATALOG_AI_TAGGER` stays `off`.
+The servers never call a model: the catalog AI tagger needs the Claude Code CLI signed in, which the image does not include, so `CATALOG_AI_TAGGER` stays `off`. New postings get the code rules' tags, and you can have the model read them from your own computer (step 12).
 
 ## 1. Resend (sign-in emails)
 
@@ -195,6 +195,31 @@ Each service's **Logs** page shows its output:
 - The deploy's log shows the build and the pre-deploy `migrate up: done`.
 
 Caddy writes no access log; add `log` to the site block in `deploy/Caddyfile.render` if you want one.
+
+## 12. Tag the catalog from your computer (optional)
+
+The daily fetch tags new postings with code rules. `pnpm tag-render` has Claude Haiku read the ones it has not read yet, through the Claude Code CLI on your computer, and stores its checked tags in the deployed database. It opens the database to your address, works, and closes it again.
+
+You need the repository checked out at the deployed commit with `pnpm install` done, the Claude Code CLI signed in (`claude`), and a Render API key (**Account Settings**, **API Keys**) in a file only you can read.
+
+```sh
+export RENDER_API_KEY_FILE=/path/to/render-api-key   # or RENDER_API_KEY
+export CATALOG_AI_DAILY_USD=1                        # the most a UTC day may cost, API list price
+
+pnpm tag-render status              # the allow list as it is; changes nothing
+pnpm tag-render --dry-run           # how many postings wait, and what reading them would cost
+pnpm tag-render --limit 300         # read at most 300, newest first
+```
+
+- **Days and speed:** `--days N` looks back N days instead of 30. `CATALOG_AI_CONCURRENCY` (2) is how many postings are read at once; with 4, 40 postings took about a minute.
+- **The daily cap** is counted in the deployed database, so two runs on one day share it. Costs are what the CLI reports at API list price, even when your plan covers the calls.
+- **Stopping:** Ctrl-C finishes the postings being read, then closes the database. Run the command again to go on: only postings the model has not read are picked.
+- **What it opens:** it adds `<your address>/32`, described as `jobfily tag-render, temporary`, next to what is on the allow list, and takes only that entry out again, also when the tagging fails. `--dry-run` opens the database too, since it has to count.
+- **If it was killed** (`kill -9`, a power cut), the entry stays. The next run refuses to start and says so; run `pnpm tag-render close`, from any computer, or remove the entry under **Info**, **Networking**. The postings being read at that moment stay charged their reserved $0.005 each.
+- **What it never prints:** the API key, and the database's address or password. They are not in any command's arguments either.
+- **Another database name:** set `RENDER_DATABASE` to its name or ID (`jobfily-db` unless set).
+
+The deployed worker is not involved: the command fetches each board that has waiting postings and tags them itself, so nothing is queued that a worker with the tagger off could take.
 
 ## How this differs from Docker Compose
 

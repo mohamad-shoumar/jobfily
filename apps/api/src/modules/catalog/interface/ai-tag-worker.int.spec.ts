@@ -11,7 +11,6 @@ import { JOB_QUEUE } from '../../platform/interface/job-queue.module.js';
 import { loadPlatformConfig } from '../../platform/interface/platform.config.js';
 import { readPrompt, titlePrompt } from '../application/ai-tagger/prompts.js';
 import { DAILY_FETCH_QUEUE } from '../application/daily-fetch.js';
-import { FETCH_BOARD_QUEUE, type FetchBoardJob } from '../application/fetch-board.js';
 import { AI_TAG_QUEUE } from '../application/ports/ai-tag-queue.js';
 import type { ModelPrompt, ModelReply, TagModel } from '../application/ports/tag-model.js';
 import { CODE_TAGGER_VERSION } from '../domain/tagger/stored-tags.js';
@@ -186,28 +185,6 @@ describe(
       expect(await spend()).toEqual([]);
       const queues = await sql<{ name: string }>`select name from pgboss.queue`.execute(t.db);
       expect(queues.rows.map((q) => q.name)).not.toContain(AI_TAG_QUEUE);
-    });
-
-    it('a backfill fetch sent to the worker tags postings first seen while the tagger was off', async () => {
-      const off = await startWorker({});
-      await off.get<JobQueue>(JOB_QUEUE).send(DAILY_FETCH_QUEUE, {});
-      await waitFor(async () => ((await tags()).length === 4 ? true : undefined));
-      await off.close();
-      workers = workers.filter((w) => w !== off);
-
-      const on = await startWorker({ CATALOG_AI_TAGGER: 'claude-cli', CATALOG_AI_DAILY_USD: '1' });
-      const boardIds = (await t.db.selectFrom('boards').select('id').execute()).map((b) => b.id);
-      for (const boardId of boardIds) {
-        await on.get<JobQueue>(JOB_QUEUE).send<FetchBoardJob>(FETCH_BOARD_QUEUE, {
-          boardId,
-          aiBackfillSince: '2026-01-01T00:00:00.000Z',
-        });
-      }
-      const rows = await waitFor(async () => {
-        const r = await tags();
-        return r.every((x) => x.tagger_version === AI_VERSION) ? r : undefined;
-      });
-      expect(rows).toHaveLength(4);
     });
 
     it('two workers at the cap edge: only the reads the cap holds are made, and the rest wait for tomorrow', async () => {

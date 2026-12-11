@@ -1,0 +1,24 @@
+{
+  "source": "A real `claude -p --model haiku --output-format json` result with no account signed in (Claude Code 2.1.345, an empty CLAUDE_CONFIG_DIR), recorded 2026-12-11 with the flags ClaudeCliTagModel passes; the CLI exited with status 1. Trimmed to the fields the adapter reads plus a few neighbours.",
+  "stdout": {
+    "type": "result",
+    "subtype": "success",
+    "is_error": true,
+    "api_error_status": null,
+    "api_error": "no_credential",
+    "duration_ms": 244,
+    "duration_api_ms": 0,
+    "num_turns": 1,
+    "result": "Not logged in \u00b7 Please run /login",
+    "stop_reason": "stop_sequence",
+    "terminal_reason": "api_error",
+    "total_cost_usd": 0,
+    "usage": {
+      "input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 0
+    },
+    "modelUsage": {}
+  }
+}

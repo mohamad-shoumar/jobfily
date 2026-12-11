@@ -81,6 +81,14 @@ export class KyselySpendLedger implements SpendLedger {
       .execute();
   }
 
+  async release(reservationId: string): Promise<void> {
+    await this.db
+      .deleteFrom('catalog_ai_spend')
+      .where('id', '=', reservationId)
+      .where('settled_at', 'is', null)
+      .execute();
+  }
+
   total(day: string): Promise<DaySpend> {
     return dayTotal(this.db, day);
   }

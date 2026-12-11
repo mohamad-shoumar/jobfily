@@ -26,10 +26,24 @@ export interface ModelReply {
 }
 
 /**
+ * No call can get an answer until a person does something: the CLI is not installed, signed out, or
+ * at its plan's usage limit. Nothing was read or billed. Unlike a failed call, which keeps that one
+ * posting's code tags, this stops the work: every other posting would fail the same way. The message
+ * says what to do.
+ */
+export class ModelUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ModelUnavailableError';
+  }
+}
+
+/**
  * Port: a low-cost chat model that answers in JSON (ADR 012). Filled by Claude Haiku through the
  * Claude Code CLI (infrastructure/ai/claude-cli-tag-model.ts) and by recorded replies in evals and
  * tests; another provider fits behind the same port. It may throw (timeout, failed call, no recorded
- * reply); the AI tagger catches every throw and keeps the code tags for that posting.
+ * reply); the AI tagger catches it and keeps the code tags for that posting, but passes on a
+ * ModelUnavailableError.
  */
 export interface TagModel {
   /** The model's name, recorded in the tagger version (e.g. "claude-haiku-5-5"). */

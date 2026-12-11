@@ -19,6 +19,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "ai-backfill": "pnpm --filter @jobfily/api ai-backfill",
+    "tag-render": "pnpm --filter @jobfily/api tag-render",
     "attach-backlog": "pnpm --filter @jobfily/api attach-backlog",
     "boards-import": "pnpm --filter @jobfily/api boards-import",
     "title-weights": "pnpm --filter @jobfily/api title-weights"
