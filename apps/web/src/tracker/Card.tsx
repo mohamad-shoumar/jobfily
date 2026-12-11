@@ -1,18 +1,64 @@
-import type { Application, MoveApplication } from '@jobfily/shared';
-import { type Ref, useState } from 'react';
+import type { Application, MoveApplication, SavedAnswer } from '@jobfily/shared';
+import { type Ref, useEffect, useId, useRef, useState } from 'react';
 import { AutofillSlot } from '../autofill/AutofillSlot';
 import { useShownFills } from '../autofill/AutofillProvider';
 import { placeLine } from '../shortlist/format';
+import { useEndOn401 } from '../session';
+import { Problem } from '../ui/states';
+import { getJobAnswers } from './api';
 import { dateLine, reasonLine } from './board';
 import { MoveMenu } from './MoveMenu';
 
-/** How many answers are kept for this job only. */
-function Answers({ application: { keptAnswers, company } }: { application: Application }) {
+/** The answers kept for this job only, folded: read when they are opened, and when one is added. */
+function Answers({ application: { jobId, keptAnswers, company } }: { application: Application }) {
+  const endOn401 = useEndOn401();
+  const [open, setOpen] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [answers, setAnswers] = useState<SavedAnswer[] | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    getJobAnswers(jobId).then(
+      (now) => {
+        if (!live) return;
+        setAnswers(now);
+        setFailed(null);
+      },
+      (error: unknown) => {
+        if (!live) return;
+        endOn401(error);
+        setFailed(error);
+      },
+    );
+    return () => {
+      live = false;
+    };
+    // `endOn401` only reads the session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, jobId, keptAnswers, attempt]);
+
   if (keptAnswers === 0) return null;
   return (
-    <p className="job-meta">
-      {keptAnswers === 1 ? '1 answer' : `${keptAnswers} answers`} for {company} only
-    </p>
+    <details className="tracker-answers" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        {keptAnswers === 1 ? '1 answer' : `${keptAnswers} answers`} for {company} only
+      </summary>
+      {failed !== null ? (
+        <Problem error={failed} onRetry={() => setAttempt((n) => n + 1)} />
+      ) : answers === null ? (
+        <p role="status">Loading…</p>
+      ) : (
+        <dl>
+          {answers.map((a) => (
+            <div key={a.question}>
+              <dt>{a.question}</dt>
+              <dd>{a.answer}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </details>
   );
 }
 
@@ -36,8 +82,16 @@ export function TrackerCard({
   /** The card itself, so the board can move the keyboard's focus to it. */
   cardRef: Ref<HTMLElement>;
 }) {
-  const [asking, setAsking] = useState(false);
-  const { ended, problem: stopped } = useShownFills().viewOf(a.jobId);
+  // Remove asks first, and the keyboard goes with the question: to Keep, then back to Remove.
+  const [asking, setAsking] = useState<'no' | 'yes' | 'kept'>('no');
+  const keepButton = useRef<HTMLButtonElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const question = useId();
+  useEffect(() => {
+    if (asking === 'yes') keepButton.current?.focus();
+    if (asking === 'kept') removeButton.current?.focus();
+  }, [asking]);
+  const { filled } = useShownFills().viewOf(a.jobId);
   const place = placeLine(a.countries, a.arrangement);
   const reason = reasonLine(a);
   const holdsMore = a.stage !== 'saved' || a.appliedAt !== null || a.keptAnswers > 0;
@@ -75,9 +129,9 @@ export function TrackerCard({
             {problem}
           </p>
         )}
-        {asking ? (
+        {asking === 'yes' ? (
           <div className="tracker-ask">
-            <p>
+            <p id={question}>
               Remove this job{a.keptAnswers > 0 && ' and the answers kept for it'}? This cannot be
               undone.
             </p>
@@ -85,7 +139,12 @@ export function TrackerCard({
               <button type="button" className="danger" disabled={busy} onClick={onRemove}>
                 Yes, remove
               </button>
-              <button type="button" onClick={() => setAsking(false)}>
+              <button
+                ref={keepButton}
+                type="button"
+                aria-describedby={question}
+                onClick={() => setAsking('kept')}
+              >
                 Keep
               </button>
             </div>
@@ -95,7 +154,7 @@ export function TrackerCard({
             {a.stage === 'saved' && (
               <button
                 type="button"
-                className={(ended && !stopped) || a.url === null ? 'primary' : undefined}
+                className={filled || a.url === null ? 'primary' : undefined}
                 disabled={busy}
                 onClick={() => onMove({ stage: 'applied' })}
               >
@@ -104,10 +163,11 @@ export function TrackerCard({
             )}
             <MoveMenu stage={a.stage} disabled={busy} onMove={(stage) => onMove({ stage })} />
             <button
+              ref={removeButton}
               type="button"
               className="quiet"
               disabled={busy}
-              onClick={() => (holdsMore ? setAsking(true) : onRemove())}
+              onClick={() => (holdsMore ? setAsking('yes') : onRemove())}
             >
               Remove
             </button>
