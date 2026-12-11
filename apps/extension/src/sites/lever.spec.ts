@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fillPage } from '../form/fill-page';
+import { addBrowserParts } from './general/browser-parts';
 import { lever, leverAddress } from './lever';
 import { ask, openPage } from './open-page';
 
@@ -22,6 +24,7 @@ const sent = (name: string) =>
 const focus = vi.spyOn(HTMLElement.prototype, 'focus');
 const keys: string[] = [];
 const noteKey = (event: Event) => keys.push((event as KeyboardEvent).key);
+beforeAll(addBrowserParts);
 beforeEach(() => document.addEventListener('keydown', noteKey));
 afterEach(() => {
   document.removeEventListener('keydown', noteKey);
@@ -258,13 +261,70 @@ describe('fill', () => {
   });
 });
 
+describe('the CV reader', () => {
+  it('its city does not stay: the user’s own is searched meanwhile and picked after it', async () => {
+    open('mulberry');
+    const working = document.querySelector<HTMLElement>('.resume-upload-working')!;
+    const input = document.querySelector<HTMLInputElement>('#location-input')!;
+    const held = document.querySelector<HTMLInputElement>('#selected-location')!;
+    const list = document.querySelector('.dropdown-results')!;
+    const found = [...list.children];
+    const events: string[] = [];
+    working.style.display = 'none';
+    document.querySelector<HTMLElement>('.resume-upload-oversize')!.style.display = 'none';
+    input.value = '';
+    document.querySelector('#resume-upload-input')!.addEventListener('change', () => {
+      working.style.display = 'block';
+      setTimeout(() => {
+        // As the site does it: no event, and both halves of the field.
+        input.value = 'Lisbon';
+        held.value = JSON.stringify({ name: 'Lisbon' });
+        working.style.display = 'none';
+        events.push('read');
+      }, 100);
+    });
+    input.addEventListener('keydown', () => {
+      events.push('searched');
+      list.append(...found);
+    });
+    list.addEventListener('mousedown', (event) => {
+      input.value = (event.target as Element).textContent!;
+      held.value = JSON.stringify({ name: input.value });
+      events.push('picked');
+    });
+    const place = { city: 'London', region: 'Ontario', country: 'CA' };
+    const result = await fillPage(
+      lever,
+      {} as Parameters<typeof fillPage>[1],
+      { fileName: 'Sam_Example.pdf', bytes: new TextEncoder().encode('%PDF-1.4') },
+      {
+        signal: AbortSignal.timeout(5_000),
+        now: Date.now,
+        answers: {
+          needsOptions: () => false,
+          rowCounts: () => ({ work: 0, education: 0 }),
+          answerFor: ({ meaning }) =>
+            meaning === 'resume'
+              ? { answer: { kind: 'resume' }, source: 'resume' }
+              : meaning === 'location'
+                ? { answer: { kind: 'text', text: 'London, Canada', place }, source: 'profile' }
+                : null,
+        },
+      },
+    );
+    expect(events).toEqual(['searched', 'read', 'picked']);
+    expect(sent('location')).toEqual(['London, ON, CAN']);
+    expect(result.needsYou.map((need) => need.question)).not.toContain('Current location');
+  });
+});
+
 describe('order', () => {
-  it('asks first what shows other questions, then the CV, and the location last', () => {
+  it('asks first what shows other questions, and last the CV, with the location beside it', () => {
     open('keyloop');
     const order = (words: string) => lever.order(ask(lever, words));
     expect(order('What is your location?')).toBeLessThan(order('Full name'));
     expect(order('Full name')).toBeLessThan(order('Resume/CV'));
-    expect(order('Resume/CV')).toBeLessThan(order('Current location'));
+    expect(order('Current location')).toBe(order('Resume/CV'));
     open('skaylink');
     expect(order('Which location are you applying for?')).toBeLessThan(order('Full name'));
   });
