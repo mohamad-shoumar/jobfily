@@ -102,6 +102,32 @@ test('a work history written by hand is saved whole, reads back after a reload, 
   await expect(entry(page, 'Job 1')).toContainText('Engineer, Third Example');
 });
 
+test('the browser’s Back and Forward ask before they drop what is not saved', async ({ page }) => {
+  await signIn(page, `e2e-back-${Date.now()}@example.com`);
+  await header(page).getByRole('link', { name: 'Account' }).click();
+  await page.getByRole('link', { name: 'Work history and saved answers' }).click();
+  await history(page).getByRole('button', { name: 'Add a job' }).click();
+  const company = entry(page, 'Job 1').getByLabel('Company');
+  await company.fill('Example Labs');
+
+  const asked: string[] = [];
+  let leave = false;
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.message());
+    void (leave ? dialog.accept() : dialog.dismiss());
+  });
+  await page.goBack();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toContain('not saved');
+  await expect(page).toHaveURL(`${webUrl()}/profile`);
+  await expect(company).toHaveValue('Example Labs');
+
+  leave = true;
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Account', level: 1 })).toBeVisible();
+  expect(asked).toHaveLength(2);
+});
+
 test('saved answers are listed, changed and deleted; with none, the page says where they come from', async ({
   page,
 }) => {
