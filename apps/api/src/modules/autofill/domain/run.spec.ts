@@ -76,6 +76,19 @@ describe("what a report makes of a job's last run", () => {
     expect(nextRun(run(), report({ questions: [name] }), after(5)).questions).toEqual([name]);
   });
 
+  it('keeps every question left for the user, the long ones of a long list shortened', () => {
+    const left = (needsYou: string[]) => nextRun(null, report({ needsYou }), T0).needsYou;
+    const long = 'Why? '.repeat(60).trim();
+    expect(left([long, 'Name'])).toEqual([long, 'Name']);
+    const many = left(['Name', ...Array.from({ length: 99 }, () => long)]);
+    expect(many).toHaveLength(100);
+    expect(many.slice(0, 2)).toEqual(['Name', 'Why? Why? Why? Why? Why? Why?…']);
+    expect(many.join('').length).toBeLessThanOrEqual(3000);
+    // Never in the middle of a character, which the database could not keep.
+    const faces = left(Array.from({ length: 100 }, () => 'x'.repeat(28) + '😀'.repeat(5)));
+    expect(faces[0]).toBe('x'.repeat(28) + '…');
+  });
+
   it('a clock a little behind never ends a run before it started', () => {
     expect(nextRun(run(), report(), after(-3)).updatedAt).toEqual(T0);
   });
