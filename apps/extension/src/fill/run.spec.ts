@@ -73,8 +73,8 @@ describe('a run after each page', () => {
 describe('the report of a run', () => {
   it('keeps within what Jobfily accepts, however long the form', () => {
     const questions = Array.from({ length: 300 }, (_, i) => ({
-      ...ask(`Question ${i} ${'x'.repeat(2000)}`),
-      options: ['', ' ', 'y'.repeat(900)],
+      ...ask(`Question ${i} ${'é'.repeat(200)}`),
+      options: ['', ' ', ...Array.from({ length: 250 }, (_, n) => `${n} ${'y'.repeat(900)}`)],
     }));
     const needsYou = questions.map(({ question }, i) => ({ id: `${i}`, question, required: true }));
     const long = afterPage(
@@ -82,8 +82,35 @@ describe('the report of a run', () => {
       page({ questions: cleanQuestions(questions), needsYou, filled: 1300, total: 1200 }),
       at,
     );
-    expect(AutofillReport.safeParse(toReport(long)).error).toBeUndefined();
-    expect(toReport(long).needsYou).toHaveLength(100);
+    const report = toReport(long);
+    expect(AutofillReport.safeParse(report).error).toBeUndefined();
+    expect(report.needsYou).toHaveLength(100);
+    // The api refuses a body over 100 KB whole: the card would stay at "filling".
+    expect(Buffer.byteLength(JSON.stringify(report))).toBeLessThan(100_000);
+  });
+
+  it('loses the options of its longest lists before its questions', () => {
+    const countries = Array.from({ length: 250 }, (_, n) => `Country ${n} ${'y'.repeat(200)}`);
+    const questions = [1, 2, 3].map((n) => ({ ...ask(`Country ${n}?`), options: countries }));
+    const report = toReport(afterPage(run, page({ questions, needsYou: [] }), at));
+    expect(report.questions?.map((q) => q.question)).toEqual(questions.map((q) => q.question));
+    expect(report.questions?.[0]?.options).toHaveLength(50);
+  });
+
+  it('has no text the database cannot hold', () => {
+    const half = `${'x'.repeat(299)}\u{1f600}`;
+    const report = toReport(
+      afterPage(
+        run,
+        page({
+          questions: cleanQuestions([ask('Why\0 us?')]),
+          needsYou: [{ id: 'a', question: half, required: true }],
+        }),
+        at,
+      ),
+    );
+    expect(report.questions?.[0]?.question).toBe('Why us?');
+    expect(report.needsYou[0]?.isWellFormed()).toBe(true);
   });
 
   it('a failed run says why, and only a failed one', () => {
