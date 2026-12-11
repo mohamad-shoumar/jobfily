@@ -38,13 +38,13 @@ The extension itself talks to Jobfily only. What it writes goes into the job sit
 
 Five routes (`/autofill`, contracts in `packages/shared/src/autofill.ts`):
 
-| Route                                | What it is for                                                                                                                                                                                                                       |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /autofill/jobs/:jobId`          | the plan: the posting to apply to, the account's email, the profile's answers, the work history, the saved answers (for every job, and for this one), the CV's name and size                                                         |
-| `GET /autofill/resume`               | the CV as a PDF, to attach to the form                                                                                                                                                                                               |
-| `PUT /autofill/jobs/:jobId/run`      | how the fill goes: its state, how many questions are filled, the questions left for the user, and the form's questions (never their answers). The job goes on the user's tracker if it is not there; a job they hid is refused (409) |
-| `POST /autofill/jobs/:jobId/answers` | answers the user typed and agreed to save, for every job or for this one. One about this company is refused for every job, and the answer says what was kept where                                                                   |
-| `POST /autofill/jobs/:jobId/applied` | the site thanked the user for their application: the card moves to Applied, and never back from a later stage                                                                                                                        |
+| Route                                | What it is for                                                                                                                                                                                                                                                                                      |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /autofill/jobs/:jobId`          | the plan: the posting to apply to, the account's email, the profile's answers, the work history, the saved answers (for every job, and for this one), the CV's name and size                                                                                                                        |
+| `GET /autofill/resume`               | the CV as a PDF, to attach to the form                                                                                                                                                                                                                                                              |
+| `PUT /autofill/jobs/:jobId/run`      | how the fill goes: its state, how many questions are filled, the questions left for the user, and the form's questions (never their answers). A fill's first report puts the job on the user's tracker if it is not there; a later one without its card is 404, and a job they hid is refused (409) |
+| `POST /autofill/jobs/:jobId/answers` | answers the user typed and agreed to save, for every job or for this one. One about this company is refused for every job, and the answer says what was kept where                                                                                                                                  |
+| `POST /autofill/jobs/:jobId/applied` | the site thanked the user for their application: the card moves to Applied, and never back from a later stage                                                                                                                                                                                       |
 
 - The posting in the plan is the open one the job shows; a closed job says so before a tab is opened.
 - A new "filling" after a run ended (filled, failed, or silent for 2 minutes) starts a new run with its own start. The form's questions are kept until a run gives them again.
@@ -77,14 +77,14 @@ Greenhouse, Lever, Ashby and Workable each have an adapter that knows their mark
 
 **Continue filling** in the form's tab goes on from where it stopped, after the user signed in, passed a check or opened the form.
 
-| Limit                                                                  | Value                                                                                                |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| a page that says nothing                                               | 60 s, then `timed_out`; the web app and the assistants read a fill silent for 2 minutes the same way |
-| one field, one file                                                    | 15 s, 45 s; then it is left to the user                                                              |
-| looking at a page again for questions its answers revealed             | 5 times                                                                                              |
-| pages of one form                                                      | 12                                                                                                   |
-| waiting for the site's thank-you page after the user's click on Submit | 30 s, then it asks                                                                                   |
-| one connection's requests                                              | 120 a minute                                                                                         |
+| Limit                                                                  | Value                                                                                                                                    |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| a page that says nothing                                               | 60 s, then `timed_out`; the web app and the assistants read a fill silent for 2 minutes, or waiting at a check for an hour, the same way |
+| one field, one file                                                    | 15 s, 45 s; then it is left to the user                                                                                                  |
+| looking at a page again for questions its answers revealed             | 5 times                                                                                                                                  |
+| pages of one form                                                      | 12                                                                                                                                       |
+| waiting for the site's thank-you page after the user's click on Submit | 30 s, then it asks                                                                                                                       |
+| one connection's requests                                              | 120 a minute                                                                                                                             |
 
 A job is marked applied on the user's own click on Submit followed by the site's thank-you page, or on their "Yes" when asked; never by the extension's guess.
 
