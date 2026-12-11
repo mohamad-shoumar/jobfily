@@ -13,7 +13,7 @@ export function Privacy() {
         <h1>Privacy</h1>
         <p className="lead">
           What Jobfily keeps about you, why, for how long, and how to delete it. Jobfily keeps only
-          what it needs to sign you in and to remember your shortlist.
+          what it needs to sign you in, remember your shortlist and fill in application forms.
         </p>
       </header>
 
