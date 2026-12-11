@@ -29,7 +29,12 @@ const asksOnly = (ask: Ask, meaning: Meaning | null, words: Set<string>) =>
 
 /** An option without what it explains in brackets, except "(Not Hispanic or Latino)". */
 const bare = (option: string) =>
-  plainWords(withoutExamples(option).replace(/\((?!\s*not hispanic)[^)]*\)/gi, ' '));
+  plainWords(
+    withoutExamples(option).replace(/\((?!\s*not hispanic)([^)]*)\)/gi, (written, inside: string) =>
+      // "(Chinese)" narrows it; a longer text only explains it.
+      /^\s*incl/i.test(inside) || inside.trim().split(/\s+/).length > 3 ? ' ' : written,
+    ),
+  );
 
 const GENDER_WORDS = wordSet(`${ASKING} gender sex geschlecht genre genero`);
 const TRANS = /\btrans(?:gender)?\b/;
@@ -47,6 +52,8 @@ function gender(ask: Ask, answers: Voluntary): Answer | null {
   if (value === 'prefer_not') return decline(ask.options);
   const found = only(ask.options, (option) => GENDERS[value]?.test(bare(option)) ?? false);
   const says = (words: RegExp) => ask.options.some((option) => words.test(bare(option)));
+  // "Sex" may mean the one in their papers.
+  if (answers.transgender === 'yes' && /\bsex\b/.test(ask.ask)) return null;
   // "Woman" and "transgender woman" are both true of some, and "cisgender woman" of most.
   if (answers.transgender === 'yes' && says(TRANS)) return null;
   return found?.kind === 'options' &&
@@ -147,6 +154,9 @@ function ethnicity(ask: Ask, answers: Voluntary): Answer | null {
     lists(/\b(?:hispanic|latin[oaxe])$|^(?:hispanic|latin[oaxe])\b/)
   )
     return null;
+  // "White, European" and "White, Middle Eastern": which one, they did not say.
+  const several = ask.options.filter((option) => /^white\b/.test(bare(option))).length > 1;
+  if (value === 'white' && several) return only(ask.options, (option) => bare(option) === 'white');
   for (const fits of ETHNICITIES[value] ?? []) {
     if (fits === ASIAN && lists(PART_OF_ASIA)) return null;
     const found = only(ask.options, (option) => {
@@ -162,6 +172,7 @@ function ethnicity(ask: Ask, answers: Voluntary): Answer | null {
 const HISPANIC_WORDS = wordSet(
   `${ASKING} hispanic latino latina latinx latine ethnicity origin spanish`,
 );
+const HISPANIC_AGAIN = wordSet('hispanic latino latina latinx latine');
 function hispanic(ask: Ask, answers: Voluntary): Answer | null {
   if (!asksAbout(ask, 'hispanic_or_latino', /\b(?:hispanic|latin[oaxe])\b/)) return null;
   const said: YesNoPrefer =
@@ -169,7 +180,7 @@ function hispanic(ask: Ask, answers: Voluntary): Answer | null {
   if (!said || !asksOnly(ask, 'hispanic_or_latino', HISPANIC_WORDS)) return null;
   if (said === 'prefer_not') return decline(ask.options);
   return (
-    yesNo(ask, said === 'yes', HISPANIC_WORDS) ??
+    yesNo(ask, said === 'yes', HISPANIC_AGAIN) ??
     only(ask.options, (option) =>
       (said === 'yes' ? /^hispanic or latin\w+$/ : /^not hispanic or latin\w+$/).test(bare(option)),
     )
@@ -178,6 +189,7 @@ function hispanic(ask: Ask, answers: Voluntary): Answer | null {
 
 const VETERAN = /\b(?:veterans?|veteranstatus|armed forces|military)\b/;
 const SERVING = /\b(?:active|current|currently|serving|members?|reserves?|spouse)\b/;
+const VETERAN_AGAIN = wordSet('veteran veterans');
 function veteran(ask: Ask, answers: Voluntary): Answer | null {
   const said = answers.veteran;
   if (!said || !asksAbout(ask, 'veteran', VETERAN)) return null;
@@ -193,7 +205,7 @@ function veteran(ask: Ask, answers: Voluntary): Answer | null {
   // Nor be a "protected" one.
   if (yes && /\bprotected\b/.test(plainWords(`${ask.whole} ${ask.options.join(' ')}`))) return null;
   return (
-    yesNo(ask, yes, words) ??
+    yesNo(ask, yes, yes ? VETERAN_AGAIN : new Set([...VETERAN_AGAIN, 'protected'])) ??
     only(ask.options, (option) =>
       (yes
         ? /^(?:yes )?i am a veteran$|^veteran$/
@@ -229,14 +241,24 @@ function disability(ask: Ask, answers: Voluntary): Answer | null {
   const chosen = only(ask.options, (option) => lead(option) === (said === 'yes'));
   if (chosen?.kind !== 'options') return null;
   const rest = plainWords(withoutExamples(answerWord(chosen.options[0]!).rest));
-  return saysOnly(rest, DISABILITY_OPTION) ? chosen : null;
+  // "No, not any more" is for someone who had one.
+  const had =
+    /\b(?:had|past|record|history|previously)\b/.test(rest) &&
+    !/\b(?:not|dont|never|no)\b/.test(rest);
+  return saysOnly(rest, DISABILITY_OPTION) && !(said === 'no' && had) ? chosen : null;
 }
 
 /** Yes, no or "prefer not to say" to a plain question. */
-function plainly(ask: Ask, said: YesNoPrefer, about: RegExp, words: Set<string>): Answer | null {
+function plainly(
+  ask: Ask,
+  said: YesNoPrefer,
+  about: RegExp,
+  words: Set<string>,
+  again = words,
+): Answer | null {
   if (!said || !about.test(ask.ask)) return null;
   if (!saysOnly(ask.ask, words)) return null;
-  return said === 'prefer_not' ? decline(ask.options) : yesNo(ask, said === 'yes', words);
+  return said === 'prefer_not' ? decline(ask.options) : yesNo(ask, said === 'yes', again);
 }
 
 const MARITAL = /^marital status$/;
@@ -335,7 +357,10 @@ export function adult(ask: Ask): Answer | null {
     return null;
   // "18 or under": someone of 18 is also "over 18".
   if (!saysOnly(ask.ask, AGE_WORDS) || /\bor under\b/.test(ask.ask)) return null;
-  return yesNo(ask, /\bunder\b/.test(ask.ask) ? !over18 : over18, AGE_WORDS);
+  const again = wordSet(
+    `${over18 ? 'over above older' : 'under younger'} 18 eighteen years age old`,
+  );
+  return yesNo(ask, /\bunder\b/.test(ask.ask) ? !over18 : over18, again);
 }
 
 const CLEARANCE_WORDS =
@@ -354,17 +379,22 @@ export function clearance(ask: Ask): Answer | null {
   const plainly = /^do (?:hold|have|possess) security clearance$/.test(
     `do ${core(ask.ask)}`.replace(/ (?:any|current) /, ' '),
   );
-  return yesNo(ask, holds ? (plainly ? true : null) : level ? null : false, CLEARANCE_WORDS);
+  // "Yes, Top Secret" names one.
+  const again = wordSet('security clearance hold');
+  return yesNo(ask, holds ? (plainly ? true : null) : level ? null : false, again);
 }
 
 const ADJUSTMENT_WORDS =
   wordSet(`need require any accommodation accommodations adjustment adjustments
   reasonable interview interviews interviewing application hiring recruitment process there provide make
   more accessible during lets talk before begins special`);
+const ADJUSTMENT_AGAIN = wordSet(
+  'need require any accommodation accommodations adjustment adjustments reasonable special',
+);
 export function adjustments(ask: Ask): Answer | null {
   const said = ask.plan.answers.background?.adjustments;
   if (!said || !/\b(?:accommodations?|adjustments?)\b/.test(ask.ask)) return null;
   if (!/\b(?:interview\w*|application|hiring|recruitment)\b/.test(ask.ask)) return null;
   if (!isChoice(ask) && said !== 'no') return null;
-  return plainly(ask, said, /./, ADJUSTMENT_WORDS);
+  return plainly(ask, said, /./, ADJUSTMENT_WORDS, ADJUSTMENT_AGAIN);
 }

@@ -27,6 +27,8 @@ const any = (truths: Truth[]): Truth => not(all(truths.map(not)));
 
 export interface Claim {
   about: 'allowed' | 'needs' | 'sponsored' | 'holds' | 'person';
+  /** The signs of what it is about: "CITIZEN:US OR RESIDENT". */
+  what: string;
   not: boolean;
   is: (there: Standing) => Truth;
 }
@@ -38,14 +40,17 @@ export interface Reading {
   unsure: boolean;
   /** The signs do not fit together: nothing follows, not even that a claim is false. */
   lost: boolean;
+  /** About working anywhere in the EU, where a permit for one country is not enough. */
+  wholeEU: boolean;
 }
 
 // Signs
 
 const VISA = '(?:visas?|visum|visado|permits?|arbeitserlaubnis)';
 const WORK = '(?:work(?:ing)?|employment)';
+const WORK_VISA = `(?:${WORK} |residence )?${VISA}`;
 const LEGALLY = '(?:(?:legally|lawfully|currently) )?';
-/** What a visa is sponsored for, which changes nothing. */
+/** What a visa is sponsored for, which changes nothing in a question. */
 const PURPOSE = `(?: (?:an?|my|your|the|for|of|from|to|in order|within|any|employers?|${WORK}|authori[sz]ation|right|status|immigration|case|petition|obtain|extend|renew|continue|maintain|transfer|employ|you|${VISA}|or(?= (?:obtain|extend|renew|transfer|maintain))|(?<=sponsor (?:an? |your )?visa )or(?= (?:a )?(?:${WORK} )?permit))(?= |$))*`;
 /** "the country where this job is based": which one is worked out from the whole question. */
 const PLACE = `(?:country|location|land)(?: (?:of|where|in|which|that|you|your|this|the|is|are|will|would|be|currently|current|job|role|position|posting|advertised|employed|hired|based|located|live|living|reside|residing|residence|apply|applying|applied|to|for|from|offer|outlined|hiring|${WORK}|dem|du|dich|sie|sich|zu|arbeiten|bewirbst|bewerben)(?= |$))*`;
@@ -53,6 +58,10 @@ const PLACE = `(?:country|location|land)(?: (?:of|where|in|which|that|you|your|t
 const SIGNS = (
   [
     [PLACE, ''],
+    // American Samoans: a status of its own, and no way to say "not a citizen".
+    ['non (?:AT_\\w\\w )?citizens? (?:AT_\\w\\w )?nationals?', 'NATIONAL_ONLY'],
+    // Who holds one needs it no more.
+    [`(?:employer |company )?(?:un)?sponsored ${WORK_VISA}`, 'PERMIT'],
     [
       '(?:now|present|currently)(?: and)? (?:or|and)(?: (?:will|would|do) you)?(?: (?:ever|later)|(?: in| at any (?:time|point) in)?(?: the)? future)',
       'ANYTIME',
@@ -69,14 +78,18 @@ const SIGNS = (
     ],
     ['(?:lawful |legal )?permanent residen(?:t|cy|ce)(?: status)?|green card', 'RESIDENT'],
     [
-      '(?:pre )?settled status|indefinite leave to remain|ilr|h ?1 ?b|h4|l[12]|o ?1|e3|f1|tn1?|opt|cpt|ead|stamp \\d\\w?|blue card|skilled worker|refugee|asylee|student(?= visa)|residen(?:ce|ts?)(?= (?:permit|visa))',
+      '(?:pre )?settled status|indefinite leave to remain|ilr|h ?1 ?b|h4|l[12]|o ?1|e3|f1|tn1?|opt|cpt|ead|stamp \\d\\w?|blue card|skilled worker|refugee|asylee|student(?= visa)',
       'PERMIT',
     ],
+    ['residen(?:ce|ts?)(?= (?:permit|visa))', ''],
     [
       `(?:(?:${VISA}|${WORK}|immigration|employer|company|COMPANY) )*(?:sponsor(?:ship|ed|ing)?|parrainage)(?= |$)${PURPOSE}`,
       'SPONSOR',
     ],
-    ['(?:for )?any employer', 'ANY_EMPLOYER'],
+    [
+      '(?:(?:for|at|with|by|in) )?any (?:employer|company|organi[sz]ation|firm|business|job|role|position|industry)',
+      'ANY_EMPLOYER',
+    ],
     ['without (?:any )?restrictions?', 'UNRESTRICTED'],
     [`can(?:no|)t ${LEGALLY}work|unable to ${LEGALLY}work`, 'NOT ALLOWED'],
     [
@@ -143,6 +156,7 @@ function person(signs: string, there: Standing): Truth {
   return any(
     who.map(({ kind, of }) => {
       if (kind === 'RESIDENT') return residentIn(named, there);
+      if (kind === 'NATIONAL_ONLY') return there.passports.length === 0 ? null : false;
       const citizen = citizenOf(of, there);
       if (kind === 'PASSPORT' && of.length === 0) return null;
       // A citizen need not have a passport.
@@ -163,6 +177,8 @@ function needs(things: string, when: string, there: Standing): Truth {
       return sponsor ? true : null;
     }),
   );
+  // "An H-1B": which visa it would be, they did not say.
+  if (need && things.includes('PERMIT')) return null;
   // The user told us "now or later", not which.
   return need && when === 'NOW' && authorized !== false ? null : need;
 }
@@ -182,7 +198,7 @@ function allowed(how: string, when: string, { authorized, sponsor, free }: Stand
 
 const WHEN = '(?:NOW|FUTURE|ANYTIME)';
 const THING = '(?:SPONSOR|RIGHT|VISA|PERMIT)';
-const PERSON = '(?:CITIZEN|PASSPORT|RESIDENT)\\S*';
+const PERSON = '(?:CITIZEN|PASSPORT|RESIDENT|NATIONAL_ONLY)\\S*';
 const several = (one: string) => `(?<what>${one}(?:(?: OR)? ${one})*)`;
 type Is = (what: string, when: string, there: Standing) => Truth;
 /** The claims the signs can make, tried in this order. */
@@ -211,19 +227,22 @@ const CLAIMS = (
   ] as [Claim['about'], string, Is][]
 ).map(([about, signs, is]) => ({ about, signs: new RegExp(`^${signs}(?= |$)`), is }));
 
+const DENIED = new RegExp(`^(?:NOW )?(?<what>${PERSON}(?: OR ${PERSON})*)(?= |$)`);
+
 /** The claim at the start of the signs, and the signs after it. */
 function firstClaim(signs: string): { claim: Claim; rest: string } | null {
   const negated = signs.startsWith('NOT ');
   const from = negated ? signs.slice(4) : signs;
   for (const { about, signs: pattern, is } of CLAIMS) {
-    const found = from.match(pattern);
+    // "Not a citizen, permanent resident" denies the first only; "not a citizen or resident" both.
+    const found = from.match(negated && about === 'person' ? DENIED : pattern);
     if (!found) continue;
     const { what = '', a, b, c, no } = found.groups ?? {};
     const when = [a, b, c].includes('ANYTIME') ? 'ANYTIME' : (a ?? b ?? c ?? '');
     const isNot = negated !== Boolean(no);
     const claim = (there: Standing) => is(what, when, there);
     return {
-      claim: { about, not: isNot, is: isNot ? (there) => not(claim(there)) : claim },
+      claim: { about, what, not: isNot, is: isNot ? (there) => not(claim(there)) : claim },
       rest: from.slice(found[0].length).trim(),
     };
   }
@@ -255,7 +274,12 @@ export function read(text: string, named: Named[], countries: string[]): Reading
   for (const [words, sign] of SIGNS) signs = signs.replace(words, sign);
   const kept = signs.split(' ').filter((word) => word !== '' && !ADDS_NOTHING.has(word));
 
-  const reading: Reading = { claims: [], joined: null, unsure: false, lost: HEDGE.test(text) };
+  const isUS = countries.length === 1 && countries[0] === 'US';
+  const reading: Reading = {
+    ...{ claims: [], joined: null, unsure: false, wholeEU: false },
+    // Only the US has green cards.
+    lost: HEDGE.test(text) || (/\bgreen card\b/.test(text) && !isUS),
+  };
   const isHere = (place: string) =>
     place === 'AT_EU' ? countries.every(inEU) : countries.includes(place.slice(3));
   const known = joinNations(kept.join(' '))
@@ -285,6 +309,8 @@ export function read(text: string, named: Named[], countries: string[]): Reading
     reading.claims.push(found.claim);
     left = found.rest;
   }
+  reading.wholeEU =
+    /\bEUROPE\b/.test(text) && reading.claims.every(({ about }) => about !== 'person');
   return reading;
 }
 
@@ -300,5 +326,6 @@ export function isSo(reading: Reading, there: Standing): Truth {
     return reading.unsure && claim.not && truth === false ? null : truth;
   });
   const so = reading.joined === 'OR' ? any(truths) : all(truths);
+  if (reading.wholeEU && there.authorized && !there.free) return null;
   return reading.unsure && so ? null : so;
 }

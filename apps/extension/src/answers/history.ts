@@ -176,6 +176,10 @@ function latest(work: Work[]): Work | null {
   return ends[0]!.end === ends[1]?.end ? null : ends[0]!;
 }
 
+/** In a label of the site's own field for it. */
+const ANOTHER_COMPANY =
+  /\b(?:previous|former|past|last|first|next|you|refer\w*|parent|target|dream|websites?|size|industry|location|address|phone|school|client)\b/;
+
 export function currentJob(ask: Ask): Answer | null {
   const { work } = ask.plan.workHistory;
   const now = work.filter((job) => job.current);
@@ -184,7 +188,8 @@ export function currentJob(ask: Ask): Answer | null {
     return now.length > 0 ? yesNo(ask, true, new Set()) : null;
   if (!isText(ask)) return null;
   const one = now.length === 1 ? now[0]! : null;
-  if (ask.field.meaning === 'current_company') return text(one?.company);
+  if (ask.field.meaning === 'current_company' && !ANOTHER_COMPANY.test(plainWords(ask.whole)))
+    return text(one?.company);
   const asked = label.match(CURRENT_JOB);
   if (!asked) return null;
   const job = LAST.test(label) ? latest(work) : one;
@@ -252,7 +257,7 @@ const HIGHEST =
   /^(?:highest|maximum|max)(?: (?:level|education|degree|education level|level education|completed|academic|qualification|obtained|achieved|attained|have|and))+$/;
 
 const finished = (school: School, today: Date) =>
-  school.end !== null && monthIndex(school.end) <= thisMonth(today);
+  school.end !== null && monthIndex(school.end) < thisMonth(today);
 
 export function education(ask: Ask): Answer | null {
   if (/\bhigh school\b/.test(plainWords(ask.field.section ?? ''))) return null;

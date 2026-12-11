@@ -43,11 +43,27 @@ export const lead = (option: string) => answerWord(option).says;
 
 const NEGATIONS = new Set(['not', 'dont', 'no', 'cannot', 'cant', 'any', 'im', 'id', 'there']);
 
+/** What may follow each part: the next, and "asides": "require, or will require, sponsorship". */
+const ASIDE = /,\s*((?:and|or|now|currently)\b[^,]{0,40}),/gi;
+const PART_ENDS = /,(?!\s*or\b)|[;:!?()[\]|–—]+|(?<=\p{Ll}{2})\.(?=\s|$)|\s-+\s|\s-|-\s/iu;
+/**
+ * The parts of an option that each say something: "I need sponsorship, I have a visa" says two things,
+ * and is so only when both are. `words` are those that join two as well: "and", "with", "as".
+ */
+export const partsOf = (option: string, words?: RegExp): string[] =>
+  option
+    .replace(ASIDE, ' $1 ')
+    .split(PART_ENDS)
+    .flatMap((part) => (words ? part.split(words) : [part]))
+    .map((part) => part.trim())
+    .filter((part) => /[\p{L}\d]/u.test(part));
+
 const WHICH = /^(?:in |from |to |for |at )?(?:which|what|where|who|when|why|how)\b/;
 
 /**
  * Yes or no. Among options, the only one that starts so, when every other option is the opposite or a
- * refusal, and it adds nothing the topic's `words` do not cover. A lone box is ticked or not.
+ * refusal, and it only repeats the question: `words` are other ways to say that, never how much, how
+ * often or which. A lone box is ticked or not.
  */
 export function yesNo(ask: Ask, value: boolean | null, words: Set<string>): Answer | null {
   if (value === null) return null;

@@ -196,9 +196,16 @@ export function countryOfOption(option: string): string | null {
   const found = byName.get(key) ?? byNationality.get(key);
   if (found) return found;
   if (/^[A-Z]{2}$/.test(plain)) return nationalities.has(plain) ? plain : null;
-  // "United Kingdom (UK)", "Germany (Deutschland)".
-  const short = plainWords(plain.replace(/\([^)]*\)/g, ' '));
-  return short === key ? null : (byName.get(short) ?? null);
+  // "United Kingdom (UK)", "Germany (Deutschland)"; not "United States (California)".
+  const short = byName.get(plainWords(plain.replace(/\([^)]*\)/g, ' '))) ?? null;
+  const inside = [...plain.matchAll(/\(([^)]*)\)/g)].map(([, words = '']) => words.trim());
+  const repeats = inside.every(
+    (words) =>
+      byName.get(plainWords(words)) === short ||
+      words === short ||
+      /^(?:the|republic(?: of)?|any|all|anywhere)?$/i.test(words),
+  );
+  return repeats ? short : null;
 }
 
 /** The option that is this country, when exactly one is. */
