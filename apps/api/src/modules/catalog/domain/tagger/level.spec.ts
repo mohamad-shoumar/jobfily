@@ -27,6 +27,16 @@ function level(input: TaggerInput, years: Tagged<number> = noYears): Level | 'no
 }
 
 describe('tagLevel: title words', () => {
+  it.each([
+    ['Senior Quant Researcher - Equity Mid/Low Frequency', 'senior'],
+    ['Quant Researcher - Mid-Frequency Trading', 'not_stated'],
+    ['Quantitative Developer, High/Mid Frequency', 'not_stated'],
+    ['Software Engineer (Mid/Senior)', 'mid'],
+    ['Junior/Mid Backend Engineer', 'entry'],
+  ] as const)('"mid" beside low, high or frequency is not a level ("%s")', (title, expected) => {
+    expect(level(posting(title))).toBe(expected);
+  });
+
   it('quotes the title word as evidence', () => {
     // greenhouse:stripe:8243615
     expect(tagLevel(posting('Staff Machine Learning Engineer, Radar'), noYears)).toEqual({
@@ -229,20 +239,6 @@ describe('tagLevel: when the title and the years disagree', () => {
   it.each([
     // [id, title, years, phrase, expected]
     [
-      'ashby:beamery',
-      'Senior Data Scientist',
-      2,
-      'A minimum of 2-4 years of experience as a Data Scientist',
-      'mid',
-    ],
-    [
-      'greenhouse:braze',
-      'Staff Software Engineer, Canvas Logic & Execution',
-      7,
-      '7+ years of professional experience',
-      'senior',
-    ],
-    [
       'greenhouse:verisign',
       'Senior Observability Engineer',
       10,
@@ -257,33 +253,32 @@ describe('tagLevel: when the title and the years disagree', () => {
       'senior',
     ],
     [
-      'greenhouse:vast',
-      'Lead Integration Build Engineer',
-      2,
-      '2+ years of related engineering experience',
-      'mid',
-    ],
-    [
       'ashby:kunin',
       'Engineer IV - Special Projects',
       10,
       '10+ years of progressively responsible R&D',
       'staff_plus',
     ],
-    [
-      'greenhouse:okx',
-      'Staff / Senior Staff Software Engineer, Mobile',
-      5,
-      '5+ years of professional software engineering experience',
-      'senior',
-    ],
   ] as const)(
-    '%s: one bracket apart, the years win ("%s", %i years)',
+    '%s: years one bracket above the title raise it ("%s", %i years)',
     (_id, title, n, phrase, expected) => {
       const tag = tagLevel(posting(title, `- ${phrase}`), yearsOf(n, phrase));
       expect(tag).toEqual({ value: expected, evidence: phrase });
     },
   );
+
+  it.each([
+    ['Senior Data Scientist', 2, 'A minimum of 2-4 years of experience', 'senior', 'Senior'],
+    ['Staff Software Engineer, Canvas Logic & Execution', 7, '7+ years', 'staff_plus', 'Staff'],
+    ['Lead Integration Build Engineer', 2, '2+ years of experience', 'senior', 'Lead'],
+    ['Tech Lead - Shared Backend Services', 2, 'two years', 'senior', 'Lead'],
+    ['Staff / Senior Staff Software Engineer, Mobile', 5, '5+ years', 'staff_plus', 'Staff'],
+  ] as const)('years never lower the title ("%s", %i years)', (title, n, phrase, value, word) => {
+    expect(tagLevel(posting(title, `- ${phrase}`), yearsOf(n, phrase))).toEqual({
+      value,
+      evidence: word,
+    });
+  });
 
   it.each([
     [
@@ -399,7 +394,7 @@ describe('tagLevel: a level asked for in the description (decision 7)', () => {
     ).toBe('senior');
   });
 
-  it('an asked level one bracket from the years gives way to the years', () => {
+  it('years do not lower an asked level either', () => {
     // lever:Yassir:138469dc-2188-4d75-aecb-e0a7ec95b604
     const phrase = 'at least 2 years of experience';
     expect(
@@ -410,7 +405,7 @@ describe('tagLevel: a level asked for in the description (decision 7)', () => {
         ),
         yearsOf(2, phrase),
       ),
-    ).toBe('mid');
+    ).toBe('senior');
   });
 
   it.each([

@@ -78,6 +78,13 @@ describe('mergeTags: a model tag is kept only when its quote passes the check', 
     expect(sources.level).toBe('code');
   });
 
+  it("a model's level below the one the title states gives way to the title", () => {
+    const lead = { ...input, title: 'Lead iOS Developer' };
+    const { tags, sources } = mergeTags(lead, model(), tagPosting(lead));
+    expect(tags.level).toEqual({ value: 'senior', evidence: 'Lead' });
+    expect(sources.level).toBe('code');
+  });
+
   it('a value with no quote falls back to the code tags', () => {
     const { sources } = mergeTags(input, model({ level: { value: 'senior', quote: null } }), code);
     expect(sources.level).toBe('code');
