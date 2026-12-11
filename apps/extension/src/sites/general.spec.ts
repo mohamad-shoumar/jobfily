@@ -127,6 +127,25 @@ describe('the questions of a form, in its own words and order', () => {
     expect(ask(general, 'First name').section).toBe('References');
   });
 
+  it('leaves the start of a job or school to the user: it is not the day they can start', () => {
+    open('personio');
+    const row = (from: string, to: string) =>
+      `<p><label>${from} <input type="date"></label></p><p><label>${to} <input type="date"></label></p>`;
+    ask(general, 'Email')
+      .element.closest('form')!
+      .insertAdjacentHTML(
+        'beforeend',
+        `${row('Start date', 'End date')}${row('From', 'To')}<p><label>Start date <input type="date"></label></p>`,
+      );
+    expect(asked().filter((line) => line.startsWith('date'))).toEqual([
+      'date (user) Start date',
+      'date End date',
+      'date (user) From',
+      'date To',
+      'date Start date',
+    ]);
+  });
+
   it('Personio: a star on the name’s title counts for both its boxes', () => {
     open('personio');
     expect(asked().slice(0, 4)).toEqual(['text* First', 'text* Last', 'text* Email', 'text Phone']);
