@@ -26,8 +26,10 @@ export interface FormPageParts {
 
 /** Progress is told this often at most. */
 const PROGRESS_EVERY_MS = 5_000;
-/** After the page has loaded, its scripts take it over within this. */
+/** After the page has loaded, its scripts take it over, or lead on to another page, within this. */
 const STANDS_AFTER_MS = 1_000;
+/** A page that still loads by then (a slow picture) is taken for loaded. */
+const LOADED_WITHIN_MS = 10_000;
 /** The user stopped typing. */
 const TYPED_PAUSE_MS = 800;
 
@@ -51,6 +53,7 @@ export class FormPage {
    * (React's hydration) draws all of it anew when it finds something added, so the bar waits.
    */
   private stands = false;
+  private readonly stood: Promise<void>;
   private pause: ReturnType<typeof setTimeout> | undefined;
 
   private constructor(
@@ -58,6 +61,7 @@ export class FormPage {
     private readonly parts: FormPageParts,
   ) {
     const { site } = parts;
+    this.stood = standing(this.ends.signal);
     this.bar = new Bar(
       {
         goTo: (id) => this.goTo(id),
@@ -98,13 +102,11 @@ export class FormPage {
     for (const type of ['input', 'change', 'click', 'keyup'])
       document.addEventListener(type, (event) => this.didSomething(event), listen);
     if (this.note.clickedAt !== null) this.watchSuccess();
-    const loaded = () => setTimeout(() => this.standing(), STANDS_AFTER_MS);
-    if (document.readyState === 'complete') loaded();
-    else addEventListener('load', loaded, { once: true, signal });
+    void this.stood.then(() => this.showFromNow());
     this.follow(this.run);
   }
 
-  private standing(): void {
+  private showFromNow(): void {
     if (this.stands) return;
     this.stands = true;
     this.show();
@@ -149,12 +151,14 @@ export class FormPage {
           signal,
           walked: this.note.walked,
           progress: () => {
-            this.standing();
+            this.showFromNow();
             if (this.parts.now() - told < PROGRESS_EVERY_MS) return;
             told = this.parts.now();
             void this.send({ type: 'progress', run });
           },
           page: async (result, goingOn) => {
+            // A page that only leads on to the form has none either, and is gone in a moment.
+            if (result.page === 'no_form') await this.stood;
             if (signal.aborted) return;
             this.stands = true;
             this.last = result;
@@ -306,4 +310,14 @@ export class FormPage {
   private send<M extends ToWorker>(message: M): Promise<Answers[M['type']] | null> {
     return this.parts.send(message);
   }
+}
+
+/** Once the page has loaded and stood for a moment. */
+async function standing(signal: AbortSignal): Promise<void> {
+  await new Promise<void>((loaded) => {
+    if (document.readyState === 'complete') return loaded();
+    addEventListener('load', () => loaded(), { once: true, signal });
+    setTimeout(loaded, LOADED_WITHIN_MS);
+  });
+  await new Promise((resolve) => setTimeout(resolve, STANDS_AFTER_MS));
 }
