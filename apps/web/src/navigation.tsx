@@ -33,9 +33,12 @@ export function navigate(to: string, { replace = false } = {}): void {
 /** How many parts of the page hold changes not saved yet. */
 let unsavedParts = 0;
 
+/** Whether leaving the page now would lose something. */
+export const hasUnsavedChanges = () => unsavedParts > 0;
+
 /** Whether the page may be left: yes with everything saved, else the user is asked. */
 const mayLeave = () =>
-  unsavedParts === 0 ||
+  !hasUnsavedChanges() ||
   window.confirm('You have changes that are not saved. Leave this page and lose them?');
 
 /**
