@@ -1,9 +1,10 @@
+import { MAX_APPLICATIONS } from '@jobfily/shared';
 import type { Clock } from '../../../shared/clock.js';
 import { jobIdOf } from '../../shortlist/domain/hidden-jobs.js';
 import { shownRun } from '../domain/autofill-run.js';
 import { type Move, moveCard } from '../domain/card.js';
 import type { Stage } from '../domain/vocabulary.js';
-import type { ApplicationStore, StoredApplication } from './ports/application-store.js';
+import type { ApplicationStore, Standing, StoredApplication } from './ports/application-store.js';
 
 /**
  * The tracker's use cases, for the web api and for the other contexts that save or move cards. Each
@@ -30,6 +31,26 @@ export class ListApplications {
   }
 }
 
+/** A page of the board, and how many cards each stage has in all. */
+export class PageApplications {
+  constructor(
+    private readonly store: ApplicationStore,
+    private readonly clock: Clock,
+  ) {}
+
+  async execute(
+    userId: string,
+    page: { stage?: Stage; limit: number; offset: number },
+  ): Promise<{ counts: Partial<Record<Stage, number>>; applications: StoredApplication[] }> {
+    const [counts, cards] = await Promise.all([
+      this.store.counts(userId),
+      this.store.page(userId, page),
+    ]);
+    const now = this.clock.now();
+    return { counts, applications: cards.map((a) => shown(a, now)) };
+  }
+}
+
 export class GetApplication {
   constructor(
     private readonly store: ApplicationStore,
@@ -44,7 +65,10 @@ export class GetApplication {
   }
 }
 
-/** Puts a job on the tracker as Saved. One already there keeps its stage; one the user hid is refused. */
+/**
+ * Puts a job on the tracker as Saved. One already there keeps its stage; one the user hid is refused,
+ * and so is one past MAX_APPLICATIONS.
+ */
 export class SaveApplication {
   constructor(
     private readonly store: ApplicationStore,
@@ -55,12 +79,13 @@ export class SaveApplication {
     userId: string,
     jobIdText: string,
   ): Promise<
-    { kind: 'saved'; application: StoredApplication } | { kind: 'hidden' } | { kind: 'not_found' }
+    | { kind: 'saved'; application: StoredApplication }
+    | { kind: 'hidden' | 'too_many' | 'not_found' }
   > {
     const jobId = jobIdOf(jobIdText);
     if (jobId === null) return { kind: 'not_found' };
     const now = this.clock.now();
-    const saved = await this.store.save(userId, jobId, now);
+    const saved = await this.store.save(userId, jobId, now, MAX_APPLICATIONS);
     if (saved !== 'saved') return { kind: saved };
     const application = await this.store.find(userId, jobId);
     return application
@@ -108,16 +133,16 @@ export class RemoveApplication {
     const jobId = jobIdOf(jobIdText);
     if (jobId === null) return 'not_found';
     if (await this.store.remove(userId, jobId, onlyIn)) return 'removed';
-    const left = onlyIn !== undefined && (await this.store.stagesOf(userId, [jobId])).size > 0;
+    const left = onlyIn !== undefined && (await this.store.standingOf(userId, [jobId])).size > 0;
     return left ? 'moved' : 'not_found';
   }
 }
 
 /** Where each of these jobs stands; a job with no card is left out. The shortlist shows it on its rows. */
-export class StagesOfJobs {
+export class StandingOfJobs {
   constructor(private readonly store: ApplicationStore) {}
 
-  execute(userId: string, jobIds: string[]): Promise<Map<string, Stage>> {
-    return this.store.stagesOf(userId, jobIds);
+  execute(userId: string, jobIds: string[]): Promise<Map<string, Standing>> {
+    return this.store.standingOf(userId, jobIds);
   }
 }

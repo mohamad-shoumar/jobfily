@@ -27,14 +27,14 @@ import { readAnswers } from '../../profile/interface/profile-response.js';
 import { problemsOf, refused } from '../../shortlist/interface/refused.js';
 import { MarkApplied } from '../../tracker/application/mark-applied.js';
 import type { SaveAnswersResult } from '../application/answers.js';
-import { GetFillPlan, ReportRun, SaveFormAnswers } from '../application/fill.js';
+import { GetFillPlan, type NoCard, ReportRun, SaveFormAnswers } from '../application/fill.js';
 import { answerResponse } from './answers.controller.js';
 import { ExtensionGuard, ExtensionUser } from './extension.guard.js';
 
 const notFound = () => new NotFoundException({ error: 'not_found' });
-/** `hidden` is the tracker's own 409: the user said this job is not for them. */
-const refusedCard = (kind: 'hidden' | 'not_found') =>
-  kind === 'hidden' ? new ConflictException({ error: 'hidden' }) : notFound();
+/** The tracker's own 409s: the user said this job is not for them, or has as many cards as it takes. */
+const refusedCard = (kind: NoCard) =>
+  kind === 'not_found' ? notFound() : new ConflictException({ error: kind });
 
 const kept = ({ saved, refused }: SaveAnswersResult) => ({
   saved: saved.map(answerResponse),

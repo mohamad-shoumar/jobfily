@@ -57,13 +57,18 @@ export class GetFillPlan {
   }
 }
 
+/**
+ * Why a job has no card, so nothing was kept. hidden: the user hid the job; too_many: the tracker is
+ * full.
+ */
+export type NoCard = 'hidden' | 'too_many' | 'not_found';
+
 /** Puts a job on the tracker (the tracker's SaveApplication). */
 export interface CardSaver {
-  execute(userId: string, jobId: string): Promise<{ kind: 'saved' | 'hidden' | 'not_found' }>;
+  execute(userId: string, jobId: string): Promise<{ kind: 'saved' | NoCard }>;
 }
 
-/** hidden: the user hid the job, so it goes on no tracker, and nothing was kept. */
-export type WithCard<T> = { kind: 'done'; value: T } | { kind: 'hidden' } | { kind: 'not_found' };
+export type WithCard<T> = { kind: 'done'; value: T } | { kind: NoCard };
 
 /**
  * Runs `write`, which needs the job's card and gives null without one. A job not on the tracker yet

@@ -2,6 +2,8 @@ import { SavedAnswer, SavedAnswersResponse } from '@jobfily/shared';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { signedInApi, type SignedInApi } from '../../../testing/signed-in-api.js';
+import { storeTuneJobs } from '../../../testing/tune-catalog.js';
+import { SaveFormAnswers } from '../application/fill.js';
 
 // GET, PUT and DELETE /me/answers through the real NestJS app on real Postgres, with made-up people.
 describe('/me/answers', { timeout: 120_000 }, () => {
@@ -102,5 +104,33 @@ describe('/me/answers', { timeout: 120_000 }, () => {
     });
     await put(b.cookie, { question: 'Notice period', answer: 'None', userId: a.id }).expect(200);
     expect(await list(a.cookie)).toMatchObject([{ answer: 'One month' }]);
+  });
+
+  it('GET /me/applications/:jobId/answers gives those kept for that job, to its user only; 404 with no card', async () => {
+    const at = new Date();
+    const [job] = await storeTuneJobs(api.t.db, [
+      {
+        id: 'ashby:calder:def536e4-8ac4-42c9-be4a-a415af316119',
+        postedAt: at,
+        firstSeen: at,
+      },
+    ]);
+    const path = `/me/applications/${job!.jobId}/answers`;
+    const sam = await api.newUser();
+    const alex = await api.newUser();
+    await api.anyone('get', path).expect(401);
+    const why = { question: 'Why us?', answer: 'The product.' };
+    await api.app
+      .get(SaveFormAnswers)
+      .execute(sam.id, job!.jobId, { forAllJobs: [], forThisJob: [why] });
+    const read = await api.as(sam.cookie)('get', path).expect(200);
+    expect(SavedAnswersResponse.parse(read.body).answers).toMatchObject([why]);
+
+    expect((await api.as(alex.cookie)('get', path).expect(404)).body).toEqual({
+      error: 'not_found',
+    });
+    await api.as(alex.cookie)('put', `/me/applications/${job!.jobId}`).expect(200);
+    expect((await api.as(alex.cookie)('get', path).expect(200)).body).toEqual({ answers: [] });
+    await api.as(sam.cookie)('get', '/me/applications/abc/answers').expect(404);
   });
 });

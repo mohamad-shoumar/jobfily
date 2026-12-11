@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { MAX_APPLICATIONS } from '@jobfily/shared';
 import { z } from 'zod';
 import type { ToolName } from '../../domain/scopes.js';
 
@@ -39,8 +40,14 @@ export const JOB_ID = z
 export const noJob = (jobId: string) =>
   `No job ${jobId} was found. Use an id from search_jobs or list_applications.`;
 
-export const HIDDEN_JOB =
-  'The user marked this job "not for me", so nothing was saved. If they changed their mind, unhide_job brings it back.';
+/** Why a job could not go on the tracker. */
+export const noCard = (why: 'hidden' | 'too_many' | 'not_found', jobId: string) =>
+  ({
+    hidden:
+      'The user marked this job "not for me", so nothing was saved. If they changed their mind, unhide_job brings it back.',
+    too_many: `The tracker is full: it takes ${MAX_APPLICATIONS} jobs, so nothing was saved. The user can remove some on their tracker page.`,
+    not_found: noJob(jobId),
+  })[why];
 
 /** The fields that say something: null and undefined are left out, which costs the assistant nothing. */
 export const withoutBlanks = (row: object): Record<string, unknown> =>

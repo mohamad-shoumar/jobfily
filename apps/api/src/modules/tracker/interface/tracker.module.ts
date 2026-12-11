@@ -6,6 +6,7 @@ import {
   GetApplication,
   ListApplications,
   MoveApplication,
+  PageApplications,
   RemoveApplication,
   SaveApplication,
 } from '../application/applications.js';
@@ -22,6 +23,7 @@ const useCase = <T>(UseCase: new (store: KyselyApplications, clock: typeof syste
 
 const USE_CASES = [
   ListApplications,
+  PageApplications,
   GetApplication,
   SaveApplication,
   MoveApplication,
