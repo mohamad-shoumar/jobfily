@@ -26,6 +26,8 @@ export interface FormPageParts {
 
 /** Progress is told this often at most. */
 const PROGRESS_EVERY_MS = 5_000;
+/** After the page has loaded, its scripts take it over within this. */
+const STANDS_AFTER_MS = 1_000;
 /** The user stopped typing. */
 const TYPED_PAUSE_MS = 800;
 
@@ -44,6 +46,11 @@ export class FormPage {
   private said = '';
   private readonly ends = new AbortController();
   private readonly bar: Bar;
+  /**
+   * Whether the page is done putting itself together. A site that takes over the page its server sent
+   * (React's hydration) draws all of it anew when it finds something added, so the bar waits.
+   */
+  private stands = false;
   private pause: ReturnType<typeof setTimeout> | undefined;
 
   private constructor(
@@ -91,7 +98,16 @@ export class FormPage {
     for (const type of ['input', 'change', 'click', 'keyup'])
       document.addEventListener(type, (event) => this.didSomething(event), listen);
     if (this.note.clickedAt !== null) this.watchSuccess();
+    const loaded = () => setTimeout(() => this.standing(), STANDS_AFTER_MS);
+    if (document.readyState === 'complete') loaded();
+    else addEventListener('load', loaded, { once: true, signal });
     this.follow(this.run);
+  }
+
+  private standing(): void {
+    if (this.stands) return;
+    this.stands = true;
+    this.show();
   }
 
   /** The run as it is now in storage. */
@@ -133,12 +149,14 @@ export class FormPage {
           signal,
           walked: this.note.walked,
           progress: () => {
+            this.standing();
             if (this.parts.now() - told < PROGRESS_EVERY_MS) return;
             told = this.parts.now();
             void this.send({ type: 'progress', run });
           },
           page: async (result, goingOn) => {
             if (signal.aborted) return;
+            this.stands = true;
             this.last = result;
             // Before the bar says so: the user may start typing at once.
             if (goingOn) this.keep({ walked: [...this.note.walked, pageKey(result)] });
@@ -267,7 +285,7 @@ export class FormPage {
   }
 
   private show(): void {
-    if (this.ends.signal.aborted) return;
+    if (this.ends.signal.aborted || !this.stands) return;
     const { run, note } = this;
     const offering = hasOffer(note);
     // A later page with nothing to say or ask stays as it is.
