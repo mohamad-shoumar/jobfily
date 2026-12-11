@@ -5,7 +5,7 @@ import type { PageResult } from '../form/types';
 import type { Browser, Notice } from './browser';
 import { Fills } from './fills';
 import type { SessionStore } from './keys';
-import { NO_NOTE } from './run';
+import { hasOffer, NO_NOTE } from './run';
 import { Runs } from './runs';
 import type { Note } from './stored';
 
@@ -133,6 +133,7 @@ describe('running an Autofill', () => {
     asked.push(path);
     if (path === 'resume') return new Response(Uint8Array.of(1, 2, 3));
     const [, jobId, what] = path.split('/') as [string, string, string?];
+    if (what && !jobs.has(jobId)) return new Response(null, { status: 404 });
     if (what === 'run') reports.push({ jobId, report: JSON.parse(String(init!.body)) });
     if (what === 'applied') applied.push(jobId);
     if (what === 'answers') {
@@ -386,6 +387,41 @@ describe('running an Autofill', () => {
     expect(chrome.told).toEqual(['filling']);
   });
 
+  it('tells Jobfily how a fill ended once it can be reached again', async () => {
+    await start();
+    const { id } = await run();
+    down = true;
+    await page({ filled: 2 });
+    expect(chrome.alarms.get(`tell:${id}`)).toBe(now + 30_000);
+    newWorker();
+    await fills.alarm(`tell:${id}`);
+    expect(last().state).toBe('filling');
+    down = false;
+    chrome.alarms.clear();
+    await fills.alarm(`tell:${id}`);
+    expect(last()).toMatchObject({ state: 'filled', filled: 2 });
+    expect(chrome.told.at(-1)).toBe('filled');
+    expect(chrome.alarms.size).toBe(0);
+  });
+
+  it('does not repeat a report Jobfily refused', async () => {
+    await start();
+    jobs.delete('1');
+    await page();
+    expect(chrome.alarms.size).toBe(0);
+  });
+
+  it('forgets every run, what was typed and what was asked, when the account is disconnected', async () => {
+    await Promise.all([start('1'), start('2')]);
+    await page({}, false, '1');
+    await note({ typed: [typed as Note['typed'][0]], clickedAt: now });
+    await fills.submitClicked((await run()).id);
+    await fills.forgetAll();
+    expect(session.kept.size).toBe(0);
+    expect(chrome.alarms.size).toBe(0);
+    expect(chrome.notices.size).toBe(0);
+  });
+
   describe('applied', () => {
     beforeEach(async () => {
       await start();
@@ -436,6 +472,23 @@ describe('running an Autofill', () => {
       await fills.noticeClicked(`ask:${id}`, button);
       expect(applied).toEqual(said);
       expect(session.kept.size).toBe(0);
+    });
+
+    it('a No from the options page is not asked for again when the tab, on a site it may not enter, is closed', async () => {
+      await note({ clickedAt: now });
+      await say('not_applied', null);
+      await fills.tabClosed(tab());
+      expect(chrome.notices.size).toBe(0);
+      expect(session.kept.size).toBe(0);
+    });
+
+    it('a No leaves the answers typed on the closed form waiting to be saved', async () => {
+      await note({ clickedAt: now, typed: [typed as Note['typed'][0]] });
+      await fills.tabClosed(tab());
+      await say('not_applied', null);
+      const { id, asking } = await run();
+      expect(asking).toBe(false);
+      expect(hasOffer(await runs.note(id))).toBe(true);
     });
 
     it('is asked again when Jobfily could not be told', async () => {

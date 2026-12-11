@@ -472,6 +472,55 @@ test('a submit click with no success page: "Did it go through?", and only the us
   await expect.poll(() => keptRuns(browser)).toEqual([]);
 });
 
+test('a thank-you page where the extension may not go: the options page asks and offers instead', async ({
+  connected: browser,
+  account,
+  sites,
+}) => {
+  const job = account.newJob();
+  const elsewhere = 'thanks.example.org/sent';
+  sites.serve({ [`${SITE}/one`]: onePage(`https://${elsewhere}`), [elsewhere]: sent });
+  sites.nextFormsAre(`${SITE}/one`);
+  const form = await openForm(browser, job);
+  await expect(bar(form)).toContainText('2 need you');
+  await form.getByLabel(NOTICE).fill('4');
+  await form.getByLabel(WHY).fill('I use your product.');
+  await form.getByRole('button', { name: 'Submit application' }).click();
+  await expect(form).toHaveURL(`https://${elsewhere}`);
+  await expect.poll(() => shown(browser)).toContainEqual(expect.stringMatching(/^ask:/));
+  const [ask] = (await shown(browser)).filter((id) => id.startsWith('ask:'));
+  const opened = browser.context.waitForEvent('page');
+  await clickNotice(browser, ask!, 0);
+  const options = (await opened).getByRole('region', { name: /at|application/ });
+  await expect(options).toContainText('Save 2 new answers to Jobfily?');
+  await options.getByRole('button', { name: /^Save/ }).click();
+  await expect.poll(() => account.jobAnswers(job)).toMatchObject([{ question: WHY }]);
+
+  await timePasses(browser);
+  await expect(options).toContainText('Did it go through?');
+  await options.getByRole('button', { name: 'No' }).click();
+  await expect(options).toHaveCount(0);
+  // Answered once, it is not asked again when the tab is closed.
+  await form.close();
+  await expect.poll(() => keptRuns(browser)).toEqual([]);
+  expect(await shown(browser)).toEqual([]);
+});
+
+test('once the account is disconnected, nothing typed under it is kept', async ({
+  connected: browser,
+  account,
+  sites,
+}) => {
+  sites.serve({ [`${SITE}/one`]: onePage() });
+  sites.nextFormsAre(`${SITE}/one`);
+  const form = await openForm(browser, account.newJob());
+  await form.getByLabel(NOTICE).fill('4');
+  await expect(bar(form)).toContainText('1 needs you');
+  await browser.worker.evaluate(() => chrome.storage.local.remove('connection'));
+  await expect.poll(() => keptRuns(browser)).toEqual([]);
+  await expect(bar(form)).toHaveCount(0);
+});
+
 test('a click on Submit made by a script is not the user’s: nothing is marked applied', async ({
   connected: browser,
   account,
