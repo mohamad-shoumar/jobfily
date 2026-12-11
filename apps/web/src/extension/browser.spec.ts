@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { installIn } from './browser';
+import { buildCommand, installIn } from './browser';
 
 const at = (userAgent: string, maxTouchPoints = 0) => installIn({ userAgent, maxTouchPoints });
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)';
@@ -36,5 +36,16 @@ describe('where the extension can be loaded', () => {
     expect(
       at(`${MAC} AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15`, 5),
     ).toBe('phone');
+  });
+});
+
+describe('the command that builds the extension', () => {
+  it('names this Jobfily, as the computer’s own shell writes it', () => {
+    expect(buildCommand('https://jobfily.example', MAC)).toBe(
+      'JOBFILY_ORIGIN=https://jobfily.example pnpm --filter @jobfily/extension build',
+    );
+    expect(buildCommand('https://jobfily.example', 'Mozilla/5.0 (Windows NT 10.0)')).toBe(
+      "$env:JOBFILY_ORIGIN='https://jobfily.example'; pnpm --filter @jobfily/extension build",
+    );
   });
 });

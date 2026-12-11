@@ -1,6 +1,8 @@
 import {
   DEFAULT_POSTED_WITHIN_DAYS,
+  type Application,
   type ApplicationStage,
+  type MoveApplication,
   type MyShortlistJob,
   type MyShortlistResponse,
   type SavedFiltersResponse,
@@ -14,11 +16,13 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useFills } from '../autofill/AutofillProvider';
 import { getMyShortlist, hideJob, saveFilters } from '../me/api';
 import { isFailure } from '../http';
 import { messageFor } from '../messages';
 import { useEndOn401 } from '../session';
-import { saveJob, unsaveJob } from '../tracker/api';
+import { moveApplication, saveJob, unsaveJob } from '../tracker/api';
+import { STAGE_NAMES } from '../tracker/board';
 import { focusIfLost } from '../ui/focus';
 import { Loading, Problem } from '../ui/states';
 import { getShortlist } from './api';
@@ -65,6 +69,7 @@ interface RowActions {
   /** Saving to the tracker, and why the last try did not go through. */
   saving?: {
     toggle: (job: MyShortlistJob) => void;
+    move: (job: MyShortlistJob, to: MoveApplication) => void;
     problem: { jobId: string; text: string } | null;
   };
 }
@@ -143,6 +148,14 @@ function JobList({
             }}
             leaving={leaving.has(j.id)}
             {...saveProps(j)}
+            onMove={
+              saving &&
+              ((to) => {
+                saving.move(j, to);
+                // Its Autofill buttons go as it moves on.
+                setFocus({ id: j.id });
+              })
+            }
             problem={problemOf(j.id)}
             onHide={
               onHide &&
@@ -178,6 +191,7 @@ function JobList({
         onClose={() => closeOn(job?.id)}
         onNext={next && (() => setOpenId(next.id))}
         {...(job && saveProps(job))}
+        onMove={saving && job ? (to) => saving.move(job, to) : undefined}
         onHide={
           onHide && job
             ? () => {
@@ -426,6 +440,7 @@ export function MyShortlist({
   onSaved: (saved: SavedFiltersResponse) => void;
 }) {
   const endOn401 = useEndOn401();
+  const fills = useFills();
   const [form, setForm] = useState<ShortlistForm>(() => fromSaved(saved));
   const [jobs, setJobs] = useState<MyShortlistJob[]>([]);
   const [saveProblem, setSaveProblem] = useState<{ jobId: string; text: string } | null>(null);
@@ -445,6 +460,33 @@ export function MyShortlist({
   const [saving, setSaving] = useState(false);
   const { open, buttonRef, show, hide: closeFilters, done } = useFiltersDrawer();
 
+  // The tracker read again: the extension may have marked a job applied, or another tab moved it.
+  const shown = useRef(jobs);
+  useEffect(() => {
+    shown.current = jobs;
+  }, [jobs]);
+  useEffect(
+    () =>
+      fills.onCards((cards) => {
+        const stages = new Map(cards.map((card) => [card.jobId, card.stage]));
+        const moved = shown.current.filter(
+          (j) => j.stage === 'saved' && (stages.get(j.id) ?? 'saved') !== 'saved',
+        );
+        if (moved.length > 0)
+          fills.tell(
+            moved.map((j) => `${j.title} is in ${STAGE_NAMES[stages.get(j.id)!]}.`).join(' '),
+          );
+        setJobs((before) =>
+          before.map((j) => (j.stage === stages.get(j.id) ? j : { ...j, stage: stages.get(j.id) })),
+        );
+      }),
+    [fills],
+  );
+  /** A saved job may have been filled before: its row says how that went. */
+  const readFills = (listed: MyShortlistJob[]) => {
+    if (listed.some((j) => j.stage === 'saved' && !fills.knows(j.id))) void fills.refresh();
+  };
+
   async function load(cursor: string | null) {
     const mine = ++asked.current;
     setLoading(true);
@@ -460,6 +502,7 @@ export function MyShortlist({
       if (cursor) setFirstNew(next.jobs[0]?.id);
       setNextCursor(next.nextCursor);
       setPage(next);
+      readFills(next.jobs);
     } catch (error) {
       endOn401(error);
       if (mine !== asked.current) return;
@@ -480,6 +523,7 @@ export function MyShortlist({
         setNextCursor(first.nextCursor);
         setPage(first);
         setLoading(false);
+        readFills(first.jobs);
       },
       (error: unknown) => {
         if (!live) return;
@@ -492,7 +536,7 @@ export function MyShortlist({
     return () => {
       live = false;
     };
-    // Runs once, as the screen opens; `endOn401` only reads the session.
+    // Runs once, as the screen opens; the functions it calls only read the session and the fills.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -534,10 +578,14 @@ export function MyShortlist({
   }
 
   /**
-   * Save: the job goes on the tracker at once, or comes off it again while it is only saved. If the
-   * api refuses, it goes back, and its row says why. Only the last click's answer is shown, whatever came before it.
+   * A change of where a job stands on the tracker shows at once. If the api refuses, it goes back, and
+   * its row says why. Only the last click's answer is shown, whatever came before it.
    */
-  function toggleSaved(job: MyShortlistJob) {
+  function change(
+    job: MyShortlistJob,
+    next: ApplicationStage | undefined,
+    ask: () => Promise<ApplicationStage | undefined>,
+  ) {
     const click = {};
     lastToggle.current.set(job.id, click);
     const isLast = () => lastToggle.current.get(job.id) === click;
@@ -545,15 +593,29 @@ export function MyShortlist({
       if (isLast()) setJobs((before) => before.map((j) => (j.id === job.id ? { ...j, stage } : j)));
     };
     setSaveProblem(null);
-    show(job.stage === undefined ? 'saved' : undefined);
-    const asked =
-      job.stage === undefined ? saveJob(job.id).then((card) => card.stage) : unsaveJob(job.id);
-    asked.then(show, (error: unknown) => {
+    show(next);
+    ask().then(show, (error: unknown) => {
       endOn401(error);
       show(job.stage);
       if (isLast()) setSaveProblem({ jobId: job.id, text: messageFor(error) });
     });
   }
+  const stageOf = (card: Application) => {
+    fills.learnCard(card);
+    return card.stage;
+  };
+
+  /** Save: the job goes on the tracker, or comes off it again while it is only saved. */
+  function toggleSaved(job: MyShortlistJob) {
+    if (job.stage === undefined) return change(job, 'saved', () => saveJob(job.id).then(stageOf));
+    change(job, undefined, async () => {
+      const stage = await unsaveJob(job.id);
+      if (stage === undefined) fills.forget(job.id);
+      return stage;
+    });
+  }
+  const move = (job: MyShortlistJob, to: MoveApplication) =>
+    change(job, to.stage, () => moveApplication(job.id, to).then(stageOf));
 
   const formProps = {
     form,
@@ -595,7 +657,7 @@ export function MyShortlist({
             onMore={() => void load(nextCursor)}
             onRetry={() => void load(failedCursor)}
             onHide={hide}
-            saving={{ toggle: toggleSaved, problem: saveProblem }}
+            saving={{ toggle: toggleSaved, move, problem: saveProblem }}
           />
           <FiltersDrawer
             {...formProps}

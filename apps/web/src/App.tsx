@@ -1,5 +1,6 @@
 import type { MeResponse } from '@jobfily/shared';
 import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AutofillProvider } from './autofill/AutofillProvider';
 import { unreachable } from './http';
 import { Account } from './identity/Account';
 import { getMe } from './identity/api';
@@ -197,6 +198,8 @@ export function App() {
   }, [route, path, me]);
 
   let content: ReactNode;
+  // The shortlist and the tracker give AutofillProvider the same place, so it stays as you go from
+  // one to the other, and a fill started on the first shows on the second at once.
   switch (route) {
     case 'home':
       content = isUser(me) ? null : <Home />;
@@ -214,10 +217,23 @@ export function App() {
       content = <Privacy />;
       break;
     case 'shortlist':
-      content = me === null ? <Shortlist /> : signedInPage(me, retry, () => <MyShortlistPage />);
+      content =
+        me === null ? (
+          <Shortlist />
+        ) : (
+          signedInPage(me, retry, () => (
+            <AutofillProvider>
+              <MyShortlistPage />
+            </AutofillProvider>
+          ))
+        );
       break;
     case 'tracker':
-      content = signedInPage(me, retry, () => <Tracker />);
+      content = signedInPage(me, retry, () => (
+        <AutofillProvider>
+          <Tracker />
+        </AutofillProvider>
+      ));
       break;
     case 'hidden':
       content = signedInPage(me, retry, () => <Hidden />);

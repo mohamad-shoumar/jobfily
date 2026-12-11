@@ -1,12 +1,12 @@
 import type { ExtensionHello } from '@jobfily/shared';
 import { useEffect, useState } from 'react';
-import { findExtension, startConnecting } from './extension';
+import { findExtension } from './extension';
+import { CONNECT_FAILED, useConnect } from './use-connect';
 
 /** The Jobfily extension in this browser, and Connect; nothing shows in a browser without it. */
 export function ExtensionCard() {
   const [found, setFound] = useState<ExtensionHello | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { connect, busy, failed } = useConnect();
 
   useEffect(() => {
     let live = true;
@@ -15,15 +15,6 @@ export function ExtensionCard() {
       live = false;
     };
   }, []);
-
-  async function connect() {
-    setBusy(true);
-    setFailed(false);
-    const url = await startConnecting();
-    if (url !== null) return window.location.assign(url);
-    setFailed(true);
-    setBusy(false);
-  }
 
   if (found === null) return null;
   return (
@@ -35,12 +26,12 @@ export function ExtensionCard() {
       </p>
       {!found.connected && (
         <div className="actions">
-          <button type="button" disabled={busy} aria-busy={busy} onClick={() => void connect()}>
+          <button type="button" disabled={busy} aria-busy={busy} onClick={connect}>
             Connect the extension
           </button>
         </div>
       )}
-      {failed && <p role="alert">The extension could not start connecting. Try again.</p>}
+      {failed && <p role="alert">{CONNECT_FAILED}</p>}
     </section>
   );
 }

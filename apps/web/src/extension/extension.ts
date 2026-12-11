@@ -1,5 +1,6 @@
 import {
   EXTENSION_ID,
+  ExtensionAutofill,
   ExtensionConnect,
   ExtensionFinished,
   ExtensionHello,
@@ -13,8 +14,8 @@ interface PageRuntime {
 
 /** A sleeping extension wakes in well under this. */
 const HELLO_WITHIN_MS = 2000;
-/** The extension asks the api before it answers these. */
-const CONNECT_WITHIN_MS = 20_000;
+/** The extension may ask the api before it answers anything else. */
+const ANSWER_WITHIN_MS = 20_000;
 
 /** The extension's answer; null when it is not installed, is switched off, or says nothing in time. */
 async function ask(message: ExtensionRequest, withinMs: number): Promise<unknown> {
@@ -41,7 +42,7 @@ export async function findExtension(): Promise<ExtensionHello | null> {
 
 /** Where to send this tab to connect the extension; null when it could not start. */
 export async function startConnecting(): Promise<string | null> {
-  const answer = await ask({ type: 'connect' }, CONNECT_WITHIN_MS);
+  const answer = await ask({ type: 'connect' }, ANSWER_WITHIN_MS);
   return ExtensionConnect.safeParse(answer).data?.url ?? null;
 }
 
@@ -49,6 +50,14 @@ export async function startConnecting(): Promise<string | null> {
 export async function finishConnecting(
   url: string,
 ): Promise<ExtensionFinished['result'] | 'absent'> {
-  const answer = await ask({ type: 'finish_connecting', url }, CONNECT_WITHIN_MS);
+  const answer = await ask({ type: 'finish_connecting', url }, ANSWER_WITHIN_MS);
   return ExtensionFinished.safeParse(answer).data?.result ?? 'absent';
+}
+
+/** Has the extension open this job's form and fill it; "no_answer" when it does not reply. */
+export async function startAutofill(
+  jobId: string,
+): Promise<ExtensionAutofill['result'] | 'no_answer'> {
+  const answer = await ask({ type: 'autofill', jobId }, ANSWER_WITHIN_MS);
+  return ExtensionAutofill.safeParse(answer).data?.result ?? 'no_answer';
 }

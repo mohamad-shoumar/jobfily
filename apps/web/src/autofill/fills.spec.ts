@@ -173,6 +173,15 @@ describe('following a fill', () => {
     expect(view(fills).button).toBe('Filling…');
   });
 
+  it('an earlier failure that the save’s answer brings is not the new fill’s either', async () => {
+    const fills = open();
+    await seconds(0);
+    await fills.start(job, () => fills.learnCard(card('1', FAILED)));
+    cards = [card('1', FAILED)];
+    await seconds(10);
+    expect(view(fills).button).toBe('Filling…');
+  });
+
   it('a fill the api never hears of fails after two minutes, and the asking stops', async () => {
     const fills = open();
     await seconds(0);
@@ -261,7 +270,7 @@ describe('following a fill', () => {
     stop();
     fills.looked();
     await seconds(0);
-    expect(lists).toHaveLength(1);
+    expect(lists).toHaveLength(2);
   });
 
   it('a card taken off the tracker forgets its fill', async () => {

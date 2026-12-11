@@ -1,7 +1,8 @@
-import type { Application, ApplicationStage } from '@jobfily/shared';
+import type { Application, MoveApplication } from '@jobfily/shared';
 import { type Ref, useState } from 'react';
+import { AutofillSlot } from '../autofill/AutofillSlot';
+import { useShownFills } from '../autofill/AutofillProvider';
 import { placeLine } from '../shortlist/format';
-import { AutofillSlot } from './AutofillSlot';
 import { dateLine, reasonLine } from './board';
 import { MoveMenu } from './MoveMenu';
 
@@ -40,12 +41,13 @@ export function TrackerCard({
   application: Application;
   busy: boolean;
   problem: string | null;
-  onMove: (stage: ApplicationStage) => void;
+  onMove: (move: MoveApplication) => void;
   onRemove: () => void;
   /** The card itself, so the board can move the keyboard's focus to it. */
   cardRef: Ref<HTMLElement>;
 }) {
   const [asking, setAsking] = useState(false);
+  const { ended, problem: stopped } = useShownFills().viewOf(a.jobId);
   const place = placeLine(a.countries, a.arrangement);
   const reason = reasonLine(a);
   const holdsMore = a.stage !== 'saved' || a.appliedAt !== null || a.answers.length > 0;
@@ -70,7 +72,13 @@ export function TrackerCard({
           <span>{dateLine(a, new Date())}</span>
           {reason && <span className="tracker-reason">{reason}</span>}
         </p>
-        <AutofillSlot job={{ id: a.jobId, title: a.title }} run={a.autofill} />
+        <AutofillSlot
+          job={{ id: a.jobId, title: a.title, url: a.url }}
+          stage={a.stage}
+          place="card"
+          onSave={() => undefined}
+          onMove={onMove}
+        />
         <Answers application={a} />
         {problem && (
           <p role="alert" className="tracker-problem">
@@ -97,14 +105,14 @@ export function TrackerCard({
             {a.stage === 'saved' && (
               <button
                 type="button"
-                className="primary"
+                className={(ended && !stopped) || a.url === null ? 'primary' : undefined}
                 disabled={busy}
-                onClick={() => onMove('applied')}
+                onClick={() => onMove({ stage: 'applied' })}
               >
                 Mark applied
               </button>
             )}
-            <MoveMenu stage={a.stage} disabled={busy} onMove={onMove} />
+            <MoveMenu stage={a.stage} disabled={busy} onMove={(stage) => onMove({ stage })} />
             <button
               type="button"
               className="quiet"
