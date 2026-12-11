@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cityFrom, cityQueries, pickCity } from './city';
+import { cityFrom, cityQueries, pickCity, pickHome } from './city';
 
 /** What Lever's city search answered for "London", 2026-12-11 (jobs.lever.co, board mulberry). */
 const LEVER_LONDON = ['London, Greater London, England, GBR', 'London, ON, CAN', 'London, OH, USA'];
@@ -56,6 +56,36 @@ describe('pickCity takes the city of the right country only', () => {
     const options = ['São Paulo, Brazil', 'Sao Paulo, Brazil'];
     expect(pickCity(options, { city: 'São Paulo', region: 'São Paulo', country: 'BR' })).toBe(
       'São Paulo, Brazil',
+    );
+  });
+
+  it.each([
+    ['Illinois', 'Springfield, IL, USA'],
+    // In a list of one country's towns of one name, only the region tells which is the user's.
+    [null, null],
+  ])('knows a state by its letters, and takes no town when several fit: %s', (region, option) => {
+    const springfields = ['Springfield, MO, USA', 'Springfield, IL, USA', 'Springfield, MA, USA'];
+    expect(pickCity(springfields, { city: 'Springfield', region, country: 'US' })).toBe(option);
+  });
+
+  it.each([
+    ['GB', 'London, England'],
+    ['GB', 'London, Great Britain'],
+    ['NL', 'Amsterdam, Holland'],
+    ['DE', 'Berlin, Deutschland'],
+    ['CZ', 'Prague, Czech Republic'],
+    ['AE', 'Dubai, UAE'],
+    ['TR', 'Istanbul, Türkiye'],
+  ])('knows the other names of a country: %s, "%s"', (country, option) => {
+    expect(pickCity([option], { city: option.split(',')[0]!, region: null, country })).toBe(option);
+  });
+
+  it('a country alone is no city, unless the list is of countries', () => {
+    const london = { city: 'London', region: null, country: 'GB' };
+    expect(pickCity(['United Kingdom', 'Ukraine'], london)).toBeNull();
+    expect(pickHome(['United Kingdom', 'Ukraine'], london)).toBe('United Kingdom');
+    expect(pickHome(['United Kingdom', 'London, England, United Kingdom'], london)).toBe(
+      'London, England, United Kingdom',
     );
   });
 

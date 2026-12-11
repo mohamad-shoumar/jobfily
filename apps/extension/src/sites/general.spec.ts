@@ -429,6 +429,35 @@ describe('setting an answer', () => {
     });
   });
 
+  it('of several towns of one name none is taken, unless the user’s region tells', async () => {
+    show(`<form id="application"><input type="file" name="cv"><label>Email <input type="email"></label>
+      <div><label for="c">City</label><input id="c" role="combobox" aria-controls="l">
+        <ul id="l" role="listbox" hidden></ul></div></form>`);
+    const [box, list] = [document.querySelector('input#c')!, document.querySelector('ul')!];
+    const towns = ['Springfield, MO, USA', 'Springfield, IL, USA'];
+    const names = () => towns.map((town) => `<li role="option">${town}</li>`).join('');
+    box.addEventListener('input', () => {
+      list.innerHTML = names();
+      list.hidden = false;
+    });
+    list.addEventListener('click', (event) => {
+      (box as HTMLInputElement).value = (event.target as Element).textContent!;
+      list.hidden = true;
+    });
+    document.body.addEventListener('mousedown', ({ target }) => {
+      if (target !== box && !list.contains(target as Node)) list.hidden = true;
+    });
+    const living = (region: string | null): Answer => ({
+      kind: 'text',
+      text: 'Springfield, United States',
+      place: { city: 'Springfield', region, country: 'US' },
+    });
+    expect(await fill(ask(general, 'City'), living('Illinois'))).toEqual({ ok: true });
+    expect(general.read(ask(general, 'City'))).toEqual(['Springfield, IL, USA']);
+    const without = await fill(ask(general, 'City'), living(null));
+    expect(without).toEqual({ ok: false, why: 'no_option' });
+  }, 20_000);
+
   it('a phone number that the box cuts is taken out again, for the user to give', async () => {
     show(`<form id="application"><label>Email <input type="email"></label><input type="file" name="cv">
       <label>Phone <input type="tel" name="phone"></label></form>`);

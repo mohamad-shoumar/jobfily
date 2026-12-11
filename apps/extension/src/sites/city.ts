@@ -33,6 +33,12 @@ const THREE_TO_TWO = new Map(
 /** Names that differ from the ones Chrome knows. */
 const OTHER_NAMES: Record<string, string> = {
   uk: 'GB',
+  'great britain': 'GB',
+  england: 'GB',
+  scotland: 'GB',
+  wales: 'GB',
+  'northern ireland': 'GB',
+  uae: 'AE',
   'united states of america': 'US',
   turkey: 'TR',
   'czech republic': 'CZ',
@@ -40,6 +46,9 @@ const OTHER_NAMES: Record<string, string> = {
   macao: 'MO',
   macau: 'MO',
   'the netherlands': 'NL',
+  holland: 'NL',
+  deutschland: 'DE',
+  korea: 'KR',
   palestine: 'PS',
   'ivory coast': 'CI',
   'viet nam': 'VN',
@@ -130,6 +139,12 @@ export function pickCity(options: string[], wanted: City): string | null {
   const districts = new Set(named.map(({ parts }) => plain(parts[1] ?? '')));
   return districts.size === 1 ? named[0]!.option : null;
 }
+
+/** The same from a list that may hold countries only: then the user's. */
+export const pickHome = (options: string[], wanted: City): string | null =>
+  pickCity(options, wanted) ??
+  options.find((option) => country(option) === country(wanted.country)) ??
+  null;
 
 /**
  * What to type into a city search, the likeliest first: some know "New York" and not "New York City",

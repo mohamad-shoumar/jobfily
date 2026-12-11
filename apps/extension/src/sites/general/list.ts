@@ -1,7 +1,7 @@
-import type { FillResult } from '../../form/types';
+import type { Answer, FillResult } from '../../form/types';
 import { press } from '../../form/safety';
 import { until } from '../../form/wait';
-import { pickPlace, type Place } from './place';
+import { pickCity } from '../city';
 import { whichIs } from './text';
 import { fire, setValue } from './set';
 import { drawn, textOf } from './visible';
@@ -9,6 +9,7 @@ import { type Widget, EMPTY_HINT, isPlaceholder } from './widgets';
 
 /** Lists that open: react-select, Radix, MUI, Headless UI, plain ARIA menus. */
 
+type Place = Extract<Answer, { kind: 'text' }>['place'];
 type List = Extract<Widget, { type: 'list' }>;
 
 const LISTS = '[role="listbox"], [role="menu"], [role="tree"], [role="grid"]';
@@ -72,22 +73,15 @@ export async function pickOption(widget: List, text: string): Promise<FillResult
 }
 
 /** Types a place and clicks the suggestion that is that place. */
-export async function pickPlaceFrom(
-  widget: List,
-  text: string,
-  place: Place | undefined,
-): Promise<FillResult> {
+export async function pickPlaceFrom(widget: List, text: string, place: Place): Promise<FillResult> {
   if (!canType(widget.trigger)) return pickOption(widget, text);
   await openList(widget, 300);
   const before = new Set(drawnOptions(widget));
   type(widget.trigger, text);
   const pick = () => {
     const fresh = drawnOptions(widget).filter((option) => !before.has(option));
-    const at = pickPlace(
-      fresh.map((option) => textOf(option)),
-      text,
-      place,
-    );
+    const texts = fresh.map((option) => textOf(option));
+    const at = place ? texts.indexOf(pickCity(texts, place) ?? '') : whichIs(texts, text);
     return at === null ? null : (fresh[at] ?? null);
   };
   return choose(widget, await until(pick, SEARCH_MS));

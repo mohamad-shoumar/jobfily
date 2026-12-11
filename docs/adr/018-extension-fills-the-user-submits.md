@@ -14,7 +14,8 @@
 - It never types a password, creates an account, or signs in to a job site. A form behind a sign-in is left to the user, and the run says so.
 - It never answers or gets past a bot check. It stops and tells the user to pass it.
 - It never ticks a consent or signs for the user, and never guesses: a question with no saved answer is listed as theirs.
-- It never writes over a field that holds a value, or one the user touched.
+- It never writes over a field that holds a value, or one the user touched. A Workable list of jobs or schools with an entry it did not add is left whole.
+- It never fills a box that nobody can see, or one that asks to stay empty.
 - It saves an answer the user typed on a form only when the user agrees to save it.
 
 ## What it may do in the browser, and why

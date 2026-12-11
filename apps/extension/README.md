@@ -33,6 +33,7 @@ The service worker can be stopped by Chrome at any moment, so it keeps nothing i
 - **Submits are held while a form is filled**: the page's own submit events, and `form.submit()` called by its scripts. The user's own click on Submit works again as soon as the fill has ended.
 - **Never a guess.** An answer is what the user saved, or the question is theirs. A question with a word the rules do not know, two rules that disagree, or a list with no option that says it, and nothing more than is known: left. Consents, signatures and "are you human" questions are always left.
 - **What is in a field stays.** A field that holds a value, or that the user touched, is not written over.
+- **Only what people can see.** A box that is see-through, off the page, cut away or squeezed flat is no question, and neither is one that asks to stay empty: sites set such traps for robots (`sites/general/visible.ts`).
 - **Read back.** A field counts as filled only when the page shows the answer after it was set.
 
 ## Adding a job site
