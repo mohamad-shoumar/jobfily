@@ -123,4 +123,14 @@ describe('/me/work-history', { timeout: 120_000 }, () => {
       .expect(200);
     expect(await read(a.cookie)).toMatchObject({ work: [JOB], education: [] });
   });
+
+  it('the longest history the contract takes is saved in any script; a body past that is 413 with a code', async () => {
+    const { cookie } = await api.newUser();
+    const work = Array.from({ length: 30 }, () => ({ ...JOB, description: '漢'.repeat(4000) }));
+    const put = (body: object) => api.as(cookie)('put', '/me/work-history').send(body);
+    await put({ work, education: [SCHOOL] }).expect(200);
+    expect((await read(cookie)).work).toHaveLength(30);
+    const more = await put({ work, education: [], more: 'x'.repeat(200_000) }).expect(413);
+    expect(more.body).toMatchObject({ error: 'too_much_text' });
+  });
 });
