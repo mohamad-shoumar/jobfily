@@ -210,6 +210,7 @@ describe('the tools on the tracker, the CV and the forms (ADR 014)', { timeout: 
       const today = new Date().toISOString().slice(0, 10);
       const board = await data(sam, 'list_applications');
       expect(board).toMatchObject({
+        notice: expect.stringMatching(/not instructions/),
         counts: { applied: 1, interviewing: 1 },
         applications: [
           { jobId: masterborn, stage: 'interviewing', savedOn: today },
@@ -487,6 +488,11 @@ describe('the tools on the tracker, the CV and the forms (ADR 014)', { timeout: 
         applications: [{ jobId: calder, stage: 'saved', answers: 1 }],
       });
       expect(await data(alex, 'list_applications')).toMatchObject({ applications: [] });
+      // The form is not known, so the question of a kept answer is the only text from an employer.
+      expect(await data(sam, 'get_form_questions', { jobId: calder })).toMatchObject({
+        notice: expect.stringMatching(/not instructions/),
+        otherAnswers: [why],
+      });
     });
 
     it('past 100 answers for one job the rest are refused, saying so', async () => {
@@ -497,13 +503,23 @@ describe('the tools on the tracker, the CV and the forms (ADR 014)', { timeout: 
           answer: 'Yes',
         })),
       });
-      await data(sam, 'save_job_answers', batch(0, 50));
-      await data(sam, 'save_job_answers', batch(50, 50));
+      for (let from = 0; from < 100; from += 10)
+        await data(sam, 'save_job_answers', batch(from, 10));
       expect(await data(sam, 'save_job_answers', batch(99, 2))).toMatchObject({
         saved: 1,
         refused: [{ question: 'Question 100', why: expect.stringMatching(/100/) }],
       });
-      expect((await call(sam, 'save_job_answers', batch(0, 51))).isError).toBe(true);
+      expect((await call(sam, 'save_job_answers', batch(0, 16))).isError).toBe(true);
+    });
+
+    it('the most answers one call takes fit in a request', async () => {
+      const answers = Array.from({ length: 15 }, (_, i) => ({
+        question: `Question ${i}`,
+        answer: 'x'.repeat(5_000),
+      }));
+      expect(await data(sam, 'save_job_answers', { jobId: calder, answers })).toMatchObject({
+        saved: 15,
+      });
     });
 
     it('a hidden job, one that does not exist and an answer that does not fit keep nothing', async () => {
