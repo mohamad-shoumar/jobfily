@@ -206,7 +206,7 @@ Meanwhile the previous account page cannot show the list of connections of a use
 
 1. Create an export of `jobfily-db` and download it.
 2. Turn off automatic deploys for both services (**Settings**), or the next push migrates up again.
-3. In `jobfily-worker`, **Shell**, while the new build still runs (only it has the `down` files), run `jobfily migrate down` exactly four times (0020, 0019, 0018, 0017). Each prints `migrate down: done`; a fifth would undo one of the previous release's. From the first one until step 4 is done, the shortlist, the tracker, the profile's work history and Autofill answer signed-in users with errors.
+3. In `jobfily-worker`, **Shell**, while the new build still runs (only it has the `down` files), run `jobfily migrate down` exactly four times (0020, 0019, 0018, 0017). Each prints `migrate down: done`; a fifth would undo one of the previous release's. Until step 4 is done, the shortlist, the tracker, the profile's work history and Autofill answer signed-in users with errors.
 4. **Rollback** both services to their last deploy before the release.
 
 ## 10. Backups
