@@ -6,6 +6,11 @@
 export const PUBLIC_KEY =
   'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAspKoGzA3hm0gSkuwJR6lbzlW5aBcArSTlCUPqlfi5CnJDYM2Qd38BOjPVxBynnRZwwLVr+5Hnx6Y6rAIRZKDutvhxKrvOWjvkQiEZciiNRklgMFHqbCUXQhZ2tpeREvCrtRzif8X3vxCuLUIo8DOKbLL8AyBQdabVzbyuBgqEHJoHBQEtAFuCRyuripXNSBQa5i0d9tnBulJO1J7bdNSoBSf2USXH6kfE4giJyzPaCCu27VZ+LcN9tEu4D9xLYIN363eIageJYcrvCbm71bfUH1WE5nwyLSulph4OT5TUEuX/ClPcyHBjcxeGUgKwHIg3EeZOZ1uFPxg5ljGu8W8sQIDAQAB';
 
+const ICONS = { 16: 'icons/16.png', 48: 'icons/48.png', 128: 'icons/128.png' };
+
+/** Every site, asked for on the options page only. */
+export const OTHER_SITES = 'https://*/*';
+
 /** The job sites whose application forms the extension fills: every catalog board is on one. */
 const JOB_SITES = [
   'https://*.greenhouse.io/*',
@@ -48,8 +53,9 @@ export function buildSettings(
 /**
  * The Manifest V3 for one Jobfily origin. Only that origin's pages may message the extension.
  * - storage: the connection and the state of a fill.
- * - scripting: put the form filler in an application page.
+ * - scripting: put the form filler in an application page the user asked for.
  * - notifications: say when a form is ready.
+ * - alarms: end a fill that hangs, also after Chrome stopped the service worker.
  * Not asked for: tabs and webNavigation, which Chrome words as "Read your browsing history". The host
  * permissions already show the addresses of the pages the extension works on.
  */
@@ -60,12 +66,15 @@ export function manifest({ origin, extraHosts, version }: BuildSettings) {
     version,
     description: 'Fills job application forms from your Jobfily profile. You press Submit.',
     key: PUBLIC_KEY,
-    minimum_chrome_version: '116',
+    // Alarms of 30 seconds.
+    minimum_chrome_version: '120',
     background: { service_worker: 'background.js' },
     options_ui: { page: 'options.html', open_in_tab: true },
-    permissions: ['storage', 'scripting', 'notifications'],
+    icons: ICONS,
+    action: { default_title: 'Jobfily', default_icon: ICONS },
+    permissions: ['storage', 'scripting', 'notifications', 'alarms'],
     host_permissions: [`${origin}/*`, ...JOB_SITES, ...extraHosts],
-    optional_host_permissions: ['https://*/*'],
+    optional_host_permissions: [OTHER_SITES],
     externally_connectable: { matches: [`${origin}/*`] },
   } satisfies chrome.runtime.ManifestV3;
 }
