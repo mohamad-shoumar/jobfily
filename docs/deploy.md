@@ -15,7 +15,7 @@ Internet ─► :443 Caddy (deploy/Caddyfile: HTTPS, headers, the built web app)
 
 - A Hetzner Cloud account, a domain whose DNS you control, a Neon account, and a Resend account (sign-in emails).
 - Optional: a Google OAuth client for "Continue with Google" (redirect URI `https://jobfily.example/api/auth/google/callback`).
-- Not set up by this guide: the catalog AI tagger (`CATALOG_AI_TAGGER=claude-cli`). It needs the Claude Code CLI signed in where the worker runs, and the image does not include it, so it stays `off`.
+- The server never calls a model: the catalog AI tagger needs the Claude Code CLI signed in, which the image does not include, so `CATALOG_AI_TAGGER` stays `off`. New postings get the code rules' tags, and you can have the model read them from your own computer ([step 11](#11-tag-the-catalog-from-your-computer-optional)).
 
 ## 1. Neon
 
@@ -135,11 +135,12 @@ In development the same command is `pnpm boards-import <file>`.
 
 **The worker's daily jobs** (UTC), and why each runs when it does:
 
-| Time  | Job                                       | Reads                                 | Why then                                                                                                                                   |
-| ----- | ----------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 02:00 | daily fetch: queues every active board    | `boards`                              | the worker then drains the queue for hours                                                                                                 |
-| 04:30 | clean-up of expired rows                  | sign-in, session and MCP tables only  | it reads no catalog table, so it can run while the fetch does                                                                              |
-| 12:00 | title-word weights for the shortlist sort | the open jobs' titles the fetch wrote | 10 hours after the fetch starts, over twice the first load's measured time; weighed mid-fetch they would come from half of today's catalog |
+| Time  | Job                                           | Reads                                 | Why then                                                                                                                                   |
+| ----- | --------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 02:00 | daily fetch: queues every active board        | `boards`                              | the worker then drains the queue for hours                                                                                                 |
+| 04:30 | clean-up of expired rows                      | sign-in, session and MCP tables only  | it reads no catalog table, so it can run while the fetch does                                                                              |
+| 05:00 | closes Applied cards with no reply in 30 days | the tracker's cards only              | it reads no catalog table either                                                                                                           |
+| 12:00 | title-word weights for the shortlist sort     | the open jobs' titles the fetch wrote | 10 hours after the fetch starts, over twice the first load's measured time; weighed mid-fetch they would come from half of today's catalog |
 
 The AI tagger, when it is on, works its queue as the fetch adds to it; postings over the day's spend cap wait until 00:00 UTC. At the measured 1.4 s a board, the fetch would reach 12:00 again at about 25,000 boards (32,000 at 1.1 s); if the log's last board fetch of a day comes after 12:00, move `TITLE_WEIGHTS_CRON` (`modules/shortlist/application/refresh-title-word-weights.ts`) later. In development, `pnpm title-weights` weighs them at once.
 
@@ -155,6 +156,21 @@ docker compose up -d
 
 Build and migrate first, while the running api and worker are left alone: if a migration fails, its transaction is rolled back, the old containers keep serving, and the error is in the output. (A plain `up -d --build` also migrates first, but it stops the old api and worker before it knows whether the migration worked, so a failure leaves the site down.) For the moments between the migration and the restart, the old code runs on the new schema, so a migration must not remove or rename what the running release still uses: add first, remove in a later release. The api is down for the few seconds its container restarts.
 
+### To the release with the tracker, work history and Autofill
+
+It adds migrations 0017 to 0020 and needs no new setting on the server. The steps are the ones above, with a restore point first:
+
+1. In Neon, create a branch of the database and name it (`before-0020`). It is the way back to today's data (step 8).
+2. Check that `VITE_SOURCE_CODE_URL` is set in `deploy/.env`: the Autofill dialog then shows the `git clone` line of its install steps.
+3. Run the update commands above. Deploy the worker with the api: it closes old Applied cards at 05:00 UTC.
+4. Check: sign in, save a job, open the Tracker; `docker compose run --rm migrate` prints `migrate up: done` and changes nothing the second time.
+5. Build the extension for your address, load it, connect it, and fill one form without submitting it: the steps are in the web app, under **Autofill** on any job ([README](../README.md#the-browser-extension)). It is built on each user's computer, not on the server, and only for the address it was built with.
+
+What users notice:
+
+- **Assistants connected before keep working, with the shortlist tools only.** Their permission was given for those. For the tracker, CV, work history and form tools, disconnect the assistant on the account page and add Jobfily to it again; the account page says so next to each old connection.
+- **Everything new starts empty.** The migrations add tables and allow the new permissions; they change no existing row.
+
 ## 8. Rolling back
 
 - **No new migrations in the release:** check out the previous tag and run the same `up -d --build`.
@@ -168,6 +184,31 @@ Build and migrate first, while the running api and worker are left alone: if a m
 
 - **Data went wrong:** restore from Neon (next step) and point `DATABASE_URL` at the restored branch.
 
+### Back from the release with the tracker, work history and Autofill
+
+Going back only with `git checkout <previous tag>` and `up -d --build` stops at the `migrate` service: the previous code refuses a database with migrations it does not know (`previously executed migration 0017_applications is missing`). There are two ways.
+
+**Keep the data (try this first).** The previous api and worker run on the new tables; they do not use them. Start them without the `migrate` service:
+
+```sh
+git checkout <previous tag>
+docker compose build
+docker compose up -d --no-deps api worker caddy
+```
+
+Users' trackers, work histories and saved answers wait in the database for the next release. Until then use `--no-deps` for every `up`. One thing breaks meanwhile: the previous account page cannot show the list of connections of a user who connected the extension, or an assistant with the new permissions; **Log out everywhere** still ends them.
+
+**Undo the migrations.** This deletes every user's tracker, work history, saved answers and fills, and the extension's connections; assistants keep the shortlist permissions and lose the new ones for good, also after you upgrade again. Create a Neon branch first, then, while the new code is still checked out:
+
+```sh
+docker compose stop api worker
+for i in 1 2 3 4; do docker compose run --rm migrate migrate down || break; done   # 0020, 0019, 0018, 0017
+git checkout <previous tag>
+docker compose up -d --build
+```
+
+Each `down` undoes one migration and prints `migrate down: done`. Run exactly four: a fifth would undo one of the previous release's.
+
 ## 9. Backups
 
 Neon keeps the database's history for the retention window you set: restore to any moment in it from the console (**Restore**, or a new branch from a past time), without stopping the app. Before a risky migration, create a branch by hand as a named restore point. Caddy's volumes hold only certificates, which it gets again if lost; the env file is the one thing to keep yourself.
@@ -179,7 +220,23 @@ docker compose logs -f api worker
 docker compose logs --since 1h caddy
 ```
 
-The worker logs one line per board fetch, and once a day (04:30 UTC) the clean-up's `expired rows deleted: email_sign_in_tokens N, sessions N, ...`. Each container's log is capped at five files of 10 MB (json-file). Caddy writes its own events but no access log; add a `log` directive to the site block in `deploy/Caddyfile` if you want one. The site's routes and headers are in `deploy/jobfily.caddy`, shared with the Render setup. The api logs MCP tool calls without their arguments (ADR 014).
+The worker logs one line per board fetch, and once a day (04:30 UTC) the clean-up's `expired rows deleted: email_sign_in_tokens N, sessions N, ...`. Each container's log is capped at five files of 10 MB (json-file). Caddy writes its own events but no access log; add a `log` directive to the site block in `deploy/Caddyfile` if you want one. The site's routes and headers are in `deploy/jobfily.caddy`, shared with the Render setup. The api logs each Autofill report as ids, state and counts, never a question or an answer, and MCP tool calls without their arguments (ADR 014).
+
+## 11. Tag the catalog from your computer (optional)
+
+The daily fetch tags new postings with code rules. `pnpm ai-backfill` has Claude Haiku read the ones it has not read yet, through the Claude Code CLI on your computer, and stores its checked tags in the database it is given.
+
+You need the repository checked out at the deployed commit with `pnpm install` done, the Claude Code CLI signed in (`claude`), and Neon's connection string (step 1) in a file only you can read. Keep it off the command line, where your shell's history would keep it.
+
+```sh
+export DATABASE_URL="$(cat /path/to/database-url)"
+export CATALOG_AI_DAILY_USD=1        # the most a UTC day may cost, API list price
+
+pnpm ai-backfill --dry-run           # how many postings wait, and what reading them would cost
+pnpm ai-backfill --limit 300         # read at most 300, newest first
+```
+
+`--days N` looks back N days instead of 30, and `CATALOG_AI_CONCURRENCY` (2) is how many postings are read at once. The daily cap is counted in the database, so two runs on one day share it. Ctrl-C finishes the postings being read and stops; run the command again to go on. Nothing is queued, so the worker on the server is not involved.
 
 ## Running the same stack locally
 
