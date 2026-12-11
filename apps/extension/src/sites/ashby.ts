@@ -1,17 +1,24 @@
-import type {
-  Answer,
-  Field,
-  FillResult,
-  FormAddress,
-  Meaning,
-  PageKind,
-  ResumeFile,
-  Site,
-} from '../form/types';
 import { press, RefusedToPress } from '../form/safety';
-import { AshbyCalls, SAVE, type Outcome } from './ashby-calls';
+import type { FillResult, FormAddress, Meaning, PageKind, Site } from '../form/types';
+import { SAVE, type Outcome } from './ashby-calls';
+import {
+  C,
+  closeList,
+  field,
+  onLists,
+  openDropdown,
+  pick,
+  QUESTION,
+  save,
+  search,
+  wanted,
+  watch,
+  type Parts,
+  type Widget,
+} from './ashby-page';
+import { education, saveSchool, schoolBoxes } from './ashby-schools';
 import { matches, pickPlace, searches, type Place } from './match';
-import { choose, giveFile, inTurn, leave, text, turn, type, until } from './react';
+import { giveFile, inTurn, leave, text, turn, type, until } from './react';
 import { isUserOnly } from './user-only';
 
 /**
@@ -24,146 +31,19 @@ import { isUserOnly } from './user-only';
  *   never touched: it has the site fill the form its own way, over our answers.
  */
 
-const C = 'ashby-application-form';
-const QUESTION = '[data-field-path]';
-
 /** Opens on the form itself: the posting's link shows the job text first. */
 export const ashbyAddress: FormAddress = (job) =>
   `https://jobs.ashbyhq.com/${encodeURIComponent(job.boardSlug)}/${encodeURIComponent(job.externalId)}/application`;
 
-/** How setting one field once ended. limited: worth another try. */
-type Result = Outcome | 'no_option' | 'refused';
-
-interface Widget {
-  field: Field;
-  read(): string[];
-  /** `again`: the page shows this answer but Ashby did not get it, so the page must send it once more. */
-  set(answer: Answer, resume: ResumeFile | null, again: boolean): Promise<Result>;
-}
-
 const TRIES = 4;
 const PAGE_MS = 60_000;
 
-const onLists = inTurn(); // one list open at a time
 const onUploads = inTurn();
-const onEducation = inTurn(); // each change saves the whole list, so the saves must not overtake each other
-
-let calls: AshbyCalls | null = null;
-const watch = () => (calls ??= new AshbyCalls());
 
 /** Dropdown options seen so far, by field. */
 const known = new Map<string, string[]>();
 /** Fields whose answer is on the page but did not reach Ashby. */
 const unsaved = new Set<string>();
-
-async function save(make: () => Promise<void> | void): Promise<Outcome> {
-  const change = await watch().change(make);
-  return change ? watch().outcome(change) : 'silent';
-}
-
-// Lists that open over the page: dropdowns, places, schools.
-
-const popup = () => document.querySelector<HTMLElement>(`.${C}-input-autocomplete-popup`);
-const popupOptions = () => [...(popup()?.querySelectorAll<HTMLElement>('[role=option]') ?? [])];
-
-/** The open list's options once they are loaded; empty when the site found nothing. */
-function loadedOptions(): HTMLElement[] | null {
-  const list = popup();
-  if (!list || list.matches('[data-loading]') || list.querySelector('[data-loading]')) return null;
-  const options = popupOptions();
-  const empty = list.matches('[data-empty]') || list.querySelector('[data-empty]') !== null;
-  return options.length > 0 || empty ? options : null;
-}
-
-/** Closes the open list. Text typed for a search and not picked is put back by the page. */
-async function closeList(input: HTMLInputElement): Promise<void> {
-  document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-  await leave(input);
-  await until(() => (popup() ? null : true), 1000);
-}
-
-/** Clicks the option `find` returns, and waits for the list to go. */
-async function pick(
-  find: () => Promise<HTMLElement | null> | HTMLElement | null,
-  after?: () => Promise<void>,
-) {
-  const change = await watch().change(async () => {
-    const option = await find();
-    if (!option) return false;
-    option.click();
-    await turn();
-    await after?.();
-    return true;
-  });
-  if (change) await until(() => (popup() ? null : true), 2000);
-  return change;
-}
-
-const SEARCH = /^Api(?:AutocompleteGeoLocation|SearchSchool\w*)$/;
-
-/** Searches a list that Ashby's server fills (places, schools), and picks the option `find` returns. */
-function search(
-  input: HTMLInputElement,
-  queries: string[],
-  find: (labels: string[]) => number | null,
-  after?: () => Promise<void>,
-): Promise<Result> {
-  return onLists(async () => {
-    const found = () => {
-      const options = loadedOptions() ?? [];
-      const at = find(options.map(optionLabel));
-      return at === null ? null : options[at]!;
-    };
-    for (const query of queries) {
-      await watch().room();
-      const from = performance.now();
-      // Typing what the box already holds is no change to the page.
-      await type(input, input.value === query ? `${query} ` : query);
-      const options = await until(loadedOptions, 8000);
-      if (found()) {
-        // Looked up again when its turn comes: the list may have been drawn anew.
-        const change = await pick(found, after);
-        return change ? watch().outcome(change) : 'limited';
-      }
-      await closeList(input);
-      if (options?.length) continue;
-      await watch().since(SEARCH, from, 1000);
-      if (watch().turnedAway(SEARCH, from)) return 'limited';
-    }
-    return 'no_option';
-  });
-}
-/** A school's option also holds its country and web address; the name comes first. */
-const optionLabel = (option: HTMLElement) => text(option.querySelector('span') ?? option);
-
-async function openDropdown(input: HTMLInputElement): Promise<HTMLElement[]> {
-  const opener = input.nextElementSibling;
-  if (!popup() && opener instanceof HTMLElement) press(opener);
-  return (await until(loadedOptions, 3000)) ?? [];
-}
-
-// One function per kind of question.
-
-type Parts = Pick<Field, 'id' | 'question' | 'required' | 'section' | 'element'>;
-
-function field(parts: Parts, kind: Field['kind'], more: Partial<Field> = {}): Field {
-  const options = more.options ?? [];
-  return {
-    ...parts,
-    kind,
-    options,
-    meaning: null,
-    row: null,
-    userOnly: isUserOnly(parts.question, options),
-    ...more,
-  };
-}
-
-/** The one or more options an answer names. */
-function wanted(answer: Answer): string[] | null {
-  if (answer.kind === 'options') return answer.options;
-  return answer.kind === 'text' ? [answer.text] : null;
-}
 
 function textBox(
   parts: Parts,
@@ -395,131 +275,6 @@ function messageConsents(parts: Parts): Widget[] {
   });
 }
 const element = (parts: Parts, selector: string) => parts.element.querySelector(selector);
-
-// The schools list: several questions in one, once per school.
-
-const schoolBoxes = (question: HTMLElement) => {
-  const entries = [...question.querySelectorAll<HTMLElement>(`.${C}-input-education-entry`)];
-  return entries.length > 0 ? entries : [question]; // no box around the only one
-};
-const part = (box: HTMLElement, name: string) =>
-  box.querySelector<HTMLInputElement>(`input[id$="-${name}"]`);
-const partLabel = (box: HTMLElement, name: string) => box.querySelector(`label[for$="-${name}"]`);
-
-/** Has the page save the list now; by itself it does so a moment after the last change. */
-async function saveNow(box: HTMLElement): Promise<void> {
-  const typed = part(box, 'degree') ?? part(box, 'major');
-  if (typed) await leave(typed);
-  // Nothing to leave: hold the line until that moment has passed, so the save is taken for this one's.
-  else await watch().since(SAVE, performance.now(), 3000);
-}
-
-const saveSchool = (box: HTMLElement, make: () => Promise<void>) =>
-  onEducation(() =>
-    save(async () => {
-      await make();
-      await saveNow(box);
-    }),
-  );
-
-function education(parts: Parts): Widget[] {
-  return schoolBoxes(parts.element).flatMap((box, index) => {
-    const row = { list: 'education' as const, index };
-    const own = (name: string, required = false): Parts => ({
-      ...parts,
-      id: `${parts.id}#${index}.${name}`,
-      question: text(partLabel(box, name)) || parts.question,
-      section: parts.question,
-      required,
-      element: (partLabel(box, name)?.parentElement as HTMLElement | null) ?? box,
-    });
-    const widgets: Widget[] = [];
-
-    const school = box.querySelector<HTMLInputElement>('input[role=combobox]');
-    if (school)
-      widgets.push({
-        field: field(own('school', parts.required), 'text', { meaning: 'school', row }),
-        read: () => (school.value === '' ? [] : [school.value]),
-        async set(answer, _resume, again) {
-          if (answer.kind !== 'text') return 'refused';
-          if (!again && matches(school.value, answer.text)) return 'saved';
-          const named = (labels: string[]) => {
-            const at = labels.findIndex((label) => matches(label, answer.text));
-            return at < 0 ? null : at;
-          };
-          return onEducation(() => search(school, [answer.text], named, () => saveNow(box)));
-        },
-      });
-
-    for (const [name, meaning] of [
-      ['degree', 'degree'],
-      ['major', 'field_of_study'],
-    ] as const) {
-      const input = part(box, name);
-      if (!input) continue;
-      widgets.push({
-        field: field(own(name), 'text', { meaning, row }),
-        read: () => (input.value === '' ? [] : [input.value]),
-        set: async (answer, _resume, again) => {
-          if (answer.kind !== 'text') return 'refused';
-          if (!again && input.value === answer.text) return 'saved';
-          return saveSchool(box, () => type(input, answer.text));
-        },
-      });
-    }
-
-    for (const [name, meaning] of [
-      ['startDate', 'start_date'],
-      ['endDate', 'end_date'],
-    ] as const) {
-      const selects = () => [
-        ...(partLabel(box, name)?.parentElement?.querySelectorAll('select') ?? []),
-      ];
-      const [month, year] = selects();
-      if (!month || !year || year.disabled) continue;
-      widgets.push({
-        field: field(own(name), 'date', { meaning, row }),
-        read: () =>
-          year.value === '' ? [] : [`${text(month.selectedOptions[0])} ${year.value}`.trim()],
-        async set(answer) {
-          const [, y, m] = (answer.kind === 'date' && /^(\d{4})-(\d{2})/.exec(answer.date)) || [];
-          if (!y) return 'refused';
-          const has = (select: HTMLSelectElement, value: string) =>
-            [...select.options].some((o) => o.value === value && !o.disabled);
-          if (!has(year, y) || !has(month, String(Number(m)))) return 'no_option';
-          const outcome = await saveSchool(box, async () => {
-            // Year first: choosing one fills the other with today's.
-            await choose(year, y);
-            await choose(month, String(Number(m)));
-          });
-          const kept = year.value === y && Number(month.value) === Number(m);
-          return outcome === 'saved' && !kept ? 'refused' : outcome;
-        },
-      });
-    }
-
-    const current = part(box, 'isCurrent');
-    if (current)
-      widgets.push({
-        field: field(own('isCurrent'), 'yes_no', {
-          meaning: 'is_current',
-          row,
-          options: ['Yes', 'No'],
-        }),
-        read: () => (current.checked ? ['Yes'] : []),
-        async set(answer, _resume, again) {
-          const checked =
-            answer.kind === 'checked' ? answer.checked : matches('yes', wanted(answer)?.[0]);
-          if (!again && current.checked === checked) return 'saved';
-          return saveSchool(box, async () => {
-            if (current.checked !== checked) current.click();
-            await turn();
-          });
-        },
-      });
-    return widgets;
-  });
-}
 
 const MEANINGS: Record<string, Meaning> = {
   _systemfield_name: 'full_name',
