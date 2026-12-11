@@ -24,9 +24,11 @@ export const onLists = inTurn(); // one list open at a time
 let calls: AshbyCalls | null = null;
 export const watch = () => (calls ??= new AshbyCalls());
 
-export async function save(make: () => Promise<void> | void): Promise<Outcome> {
+/** `box`: the text box this change types into. */
+export async function save(make: () => Promise<void> | void, box?: HTMLElement): Promise<Outcome> {
   const change = await watch().change(make);
-  return change ? watch().outcome(change) : 'silent';
+  if (!change) return 'silent';
+  return box ? watch().typed(change, () => leave(box)) : watch().outcome(change);
 }
 
 // Lists that open over the page: dropdowns, places, schools.

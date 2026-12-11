@@ -69,7 +69,7 @@ function textBox(
         await leave(box);
         // A number is taken over on leaving, and sent on leaving again.
         if (number) await leave(box);
-      });
+      }, box);
       if (bad) return 'refused';
       const kept = number ? Number(box.value) === Number(value) : sameText(box.value, value);
       return outcome === 'saved' && !kept ? 'refused' : outcome;
