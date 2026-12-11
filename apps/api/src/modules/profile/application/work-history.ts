@@ -47,7 +47,8 @@ const tooLong = (list: readonly unknown[]): boolean =>
 /**
  * Replaces the whole history. It comes checked against packages/shared WorkHistory; what the
  * database could not keep is refused here, one line per problem naming its field, and nothing is
- * saved.
+ * saved. `basedOn` is the `updatedAt` the writer started from, null for "there was none": when
+ * another save came since, it is 'changed' and nothing is saved. Left out, the save always replaces.
  */
 export class SaveWorkHistory {
   constructor(
@@ -58,15 +59,16 @@ export class SaveWorkHistory {
   async execute(
     userId: string,
     { work, education }: WorkHistory,
-  ): Promise<WorkHistoryView | { refused: string[] }> {
+    basedOn?: Date | null,
+  ): Promise<WorkHistoryView | { refused: string[] } | 'changed'> {
     const refused = [
       ...unstorableText(work, 'work'),
       ...unstorableText(education, 'education'),
     ].map((path) => `${path}: a character that cannot be saved`);
     if (refused.length === 0 && tooLong(work)) refused.push('work: too much text');
     if (refused.length > 0) return { refused };
-    const updatedAt = this.clock.now();
-    await this.histories.save(userId, { work, education, updatedAt });
-    return { work, education, updatedAt };
+    const history = { work, education, updatedAt: this.clock.now() };
+    const updatedAt = await this.histories.save(userId, history, basedOn);
+    return updatedAt === 'changed' ? 'changed' : { work, education, updatedAt };
   }
 }
