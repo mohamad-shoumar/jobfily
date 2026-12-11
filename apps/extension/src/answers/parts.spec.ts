@@ -30,6 +30,10 @@ const JOINED: ((first: string, second: string) => string)[] = [
   (first, second) => `${first} - ${second}`,
   (first, second) => `${first} – ${second}`,
   (first, second) => `${first}; ${second}`,
+  (first, second) => `${first}: ${second}`,
+  (first, second) => `${first} & ${second}`,
+  (first, second) => `${first} but ${second}`,
+  (first, second) => `${first}. ${second}`,
 ];
 
 const STATUS = 'What is your work authorization status?';
@@ -244,6 +248,39 @@ describe('places, terms and labels', () => {
     ['Are you willing to work onsite all week?', ['Yes', 'No'], {}],
   ])('left: "%s" %j', (question, options, changes) => {
     expect(pick(question, options, changes)).toBeNull();
+  });
+
+  it('what yes and no mean is for the form to say', () => {
+    const asked = 'Do you require sponsorship? (Answer "No" if you need sponsorship)';
+    expect(yesNo(asked, US)).toBeNull();
+  });
+
+  it('a lone box that says "Please confirm ..." is a statement to sign', () => {
+    for (const asked of ['you are over 18', 'you have the right to work in the UK'])
+      expect(ask({}, fieldOf(`Please confirm ${asked}`, 'yes_no'))).toBeNull();
+  });
+
+  it('a part of a background the user did not give is left', () => {
+    const HISPANIC: Changes = { answers: { voluntary: { hispanicOrLatino: 'yes' } } };
+    expect(
+      pick('Are you Hispanic or Latino?', ['Yes, of Spanish origin', 'No'], HISPANIC),
+    ).toBeNull();
+    const WHITE: Changes = { answers: { voluntary: { ethnicity: 'white' } } };
+    const list = ['White, European', 'White, Middle Eastern', 'Other'];
+    expect(pick('What is your ethnicity?', list, WHITE)).toBeNull();
+    expect(pick('What is your ethnicity?', ['White (British)', 'Other'], WHITE)).toBeNull();
+    expect(pick('What is your ethnicity?', ['White', 'Other'], WHITE)).toBe('White');
+  });
+
+  it('a degree that ends this month is not finished yet', () => {
+    const degree = { school: 'Example Uni', degree: 'Master of Science', field: 'Maths' };
+    const levels = ['Bachelor’s', 'Master’s'];
+    const highest = (end: string) =>
+      pick('Highest level of education completed', levels, {
+        education: [{ ...degree, start: '2025-01', end }],
+      });
+    expect(highest('2026-12')).toBeNull();
+    expect(highest('2026-11')).toBe('Master’s');
   });
 
   it('a date is not a length of time', () => {

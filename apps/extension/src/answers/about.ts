@@ -172,6 +172,7 @@ function ethnicity(ask: Ask, answers: Voluntary): Answer | null {
 const HISPANIC_WORDS = wordSet(
   `${ASKING} hispanic latino latina latinx latine ethnicity origin spanish`,
 );
+const HISPANIC_AGAIN = wordSet('hispanic latino latina latinx latine');
 function hispanic(ask: Ask, answers: Voluntary): Answer | null {
   if (!asksAbout(ask, 'hispanic_or_latino', /\b(?:hispanic|latin[oaxe])\b/)) return null;
   const said: YesNoPrefer =
@@ -179,7 +180,7 @@ function hispanic(ask: Ask, answers: Voluntary): Answer | null {
   if (!said || !asksOnly(ask, 'hispanic_or_latino', HISPANIC_WORDS)) return null;
   if (said === 'prefer_not') return decline(ask.options);
   return (
-    yesNo(ask, said === 'yes', HISPANIC_WORDS) ??
+    yesNo(ask, said === 'yes', HISPANIC_AGAIN) ??
     only(ask.options, (option) =>
       (said === 'yes' ? /^hispanic or latin\w+$/ : /^not hispanic or latin\w+$/).test(bare(option)),
     )
