@@ -33,6 +33,9 @@ const ASKED: Asked[] = readFileSync(
   .split('\n')
   .map((line) => JSON.parse(line) as Asked);
 
+/** Company names that differ from the board's. */
+const NAMES: Record<string, string> = { 'petra-labs': 'Petra Labs' };
+
 const field = (asked: Asked) =>
   fieldOf(asked.question, asked.kind, asked.options ?? [], {
     required: asked.required,
@@ -41,13 +44,17 @@ const field = (asked: Asked) =>
     section: asked.section ?? null,
   });
 const plan = (asked: Asked, changes: Parameters<typeof planFor>[0] = {}) =>
-  planFor({ countries: asked.countries, company: asked.board, ...changes });
+  planFor({
+    countries: asked.countries,
+    company: NAMES[asked.board] ?? asked.board,
+    ...changes,
+  });
 const say = (asked: Asked, value: unknown) =>
   `${asked.site}/${asked.board} "${asked.question.slice(0, 160)}" → ${JSON.stringify(value)}`;
 
 /** Questions the profile does answer, but whose wording is not worth a rule of its own. */
 const COULD_BE_ANSWERED =
-  /^(?:indicate your official address|social network and web links|public links|bachelor's degree title|graduating university|what is your area of study|which continent|do you have a bachelor's degree\?|existing work visa|which of the following best describes your right to work)/i;
+  /^(?:indicate your official address|social network and web links|public links|bachelor's degree title|graduating university|what is your area of study|which continent|existing work visa|which of the following best describes your right to work)/i;
 
 describe('the questions of real forms', () => {
   it('each gets the answer it should, or is left for the user', () => {

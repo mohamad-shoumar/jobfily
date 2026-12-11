@@ -141,8 +141,8 @@
 {"site":"greenhouse","board":"trivago","countries":["DE"],"question":"Any additional documents you want to share with us? (University Certificate, Portfolio, etc)","kind":"file","required":false,"times":1,"want":null}
 {"site":"greenhouse","board":"twilio","countries":["US"],"question":"Preferred First Name","kind":"text","required":true,"meaning":"preferred_name","times":1,"want":"Sam"}
 {"site":"greenhouse","board":"twilio","countries":["US"],"question":"LinkedIn Profile URL","kind":"text","required":false,"times":1,"want":"https://www.linkedin.com/in/sam-example-0000"}
-{"site":"greenhouse","board":"onespan","countries":["CA"],"question":"Prénom","kind":"text","required":true,"meaning":"first_name","times":1,"want":null}
-{"site":"greenhouse","board":"onespan","countries":["CA"],"question":"Nom","kind":"text","required":true,"meaning":"last_name","times":1,"want":null}
+{"site":"greenhouse","board":"onespan","countries":["CA"],"question":"Prénom","kind":"text","required":true,"meaning":"first_name","times":1,"want":"Sam"}
+{"site":"greenhouse","board":"onespan","countries":["CA"],"question":"Nom","kind":"text","required":true,"meaning":"last_name","times":1,"want":"Example"}
 {"site":"greenhouse","board":"onespan","countries":["CA"],"question":"Adresse e-mail","kind":"text","required":true,"meaning":"email","times":1,"want":"sam.example@example.com"}
 {"site":"greenhouse","board":"onespan","countries":["CA"],"question":"Téléphone","kind":"text","required":true,"meaning":"phone","times":1,"want":"+44 7700 900123"}
 {"site":"greenhouse","board":"onespan","countries":["CA"],"question":"Localisation (ville)","kind":"text","required":true,"meaning":"location","times":1,"want":"London, United Kingdom"}
@@ -262,7 +262,7 @@
 {"site":"lever","board":"skaylink","countries":["DE"],"question":"Was spricht dich besonders an dieser Position an?","kind":"long_text","required":false,"times":2,"want":null}
 {"site":"lever","board":"skaylink","countries":["DE"],"question":"Wie schätzt du deine praktischen Deutschkenntnisse ein?","kind":"choice","required":true,"options":["Keine Kenntnisse","A1 - Anfänger*in","A2 - Grundkenntnisse","B1 - Fortgeschrittene Grundkenntnisse","B2 - Fortgeschrittenes mittleres Sprachniveau","C1 - nahezu muttersprachliches Niveau","C2 - muttersprachlich"],"times":1,"want":null}
 {"site":"lever","board":"skaylink","countries":["DE"],"question":"Wie schätzt du deine praktischen Englischkenntnisse ein?","kind":"choice","required":true,"options":["Keine Kenntnisse","A1 - Anfänger*in","A2 - Grundkenntnisse","B1 - Fortgeschrittene Grundkenntnisse","B2 - Fortgeschrittenes mittleres Sprachniveau","C1 - nahezu muttersprachliches Niveau","C2 - muttersprachlich"],"times":1,"want":null}
-{"site":"lever","board":"skaylink","countries":["DE"],"question":"Gehaltsvorstellungen p.a.","kind":"text","required":true,"times":2,"want":null}
+{"site":"lever","board":"skaylink","countries":["DE"],"question":"Gehaltsvorstellungen p.a.","kind":"text","required":true,"times":2,"want":"65000 GBP pro Jahr"}
 {"site":"lever","board":"skaylink","countries":["DE"],"question":"Human > AI - welche Zahl kommt als nächstes? 1, 2, 3, 4, 5","kind":"choice","required":true,"options":["7","9","6","4"],"times":1,"want":null}
 {"site":"lever","board":"skaylink","countries":["DE"],"question":"Zeugnisse","kind":"file","required":false,"times":2,"want":null}
 {"site":"lever","board":"elty","countries":["IT"],"question":"Da quanto tempo fai lo sviluppatore?","kind":"text","required":true,"times":2,"want":null}
@@ -280,7 +280,7 @@
 {"site":"lever","board":"quantinuum","countries":["US"],"question":"GitHub URL","kind":"text","required":false,"times":3,"want":"https://github.com/sam-example-0000"}
 {"site":"lever","board":"quantinuum","countries":["US"],"question":"Portfolio URL","kind":"text","required":false,"times":2,"want":"https://sam.example.com"}
 {"site":"lever","board":"quantinuum","countries":["US"],"question":"Other website","kind":"text","required":false,"times":2,"want":null}
-{"site":"lever","board":"quantinuum","countries":["US"],"question":"Do you have a bachelor's degree?","kind":"long_text","required":true,"times":1,"want":null}
+{"site":"lever","board":"quantinuum","countries":["US"],"question":"Do you have a bachelor's degree?","kind":"long_text","required":true,"times":1,"want":"Yes"}
 {"site":"lever","board":"quantinuum","countries":["US"],"question":"Do you have 2+ years of experience with Python?","kind":"long_text","required":true,"times":1,"want":null}
 {"site":"lever","board":"quantinuum","countries":["US"],"question":"What is your Physical Address (Street Address, City, State, Zip Code):","kind":"long_text","required":true,"times":1,"want":"12 Example Street, London, England, N1 1AA, United Kingdom"}
 {"site":"lever","board":"quantinuum","countries":["US"],"question":"If selected for this role how much time would you need before you're able to start?","kind":"text","required":true,"times":1,"want":null}
@@ -451,7 +451,7 @@
 {"site":"ashby","board":"pensive","countries":["US"],"question":"Github Profile Url","kind":"text","required":true,"times":1,"want":"https://github.com/sam-example-0000"}
 {"site":"ashby","board":"pensive","countries":["US"],"question":"LinkedIn Profile Url","kind":"text","required":true,"times":1,"want":"https://www.linkedin.com/in/sam-example-0000"}
 {"site":"ashby","board":"pensive","countries":["US"],"question":"This is an in-person role in SF. Are you able to relocate to SF?","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":["No"]}
-{"site":"ashby","board":"pensive","countries":["US"],"question":"Work Authorization","kind":"choice","required":true,"options":["I am legally authorized to work for any employer in the United States","I require, or will require in the future, sponsorship for work authorization (e.g., O-1, H-1B, etc.)","Not sure yet"],"times":1,"want":null}
+{"site":"ashby","board":"pensive","countries":["US"],"question":"Work Authorization","kind":"choice","required":true,"options":["I am legally authorized to work for any employer in the United States","I require, or will require in the future, sponsorship for work authorization (e.g., O-1, H-1B, etc.)","Not sure yet"],"times":1,"want":["I require, or will require in the future, sponsorship for work authorization (e.g., O-1, H-1B, etc.)"]}
 {"site":"ashby","board":"pensive","countries":["US"],"question":"Join https://builders.cv and finish onboarding. We will be evaluating your profile there.","kind":"multi_choice","required":true,"options":["Done"],"times":1,"want":null}
 {"site":"ashby","board":"pensive","countries":["US"],"question":"We believe exceptional performance in one area is a good indication of performance in other areas. Do you have any examples of exceptional performance you want to highlight?","kind":"long_text","required":true,"times":1,"want":null}
 {"site":"ashby","board":"numerixs-quant","countries":["CA"],"question":"First Name","kind":"text","required":true,"meaning":"full_name","times":2,"want":"Sam"}
@@ -895,7 +895,7 @@
 {"site":"ashby","board":"Peec","countries":["DE"],"question":"Are you comfortable working in an office first environment?","kind":"yes_no","required":true,"options":["Yes","No"],"section":"Standard Application Form","times":1,"want":null}
 {"site":"ashby","board":"Peec","countries":["DE"],"question":"Peec AI GmbH would like to keep your application data after this hiring process ends so we can contact you about future roles. You can withdraw your consent at any time by emailing talent@peec.ai This","kind":"multi_choice","required":false,"options":["I agree"],"times":1,"want":null}
 {"site":"ashby","board":"starfish-space-inc","countries":["US"],"question":"Full Name (First Name & Last Name)","kind":"text","required":true,"meaning":"full_name","times":1,"want":"Sam Example"}
-{"site":"ashby","board":"starfish-space-inc","countries":["US"],"question":"Preferred Name","kind":"text","required":true,"times":1,"want":null}
+{"site":"ashby","board":"starfish-space-inc","countries":["US"],"question":"Preferred Name","kind":"text","required":true,"times":1,"want":"Sam"}
 {"site":"ashby","board":"starfish-space-inc","countries":["US"],"question":"ITAR Eligibility Requirements: Starfish must comply with U.S. Government space technology export regulations, including the International Traffic in Arms Regulations (ITAR). Are you a U.S. citizen, lawful permanent resident of the U.S., protected individual as defined by 8 U.S.C. 1324b(a)(3), or eligible to obtain the required authorizations from the U.S. Department of State?","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":null}
 {"site":"ashby","board":"starfish-space-inc","countries":["US"],"question":"Defense Contracts: Some of our important customers include the US Space Force and Space Development Agency; are you comfortable working on defense contracts?","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":null}
 {"site":"ashby","board":"starfish-space-inc","countries":["US"],"question":"Work Location: We believe it's important to be in the same location regularly; are you comfortable working from Tukwila, WA? (Or other location as listed on job posting.)","kind":"yes_no","required":true,"options":["Yes","No"],"times":1,"want":null}

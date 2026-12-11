@@ -116,6 +116,7 @@ describe('contact, address and links', () => {
     ['Stadt', 'London'],
     ['Country', 'United Kingdom'],
     ['Current city and country', 'London, United Kingdom'],
+    ['What is your current location? (City, State, Country)', 'London, England, United Kingdom'],
     ['In which country do you reside?', 'United Kingdom'],
     ['LinkedIn profile URL (required)', 'https://www.linkedin.com/in/sam-example-0000'],
     ['GitHub username', 'sam-example-0000'],
@@ -242,6 +243,10 @@ describe('countries in the form’s own list', () => {
       pick(current, places, home({ country: 'CA', region: 'Manitoba', city: 'Winnipeg' })),
     ).toBeNull();
     expect(pick('Location', ['London', 'Berlin'])).toBeNull();
+    expect(pick('Where are you based?', ['London, ON', 'Toronto, ON'])).toBeNull();
+    expect(pick('Where are you based?', ['London, England', 'Toronto, ON'])).toBe(
+      'London, England',
+    );
     expect(pick('Where would you like to be based?', ['London', 'Berlin'])).toBeNull();
     expect(pick('Where are you based?', ['Berlin', 'London', 'Willing to relocate'])).toBe(
       'London',
@@ -352,6 +357,12 @@ describe('may the user work there, and do they need a visa', () => {
     ['Is your right to work in the UK time-limited?', {}, null],
     ['Does your spouse have the right to work in the UK?', {}, null],
     ['Are you authorized to work overtime?', {}, null],
+    ['Are you eligible to work in the US on a TN visa?', ON_A_VISA, null],
+    [
+      'Are you legally authorized to work in the U.S. or do you require sponsorship?',
+      ON_A_VISA,
+      null,
+    ],
     ['Are you not authorized to work in the UK?', {}, null],
     ['If not, do you hold a valid work authorization?', {}, null],
     ['Do you sponsor any open source projects?', {}, null],
@@ -367,6 +378,8 @@ describe('may the user work there, and do they need a visa', () => {
     expect(text('Do you require visa sponsorship, and if so which type?', US)).toBeNull();
     expect(text('Do you have the right to work in the UK? Specify your citizenship.')).toBeNull();
     expect(text('What type of visa do you hold?')).toBeNull();
+    expect(text('Work authorization status')).toBeNull();
+    expect(text('What is your current visa status or legal right to work in the UK?')).toBeNull();
   });
 
   describe('options say more than yes and no', () => {
@@ -445,6 +458,16 @@ describe('may the user work there, and do they need a visa', () => {
       ],
       ['Are you authorized to work in the UK?', ['Yes, in the US', 'Yes, in the UK'], {}, null],
       ['Are you authorized to work in the UK?', ['I agree'], {}, null],
+      // Not allowed now, but "with sponsorship": "No" and "Yes" are both true.
+      [
+        'Are you authorized to work in the US?',
+        ['Yes, without sponsorship', 'Yes, with sponsorship', 'No'],
+        US,
+        null,
+      ],
+      // Another country's citizen.
+      ['Right to work status', ['British citizen', 'Require sponsorship'], US_CITIZEN, null],
+      ['Right to work status', ['British citizen', 'Require sponsorship'], {}, 0],
     ])('"%s" %j %j', (question, options, changes, index) => {
       expect(pick(question, options, changes)).toBe(index === null ? null : options[index]);
     });
@@ -467,6 +490,7 @@ describe('citizenship', () => {
       { answers: { citizenships: ['GB', 'IE'] } },
       'Yes',
     ],
+    ['Are you a citizen of the EEA?', { answers: { citizenships: ['NO'] } }, null],
     ['Are you a non-US citizen?', {}, null],
     ['Are you a dual citizen?', {}, null],
     ['Are you married to a US citizen?', {}, null],
@@ -505,6 +529,8 @@ describe('moving, offices and travel', () => {
     ['Are you willing to relocate at your own expense?', MOVES, null],
     ['Are you willing to relocate within two weeks?', MOVES, null],
     ['Are you unwilling to relocate?', {}, null],
+    ['Are you willing to relocate to a different country every year?', MOVES, null],
+    ['Are you relocating to Berlin?', MOVES, null],
     ['Have you relocated for work before?', {}, null],
     ['Would you need relocation assistance?', {}, null],
 
@@ -521,6 +547,7 @@ describe('moving, offices and travel', () => {
     ['Are you comfortable with hybrid work?', US, null],
     ['Are you comfortable working remotely, without an office?', {}, null],
     ['Are you able to work in the office on weekends?', {}, null],
+    ['Do you work in an office?', {}, null],
     ['Are you comfortable working on-site night shifts in London?', {}, null],
     ['Have you worked in a hybrid team before?', {}, null],
 
@@ -569,6 +596,7 @@ describe('pay', () => {
     ['Desired monthly salary', {}, null],
     ['Desired hourly rate', {}, null],
     ['Desired day rate', {}, null],
+    ['Expected rate', {}, null],
     ['Desired monthly salary', pays({ period: 'month', ask: 5000 }), '5000 GBP per month'],
     ['Desired annual salary', pays({ period: 'month', ask: 5000 }), null],
     ['Desired salary', pays({ currency: null }), null],
@@ -723,6 +751,13 @@ describe('notice period and start date', () => {
     [{}, ['Less than 1 month', '1-2 months', '3+ months'], 1],
     [notice('two_weeks'), ['Less than 1 month', '1-2 months', '3+ months'], 0],
     [{}, ['0-15 days', '30 days', '60 days', '90 days'], 1],
+    [{}, ['Immediately', 'Within 1 month', 'Within 3 months'], 1],
+    [notice('now'), ['Immediately', 'Within 1 month', 'Within 3 months'], 0],
+    [{}, ['15 days or less', '30 days or less', '60 days'], 1],
+    // Three months, or more?
+    [notice('three_months_or_more'), ['Immediately', 'Within 1 month', 'Within 3 months'], null],
+    [notice('three_months_or_more'), ['30 days', '60 days', '90 days'], null],
+    [notice('three_months_or_more'), ['1-2 months', 'Over 2 months'], 1],
     [{}, ['1 month', '4 weeks'], null],
     [{}, ['Short', 'Long'], null],
   ])('%j among %j', (changes, options, index) => {
@@ -789,6 +824,12 @@ describe('about the user', () => {
     ['Race', EEO_RACE, { ethnicity: 'white', hispanicOrLatino: 'no' }, 1],
     ['Race', EEO_RACE, { ethnicity: 'white' }, null],
     ['Race', EEO_RACE, { ethnicity: 'white', hispanicOrLatino: 'yes' }, null],
+    [
+      'Race',
+      ['White', 'Latino or Hispanic'],
+      { ethnicity: 'white', hispanicOrLatino: 'yes' },
+      null,
+    ],
     ['Race', EEO_RACE, { ethnicity: 'south_asian', hispanicOrLatino: 'no' }, 3],
     ['Race', EEO_RACE, { ethnicity: 'hispanic_or_latino' }, 0],
     ['Race', EEO_RACE, { ethnicity: 'middle_eastern_or_north_african' }, null],
@@ -1070,6 +1111,15 @@ describe('never answered for the user', () => {
     const kept = { [question]: 'Yes' };
     expect(yesNo(question, { saved: kept, job: kept })).toBeNull();
     expect(text(question, { saved: kept, job: kept })).toBeNull();
+  });
+
+  it.each([
+    'Do you have experience with LLM applications?',
+    'What are you looking for in terms of culture?',
+    'Describe a human-in-the-loop system you built',
+    'Do you have experience with privacy engineering?',
+  ])('"%s" is a question like any other', (question) => {
+    expect(text(question, { saved: { [question]: 'Two years' } })).toBe('Two years');
   });
 
   it('a field the site marks for the user only, or a list of one', () => {
