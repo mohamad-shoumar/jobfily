@@ -189,6 +189,7 @@ describe('following a fill', () => {
     await fills.start(job, () => undefined);
     fills.learnCard(card('1', closed));
     expect(view(fills).status).toBe('This job is no longer open.');
+    expect(said(fills)).toBe('Job 1: This job is no longer open.');
   });
 
   it('a fill the api never hears of fails after two minutes, and the asking stops', async () => {
