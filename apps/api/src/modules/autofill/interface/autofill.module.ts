@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { DATABASE } from '../../../database/database.module.js';
 import type { Database } from '../../../database/database.js';
 import { systemClock } from '../../../shared/clock.js';
+import { FetchHttpClient } from '../../catalog/infrastructure/http/fetch-http-client.js';
 import { GetAccount } from '../../identity/application/account.js';
 import {
   IDENTITY_SETTINGS,
@@ -22,9 +23,11 @@ import {
   SaveAnswersForAllJobs,
   SaveJobAnswers,
 } from '../application/answers.js';
+import { GetFormQuestions } from '../application/form-questions.js';
 import { GetFillPlan, ReportRun, SaveFormAnswers } from '../application/fill.js';
 import { KyselyJobAnswers, KyselySavedAnswers } from '../infrastructure/kysely-answers.js';
 import { KyselyFillJobs } from '../infrastructure/kysely-fill-jobs.js';
+import { JobSiteQuestions } from '../infrastructure/job-site-questions.js';
 import { KyselyRuns } from '../infrastructure/kysely-runs.js';
 import { AnswersController } from './answers.controller.js';
 import { AutofillController } from './autofill.controller.js';
@@ -92,6 +95,20 @@ import { AutofillController } from './autofill.controller.js';
       ) => new SaveFormAnswers(new KyselyFillJobs(db), forAllJobs, forThisJob, cards),
     },
     {
+      provide: GetFormQuestions,
+      inject: [DATABASE],
+      useFactory: (db: Database) =>
+        new GetFormQuestions(
+          new KyselyRuns(db),
+          new KyselyFillJobs(db),
+          // Someone is waiting for the answer: one short try. A form's questions are a few KB, with
+          // the ad beside them.
+          new JobSiteQuestions(
+            new FetchHttpClient({ timeoutMs: 8000, maxRetries: 0, maxBodyBytes: 2_000_000 }),
+          ),
+        ),
+    },
+    {
       provide: ListSavedAnswers,
       inject: [DATABASE],
       useFactory: (db: Database) => new ListSavedAnswers(new KyselySavedAnswers(db)),
@@ -118,6 +135,13 @@ import { AutofillController } from './autofill.controller.js';
       useFactory: (db: Database) => new SaveJobAnswers(new KyselyJobAnswers(db), systemClock),
     },
   ],
-  exports: [ListSavedAnswers, SaveAnswersForAllJobs, ListJobAnswers, SaveJobAnswers],
+  exports: [
+    ListSavedAnswers,
+    SaveAnswersForAllJobs,
+    ListJobAnswers,
+    SaveJobAnswers,
+    SaveFormAnswers,
+    GetFormQuestions,
+  ],
 })
 export class AutofillModule {}
