@@ -35,7 +35,8 @@ const STYLES = `
 :host { all: initial; }
 .bar {
   ${COLORS}
-  position: fixed; z-index: 2147483647; box-sizing: border-box; width: min(320px, calc(100vw - 24px));
+  position: fixed; z-index: 2147483647; box-sizing: border-box;
+  width: min(clamp(240px, calc(50vw - 372px), 320px), calc(100vw - 24px));
   max-height: min(70vh, 520px); overflow: auto; padding: 12px 14px; border: 1px solid var(--border);
   border-radius: 12px; background: var(--back); color: var(--text); box-shadow: 0 6px 24px rgb(0 0 0 / .18);
   font: 14px/1.4 system-ui, sans-serif; text-align: left;
@@ -61,7 +62,7 @@ ${OFFER_STYLES}`;
 /**
  * Jobfily's small box on the form's page. It lives in a shadow root, so the page's styles and the
  * filler's search for fields do not reach it, and it moves to another corner when it would lie over
- * one of the form's buttons.
+ * one of the form's buttons. In a window of 1280 it is narrower, to fit beside a form some 700 wide.
  */
 export class Bar {
   private readonly host = el('div');

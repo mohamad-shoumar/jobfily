@@ -34,6 +34,12 @@ class Chrome implements Browser {
   notices = new Map<string, Notice>();
   alarms = new Map<string, number>();
   optionsOpened = 0;
+  /** What Jobfily knew each time its pages were told to look. */
+  told: string[] = [];
+  knows = () => '';
+  tellPages() {
+    this.told.push(this.knows());
+  }
   async openTab(url: string) {
     this.tabs.push({ id: 100 + this.tabs.length, url });
     return (this.active = this.tabs.at(-1)!.id);
@@ -117,6 +123,7 @@ describe('running an Autofill', () => {
     applied = [];
     asked = [];
     down = false;
+    chrome.knows = () => (applied.length > 0 ? 'applied' : (reports.at(-1)?.report.state ?? ''));
     newWorker();
   });
 
@@ -353,6 +360,22 @@ describe('running an Autofill', () => {
     expect(await start()).toBe('started');
     expect(chrome.tabs).toEqual([]);
     expect([...chrome.notices.values()][0]?.title).toBe('Autofill did not work');
+  });
+
+  it('tells Jobfily’s pages to look each time Jobfily knows more, and not before', async () => {
+    await start();
+    await page();
+    expect(chrome.told).toEqual(['filling', 'filled']);
+    await note({ clickedAt: now });
+    await fills.message({ type: 'applied', run: (await run()).id }, { tabId: tab() });
+    expect(chrome.told).toEqual(['filling', 'filled', 'applied']);
+  });
+
+  it('has nothing to tell them while Jobfily cannot be reached', async () => {
+    await start();
+    down = true;
+    await page();
+    expect(chrome.told).toEqual(['filling']);
   });
 
   describe('applied', () => {

@@ -291,6 +291,51 @@ describe('fill', () => {
   });
 });
 
+describe('adding rows', () => {
+  it('the page never hears that its new row took the focus', async () => {
+    open('dropbox-7172701');
+    const rows = () => document.querySelectorAll('.employment-form');
+    const add = document.querySelector('.employment--container button.add-another-button')!;
+    // What the site does: the new row, and then the focus in its first field.
+    add.addEventListener('click', () => {
+      rows()[0]!.after(rows()[0]!.cloneNode(true));
+      const first = rows()[1]!.querySelector('input')!;
+      first.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    });
+    const heard = vi.fn();
+    document.addEventListener('focusin', heard);
+    await greenhouse.openRows({ work: 2, education: 1 });
+    expect(rows()).toHaveLength(2);
+    expect(heard).not.toHaveBeenCalled();
+    rows()[1]!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(heard).toHaveBeenCalledOnce();
+    document.removeEventListener('focusin', heard);
+  });
+});
+
+describe('order', () => {
+  it('gives the phone’s number before its country, which the number sets by itself', () => {
+    open('gitlab-8962191002');
+    const [country, phone] = ['phone_country', 'phone'].map((meaning) =>
+      greenhouse.fields().find((f) => f.meaning === meaning)!,
+    );
+    expect(greenhouse.order(phone!)).toBeLessThan(greenhouse.order(country!));
+  });
+
+  it('searches the city and the schools beside the other fields', () => {
+    const beside = (page: string) => {
+      open(page);
+      const { overlaps } = greenhouse;
+      return greenhouse
+        .fields()
+        .filter((f) => typeof overlaps === 'function' && overlaps(f))
+        .map((f) => f.meaning);
+    };
+    expect(beside('monzo-6635595-filled')).toEqual(['location']);
+    expect(beside('dropbox-7172701')).toEqual(['school']);
+  });
+});
+
 describe('buttons', () => {
   it('has no next page, and knows the one button that submits', () => {
     open('gitlab-8962191002');

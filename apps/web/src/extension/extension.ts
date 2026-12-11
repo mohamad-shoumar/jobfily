@@ -1,5 +1,6 @@
 import {
   EXTENSION_ID,
+  EXTENSION_NEWS,
   ExtensionAutofill,
   ExtensionConnect,
   ExtensionFinished,
@@ -10,7 +11,15 @@ import {
 /** chrome.runtime as a web page sees it: there only when an installed extension lets this site in. */
 interface PageRuntime {
   sendMessage?: (extensionId: string, message: ExtensionRequest) => Promise<unknown>;
+  connect?: (extensionId: string, options: { name: string }) => NewsPort;
 }
+
+interface NewsPort {
+  onMessage: { addListener(heard: () => void): void };
+  onDisconnect: { addListener(ended: () => void): void };
+}
+
+const pageRuntime = () => (globalThis as { chrome?: { runtime?: PageRuntime } }).chrome?.runtime;
 
 /** A sleeping extension wakes in well under this. */
 const HELLO_WITHIN_MS = 2000;
@@ -19,7 +28,7 @@ const ANSWER_WITHIN_MS = 20_000;
 
 /** The extension's answer; null when it is not installed, is switched off, or says nothing in time. */
 async function ask(message: ExtensionRequest, withinMs: number): Promise<unknown> {
-  const runtime = (globalThis as { chrome?: { runtime?: PageRuntime } }).chrome?.runtime;
+  const runtime = pageRuntime();
   if (!runtime?.sendMessage) return null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
@@ -60,4 +69,21 @@ export async function startAutofill(
 ): Promise<ExtensionAutofill['result'] | 'no_answer'> {
   const answer = await ask({ type: 'autofill', jobId }, ANSWER_WITHIN_MS);
   return ExtensionAutofill.safeParse(answer).data?.result ?? 'no_answer';
+}
+
+let listening = false;
+let listener = () => {};
+
+/**
+ * Calls `heard` each time the api knows more about a fill, until Chrome stops the extension (after
+ * some idle time): asked for again at each fill. Only the last one who asked is told.
+ */
+export function onExtensionNews(heard: () => void): void {
+  listener = heard;
+  if (listening) return;
+  const port = pageRuntime()?.connect?.(EXTENSION_ID, { name: EXTENSION_NEWS });
+  if (!port) return;
+  listening = true;
+  port.onMessage.addListener(() => listener());
+  port.onDisconnect.addListener(() => (listening = false));
 }

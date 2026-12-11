@@ -253,14 +253,27 @@ async function attachTo(control: HTMLInputElement, resume: ResumeFile) {
   return done(control.files?.[0]?.name === resume.fileName);
 }
 
-const pickedCity = () => {
+interface PickedCity {
+  name?: string;
+  /** Only in what the CV reader found. */
+  address?: { city?: string; country?: { code?: string } };
+}
+const picked = (): PickedCity => {
   const held = document.querySelector<HTMLInputElement>('#selected-location')?.value;
   try {
-    return clean((JSON.parse(held || '{}') as { name?: string } | null)?.name);
+    return (JSON.parse(held || '{}') as PickedCity | null) ?? {};
   } catch {
-    return '';
+    return {};
   }
 };
+const pickedCity = () => clean(picked().name);
+
+/** Whether the CV reader is done and has found the user's own city. */
+function readerFound(city: City): boolean {
+  const { address } = picked();
+  if (isReading() || !address?.city || !address.country?.code) return false;
+  return pickCity([`${address.city}, ${address.country.code}`], city) !== null;
+}
 
 /** Searches once; gives the option of the list that is the city. */
 async function search(
@@ -278,7 +291,7 @@ async function search(
   emitInput(control);
   // Only a key starts the search, and any will do. Never Enter, which can submit.
   control.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
-  await until(() => options().length > 0 || isShown(nothingFound), SEARCH_MS);
+  await until(() => options().length > 0 || isShown(nothingFound) || readerFound(city), SEARCH_MS);
   const name = pickCity(
     options().map((option) => clean(option.textContent)),
     city,
@@ -296,10 +309,15 @@ async function findCity(
   let option: HTMLElement | undefined;
   for (const query of [answer.text, ...cityQueries(city)]) {
     option = await search(control, list, query, city);
-    if (option) break;
+    if (option || readerFound(city)) break;
   }
   // The CV reader would replace the city after it is picked.
   await until(() => !isReading(), UPLOAD_MS);
+  if (!option && readerFound(city)) {
+    setValue(control, pickedCity());
+    list.style.display = 'none';
+    return done(true);
+  }
   if (!option) {
     // An open list empties the field at the next click elsewhere, so nothing is left half done.
     put(control, '');
@@ -399,8 +417,8 @@ export const lever: Site = {
 
   order({ meaning, id }) {
     if (id === LOCATION_OF_JOB || meaning === 'country') return -1;
-    if (meaning === 'resume') return 1;
-    return meaning === 'location' ? 2 : 0;
+    // The CV reader fills in a city too. The user's own is searched meanwhile and picked after it.
+    return meaning === 'resume' || meaning === 'location' ? 1 : 0;
   },
 
   next: () => null,

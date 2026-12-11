@@ -69,6 +69,29 @@ test('a form is filled from the profile and the CV, and waits for the user to su
   expect(sites.posts).toEqual([]);
 });
 
+test('the web app shows how a fill goes when the extension says so, without waiting to ask', async ({
+  connected: browser,
+  account,
+  sites,
+}) => {
+  const job = account.newJob();
+  sites.serve({ [`${SITE}/one`]: onePage() });
+  sites.nextFormsAre(`${SITE}/one`);
+  await account.api('PUT', `/me/applications/${job}`);
+  const app = browser.context.pages()[0]!;
+  await app.clock.install();
+  await account.openTracker(browser);
+  const { company } = (await account.card(job))!;
+  const card = app.getByRole('article').filter({ hasText: company });
+  await expect(card.getByRole('button', { name: 'Autofill' })).toBeVisible();
+  // No timer of the page ends from here on.
+  await app.clock.pauseAt(Date.now() + 60_000);
+  const opened = browser.context.waitForEvent('page');
+  await card.getByRole('button', { name: 'Autofill' }).click();
+  await expect(bar(await opened)).toContainText('2 need you');
+  await expect(card).toContainText('4 of 6 filled, 2 need you');
+});
+
 test('a click on a question left scrolls to it, and the bar keeps off the submit button', async ({
   connected: browser,
   account,
@@ -99,6 +122,27 @@ test('a click on a question left scrolls to it, and the bar keeps off the submit
   expect(box.x + box.width < submit.x || box.y > submit.y + submit.height).toBe(true);
   await bar(other).getByRole('button', { name: 'Hide Jobfily' }).click();
   await expect(bar(other)).not.toContainText('need you');
+});
+
+test('in a window of 1280 the bar lies beside a form as wide as the job sites make it', async ({
+  connected: browser,
+  account,
+  sites,
+}) => {
+  // Lever's: 684 wide, in the middle.
+  const wide = 'width:684px;margin:0 auto';
+  sites.serve({
+    [`${SITE}/wide`]: onePage()
+      .replace('<form', `<form style="${wide}"`)
+      .replace('</head>', '<style>input { width: 100%; box-sizing: border-box }</style></head>'),
+  });
+  sites.nextFormsAre(`${SITE}/wide`);
+  const form = await openForm(browser, account.newJob());
+  await form.setViewportSize({ width: 1280, height: 800 });
+  await expect(bar(form)).toContainText('2 need you');
+  const email = (await form.getByLabel('Email').boundingBox())!;
+  expect(email.width).toBeGreaterThan(600);
+  expect((await bar(form).boundingBox())!.x).toBeGreaterThan(email.x + email.width);
 });
 
 test('a form with more pages is filled to its last page', async ({
@@ -262,12 +306,17 @@ test('Chrome stops the extension between two pages of a form: it goes on', async
   const job = account.newJob();
   let load = (): void => {};
   const loading = new Promise<void>((go) => (load = go));
+  let ask = (): void => {};
+  // Heard by the site: the first page can be filled before Playwright has the tab.
+  const step2 = new Promise<void>((asked) => (ask = asked));
   sites.serve({
     [`${SITE}/step1`]: firstOfTwo('/step2'),
-    [`${SITE}/step2`]: () => loading.then(() => secondOfTwo),
+    [`${SITE}/step2`]: () => {
+      ask();
+      return loading.then(() => secondOfTwo);
+    },
   });
   sites.nextFormsAre(`${SITE}/step1`);
-  const step2 = browser.context.waitForEvent('request', (r) => r.url().endsWith('/step2'));
   const form = await openForm(browser, job);
   await step2;
   await browser.stopWorker();

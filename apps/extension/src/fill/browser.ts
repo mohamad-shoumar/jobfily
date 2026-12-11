@@ -26,6 +26,15 @@ export interface Browser {
   notice(id: string, notice: Notice): Promise<void>;
   clearNotice(id: string): void;
   openOptions(): Promise<void>;
+  /** Jobfily's own pages that listen: Jobfily knows more about a fill. */
+  tellPages(): void;
+}
+
+/** The Jobfily pages that wait for news. Chrome forgets them with this worker, and tells them so. */
+const pages = new Set<chrome.runtime.Port>();
+export function listens(page: chrome.runtime.Port): void {
+  pages.add(page);
+  page.onDisconnect.addListener(() => pages.delete(page));
 }
 
 /** A tab or notification that went away meanwhile is not an error. */
@@ -46,15 +55,17 @@ export const chromeBrowser: Browser = {
   },
 
   async inject(tabId) {
+    // At once: Chrome would wait until the page is idle, and the script waits for the form by itself.
+    const put = { target: { tabId }, injectImmediately: true };
     for (let tries = 3; ; tries--) {
       try {
         await chrome.scripting.executeScript({
-          target: { tabId },
+          ...put,
           world: 'MAIN',
           func: holdScriptedSubmits,
           args: [FILLING],
         });
-        await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+        await chrome.scripting.executeScript({ ...put, files: ['content.js'] });
         return 'in';
       } catch {
         const tab = await chrome.tabs.get(tabId).catch(() => null);
@@ -106,4 +117,8 @@ export const chromeBrowser: Browser = {
   },
 
   openOptions: () => chrome.runtime.openOptionsPage(),
+
+  tellPages() {
+    for (const page of pages) page.postMessage(null);
+  },
 };

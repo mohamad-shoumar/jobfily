@@ -179,6 +179,57 @@ describe('a page is filled', () => {
   });
 });
 
+it('the options of a list that shows them only once opened are told with the question', async () => {
+  const opened: string[] = [];
+  const closed: Site = {
+    ...general,
+    fields: () => general.fields().map((field) => ({ ...field, options: [] })),
+    options: async ({ question, id }) => {
+      opened.push(question);
+      return general.fields().find((field) => field.id === id)!.options;
+    },
+  };
+  const result = await fillPage(closed, PLAN, resume, {
+    signal: AbortSignal.timeout(20_000),
+    now: Date.now,
+    answers: {
+      ...knowing({}),
+      needsOptions: (field) => field.question.startsWith('Are you'),
+    },
+  });
+  const told = Object.fromEntries(result.questions.map((q) => [q.question, q.options]));
+  expect(opened.length).toBeGreaterThan(0);
+  for (const question of opened) expect(told[question]).toEqual(['Yes', 'No']);
+});
+
+describe('where the page is scrolled to', () => {
+  /** Answering the last question moves the page, as a list that opens on a real form does. */
+  const moves = () => {
+    const at = { y: 120 };
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => at.y);
+    vi.spyOn(window, 'scrollTo').mockImplementation(((to: ScrollToOptions) => {
+      at.y = to.top!;
+    }) as typeof window.scrollTo);
+    box('Are you currently a student').addEventListener('change', () => (at.y = 2400));
+    return at;
+  };
+
+  it('is where it was before the fill', async () => {
+    const at = moves();
+    await run(BREEZY);
+    expect(at.y).toBe(120);
+  });
+
+  it('is left alone once the user scrolled', async () => {
+    const at = moves();
+    box('Email Address').addEventListener('change', () =>
+      document.body.dispatchEvent(new WheelEvent('wheel', { bubbles: true })),
+    );
+    await run(BREEZY);
+    expect(at.y).toBe(2400);
+  });
+});
+
 describe('while a page is filled', () => {
   it('a submit is stopped, and free again afterwards', async () => {
     const form = document.querySelector('form')!;
@@ -232,7 +283,7 @@ describe('while a page is filled', () => {
 
 describe('fields are filled side by side only on a site that says it takes them so', () => {
   /** A site of three questions that notes how many fills run at once. */
-  const site = (overlaps: boolean | undefined) => {
+  const site = (overlaps: Site['overlaps']) => {
     let running = 0;
     const most = { atOnce: 0 };
     const values = new Map<string, string>();
@@ -282,6 +333,13 @@ describe('fields are filled side by side only on a site that says it takes them 
     const { three, most, done } = site(true);
     expect(await fillPage(three, PLAN, resume, options())).toMatchObject({ filled: 4, total: 4 });
     expect(most.atOnce).toBe(3);
+    expect(done.at(-1)).toBe('Last');
+  });
+
+  it('only the fields it names, beside the others one at a time', async () => {
+    const { three, most, done } = site(({ id }) => id === 'One');
+    expect(await fillPage(three, PLAN, resume, options())).toMatchObject({ filled: 4, total: 4 });
+    expect(most.atOnce).toBe(2);
     expect(done.at(-1)).toBe('Last');
   });
 

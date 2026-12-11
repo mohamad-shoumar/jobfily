@@ -16,6 +16,12 @@ export const EXTENSION_ID = 'ambbmgaelfflkehmgbgofmabieieogfj';
  */
 export const EXTENSION_REDIRECT_URI = `https://${EXTENSION_ID}.chromiumapp.org/connected`;
 
+/**
+ * The port a page opens (chrome.runtime.connect) to hear that the api knows more about a fill. The
+ * message says nothing else: the page reads the api. Chrome ends the port when it stops the extension.
+ */
+export const EXTENSION_NEWS = 'news';
+
 /** What a page may ask the extension. */
 export const ExtensionRequest = z.discriminatedUnion('type', [
   /** Are you installed, and connected to an account? */

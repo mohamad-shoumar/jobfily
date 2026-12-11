@@ -6,7 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { findExtension, startAutofill } from '../extension/extension';
+import { findExtension, onExtensionNews, startAutofill } from '../extension/extension';
 import { useEndOn401 } from '../session';
 import { getApplications } from '../tracker/api';
 import { Fills, type Shown } from './fills';
@@ -53,6 +53,7 @@ export function AutofillProvider({ children }: { children: ReactNode }) {
       new Fills({
         hello: findExtension,
         fill: startAutofill,
+        onNews: onExtensionNews,
         cards: getApplications,
         visible: () => document.visibilityState === 'visible',
         failed: endOn401,

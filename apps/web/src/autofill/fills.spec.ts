@@ -43,12 +43,14 @@ let cards: Application[] | Error;
 let asked: number;
 let visible: boolean;
 let extension: ExtensionHello | null;
+let news: () => void;
 let reply: Awaited<ReturnType<ConstructorParameters<typeof Fills>[0]['fill']>>;
 
 const make = () =>
   new Fills({
     hello: async () => extension,
     fill: async () => reply,
+    onNews: (heard) => (news = heard),
     cards: async () => {
       asked += 1;
       if (cards instanceof Error) throw cards;
@@ -255,6 +257,32 @@ describe('following a fill', () => {
     fills.learnCard(card('1', null));
     fills.looked();
     expect(asked).toBe(1);
+  });
+
+  it('reads the api as soon as the extension has news, also while the page is hidden', async () => {
+    const fills = open();
+    await seconds(0);
+    await fills.start(job, () => undefined);
+    visible = false;
+    fills.looked();
+    cards = [card('1', run(1, { state: 'filled', filled: 2, total: 2 }))];
+    news();
+    await seconds(0);
+    expect(view(fills).status).toContain('ready for you');
+  });
+
+  it('news that comes while the api is read is read after it', async () => {
+    const fills = open();
+    await seconds(0);
+    await fills.start(job, () => undefined);
+    cards = [card('1', run(1, { filled: 1, total: 2 }))];
+    void fills.load();
+    cards = [card('1', run(1, { state: 'filled', filled: 2, total: 2 }))];
+    news();
+    news();
+    await seconds(0);
+    expect(view(fills).status).toContain('ready for you');
+    expect(asked).toBe(2);
   });
 
   it('a page that shows no card has nothing to ask when it is looked at again', async () => {

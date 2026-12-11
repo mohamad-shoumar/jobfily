@@ -270,7 +270,8 @@ export class Fills {
         const run = await this.runs.change(runId, (r) => ({ ...r, reportedAt: this.now() }));
         if (!run) return;
         try {
-          return await this.api.report(run.jobId, toReport(run));
+          await this.api.report(run.jobId, toReport(run));
+          return this.browser.tellPages();
         } catch (error) {
           // The fill goes on without it; the job's card shows a silent run as failed.
           if (error instanceof NotConnected) return;
@@ -324,6 +325,7 @@ export class Fills {
     this.browser.clearNotice(ASK + run.id);
     try {
       await this.api.applied(run.jobId);
+      this.browser.tellPages();
     } catch {
       await this.runs.change(run.id, (r) => ({ ...r, asking: true }));
       return false;

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fillPage } from '../form/fill-page';
+import { addBrowserParts } from './general/browser-parts';
 import { lever, leverAddress } from './lever';
 import { ask, openPage } from './open-page';
 
@@ -22,6 +24,7 @@ const sent = (name: string) =>
 const focus = vi.spyOn(HTMLElement.prototype, 'focus');
 const keys: string[] = [];
 const noteKey = (event: Event) => keys.push((event as KeyboardEvent).key);
+beforeAll(addBrowserParts);
 beforeEach(() => document.addEventListener('keydown', noteKey));
 afterEach(() => {
   document.removeEventListener('keydown', noteKey);
@@ -258,13 +261,92 @@ describe('fill', () => {
   });
 });
 
+describe('the CV reader', () => {
+  const input = () => document.querySelector<HTMLInputElement>('#location-input')!;
+  const held = () => document.querySelector<HTMLInputElement>('#selected-location')!;
+
+  /** A page whose CV reader takes a moment and then fills in its city: no event, both halves. */
+  function openWithReader(city: object & { name: string }) {
+    open('mulberry');
+    const working = document.querySelector<HTMLElement>('.resume-upload-working')!;
+    working.style.display = 'none';
+    document.querySelector<HTMLElement>('.resume-upload-oversize')!.style.display = 'none';
+    input().value = '';
+    const events: string[] = [];
+    document.querySelector('#resume-upload-input')!.addEventListener('change', () => {
+      working.style.display = 'block';
+      setTimeout(() => {
+        input().value = city.name;
+        held().value = JSON.stringify(city);
+        working.style.display = 'none';
+        events.push('read');
+      }, 100);
+    });
+    return events;
+  }
+
+  type Place = { city: string; region: string | null; country: string };
+  const fillWith = (text: string, place: Place) =>
+    fillPage(
+      lever,
+      {} as Parameters<typeof fillPage>[1],
+      { fileName: 'Sam_Example.pdf', bytes: new TextEncoder().encode('%PDF-1.4') },
+      {
+        signal: AbortSignal.timeout(4_000),
+        now: Date.now,
+        answers: {
+          needsOptions: () => false,
+          rowCounts: () => ({ work: 0, education: 0 }),
+          answerFor: ({ meaning }) =>
+            meaning === 'resume'
+              ? { answer: { kind: 'resume' }, source: 'resume' }
+              : meaning === 'location'
+                ? { answer: { kind: 'text', text, place }, source: 'profile' }
+                : null,
+        },
+      },
+    );
+  const left = (result: Awaited<ReturnType<typeof fillWith>>) =>
+    result.needsYou.map((need) => need.question);
+
+  it('its city does not stay: the user’s own is searched meanwhile and picked after it', async () => {
+    const events = openWithReader({ name: 'Lisbon' });
+    const list = document.querySelector('.dropdown-results')!;
+    const found = [...list.children];
+    input().addEventListener('keydown', () => {
+      events.push('searched');
+      list.append(...found);
+    });
+    list.addEventListener('mousedown', (event) => {
+      input().value = (event.target as Element).textContent!;
+      held().value = JSON.stringify({ name: input().value });
+      events.push('picked');
+    });
+    const place = { city: 'London', region: 'Ontario', country: 'CA' };
+    const result = await fillWith('London, Canada', place);
+    expect(events).toEqual(['searched', 'read', 'picked']);
+    expect(sent('location')).toEqual(['London, ON, CAN']);
+    expect(left(result)).not.toContain('Current location');
+  });
+
+  it('while the city search does not answer, its city is kept when it is the user’s', async () => {
+    const london = { name: 'London', address: { city: 'London', country: { code: 'UK' } } };
+    openWithReader(london);
+    const place = { city: 'London', region: 'England', country: 'GB' };
+    const result = await fillWith('London, United Kingdom', place);
+    expect(sent('location')).toEqual(['London']);
+    expect(JSON.parse(held().value)).toEqual(london);
+    expect(left(result)).not.toContain('Current location');
+  });
+});
+
 describe('order', () => {
-  it('asks first what shows other questions, then the CV, and the location last', () => {
+  it('asks first what shows other questions, and last the CV, with the location beside it', () => {
     open('keyloop');
     const order = (words: string) => lever.order(ask(lever, words));
     expect(order('What is your location?')).toBeLessThan(order('Full name'));
     expect(order('Full name')).toBeLessThan(order('Resume/CV'));
-    expect(order('Resume/CV')).toBeLessThan(order('Current location'));
+    expect(order('Current location')).toBe(order('Resume/CV'));
     open('skaylink');
     expect(order('Which location are you applying for?')).toBeLessThan(order('Full name'));
   });
