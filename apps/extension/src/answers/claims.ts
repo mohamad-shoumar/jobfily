@@ -46,7 +46,7 @@ const VISA = '(?:visas?|visum|visado|permits?|arbeitserlaubnis)';
 const WORK = '(?:work(?:ing)?|employment)';
 const LEGALLY = '(?:(?:legally|lawfully|currently) )?';
 /** What a visa is sponsored for, which changes nothing. */
-const PURPOSE = `(?: (?:an?|my|your|the|for|of|from|to|in order|within|any|employers?|${WORK}|authori[sz]ation|right|status|immigration|case|petition|obtain|extend|renew|continue|maintain|transfer|employ|you|${VISA}|or(?= (?:obtain|extend|renew|transfer|maintain)))(?= |$))*`;
+const PURPOSE = `(?: (?:an?|my|your|the|for|of|from|to|in order|within|any|employers?|${WORK}|authori[sz]ation|right|status|immigration|case|petition|obtain|extend|renew|continue|maintain|transfer|employ|you|${VISA}|or(?= (?:obtain|extend|renew|transfer|maintain))|(?<=sponsor (?:an? |your )?visa )or(?= (?:a )?(?:${WORK} )?permit))(?= |$))*`;
 /** "the country where this job is based": which one is worked out from the whole question. */
 const PLACE = `(?:country|location|land)(?: (?:of|where|in|which|that|you|your|this|the|is|are|will|would|be|currently|current|job|role|position|posting|advertised|employed|hired|based|located|live|living|reside|residing|residence|apply|applying|applied|to|for|from|offer|outlined|hiring|${WORK}|dem|du|dich|sie|sich|zu|arbeiten|bewirbst|bewerben)(?= |$))*`;
 
