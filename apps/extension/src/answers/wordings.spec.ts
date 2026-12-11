@@ -521,8 +521,8 @@ describe('moving, offices and travel', () => {
     ['Are you able to work from our Berlin office 3 days a week?', DE, null],
     [
       'Are you able to work from our Berlin office 3 days a week?',
-      { ...work({ onsite: true, relocate: true }), ...{ countries: ['DE'] } },
-      'Yes',
+      { ...work({ onsite: true, relocate: true }), ...DE },
+      null,
     ],
     ['Are you able to work from our London office 3 days a week?', {}, 'Yes'],
     ['Are you able to work from our Leeds office 3 days a week?', {}, null],

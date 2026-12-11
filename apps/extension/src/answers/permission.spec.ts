@@ -219,6 +219,18 @@ describe('the option that says the user’s right to work', () => {
     [WORK_US, ['Yes, permanently', 'Yes, temporarily', 'No'], 'US_RESIDENT', null],
     [WORK_US, ['Yes, permanently', 'Yes, temporarily', 'No'], 'US', 2],
     [WORK_US, ['No, but I could be with sponsorship', 'Yes'], 'US', null],
+    [WORK_US, ['Yes', 'No, but I am eligible for TN', 'No'], 'US', null],
+    [WORK_US, ['Yes', 'No', 'My authorization has expired'], 'US', null],
+    [WORK_US, ['I will be authorized to work in January', 'I require sponsorship'], 'US', null],
+    [
+      SPONSOR,
+      ['Will not need sponsorship for 12 months', 'Will need sponsorship'],
+      'ON_A_VISA',
+      null,
+    ],
+    [SPONSOR, ['Yes, I do require', 'No, I do not require'], 'US', 0],
+    [SPONSOR, ['Yes', 'No', 'N/A'], 'SAM', 1],
+    ['Work authorization', ['Yes', 'No'], 'SAM', 0],
     [WORK_US, ['Yes, with sponsorship', 'No, not without sponsorship'], 'US', null],
   ])('"%s" %j %s', (question, options, who, index) => {
     expect(pick(question, options, PEOPLE[who])).toBe(index === null ? null : options[index]);
@@ -300,6 +312,28 @@ describe('yes or no about the right to work', () => {
     ['Are you a green card holder?', 'AVA', 'No'],
     ['Are you a green card holder?', 'US_RESIDENT', null],
     ['Are you a U.S. person?', 'US_CITIZEN', 'Yes'],
+    ['Are you a citizen?', 'SAM', null],
+    ['Are you a citizen or permanent resident?', 'AVA', null],
+    // Any passport will do, and where they live they may have a permit.
+    ['Do you have a valid passport?', 'RAVI_IN_US', null],
+    ['Are you currently on a visa?', 'RAVI_IN_US', null],
+    ['Do you hold a Blue Card?', 'RAVI_IN_US', null],
+    ['Do you have a valid work visa?', 'ON_A_VISA', null],
+    ['Are you currently on a visa, or will you need sponsorship?', 'ON_A_VISA', 'Yes'],
+    ['Are you currently on a visa, or will you need sponsorship?', 'RAVI', null],
+    ['Are you eligible to work in the country you are applying from?', 'AVA_ABROAD', 'Yes'],
+    ['Do you require sponsorship to continue to work for your current employer?', 'SAM', null],
+    ['Please confirm that you are not authorized to work in the US', 'US', null],
+    // Other ways to ask the same.
+    ['Are you authorized to work in the US right now?', 'AVA', 'Yes'],
+    ['Will you ever require visa sponsorship?', 'US', 'Yes'],
+    ['Will you require sponsorship at any time in the future?', 'SAM', 'No'],
+    ['Do you now require sponsorship to work in the UK, or will you in the future?', 'SAM', 'No'],
+    ['Will you require the company to sponsor your visa?', 'US', 'Yes'],
+    ['Do you require immigration support or sponsorship?', 'SAM', 'No'],
+    ['Are you legally entitled to work in the country where you would be employed?', 'US', 'No'],
+    ['Are you authorized to work in Berlin?', 'RAVI', 'Yes'],
+    ['Are you authorized to work in Berlin?', 'RAVI_IN_US', null],
   ])('"%s" %s %s', (question, who, answer) => {
     expect(yesNo(question, PEOPLE[who])).toBe(answer);
   });

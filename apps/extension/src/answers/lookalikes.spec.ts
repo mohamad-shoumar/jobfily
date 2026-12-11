@@ -188,6 +188,11 @@ describe('when they can start', () => {
     expect(pick(notice, ['None', '2 weeks'], now)).toBe('None');
     expect(pick(notice, ['No notice period', '2 weeks'], now)).toBe('No notice period');
     expect(pick(notice, ['2 weeks', '1 month to the end of a quarter'])).toBeNull();
+    expect(pick('Kündigungsfrist', ['Keine', '2 Wochen', '1 Monat'])).toBe('1 Monat');
+    expect(pick('Kündigungsfrist', ['Sofort verfügbar', '1 Monat'], now)).toBe('Sofort verfügbar');
+    expect(pick('When can you start?', ['Immediately', 'In 2-5 weeks', 'In 3+ months'])).toBe(
+      'In 2-5 weeks',
+    );
     expect(pick('Are you currently serving a notice period?', ['Yes, 1 month', 'No'])).toBeNull();
   });
 });
@@ -244,6 +249,13 @@ describe('years of experience', () => {
     expect(text(question, titled('Baker'))).toBeNull();
     expect(text(question, titled('Civil Engineer'))).toBeNull();
     expect(text(question, titled('Software Engineering Intern'))).toBeNull();
+    // Unless it changes nothing: four years with the two months, and without.
+    const intern = { ...job!, title: 'Intern', start: '2019-01', end: '2019-02', current: false };
+    const bands = ['0-3 years', '4-6 years', '7+ years'];
+    expect(text(question, { work: [job!, intern] })).toBe('4');
+    expect(pick(question, bands, { work: [job!, intern] })).toBe('4-6 years');
+    const long = { ...intern, start: '2015-01', end: '2019-03' };
+    expect(text(question, { work: [job!, long] })).toBeNull();
   });
 
   it('a band says nothing else', () => {
