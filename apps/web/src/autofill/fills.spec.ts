@@ -225,6 +225,14 @@ describe('following a fill', () => {
     expect(view(fills).status).toContain('ready for you');
   });
 
+  it('a job saved on the page is read again when the user comes back: an answer may be kept for it since', async () => {
+    const fills = open();
+    await seconds(0);
+    fills.learnCard(card('1', null));
+    fills.looked();
+    expect(asked).toBe(1);
+  });
+
   it('a page that shows no card has nothing to ask when it is looked at again', async () => {
     const fills = open();
     await seconds(0);

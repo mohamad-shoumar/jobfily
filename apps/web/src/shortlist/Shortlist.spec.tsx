@@ -1,4 +1,9 @@
-import type { SavedFiltersResponse, ShortlistJob } from '@jobfily/shared';
+import type {
+  Application,
+  MyShortlistJob,
+  SavedFiltersResponse,
+  ShortlistJob,
+} from '@jobfily/shared';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -197,6 +202,89 @@ describe('your shortlist: "Not for me" that does not work', () => {
     expect(await within(drawer).findByRole('alert')).toHaveTextContent(
       /Job 1.*Jobfily is not answering right now/,
     );
+  });
+});
+
+describe('your shortlist: taking a saved job back', () => {
+  const saved = (keptAnswers: number): MyShortlistJob => ({
+    ...job(1),
+    stage: 'saved',
+    keptAnswers,
+  });
+  const card = (keptAnswers: number): Application => ({
+    jobId: '1',
+    title: 'Job 1',
+    company: 'Example Labs',
+    url: 'https://example.com/jobs/1',
+    jobStatus: 'open',
+    arrangement: 'remote',
+    countries: ['DE'],
+    stage: 'saved',
+    closedReason: null,
+    savedAt: '2026-12-01T00:00:00.000Z',
+    appliedAt: null,
+    appliedHow: null,
+    stageChangedAt: '2026-12-01T00:00:00.000Z',
+    autofill: null,
+    keptAnswers,
+  });
+  const QUESTION = 'Remove this job and the answers kept for it?';
+  let removed: number;
+  let kept: number;
+  beforeEach(() => {
+    removed = 0;
+    kept = 2;
+    answer = (path, init) => {
+      if (path === '/me/applications') return json({ applications: [card(kept)] });
+      if (init?.method === 'DELETE') {
+        removed += 1;
+        return new Response(null, { status: 204 });
+      }
+      if (init?.method === 'PUT') return json(card(0));
+      return json(page([saved(kept)]));
+    };
+  });
+
+  it('asks first when answers are kept for it, and Keep changes nothing', async () => {
+    render(<Mine />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Saved: Job 1' }));
+    const dialog = screen.getByRole('dialog', { name: QUESTION });
+    expect(dialog).toHaveTextContent('This cannot be undone.');
+    expect(within(dialog).getByRole('button', { name: 'Keep' })).toHaveFocus();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep' }));
+    expect(screen.queryByRole('dialog', { name: QUESTION })).toBeNull();
+    expect(button('Saved: Job 1')).toBeVisible();
+    expect(removed).toBe(0);
+
+    await userEvent.click(button('Saved: Job 1'));
+    await userEvent.click(button('Yes, remove'));
+    expect(await screen.findByRole('button', { name: 'Save: Job 1' })).toBeVisible();
+    await waitFor(() => expect(removed).toBe(1));
+
+    // Saved anew it holds none, so the next click asks nothing.
+    await userEvent.click(button('Save: Job 1'));
+    await userEvent.click(button('Saved: Job 1'));
+    await waitFor(() => expect(removed).toBe(2));
+  });
+
+  it('with no answers kept, one click is enough', async () => {
+    kept = 0;
+    render(<Mine />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Saved: Job 1' }));
+    await waitFor(() => expect(removed).toBe(1));
+  });
+
+  it('answers kept since the list was read count too, once the user comes back', async () => {
+    kept = 0;
+    render(<Mine />);
+    await screen.findByRole('button', { name: 'Saved: Job 1' });
+    await settled();
+    kept = 1;
+    window.dispatchEvent(new Event('focus'));
+    await settled();
+    await userEvent.click(button('Saved: Job 1'));
+    expect(screen.getByRole('dialog', { name: QUESTION })).toBeVisible();
+    expect(removed).toBe(0);
   });
 });
 
