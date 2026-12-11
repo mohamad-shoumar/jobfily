@@ -259,6 +259,9 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       expect(jobs.map((j) => j.id).sort()).toEqual([calder, surfshark].sort());
       for (const job of jobs) expect(job.reasons.length).toBeGreaterThan(0);
       expect(found.notice).toMatch(/employer/i);
+      // "UK", as people write it, is GB, the code jobs carry.
+      const british = data(await call(ada, 'search_jobs', { countries: ['uk', 'DE'] }));
+      expect(british.filters).toMatchObject({ countries: ['GB', 'DE'] });
     });
 
     it("get_job gives the tags with the posting's words and the posting's text in a field marked as the employer's", async () => {
