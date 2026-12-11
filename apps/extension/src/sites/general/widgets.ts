@@ -61,6 +61,9 @@ const AGREES =
 const SIGNATURE = /\bsignature\b|\bsign (?:here|below)|electronically sign|\bunterschrift\b/i;
 /** Beside a name, the date of a signature. */
 const SIGNED_ON = /^(?:today.?s date|date signed|signature date)$/i;
+/** The start and the end of a job or a school. Alone, "Start date" asks when the user can start. */
+const FROM = /^(?:start(?:ing)?(?: (?:date|month|year))?|from(?: date)?)$/i;
+const TO = /^(?:end(?:ing)?(?: (?:date|month|year))?|(?:to|until)(?: date)?)$/i;
 const RIDDLE =
   /\bhuman (?:check|verification)|captcha|anti-?spam|(?:not |are you )a (?:robot|bot)\b/i;
 
@@ -538,6 +541,11 @@ function finish(widgets: Widget[], form: Element): Widget[] {
     field.id = times === 0 ? id : `${id}~${times + 1}`;
     field.section = sectionOf(field.element, form, questions);
   }
+  widgets.forEach(({ field }, at) => {
+    const next = widgets.slice(at + 1, at + 4); // month and year may have a box each
+    if (FROM.test(field.question) && next.some((other) => TO.test(other.field.question)))
+      field.userOnly = true;
+  });
   const files = widgets.filter((widget) => widget.type === 'file');
   const resumes = files.filter((widget) => widget.field.meaning === 'resume');
   for (const extra of resumes.slice(1)) extra.field.meaning = null;
