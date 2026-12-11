@@ -171,15 +171,13 @@ function Editor({ loaded }: { loaded: WorkHistoryResponse }) {
       setOpen(new Set());
       setDone(true);
     } catch (error) {
-      const changed = error instanceof ApiFailure && error.code === 'changed';
-      setFailed(
-        changed
-          ? await readLatest().then(
-              () => null,
-              (e: unknown) => e,
-            )
-          : error,
-      );
+      if (!(error instanceof ApiFailure && error.code === 'changed')) return setFailed(error);
+      try {
+        await readLatest();
+        setFocus('[data-theirs]');
+      } catch (e) {
+        setFailed(e);
+      }
     } finally {
       setBusy(false);
     }
@@ -242,7 +240,7 @@ function Editor({ loaded }: { loaded: WorkHistoryResponse }) {
         </div>
       </fieldset>
       {editing.theirs && (
-        <p role="alert" className="notice notice-warning">
+        <p role="alert" data-theirs tabIndex={-1} className="notice notice-warning">
           Your work history was saved somewhere else since you started, by your assistant or in
           another tab. Saving here replaces it; discard your changes to see it.
         </p>

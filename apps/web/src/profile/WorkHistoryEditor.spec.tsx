@@ -94,7 +94,8 @@ describe('the work history editor', () => {
     await type('MyEdit');
     stored = history(5, 'OldCo', 'FromAssistant');
     await save();
-    expect(await screen.findByText(/saved somewhere else/)).toBeVisible();
+    // Save stays in sight on a long page, so the keyboard goes to the notice and brings it there.
+    await waitFor(() => expect(screen.getByText(/saved somewhere else/)).toHaveFocus());
     expect(companies()).toEqual(['OldCo', 'FromAssistant']);
     expect(company()).toHaveValue('MyEdit');
     await save();
