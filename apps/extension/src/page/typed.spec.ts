@@ -80,11 +80,12 @@ describe('the answers the user types', () => {
 
   it('are not ticked when they look like a number that says who someone is, also while it is typed', () => {
     const watcher = new TypedAnswers(site, 'Example Labs', []);
-    for (const number of ['123-45-67-89', 'QQ 12 34 56 C', '85010112345']) {
+    for (const number of ['123-45-67-89', 'DE 12 345 678 9', '85010112345']) {
       type(watcher, NOTICE, number);
       expect(watcher.now()[0], number).toMatchObject({ save: false });
     }
-    for (const answer of ['90 days', '60000', 'From 2027 on, after 30 days', '10+']) {
+    const plain = ['90 days', '60000', '85000 EUR', '120000 EUR', '01.03.2027', '2027-03-01'];
+    for (const answer of [...plain, 'From 2027 on, after 30 days', '10+']) {
       type(watcher, NOTICE, answer);
       expect(watcher.now()[0], answer).toMatchObject({ save: true });
     }
