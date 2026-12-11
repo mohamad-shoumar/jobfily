@@ -1,6 +1,8 @@
 /// <reference lib="dom" />
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { AUTOFILL_FAILURES, type AutofillFailure } from '../../packages/shared/src/autofill.js';
+import type { MyShortlistResponse } from '../../packages/shared/src/me.js';
+import type { ApplicationsResponse } from '../../packages/shared/src/tracker.js';
 import { header, jobs, onboard, scrollsSideways, signIn } from './app.js';
 import {
   answerNext,
@@ -360,6 +362,21 @@ for (const [width, height] of [
   }) => {
     await page.setViewportSize({ width, height });
     await installExtension(page);
+    // The first job has a long title, with a word longer than a phone is wide.
+    const long =
+      'Senior Staff Engineer, Donaudampfschifffahrtselektrizitätenhauptbetriebswerk (m/f/d) - Remote';
+    await page.route('**/api/me/shortlist', async (route) => {
+      const answer = await route.fetch();
+      const body = (await answer.json()) as MyShortlistResponse;
+      body.jobs[0]!.title = long;
+      await route.fulfill({ response: answer, json: body });
+    });
+    await page.route('**/api/me/applications', async (route) => {
+      const answer = await route.fetch();
+      const body = (await answer.json()) as ApplicationsResponse;
+      for (const card of body.applications) card.title = long;
+      await route.fulfill({ response: answer, json: body });
+    });
     const email = await newUser(page, `layout-${width}`);
     const { row, title, jobId } = await fillNth(page, 0);
     await button(row, title).first().click();
