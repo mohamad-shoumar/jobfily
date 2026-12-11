@@ -491,7 +491,7 @@ test('a thank-you page where the extension may not go: the options page asks and
   const [ask] = (await shown(browser)).filter((id) => id.startsWith('ask:'));
   const opened = browser.context.waitForEvent('page');
   await clickNotice(browser, ask!, 0);
-  const options = (await opened).getByRole('region', { name: /at|application/ });
+  const options = (await opened).getByRole('region', { name: / at / });
   await expect(options).toContainText('Save 2 new answers to Jobfily?');
   await options.getByRole('button', { name: /^Save/ }).click();
   await expect.poll(() => account.jobAnswers(job)).toMatchObject([{ question: WHY }]);

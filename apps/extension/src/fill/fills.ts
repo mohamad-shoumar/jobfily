@@ -150,7 +150,7 @@ export class Fills {
       case 'applied':
         return this.applied(run);
       case 'not_applied':
-        return this.notApplied(run);
+        return this.notApplied(run, tabId !== null);
       case 'save':
         return this.save(run, message.answers);
       case 'settled':
@@ -354,12 +354,15 @@ export class Fills {
     return true;
   }
 
-  private async notApplied(run: Run): Promise<null> {
+  private async notApplied(run: Run, pageSaysSo = false): Promise<null> {
     this.browser.clearAlarm(SENT + run.id);
     this.browser.clearNotice(ASK + run.id);
-    // From here only this click is taken back; the page keeps its own note while it is open.
-    if (run.tabId === null)
-      await this.runs.keepNote(run.id, { ...(await this.runs.note(run.id)), clickedAt: null });
+    // Only this click is taken back: the answers typed there are still offered. A page that says so
+    // has changed its note itself.
+    if (!pageSaysSo) {
+      const note = await this.runs.note(run.id);
+      await this.runs.keepNote(run.id, { ...note, clickedAt: null, ready: true });
+    }
     await this.runs.change(run.id, (r) => ({ ...r, asking: false }));
     await this.forgetWhenDone(run.id);
     return null;

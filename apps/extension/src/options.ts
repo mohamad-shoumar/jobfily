@@ -1,5 +1,6 @@
 import { JobfilyApi } from './api';
 import { ORIGIN, openConnection } from './chrome';
+import { chromeBrowser } from './fill/browser';
 import type { ToWorker } from './fill/messages';
 import { hasOffer } from './fill/run';
 import { Runs } from './fill/runs';
@@ -97,7 +98,10 @@ function otherSites(): void {
   void show();
 }
 
-/** What a closed form left open: whether the application went through, and answers to save. */
+/**
+ * What a form left open: whether the application went through, and answers to save. For a form whose
+ * tab is closed, or on a page where the extension may not show its bar (it has no address for us).
+ */
 function waiting(): void {
   const runs = new Runs(sessionStore);
   const failed = new Set<string>();
@@ -127,7 +131,7 @@ function waiting(): void {
     const mine = ++latest;
     const open: HTMLElement[] = [];
     for (const run of await runs.all()) {
-      if (run.tabId !== null) continue;
+      if (run.tabId !== null && (await chromeBrowser.originOf(run.tabId)) !== '') continue;
       const note = await runs.note(run.id);
       if (!run.asking && !hasOffer(note)) continue;
       const about = el(
@@ -152,6 +156,8 @@ function waiting(): void {
     redraw(part, () => part.replaceChildren(...open));
   }
   chrome.storage.session.onChanged.addListener(() => void show());
+  // The form's tab may have gone to another page since.
+  window.addEventListener('focus', () => void show());
   void show();
 }
 
