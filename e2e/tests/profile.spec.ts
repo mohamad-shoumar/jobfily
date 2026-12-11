@@ -128,6 +128,34 @@ test('the browser’s Back and Forward ask before they drop what is not saved', 
   expect(asked).toHaveLength(2);
 });
 
+test('a work history saved by an assistant while you write is not replaced before the page says so', async ({
+  page,
+}) => {
+  await signIn(page, `e2e-history-both-${Date.now()}@example.com`);
+  await page.goto(`${webUrl()}/profile`);
+  await history(page).getByRole('button', { name: 'Add a job' }).click();
+  await entry(page, 'Job 1').getByLabel('Company').fill('Example Labs');
+  await entry(page, 'Job 1').getByLabel('Job title').fill('Developer');
+  const theirs = { work: [{ company: 'From Assistant', title: 'Engineer' }], education: [] };
+  const res = await page.request.put(`${webUrl()}/api/me/work-history`, {
+    headers: { origin: webUrl() },
+    data: theirs,
+  });
+  expect(res.status()).toBe(200);
+  const save = history(page).getByRole('button', { name: 'Save work history' });
+  const stored = async () =>
+    (
+      (await (await page.request.get(`${webUrl()}/api/me/work-history`)).json()) as typeof theirs
+    ).work.map((job) => job.company);
+
+  await save.click();
+  await expect(history(page).getByRole('alert')).toContainText('saved somewhere else');
+  expect(await stored()).toEqual(['From Assistant']);
+  await save.click();
+  await expect(history(page).getByRole('status')).toContainText('Saved');
+  expect(await stored()).toEqual(['Example Labs']);
+});
+
 test('saved answers are listed, changed and deleted; with none, the page says where they come from', async ({
   page,
 }) => {

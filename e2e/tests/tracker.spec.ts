@@ -168,6 +168,19 @@ test('a hidden job leaves the tracker while it is only saved; one applied to sta
   await expect(page.getByRole('article')).toHaveCount(1);
 });
 
+test('a saved job that was hidden is back on the tracker once it is shown again', async ({
+  page,
+}) => {
+  await newUser(page, 'tracker-unhide');
+  const title = await saveNth(page, 0);
+  expect((await hideFirst(page)).title).toBe(title);
+  await page.goto(`${webUrl()}/hidden`);
+  await page.getByRole('button', { name: `Show again: ${title}` }).click();
+  await expect(page.getByRole('status', { name: 'Shown again' })).toContainText(title);
+  await openTracker(page);
+  await expect(column(page, 'Saved').getByRole('article', { name: title })).toBeVisible();
+});
+
 test('a move the api refuses goes back where it was, and the card says why', async ({ page }) => {
   await newUser(page, 'tracker-down');
   const title = await saveNth(page, 0);
