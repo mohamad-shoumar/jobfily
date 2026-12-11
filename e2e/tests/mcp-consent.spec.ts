@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { openConsent, signIn } from './app.js';
 import { linkFromApiLog, webUrl } from './mail.js';
 
 // An assistant connects to a made-up user's account (ADR 014): it registers, sends the browser to the
@@ -145,4 +146,21 @@ test('an assistant asks, the user signs in on the consent page and allows it, th
   expect(
     (await mcp(access_token, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })).status,
   ).toBe(401);
+});
+
+test('Allow once the session has ended asks to sign in, then brings the choice back', async ({
+  page,
+}) => {
+  const email = `e2e-mcp-ended-${Date.now()}@example.com`;
+  await signIn(page, email);
+  await openConsent(page);
+  await page.context().clearCookies();
+  await page.getByRole('button', { name: 'Allow' }).click();
+  const consent = page.getByRole('region', { name: 'Connect an assistant' });
+  await expect(consent).toContainText('Sign in first');
+  await consent.getByLabel('Email').fill(email);
+  await consent.getByRole('button', { name: 'Continue with email' }).click();
+  await expect(page.getByRole('status', { name: 'Sign-in' })).toContainText('Check your email');
+  await page.goto(await linkFromApiLog(email));
+  await expect(page.getByRole('button', { name: 'Allow' })).toBeVisible();
 });

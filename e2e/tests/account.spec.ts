@@ -13,6 +13,18 @@ test('the account page shows who you are and the MCP address, and Delete account
   await expect(page.getByRole('main')).toContainText(`Signed in as ${email}`);
   await expect(page.getByRole('main').getByLabel('MCP address')).toHaveText(`${webUrl()}/api/mcp`);
 
+  // What goes is named in full, and the extension with the assistants.
+  const main = page.getByRole('main');
+  await expect(
+    main.getByRole('heading', { name: 'Connected assistants and extension' }),
+  ).toBeVisible();
+  await expect(main).toContainText('disconnects every assistant and the extension');
+  await main.getByRole('button', { name: 'Delete account' }).click();
+  const asked = main.getByRole('group', { name: 'Delete account' });
+  for (const kept of ['tracker', 'saved answers', 'work history', 'CV', 'extension'])
+    await expect(asked).toContainText(kept);
+  await asked.getByRole('button', { name: 'Cancel' }).click();
+
   // The first click only asks; Cancel keeps the account.
   await page.getByRole('button', { name: 'Delete account' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();

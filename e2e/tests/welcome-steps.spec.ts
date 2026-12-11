@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 import { expect, type BrowserContext, type Page, test } from '@playwright/test';
 import { signIn, welcome } from './app.js';
 import { webUrl } from './mail.js';
@@ -46,6 +47,26 @@ test('a document renamed to .pdf is refused as not a PDF, and the next choice cl
     buffer: Buffer.alloc(0),
   });
   await expect(page.getByRole('alert')).toHaveText('That file is empty.');
+});
+
+test('a step whose session has ended keeps what was typed, and says how to go on', async () => {
+  const page = await openStep('home', 'Where do you live?');
+  const street = welcome(page).getByRole('textbox', { name: /street/i });
+  await street.fill('1 Example Street');
+  await page.route('**/api/me/profile', (route) => route.fulfill({ status: 401 }));
+  await next(page).click();
+  await expect(page.getByRole('alert')).toContainText('sign in again in another tab');
+  await expect(street).toHaveValue('1 Example Street');
+  await page.unroute('**/api/me/profile');
+  await next(page).click();
+  await expect(heading(page, 'How can employers reach you?')).toBeVisible();
+
+  // With nothing typed there is nothing to keep: sign in, then back to this very step.
+  await page.route('**/api/me/profile', (route) => route.fulfill({ status: 401 }));
+  await next(page).click();
+  await expect(page).toHaveURL(`${webUrl()}/sign-in`);
+  const back = () => page.evaluate(() => localStorage.getItem('jobfily.oauth.returnTo'));
+  expect(await back()).toContain('/welcome?step=contact');
 });
 
 test('a failed save does not follow you to another step', async () => {

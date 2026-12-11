@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   formatDay,
+  formatMoment,
   highlight,
   searchSentence,
   levelLine,
@@ -52,6 +53,20 @@ describe('formatDay', () => {
 
   it('a value that is not a date is shown as given', () => {
     expect(formatDay('soon')).toBe('soon');
+  });
+});
+
+describe('formatMoment', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('reads a moment as the day it was where the user is', () => {
+    const evening = '2026-12-11T01:30:00.000Z';
+    vi.stubEnv('TZ', 'America/Los_Angeles');
+    expect(formatMoment(evening)).toBe('10 Dec 2026');
+    vi.stubEnv('TZ', 'Pacific/Auckland');
+    expect(formatMoment('2026-12-31T19:00:00.000Z')).toBe('1 Jan 2027');
+    vi.stubEnv('TZ', 'UTC');
+    expect(formatMoment(evening)).toBe('11 Dec 2026');
   });
 });
 

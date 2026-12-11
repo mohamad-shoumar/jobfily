@@ -1,5 +1,5 @@
 import type { Application } from '@jobfily/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { columnsOf, dateLine, moveChoices, optimisticMove, reasonLine } from './board';
 
 const NOW = new Date('2026-12-10T08:00:00.000Z');
@@ -69,6 +69,15 @@ describe('what a card says', () => {
     expect(dateLine(card({ ...applied, appliedAt: '2025-12-03T10:00:00.000Z' }), NOW)).toBe(
       'Applied 3 Dec 2025',
     );
+  });
+
+  it('the day is the one it was where the user is', () => {
+    vi.stubEnv('TZ', 'America/Los_Angeles');
+    const evening = '2026-12-11T01:30:00.000Z';
+    expect(dateLine(card({ stage: 'applied', appliedAt: evening }), new Date(evening))).toBe(
+      'Applied 10 Dec',
+    );
+    vi.unstubAllEnvs();
   });
 
   it('an interview with no known applied date never claims one', () => {
