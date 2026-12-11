@@ -92,6 +92,7 @@ export class FormPage {
         wentThrough: (yes) => void this.wentThrough(yes),
       },
       () => [site.submit(), site.next()],
+      () => openDialogOf(site) ?? document.documentElement,
     );
   }
 
@@ -375,7 +376,7 @@ export class FormPage {
     void this.send({ type: 'settled', run: this.run.id });
   }
 
-  /** Scrolls to a question and marks it for a moment. No focus: some sites act on it. */
+  /** Scrolls to a question, marks it for a moment, and puts the keyboard there: the user asked for it. */
   private goTo(id: string): void {
     const element = this.parts.site.fields().find((field) => field.id === id)?.element;
     if (!element) return;
@@ -388,6 +389,10 @@ export class FormPage {
       ],
       { duration: 2500, easing: 'ease-in' },
     );
+    for (const box of [element, ...element.querySelectorAll<HTMLElement>(TAKES_KEYS)]) {
+      box.focus({ preventScroll: true });
+      if (document.activeElement === box) return;
+    }
   }
 
   private show(): void {
@@ -431,6 +436,15 @@ export class FormPage {
     if (answer === null && this.parts.lost()) this.letGo();
     return answer;
   }
+}
+
+/** What the keyboard can be in; one that is hidden does not take it. */
+const TAKES_KEYS = 'input, select, textarea, button, [contenteditable="true"], [tabindex]';
+
+/** The modal dialog the form is in, if any. */
+function openDialogOf(site: Site): Element | null {
+  const dialog = site.fields()[0]?.element.closest('dialog') ?? null;
+  return dialog?.matches(':modal') ? dialog : null;
 }
 
 /** Once the page has loaded and stood for a moment. */

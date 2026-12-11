@@ -115,7 +115,7 @@ test('a click on a question left scrolls to it, and the bar keeps off the submit
   await expect(form.getByLabel(NOTICE)).not.toBeInViewport();
   await bar(form).getByRole('button', { name: NOTICE }).click();
   await expect(form.getByLabel(NOTICE)).toBeInViewport();
-  await expect(form.getByLabel(NOTICE)).not.toBeFocused();
+  await expect(form.getByLabel(NOTICE)).toBeFocused();
 
   const other = await openForm(browser, account.newJob());
   await expect(bar(other)).toContainText('2 need you');
