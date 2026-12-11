@@ -1,4 +1,4 @@
-import type { ConnectionsResponse, MeResponse } from '@jobfily/shared';
+import type { MeResponse } from '@jobfily/shared';
 import { useState } from 'react';
 import { ExtensionCard } from '../extension/ExtensionCard';
 import { Link } from '../navigation';
@@ -10,14 +10,13 @@ import { formatDay } from '../shortlist/format';
 import { useLoad } from '../ui/use-load';
 import { getProfile, patchProfile } from '../welcome/api';
 import { notifyLine } from '../welcome/flow';
+import { type Connection, connectionName, expiredLine, isAssistant } from './connections';
 import { deleteAccount, disconnect, getConnections, logOut, logOutEverywhere } from './api';
-
-type Connection = ConnectionsResponse['connections'][number];
 
 const listConnections = async (): Promise<Connection[]> => (await getConnections()).connections;
 
 /**
- * The assistants connected over MCP: who, since when, whether its sign-in ran out, and Disconnect.
+ * The assistants connected over MCP, and the extension: who, since when, whether its sign-in ran out, and Disconnect.
  * An expired one can no longer be used, but it is still a connection until Disconnect removes it.
  */
 function Connections() {
@@ -50,13 +49,9 @@ function Connections() {
         {connections.map((c) => (
           <li key={c.id} className="connection">
             <span className="break">
-              <strong>{c.clientName ?? 'An app that gave no name'}</strong>
+              <strong>{connectionName(c)}</strong>
               <span className="muted"> · connected {formatDay(c.connectedAt)}</span>
-              {c.expired && (
-                <span className="connection-expired">
-                  Expired: add Jobfily in the assistant again to use it.
-                </span>
-              )}
+              {c.expired && <span className="connection-expired">{expiredLine(c)}</span>}
             </span>
             <button
               type="button"
@@ -64,7 +59,7 @@ function Connections() {
               aria-busy={busy === c.id}
               onClick={() => void remove(c.id)}
             >
-              Disconnect {c.clientName ?? 'this app'}
+              Disconnect {isAssistant(c) ? (c.clientName ?? 'this app') : 'the extension'}
             </button>
           </li>
         ))}

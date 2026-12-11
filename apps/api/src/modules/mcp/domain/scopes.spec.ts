@@ -24,7 +24,7 @@ describe('MCP scopes', () => {
     expect([...MCP_SCOPES]).toEqual([...ASSISTANT_SCOPES, 'autofill']);
     expect(McpScope.options).toEqual([...MCP_SCOPES]);
     for (const scope of MCP_SCOPES) expect(SCOPE_DESCRIPTIONS[scope].length).toBeGreaterThan(10);
-    expect(SCOPE_DESCRIPTIONS.autofill).toMatch(/fill/);
+    expect(SCOPE_DESCRIPTIONS.autofill).toMatch(/^Fill application forms/);
   });
 
   it('no scope asked for means every scope an assistant may have, never autofill', () => {

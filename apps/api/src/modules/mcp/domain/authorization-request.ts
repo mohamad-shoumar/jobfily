@@ -1,6 +1,7 @@
+import { judgeAccess } from './access.js';
 import { redirectUriMatches } from './redirect-uri.js';
-import { sameResource } from './resource.js';
-import { type McpScope, parseScope } from './scopes.js';
+import type { McpEndpoints } from './resource.js';
+import type { McpScope } from './scopes.js';
 
 /** The query of an authorization request as the web framework parsed it: a repeated one is a list. */
 export type AuthorizationParams = Record<string, unknown>;
@@ -9,7 +10,7 @@ export type AuthorizationParams = Record<string, unknown>;
 export interface AuthorizationRequest {
   codeChallenge: string;
   scopes: McpScope[];
-  /** The resource the token will be bound to: always this server's MCP endpoint. */
+  /** The resource the token will be bound to: this server's MCP endpoint, or Autofill. */
   resource: string;
   /** Sent back unchanged with the answer; null when the client sent none. */
   state: string | null;
@@ -55,13 +56,14 @@ export function checkRedirectUri(
 
 /**
  * The rest of an authorization request, once its redirect URI is trusted; each failure goes back to
- * the client with its `state`. Authorization code with PKCE S256 only; the scopes this server has;
- * and a resource (RFC 8707) that is this server's MCP endpoint. A client that names no resource gets
- * a token bound to this server all the same.
+ * the client with its `state`. Authorization code with PKCE S256 only; and the scopes and resource
+ * (RFC 8707) that `judgeAccess` allows. A client that names no resource gets a token bound to the MCP
+ * endpoint all the same.
  */
 export function checkAuthorizationRequest(
   params: AuthorizationParams,
-  resource: string,
+  redirectUri: string,
+  endpoints: McpEndpoints,
 ):
   | { ok: true; request: AuthorizationRequest }
   | { ok: false; error: AuthorizationError; description: string; state: string | null } {
@@ -89,14 +91,17 @@ export function checkAuthorizationRequest(
   if (one(params, 'code_challenge_method') !== 'S256')
     return fail('invalid_request', 'code_challenge_method must be S256');
 
-  const scope = parseScope(one(params, 'scope') ?? undefined);
-  if (!scope.ok) return fail('invalid_scope', `unknown scope: ${scope.unknown.join(' ')}`);
-
-  const asked = one(params, 'resource');
-  if (typeof asked === 'string' && !sameResource(asked, resource))
-    return fail('invalid_target', `resource must be this server: ${resource}`);
-
-  return { ok: true, request: { codeChallenge: challenge, scopes: scope.scopes, resource, state } };
+  const access = judgeAccess(
+    {
+      scope: one(params, 'scope') ?? undefined,
+      resource: one(params, 'resource') ?? undefined,
+      redirectUri,
+    },
+    endpoints,
+  );
+  if (!access.ok) return fail(access.error, access.description);
+  const { scopes, resource } = access;
+  return { ok: true, request: { codeChallenge: challenge, scopes, resource, state } };
 }
 
 /** The redirect URI with the answer's parameters added to its own query; null values left out. */

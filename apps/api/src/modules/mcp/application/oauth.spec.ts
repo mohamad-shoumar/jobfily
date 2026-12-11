@@ -56,7 +56,7 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
     start = new StartAuthorization(resolve, db, ENDPOINTS, clock);
     consent = new GetConsent(db, db, clock);
     answer = new AnswerConsent(db, ENDPOINTS.issuer, clock);
-    tokens = new IssueTokens(db, ENDPOINTS, clock);
+    tokens = new IssueTokens(db, clock);
     bearer = new AuthenticateBearer(db, ENDPOINTS.resource, clock);
   });
 
@@ -452,16 +452,17 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
   });
 
   describe('the Jobfily extension: a token for Autofill only', () => {
+    const EXTENSION = 'jfm_0123456789abcdefghijkl';
     const asExtension = {
       redirect_uri: EXTENSION_REDIRECT_URI,
       resource: ENDPOINTS.autofillResource,
       scope: 'autofill',
     };
-    const callback = { redirect_uri: EXTENSION_REDIRECT_URI, client_id: 'jfm_ext' };
+    const callback = { redirect_uri: EXTENSION_REDIRECT_URI, client_id: EXTENSION };
 
     beforeEach(() => {
-      db.clients.set('jfm_ext', {
-        id: 'jfm_ext',
+      db.clients.set(EXTENSION, {
+        id: EXTENSION,
         kind: 'registered',
         name: 'Jobfily extension',
         uri: null,
@@ -474,13 +475,13 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
 
     it('it works at the autofill resource, after a refresh too, and an assistant’s never does; nor does it work at /mcp', async () => {
       const autofill = new AuthenticateBearer(db, ENDPOINTS.autofillResource, clock);
-      const code = await codeFor(ADA, { ...asExtension, client_id: 'jfm_ext' });
+      const code = await codeFor(ADA, { ...asExtension, client_id: EXTENSION });
       // The extension names no resource when it trades the code.
       const traded = await trade(code, { ...callback, resource: undefined });
       if (!traded.ok) throw new Error(JSON.stringify(traded));
       expect(traded.body.scope).toBe('autofill');
       const refreshed = await refresh(traded.body.refresh_token, {
-        client_id: 'jfm_ext',
+        client_id: EXTENSION,
         scope: 'autofill',
         resource: ENDPOINTS.autofillResource,
       });
@@ -503,7 +504,7 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
     });
 
     it("a token cannot change sides when it is traded or refreshed: the other resource or the other's scope is refused", async () => {
-      const code = await codeFor(ADA, { ...asExtension, client_id: 'jfm_ext' });
+      const code = await codeFor(ADA, { ...asExtension, client_id: EXTENSION });
       expect(await trade(code, { ...callback, resource: ENDPOINTS.resource })).toMatchObject({
         error: 'invalid_target',
         description: `resource must be this server: ${ENDPOINTS.autofillResource}`,
@@ -528,7 +529,7 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
     });
 
     it('the consent page says what filling forms takes: reading the answers and the CV, saving answers, the tracker', async () => {
-      const started = await authorize({ ...asExtension, client_id: 'jfm_ext' });
+      const started = await authorize({ ...asExtension, client_id: EXTENSION });
       const view = await consent.execute(requestOf((started as { url: string }).url));
       expect(view!.scopes.map((s) => s.scope)).toEqual(['autofill']);
       for (const word of ['profile', 'work history', 'saved answers', 'CV', 'tracker'])
