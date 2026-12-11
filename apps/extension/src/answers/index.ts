@@ -7,7 +7,7 @@ import { isChoice } from './options';
 import { citizenship, permission, permittedCountries } from './permission';
 import { keptForAll, keptForJob } from './saved';
 import { contractor, onsite, pay, relocate, start, travel } from './terms';
-import { contact, home, isOfAnEmployer, isSomebodyElses, link, name } from './who';
+import { contact, home, isOfAnEmployer, isSigned, isSomebodyElses, link, name } from './who';
 import { phoneCountry, residence } from './who';
 import { asksOf, core, isConditional, type Ask } from './wording';
 
@@ -88,6 +88,7 @@ export function answerFor(
     (asks.length === 1 || /\?\s+\/\s/.test(field.question)) && !INSTRUCTED.test(field.question);
   const found = isOne ? agreed(asks.map(known)) : null;
   if (found) return found;
+  if (isOfAnEmployer(first) || isSigned(first)) return null;
   const saved = keptForAll(first);
   return saved && { answer: saved, source: 'saved' };
 }

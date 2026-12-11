@@ -69,15 +69,20 @@ const WANTED_PLACE =
 /** The details of an employer or a school, unless the label says "you". */
 const ANOTHERS =
   /\bemployers?\b|\b(?:work|job) history\b|\b(?:work|professional) experience$|\b(?:employment|education|school|university)\b|^(?:(?:current|previous|last|most recent) )?(?:company|organi[sz]ation|business|institution|internship|sponsor|job|position|role)(?: (?:\d+|details|information|address))?$|^(?!(?:section|step|part|page|questions?) )(?:\w+ )+\d+$/;
-export const isOfAnEmployer = ({ field, ask }: Ask) =>
-  ANOTHERS.test(questionKey(field.section ?? '')) && !/\byour?\b/.test(ask);
+export const isOfAnEmployer = ({ field, ask }: Ask) => {
+  const section = questionKey(field.section ?? '');
+  // "Application for employment" is the form itself.
+  return ANOTHERS.test(section) && !/\bapplication\b/.test(section) && !/\byour?\b/.test(ask);
+};
 
 /** A name asked for in a form about a disability or being a veteran, or under a promise, signs it. */
 const SIGNED =
   /\b(?:self identif\w*|disabilit\w+|veterans?|acknowledge?\w*|agree\w*|certif\w+|declar\w+|consents?|statements?|sign(?:ed|ature|atures)?(?! (?:up|in))|arbitration|terms|conditions|polic(?:y|ies)|(?<!\b(?:work|location) )authori[sz]ations?|attest\w*|affirm\w*|background check|cc 305|waivers?|release|disclosures?|notice|privacy|gdpr|data protection)\b|^legal$/;
 
+export const isSigned = ({ field }: Ask) => SIGNED.test(questionKey(field.section ?? ''));
+
 export function name(ask: Ask): Answer | null {
-  if (!isText(ask) || SIGNED.test(questionKey(ask.field.section ?? ''))) return null;
+  if (!isText(ask) || isSigned(ask)) return null;
   const label = core(ask.ask);
   const meaning = meaningOf(ask);
   const { full, first, last } = names(ask.plan);
@@ -235,9 +240,8 @@ function countryAnswer(ask: Ask, code: string): Answer | null {
 export function home(ask: Ask): Answer | null {
   const home = ask.plan.answers.home;
   if (!home || ask.field.meaning === 'phone_country') return null;
-  const section = questionKey(ask.field.section ?? '');
   // Beside a signature "City" is where it was signed.
-  if (WANTED_PLACE.test(section) || SIGNED.test(section)) return null;
+  if (WANTED_PLACE.test(questionKey(ask.field.section ?? '')) || isSigned(ask)) return null;
   const label = core(ask.ask.replace(/HOMECITY|COUNTRY|EUROPE/g, 'elsewhere'));
   const { kind } = ask.field;
   const meaning = meaningOf(ask);

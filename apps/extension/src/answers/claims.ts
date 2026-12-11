@@ -78,9 +78,10 @@ const SIGNS = (
     ],
     ['(?:lawful |legal )?permanent residen(?:t|cy|ce)(?: status)?|green card', 'RESIDENT'],
     [
-      '(?:pre )?settled status|indefinite leave to remain|ilr|h ?1 ?b|h4|l[12]|o ?1|e3|f1|tn1?|opt|cpt|ead|stamp \\d\\w?|blue card|skilled worker|refugee|asylee|student(?= visa)|residen(?:ce|ts?)(?= (?:permit|visa))',
+      '(?:pre )?settled status|indefinite leave to remain|ilr|h ?1 ?b|h4|l[12]|o ?1|e3|f1|tn1?|opt|cpt|ead|stamp \\d\\w?|blue card|skilled worker|refugee|asylee|student(?= visa)',
       'PERMIT',
     ],
+    ['residen(?:ce|ts?)(?= (?:permit|visa))', ''],
     [
       `(?:(?:${VISA}|${WORK}|immigration|employer|company|COMPANY) )*(?:sponsor(?:ship|ed|ing)?|parrainage)(?= |$)${PURPOSE}`,
       'SPONSOR',
@@ -176,6 +177,8 @@ function needs(things: string, when: string, there: Standing): Truth {
       return sponsor ? true : null;
     }),
   );
+  // "An H-1B": which visa it would be, they did not say.
+  if (need && things.includes('PERMIT')) return null;
   // The user told us "now or later", not which.
   return need && when === 'NOW' && authorized !== false ? null : need;
 }
