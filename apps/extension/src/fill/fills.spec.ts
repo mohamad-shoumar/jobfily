@@ -338,14 +338,13 @@ describe('running an Autofill', () => {
   });
 
   it('the user’s Next was the form’s send button: the site’s thanks marks the job as applied', async () => {
-    const thanks = { page: 'submitted', questions: [], filled: 0, total: 0 } as const;
     await start();
     await hello();
     await page({ hasNext: true });
     await note({ wentAt: now });
     leadTo('https://forms.example/1/thanks');
     await hello();
-    await page(thanks);
+    await page({ page: 'submitted', questions: [], filled: 0, total: 0 });
     expect(applied).toEqual(['1']);
     expect(last()).toMatchObject({ state: 'filled', failure: null });
   });
