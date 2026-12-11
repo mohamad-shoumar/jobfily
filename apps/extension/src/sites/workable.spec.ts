@@ -73,8 +73,11 @@ function runTheSite() {
     const box = (event.target as HTMLElement).closest<HTMLElement>('[data-input-type="select"]');
     if (event.key === 'Tab' && box) shut(box);
   });
+  // What is typed elsewhere as the editor closes is lost.
+  let closing = false;
   document.addEventListener('input', (event) => {
     const box = event.target as HTMLInputElement;
+    if (closing && !box.closest('[data-ui="editor"]')) box.value = '';
     if (/[MΜ]{2}/.test(box.placeholder) && !keyed.has(box)) box.value = '';
     if (box.hasAttribute('texts') && box.type === 'text')
       box.value = box.value.replace(/\D/g, '').replace(/\B(?=(\d{3})+$)/g, ',');
@@ -110,6 +113,15 @@ function runTheSite() {
     const button = target.closest<HTMLElement>('[data-ui]')?.dataset.ui;
     if (!list || !button?.endsWith('-section')) return;
     pressed.push(button);
+    if (button === 'save-section' || button === 'cancel-section') {
+      closing = true;
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => {
+        closing = false;
+        port1.close();
+      };
+      port2.postMessage(null);
+    }
     const items = $('ul', list) ?? list.appendChild(document.createElement('ul'));
     const item = document.createElement('li');
     if (button === 'add-section') {
@@ -355,10 +367,7 @@ describe('the list of jobs', () => {
       end_date: { kind: 'date', date: '2022-02-01' },
     },
   ];
-  const ofJobs = () =>
-    workable
-      .fields()
-      .filter((f) => f.row?.list === 'work');
+  const ofJobs = () => workable.fields().filter((f) => f.row?.list === 'work');
   const answerTo = (f: Field) => jobs[f.row!.index]?.[f.meaning ?? ''];
   const shown = () =>
     [...document.querySelectorAll('[data-ui="group"]')].map((entry) =>
@@ -418,6 +427,16 @@ describe('the list of jobs', () => {
     const cv = workable.fields().find((f) => f.meaning === 'resume');
     const all = [...ofJobs(), ...(cv ? [cv] : []), ...workable.fields().filter((f) => !f.row)];
     expect(new Set(all.map((f) => workable.order(f))).size).toBe(1);
+  });
+
+  it('keeps an answer typed right after the editor closed', async () => {
+    const title = ofJobs().find((f) => f.meaning === 'job_title')!;
+    const results = await Promise.all([
+      workable.fill(title, text('Engineer'), null),
+      fill('First name', text('Sam')),
+    ]);
+    expect(results).toEqual([{ ok: true }, { ok: true }]);
+    expect(read('First name')).toEqual(['Sam']);
   });
 
   it('can be given the answers one at a time, the oldest job first', async () => {
