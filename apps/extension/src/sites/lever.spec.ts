@@ -338,6 +338,35 @@ describe('the CV reader', () => {
     expect(JSON.parse(held().value)).toEqual(london);
     expect(left(result)).not.toContain('Current location');
   });
+
+  it('a city search that got no answer beside it is made once more after it', async () => {
+    vi.useFakeTimers();
+    open('mulberry');
+    const working = document.querySelector<HTMLElement>('.resume-upload-working')!;
+    working.style.display = 'block';
+    input().value = '';
+    const list = document.querySelector('.dropdown-results')!;
+    const found = [...list.children];
+    // The site's server answers nothing until the reading has failed.
+    input().addEventListener('keydown', () => {
+      if (working.style.display === 'none') list.append(...found);
+    });
+    list.addEventListener('mousedown', (event) => {
+      input().value = (event.target as Element).textContent!;
+      held().value = JSON.stringify({ name: input().value });
+    });
+    setTimeout(() => (working.style.display = 'none'), 20_000);
+    const place = { city: 'London', region: 'Ontario', country: 'CA' };
+    const filled = lever.fill(
+      ask(lever, 'Current location'),
+      { kind: 'text', text: 'London, Canada', place },
+      null,
+    );
+    await vi.advanceTimersByTimeAsync(22_000);
+    expect(await Promise.race([filled, 'still at it'])).toEqual({ ok: true });
+    expect(sent('location')).toEqual(['London, ON, CAN']);
+    vi.useRealTimers();
+  });
 });
 
 describe('a city search that never answers', () => {
