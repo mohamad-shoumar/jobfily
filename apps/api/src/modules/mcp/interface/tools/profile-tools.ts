@@ -19,7 +19,12 @@ const NO_TEXT = {
   unreadable: `The CV could not be opened: it may be damaged, or need a password. The user can add another PDF ${ADD_CV}.`,
 };
 
-const DATE = z.string().nullish().describe('YYYY-MM. "2020" when the CV gives no month');
+const DATE = z
+  .string()
+  .nullish()
+  .describe(
+    'YYYY-MM. "2020" when the CV gives no month: a form needs the month, so it is left blank. Ask the user for it before saving',
+  );
 const line = (what: string, max: number) =>
   z.string().describe(`${what}, at most ${max} characters`);
 

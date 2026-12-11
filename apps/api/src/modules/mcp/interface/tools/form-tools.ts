@@ -56,7 +56,7 @@ export function registerFormTools({ server, user, logged }: Tools, services: For
     'get_form_questions',
     {
       title: "Read the questions of a job's application form",
-      description: `What a job's application form asks, from the user's last Autofill or the job site, with the answer kept for each so far. Autofill itself fills name, contact lines, links, work history, CV and cover letter files, work permits and pay from the user's profile, so look for the questions that need writing or a fact about the user's work. leaveToUser marks what you must not answer: "personal" (gender, ethnicity, disability, age and the like) and "long_list" (too many options to send). When the questions are not known, hint says what to do. ${FORM_TEXT}`,
+      description: `What a job's application form asks, from the user's last Autofill or the job site, with the answer kept for each so far. Autofill itself fills name, contact lines, location, links, work history, the CV file, work permits and pay from the user's profile: leave those out, and look for the questions that need writing or a fact about the user's work. leaveToUser marks what you must not answer: "personal" (gender, ethnicity, disability, age and the like) and "long_list" (too many options to send). When the questions are not known, hint says what to do. ${FORM_TEXT}`,
       inputSchema: { jobId: JOB_ID },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -102,7 +102,7 @@ export function registerFormTools({ server, user, logged }: Tools, services: For
     {
       title: "Save draft answers for a job's form",
       description:
-        "Saves draft answers for this one job's application form. Autofill fills them in, and the user reviews the form and submits it themselves. Each answer goes with its question word for word; for a choice it is one of the options word for word, for multi_choice one per line. State only facts from the user, their CV or their work history; where they say nothing, ask the user or leave the question out. Never answer pay, visa, right to work, criminal record or a question marked leaveToUser unless the user told you the answer. It replaces the answer kept for the same question. A job not on the tracker is saved there first.",
+        "Saves draft answers for this one job's application form. Autofill fills them in, and the user reviews the form and submits it themselves. Each answer goes with its question word for word; for a choice it is one of the options word for word, for multi_choice one per line. State only facts from the user, their CV or their work history. Why they want the job, what they like and where they would work are theirs to say: a CV or an address does not tell you, so ask, and leave out what they have not answered. Never answer about pay, visas, right to work, nationality, criminal record, a consent, or a question marked leaveToUser unless the user told you the answer. It replaces the answer kept for the same question. A job not on the tracker is saved there first.",
       inputSchema: {
         jobId: JOB_ID,
         answers: z
