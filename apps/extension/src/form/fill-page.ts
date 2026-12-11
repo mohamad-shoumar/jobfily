@@ -58,13 +58,18 @@ export async function fillPage(
 
   clearHighlights(document);
   const page = await timed('ready', () => site.ready(signal));
-  if (page !== 'form') return { page, ...count([], new Map()), hasNext: false, steps };
+  if (page !== 'form') return { page, ...count([], new Map(), new Map()), hasNext: false, steps };
 
   const outcomes = new Map<string, Outcome>();
+  /** The options of the lists that were opened to see them. */
+  const opened = new Map<string, string[]>();
+  const besideOthers = (field: Field) =>
+    field.kind === 'file' ||
+    (typeof site.overlaps === 'function' ? site.overlaps(field) : site.overlaps === true);
   let fields: Field[] = [];
   const result = (hasNext: boolean): PageResult => ({
     page,
-    ...count(fields, outcomes),
+    ...count(fields, outcomes, opened),
     hasNext,
     steps: [...steps],
   });
@@ -77,7 +82,8 @@ export async function fillPage(
     }
     outcomes.set(field.id, LEFT);
     if (field.userOnly || hands.on(field)) return;
-    const choices = answers.needsOptions(field) ? await site.options(field) : field.options;
+    let choices = field.options;
+    if (answers.needsOptions(field)) opened.set(field.id, (choices = await site.options(field)));
     const found = answers.answerFor(field, choices, plan, new Date(now()));
     if (found === null || (found.answer.kind === 'resume' && resume === null)) return;
     outcomes.set(field.id, FAILED);
@@ -91,32 +97,29 @@ export async function fillPage(
 
   /** One field, with a limit, and without letting its failure stop the others. */
   const attempt = async (field: Field): Promise<boolean> => {
-    const file = field.kind === 'file';
-    await timed(file ? `file ${field.id}` : field.id, () =>
-      within(fill(field), file || site.overlaps ? UPLOAD_MS : FIELD_MS, signal),
+    await timed(field.kind === 'file' ? `file ${field.id}` : field.id, () =>
+      within(fill(field), besideOthers(field) ? UPLOAD_MS : FIELD_MS, signal),
     ).catch((error: unknown) => console.warn('Jobfily could not fill a field:', error));
     onProgress?.(result(false));
     return outcomes.get(field.id)?.how !== 'left';
   };
 
   const fillAll = async (todo: Field[]): Promise<void> => {
-    // Fields of one order are filled together with a file upload of that order; the next wait.
+    // Those that may overlap start at once, and the rest of their order go beside them, one by one.
     for (const group of byOrder(site, todo)) {
-      if (site.overlaps) {
-        if (!signal.aborted) await Promise.all(group.map(attempt));
-        continue;
-      }
-      const files = group.filter((field) => field.kind === 'file');
-      const uploads = Promise.all(files.map(attempt));
+      if (signal.aborted) break;
+      const beside = Promise.all(group.filter(besideOthers).map(attempt));
       for (const field of group) {
         if (signal.aborted) break;
-        if (field.kind !== 'file') await attempt(field);
+        if (!besideOthers(field)) await attempt(field);
       }
-      await uploads;
+      await beside;
     }
   };
 
   const hands = watchHands();
+  // A list that opens scrolls itself into view.
+  const { scrollX: left, scrollY: top } = window;
   const release = holdSubmits(document);
   // Whoever ends the fill gives the form back at once, even while a step still hangs.
   signal.addEventListener('abort', release);
@@ -167,16 +170,18 @@ export async function fillPage(
     release();
     signal.removeEventListener('abort', release);
     hands.stop();
+    if (!hands.moved() && window.scrollY !== top)
+      window.scrollTo({ left, top, behavior: 'instant' });
   }
   highlight(
     document,
     site,
-    fields.filter((field) => left(outcomes, field)),
+    fields.filter((field) => isLeft(outcomes, field)),
   );
   return result(site.next() !== null);
 }
 
-const left = (outcomes: Map<string, Outcome>, field: Field) =>
+const isLeft = (outcomes: Map<string, Outcome>, field: Field) =>
   outcomes.get(field.id)?.how === 'left';
 
 const changed = (outcome: Outcome & { how: 'filled' }, shown: string[]) =>
@@ -202,9 +207,9 @@ function withUploads(now: Field[], before: Field[], outcomes: Map<string, Outcom
   return [...now, ...gone];
 }
 
-function count(fields: Field[], outcomes: Map<string, Outcome>) {
+function count(fields: Field[], outcomes: Map<string, Outcome>, opened: Map<string, string[]>) {
   const needsYou = fields
-    .filter((field) => left(outcomes, field) || !outcomes.has(field.id))
+    .filter((field) => isLeft(outcomes, field) || !outcomes.has(field.id))
     .map((field) => ({ id: field.id, question: questionText(field), required: field.required }))
     .sort((a, b) => Number(b.required) - Number(a.required));
   return {
@@ -215,7 +220,7 @@ function count(fields: Field[], outcomes: Map<string, Outcome>) {
       question: questionText(field),
       kind: field.kind,
       required: field.required,
-      options: field.options
+      options: (opened.get(field.id) ?? field.options)
         .map((option) => option.trim().slice(0, 300))
         .filter((option) => option !== '')
         .slice(0, 300),
@@ -240,18 +245,24 @@ function within<T>(work: Promise<T>, ms: number, signal: AbortSignal): Promise<T
   });
 }
 
-/** Notices the user's own hands on a field: from then on it is theirs. Script events do not count. */
+/**
+ * Notices the user's own hands on a field: from then on it is theirs. Script events do not count.
+ * And whether the user was at work on the page at all, which is then theirs to scroll.
+ */
 function watchHands() {
   const touched = new Set<Node>();
+  let scrolled = false;
   const note = (event: Event) => {
     if (event.isTrusted && event.target instanceof Node) touched.add(event.target);
   };
-  const events = ['pointerdown', 'keydown'];
-  for (const event of events) document.addEventListener(event, note, { capture: true });
+  const over = new AbortController();
+  const listen = { capture: true, passive: true, signal: over.signal };
+  for (const event of ['pointerdown', 'keydown']) document.addEventListener(event, note, listen);
+  for (const event of ['wheel', 'touchmove'])
+    document.addEventListener(event, () => (scrolled = true), listen);
   return {
     on: (field: Field) => [...touched].some((node) => field.element.contains(node)),
-    stop: () => {
-      for (const event of events) document.removeEventListener(event, note, { capture: true });
-    },
+    moved: () => scrolled || touched.size > 0,
+    stop: () => over.abort(),
   };
 }

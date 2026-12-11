@@ -109,11 +109,11 @@ export type PageKind = 'form' | 'job_closed' | 'sign_in' | 'bot_check' | 'no_for
 export interface Site {
   name: string;
   /**
-   * True when fill() may be called for other fields before the last call has ended: the site takes
-   * them side by side, which is much faster. The adapter keeps apart what cannot overlap. Otherwise
-   * one at a time.
+   * The fields that may be filled while others still are: the site takes them side by side, which is
+   * much faster. The adapter keeps apart what cannot overlap. True: all of them. A file always may;
+   * the others go one at a time.
    */
-  overlaps?: boolean;
+  overlaps?: boolean | ((field: Field) => boolean);
   /**
    * Waits until the page shows what it is and takes values; `signal` ends the wait (then `no_form`).
    * An adapter that cannot say more than "this is not my form" answers no_form.
