@@ -324,6 +324,33 @@ describe('setting an answer', () => {
     expect(general.read(field)).toEqual(['Yes']);
   });
 
+  it('of options that differ only by a sign, the one that is meant is chosen', async () => {
+    show(`<form id="application"><label>Email <input type="email"></label><input type="file" name="cv">
+      <label>Experience <select name="a"><option value="">Select</option><option>&lt;5 years</option>
+        <option>&gt;5 years</option></select></label>
+      <fieldset><legend>Pay</legend><label><input type="radio" name="b">$100,000</label>
+        <label><input type="radio" name="b">€100,000</label></fieldset></form>`);
+    expect(await fill(ask(general, 'Experience'), pick('>5 years'))).toEqual({ ok: true });
+    expect(general.read(ask(general, 'Experience'))).toEqual(['>5 years']);
+    expect(await fill(ask(general, 'Pay'), pick('€100,000'))).toEqual({ ok: true });
+    expect(general.read(ask(general, 'Pay'))).toEqual(['€100,000']);
+    expect(await fill(ask(general, 'Pay'), pick('£100,000'))).toEqual({
+      ok: false,
+      why: 'no_option',
+    });
+  });
+
+  it('a phone number that the box cuts is taken out again, for the user to give', async () => {
+    show(`<form id="application"><label>Email <input type="email"></label><input type="file" name="cv">
+      <label>Phone <input type="tel" name="phone"></label></form>`);
+    const field = ask(general, 'Phone');
+    const box = field.element as HTMLInputElement;
+    box.addEventListener('input', () => (box.value = box.value.replace(/\D/g, '').slice(0, 10)));
+    expect(await fill(field, text('+351 910 000 000'))).toEqual({ ok: false, why: 'refused' });
+    expect(general.read(field)).toEqual([]);
+    expect(await fill(field, text('+1 555 010 0199'))).toEqual({ ok: false, why: 'refused' });
+  });
+
   it('a menu is opened and its item clicked', async () => {
     open('teamtailor');
     const trigger = document.querySelector<HTMLElement>('#trigger-dropdown-557adbd8')!;

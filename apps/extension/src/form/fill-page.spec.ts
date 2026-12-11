@@ -379,6 +379,25 @@ describe('what is left is marked', () => {
   });
 });
 
+it('what the user typed stays when the page draws its box anew', async () => {
+  // Only a real hand makes trusted events, so the listener is told of one directly.
+  const listen = vi.spyOn(document, 'addEventListener');
+  const touch = (target: Element) => {
+    const heard = listen.mock.calls.findLast(([name]) => name === 'keydown')![1];
+    (heard as (event: object) => void)({ isTrusted: true, target });
+  };
+  box('What was your undergraduate GPA').addEventListener('change', () => {
+    const name = box('Full Name');
+    touch(name);
+    const anew = name.cloneNode() as HTMLInputElement;
+    anew.value = 'Samantha Example';
+    name.replaceWith(anew);
+  });
+  const result = await run({ ...BREEZY, 'What was your undergraduate': text('3.5') });
+  expect(held('Full Name')).toEqual(['Samantha Example']);
+  expect(left(result)).not.toContain('Full Name');
+});
+
 it('a page that is followed by another is filled and left there: the user presses Next', async () => {
   openPage('general', 'jobvite-page-1');
   const clicked = vi.fn();
