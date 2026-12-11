@@ -1,3 +1,4 @@
+import { countryByCode } from '../../catalog/domain/places/lexicon.js';
 import type { Arrangement, Level, Role } from '../../catalog/domain/taxonomy.js';
 import type { ShortlistFilters } from './filters.js';
 import { resolveSkills } from './skills.js';
@@ -50,7 +51,10 @@ export function filtersFor(
   const filters: RequestFilters = {
     roles: overrides.roles ?? base.roles,
     levels: overrides.levels ?? base.levels,
-    countries: overrides.countries ?? base.countries,
+    // Saved before "UK" was read as GB: jobs carry GB only.
+    countries: overrides.countries ?? [
+      ...new Set(base.countries.map((code) => countryByCode(code) ?? code)),
+    ],
     remote: overrides.remote ?? base.remote,
     arrangements: overrides.arrangements ?? base.arrangements,
     skills: overrides.skills ?? savedSkills!.known,
