@@ -55,7 +55,7 @@ export const isSomebodyElses = (ask: Ask) =>
   NOT_THE_USER.test(questionKey(ask.field.section ?? ''));
 /** A label that asks for something else than the kind of field the company took for it. */
 const ANOTHER_PLACE =
-  /\b(?:prefer\w*|desired|want|wish|like|interested|mov(?:e|ing)|relocat\w+|travel\w*|visit\w*|work\w*|job|role|position|office|contract|appl(?:y|ying|ied)|birth\w*|born|citizenship|nationality|previous\w*|former|past|other|another|employers?|company|client|stud(?:y|ied)|school|university|country code)\b/;
+  /\b(?:prefer\w*|desired|want|wish|like|interest(?:ed)?|interview|destination|sales|territory|registration|alma mater|grow|grew|did|lived|have|employment|second(?:ary)?|alternat\w+|title|nickname|mov(?:e|ing)|relocat\w+|travel\w*|visit\w*|work\w*|job|role|position|office|contract|appl(?:y|ying|ied)|birth\w*|born|citizenship|nationality|previous\w*|former|past|other|another|employers?|company|client|stud(?:y|ied)|school|university|country code)\b/;
 const asksAnother = (question: string) => {
   const key = questionKey(question);
   return NOT_THE_USER.test(key) || (ANOTHER_PLACE.test(key) && !/^preferred\b.*\bname$/.test(key));
@@ -64,17 +64,17 @@ const asksAnother = (question: string) => {
 export const meaningOf = ({ field }: Ask) => (asksAnother(field.question) ? null : field.meaning);
 /** A section about where they want to go, where "City" is not their own. */
 const WANTED_PLACE =
-  /\b(?:desired|prefer\w*|wanted|target|would you like|want to|relocat\w+|(?:work|job|office|role) location)\b(?!.*\bauthori[sz]ation\b)/;
+  /\b(?:desired|prefer\w*|wanted|target|ideal|travel|destination|interview|would you like|want to|relocat\w+|(?:work|job|office|role) location)\b(?!.*\bauthori[sz]ation\b)/;
 
 /** The details of an employer or a school, unless the label says "you". */
 const ANOTHERS =
-  /\bemployers?\b|\b(?:work|job) history\b|\b(?:work|professional) experience$|\b(?:employment|education|school|university)\b|^(?:(?:current|previous|last|most recent) )?(?:company|organi[sz]ation|job|position)(?: (?:\d+|details|information))?$/;
+  /\bemployers?\b|\b(?:work|job) history\b|\b(?:work|professional) experience$|\b(?:employment|education|school|university)\b|^(?:(?:current|previous|last|most recent) )?(?:company|organi[sz]ation|business|institution|internship|sponsor|job|position|role)(?: (?:\d+|details|information|address))?$|^(?!(?:section|step|part|page|questions?) )(?:\w+ )+\d+$/;
 export const isOfAnEmployer = ({ field, ask }: Ask) =>
   ANOTHERS.test(questionKey(field.section ?? '')) && !/\byour?\b/.test(ask);
 
 /** A name asked for in a form about a disability or being a veteran, or under a promise, signs it. */
 const SIGNED =
-  /\b(?:self identif\w*|disabilit\w+|veterans?|acknowledge?\w*|agree\w*|certif\w+|declar\w+|consents?|statements?|sign(?:ed|ature|atures)?(?! (?:up|in))|arbitration|terms|conditions|polic(?:y|ies)|authori[sz]ations?|attest\w*|affirm\w*|background check|cc 305|waivers?|release|disclosures?|notice)\b/;
+  /\b(?:self identif\w*|disabilit\w+|veterans?|acknowledge?\w*|agree\w*|certif\w+|declar\w+|consents?|statements?|sign(?:ed|ature|atures)?(?! (?:up|in))|arbitration|terms|conditions|polic(?:y|ies)|(?<!\b(?:work|location) )authori[sz]ations?|attest\w*|affirm\w*|background check|cc 305|waivers?|release|disclosures?|notice|privacy|gdpr|data protection)\b|^legal$/;
 
 export function name(ask: Ask): Answer | null {
   if (!isText(ask) || SIGNED.test(questionKey(ask.field.section ?? ''))) return null;
@@ -235,7 +235,9 @@ function countryAnswer(ask: Ask, code: string): Answer | null {
 export function home(ask: Ask): Answer | null {
   const home = ask.plan.answers.home;
   if (!home || ask.field.meaning === 'phone_country') return null;
-  if (WANTED_PLACE.test(questionKey(ask.field.section ?? ''))) return null;
+  const section = questionKey(ask.field.section ?? '');
+  // Beside a signature "City" is where it was signed.
+  if (WANTED_PLACE.test(section) || SIGNED.test(section)) return null;
   const label = core(ask.ask.replace(/HOMECITY|COUNTRY|EUROPE/g, 'elsewhere'));
   const { kind } = ask.field;
   const meaning = meaningOf(ask);

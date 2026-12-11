@@ -106,9 +106,17 @@ function echoes(said: string): boolean | undefined {
 const NOT_SAID =
   /\b(?:unknown|unsure|not sure|dont know|do not know|discuss)\b|^(?:(?:i )?(?:have |hold )?(?:an? )?other\b.*|none of (?:the above|these)|n a|not applicable)$/;
 
-/** Words that join two statements: "a citizen with a visa", but not "now and in the future". */
+/**
+ * Words that join two statements: "a citizen with a visa", but not "now and in the future"; and where a
+ * new one starts with "I" or "has".
+ */
 const JOINS =
-  /\b(?:but|as|because|since|while|with)\b|\band\b(?!\s+(?:or|in (?:the )?future|later)\b)/i;
+  /\b(?:but|as|because|since|while|with)\b|\band\b(?!\s+(?:or|in (?:the )?future|later)\b)|\s(?=I(?:['’]\w+)?\s)|[/&+]/i;
+/** "Citizen/resident" is one of the two; "needs a visa/has one" says two things. */
+const EITHER = /\s*\/\s*(?!(?:i|i['’]\w+|has|have|holds?|holding|on|currently|already)\b)/gi;
+/** Who has sponsorship, or works with it, may need none from this company. */
+const HAS_SPONSOR =
+  /\b(?:have|has|had|got|with|under|already|received) (?:(?:visa|work|employer|current) )*sponsorship\b(?! (?:needs?|needed|required?|requirements?))/i;
 /** What only someone with a visa asks for; "obtain, extend or renew" is for everyone. */
 const HAS_ONE = /\b(?:transfer\w*|renew\w*|exten[ds]\w*|continu\w+|maintain\w*|remain)\b/;
 const ONLY_PLACES = /^(?:(?:in|for|within|of|to|the|or) |COUNTRY(?: |$)|EUROPE(?: |$))+$/;
@@ -150,8 +158,9 @@ function optionIsSo(option: string, value: Truth, there: Standing, plan: Autofil
   if (isDecline(option) || NOT_SAID.test(said)) return false;
   const answers = says === null ? true : value === null ? null : says === value;
   if (said === '' || (says !== null && echoes(said) === says)) return answers;
-  // "Citizen/resident" is one of the two; "not a citizen / resident" may be either.
-  const adds = allSo(rest.replace(/\s*\/\s*/g, ' or '), says, there, plan);
+  if (HAS_SPONSOR.test(rest)) return null;
+  // "Not a citizen / resident" may mean either.
+  const adds = allSo(rest.replace(EITHER, ' or '), says, there, plan);
   const isDenied = /^(?:i am |im )?(?:not|non|no)\b/.test(said) && rest.includes('/');
   if (isDenied && adds !== allSo(rest.replace(/\//g, ','), says, there, plan)) return null;
   // "No, I need a visa" may be meant by someone whose answer is yes, for now.

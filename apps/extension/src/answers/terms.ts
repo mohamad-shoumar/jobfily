@@ -272,7 +272,12 @@ export function start(ask: Ask): Answer | null {
   if (aboutStart && !free) return null;
 
   // "When does your notice start?" asks for a day nobody gave.
-  if (/^when\b.*\bnotice\b|\bnotice (?:period )?(?:start|begin|end)s?\b/.test(asked)) return null;
+  if (
+    /^when\b.*\bnotice\b|\bearliest\b.*\bgive notice\b|\bnotice (?:period )?(?:start|begin|end)s?\b/.test(
+      asked,
+    )
+  )
+    return null;
   const { days, length, wait } = NOTICE[notice];
   const language = languageOf(asked);
   if (ask.field.kind === 'date')
@@ -332,14 +337,18 @@ export function relocate(ask: Ask): Answer | null {
   const around = destination ? asked.replace(destination, ' ') : asked;
   const known = !destination || isPlace(destination, ask);
   // "Would you have to?" and "Would you be relocating?" ask where they live, or what they plan.
-  if (!known || /\b(?:not|have to|need to|be relocating|are you considering)\b/.test(asked))
+  if (!known || /\b(?:not|from|have to|need to|be relocating|are you considering)\b/.test(asked))
     return null;
   if (!saysOnly(around.replace(/\s+/g, ' '), RELOCATE_WORDS)) return null;
   // "Are you in Spain, or willing to relocate?" names where to all the same.
   const isAnywhere = !destination && ask.named.length === 0;
   if (ready) return yesNo(ask, isAnywhere || wouldWorkThere(ask) || null, RELOCATE_AGAIN);
   // "No" is wrong for someone who lives there already.
-  const mayLiveThere = /\b(?:located|based|live|living|or|currently|in)\b/.test(around);
+  const { region, country } = ask.plan.answers.home ?? {};
+  const mayLiveThere =
+    /\b(?:located|based|live|living|or|currently|in)\b/.test(around) ||
+    ask.named.some(({ code }) => code === country) ||
+    (!!region && asked.includes(questionKey(region)));
   const isFar = livesThere(ask) === false && !/\b(?:HOMECITY|EUROPE|europe|region)\b/.test(asked);
   return yesNo(ask, (!destination || isFar) && !mayLiveThere ? false : null, RELOCATE_AGAIN);
 }

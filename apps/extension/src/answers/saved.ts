@@ -78,13 +78,17 @@ const BOUND_TO_JOB = anyOf([
   'attract\\w*|excites?|interests? you|interested|posting|vacancy|opening|job|role|position|(?:the|this|our|which|what) team|department',
   'product|mission|platform|client|customer|recruiter|offers?|industry|sector|domain|field',
   // What this posting asks for.
-  'requir\\w+|must|minimum|necessary|needed|relevant|following|listed|above|below|mentioned|described|stack|fit|suitable|qualif\\w+|criteria|candidate',
+  'this|these|those|everything|descri(?:bed|ption)|at least|requir\\w+|must|minimum|necessary|needed|relevant|following|listed|above|below|mentioned|stack|fit|suitable|qualif\\w+|criteria|candidate',
   // Another place, range or sum.
   'offices?|commut\\w+|on ?site|hybrid|in person|relocat\\w+|locals?|location|miles|km|kilomet\\w+|distance|country|countries|city',
   'range|budget|package|you (?:currently )?(?:live|reside|based|located)|(?:live|living|residing|based|located) (?:in|near|within)',
   // What may have changed, or is theirs to give each time.
-  'current(?:ly)?|now|today|recent(?:ly)?|permission|permit|allow|agree|sign|willing',
+  'current(?:ly)?|now|today|recent(?:ly)?|permission|allow|agree|sign|willing|availab\\w+|notice|leave',
+  // What no answer in general may say.
+  'visas?|sponsor\\w*|permits?|authori[sz]\\w+|immigration|citizen\\w*|residen\\w+|passport|rights?|legal\\w*|convict\\w*|criminal|disabilit\\w+|health|address|age',
 ]);
+/** "Do you have a driving licence and a car?" */
+const TWO_IN_ONE = /^(?:do|are|have|can|is|did|will|would)\b.*\b(?:and|or)\b/;
 /** Boxes for anything, about whatever came before. */
 const FOLLOW_UP =
   /^(?:if|wenn|falls) |\b(?:please specify|specify other|previous question|previous answer|anything else)\b/;
@@ -96,17 +100,16 @@ const START =
 /** "Dear Acme team", "your company". */
 const TO_ONE_COMPANY = /^(?:hi|hello|hey|dear)\b|\byour (?:company|team|product|mission|firm)\b/;
 
-const MONTH =
-  /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\b|\b\d{1,2}[./]\d{1,2}\b/i;
+/** A time from an offer on, which is as true now as on the day it was written. */
+const LENGTH =
+  /^(?:(?:i|can|start|available|in|within|after|about|around|with|from|of|an?|the|my|offer|notice|period|\d{1,3}(?= (?:(?:to|or) )?(?:\d{1,3} )?(?:days?|weeks?|months?)\b)|one|two|three|four|six|days?|weeks?|months?|immediately|asap|now|anytime|any time|at once|right away|as soon as possible|flexible)(?: |$))+$/;
 /** "Next Monday" was said on another day. */
-const FROM_THAT_DAY =
-  /\b(?:next|tomorrow|today|tonight|this (?:week|month|year|\w+day)|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
-/** Whether a time written as text may have passed: its last month is over, or it names no year. */
+const FROM_THAT_DAY = /\b(?:next|this|today|tomorrow|\w+day)\b/i;
+/** Whether a time written as text may have passed: only a length of time, or a later year, has not. */
 function mayHavePassed(answer: string, today: Date): boolean {
-  if (FROM_THAT_DAY.test(answer)) return true;
+  if (LENGTH.test(questionKey(answer))) return false;
   const years = answer.match(/\b20\d\d\b/g)?.map(Number) ?? [];
-  if (years.length === 0) return MONTH.test(answer);
-  return Math.max(...years) <= today.getFullYear();
+  return FROM_THAT_DAY.test(answer) || !years.some((year) => year > today.getFullYear());
 }
 
 /** An answer kept for all jobs, when it holds for this one too. */
@@ -121,7 +124,8 @@ export function keptForAll(ask: Ask): Answer | null {
   const { company } = ask.plan.job;
   const heard = /^how did you (?:first )?(?:hear|find out|learn) about\b/.test(key);
   if (isAboutCompany(heard ? '' : asked, kept.answer, company)) return null;
-  if (FOLLOW_UP.test(key) || TO_ONE_COMPANY.test(questionKey(kept.answer))) return null;
+  if (TWO_IN_ONE.test(key) || FOLLOW_UP.test(key) || TO_ONE_COMPANY.test(questionKey(kept.answer)))
+    return null;
   if (ask.named.length > 0 || /\b(?:EUROPE|COMPANY)\b/.test(ask.ask)) return null;
 
   const isPay = PAY.test(key);
@@ -132,7 +136,8 @@ export function keptForAll(ask: Ask): Answer | null {
     isPay ||
     isStart ||
     SAME_LABEL.test(key) ||
-    (SAME_EVERYWHERE.test(key) && (heard || !BOUND_TO_JOB.test(key)));
+    (SAME_EVERYWHERE.test(key) &&
+      (heard || !BOUND_TO_JOB.test(key.replace(/\bof these (?=languages)/, ''))));
   return same ? fit(ask, kept.answer) : null;
 }
 

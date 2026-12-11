@@ -198,6 +198,9 @@ describe('words that turn a meaning round', () => {
     [STATUS, ['Citizen', 'Permanent resident', 'Employer-sponsored visa', 'Other']],
     [STATUS, ['Citizen', 'Permanent resident', 'Employer sponsored', 'Other']],
     [STATUS, ['Not a permanent resident', 'Citizen']],
+    [STATUS, ['I have sponsorship', 'I do not have sponsorship']],
+    [SPONSOR, ['Yes I need sponsorship I have a visa', 'No']],
+    [SPONSOR, ['Yes, I need sponsorship/have an H-1B', 'No']],
     [SPONSOR, ['Yes, I need sponsorship to transfer my visa', 'No']],
     [SPONSOR, ['Yes, I need sponsorship to renew my visa', 'No']],
     [SPONSOR, ['No sponsorship needed', 'Sponsorship transfer needed']],
@@ -245,6 +248,7 @@ describe('places, terms and labels', () => {
 
   it('a date is not a length of time', () => {
     expect(text('When does your notice start?')).toBeNull();
+    expect(text('What is the earliest you could give notice?')).toBeNull();
   });
 
   it.each([
@@ -264,6 +268,10 @@ describe('places, terms and labels', () => {
     ['Name', 'Background check authorization'],
     ['Name', 'Attestation'],
     ['Name', 'CC-305'],
+    ['City', 'Signed by'],
+    ['Name', 'Data protection'],
+    ['City', 'Experience 1'],
+    ['Phone', 'Company address'],
   ])('"%s" in the section "%s" is not about the user’s own details', (question, section) => {
     expect(text(question, {}, { section })).toBeNull();
   });
@@ -278,6 +286,10 @@ describe('places, terms and labels', () => {
     ['Previous company', 'current_company'],
     ['Company you are applying to', 'current_company'],
     ['Referring company', 'current_company'],
+    ['Interview location', 'location'],
+    ['Countries you have lived in', 'country'],
+    ['Where did you grow up?', 'city'],
+    ['Second email', 'email'],
     ['Email of your referrer', 'email'],
     ['Referrer name', 'full_name'],
   ])('the label wins over the site’s own name: "%s", %s', (question, meaning) => {
@@ -313,6 +325,10 @@ describe('an answer kept for all jobs is for questions that are the same everywh
     'Do you have experience with the following?',
     'Do you have experience with the tech stack?',
     'Can you work the required hours?',
+    'Do you have experience with most of these?',
+    'Do you have experience with everything in the description?',
+    'Do you have a driving licence and a car?',
+    'Tell us about the visa you hold',
     'Does this schedule work for you?',
     'Are you an internal candidate?',
     'Are you an existing customer?',
@@ -343,11 +359,23 @@ describe('an answer kept for all jobs is for questions that are the same everywh
     ['When can you start?', '01/03/2026'],
     ['Earliest start date', '3 March'],
     ['Earliest start date', 'next Monday'],
+    ['Earliest start date', '3/1/26'],
+    ['When can you start?', 'after the holidays'],
+    ['When can you start?', 'as soon as my visa arrives'],
     ['Do you have any planned leave?', 'Yes, 1-14 June 2025'],
   ])('a day that has passed is left: "%s" %s', (question, answer) => {
     const changes: Changes = { answers: { ...AVA!.answers, work: {} }, countries: ['US'] };
     expect(text(question, { ...changes, saved: { [question]: answer } })).toBeNull();
   });
+
+  it.each(['2 weeks', 'Immediately', '4-6 weeks after an offer', '1 February 2027'])(
+    'a start that is as true now: "%s"',
+    (answer) => {
+      const changes: Changes = { answers: { ...AVA!.answers, work: {} }, countries: ['US'] };
+      const saved = { 'When can you start?': answer };
+      expect(text('When can you start?', { ...changes, saved })).toBe(answer);
+    },
+  );
 
   it('a dollar is an American one unless it says so', () => {
     const saved = { 'Expected salary': '$90,000' };
