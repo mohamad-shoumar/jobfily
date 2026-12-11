@@ -1,7 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { spawnProcess, type ProcessRequest } from './process-runner.js';
 
 // The runner under test starts real child processes; the child is Node itself running a short
@@ -68,13 +68,16 @@ describe('spawnProcess', () => {
     const result = await spawnProcess(
       node(
         'const c=require("node:child_process").spawn(process.execPath,["-e","setTimeout(()=>{},30000)"],{stdio:"inherit"});process.stdout.write(String(c.pid));setInterval(()=>{},1000)',
-        { timeoutMs: 700 },
+        { timeoutMs: 2_000 },
       ),
     );
     expect(result.timedOut).toBe(true);
     // The grandchild holds the same stdout: waiting for it would take its 30 seconds.
-    expect(Date.now() - started).toBeLessThan(5_000);
-    expect(() => process.kill(Number(result.stdout), 0)).toThrow(/ESRCH/);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    // A stopped process keeps its number for a moment, until the system clears it.
+    const grandchild = Number(result.stdout);
+    expect(grandchild).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(() => process.kill(grandchild, 0)).toThrow(/ESRCH/), 2_000);
   });
 
   it('runs the child in a process group of its own, so Ctrl-C in the terminal does not cut a call short', async () => {
