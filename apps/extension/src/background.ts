@@ -1,4 +1,5 @@
 import {
+  EXTENSION_NEWS,
   type ExtensionAutofill,
   type ExtensionConnect,
   type ExtensionFinished,
@@ -7,7 +8,7 @@ import {
 } from '@jobfily/shared';
 import { JobfilyApi } from './api';
 import { ORIGIN, openConnection } from './chrome';
-import { chromeBrowser } from './fill/browser';
+import { chromeBrowser, listens } from './fill/browser';
 import { type Beside, Fills } from './fill/fills';
 import { ToWorker } from './fill/messages';
 import { NOTE } from './fill/keys';
@@ -64,6 +65,11 @@ chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
     reply({ error: 'failed' }),
   );
   return true; // The reply comes later.
+});
+
+chrome.runtime.onConnectExternal.addListener((port) => {
+  if (port.sender?.origin === ORIGIN && port.name === EXTENSION_NEWS) listens(port);
+  else port.disconnect();
 });
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {

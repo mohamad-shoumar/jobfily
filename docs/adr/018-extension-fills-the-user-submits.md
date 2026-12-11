@@ -41,6 +41,7 @@ The extension talks to Jobfily only. Five routes (`/autofill`, contracts in `pac
 
 - The posting in the plan is the open one the job shows; a closed job says so before a tab is opened.
 - A new "filling" after a run ended (filled, failed, or silent for 2 minutes) starts a new run with its own start. The form's questions are kept until a run gives them again.
+- The web app reads how a fill goes from the api, like any card. After each report the api took, the extension says "look" to the Jobfily page that asked (a port, with nothing in it), so the page need not wait for its next question; without it, after Chrome stopped the extension or in another browser, the page asks every few seconds while a fill is at work.
 - Questions and answers are never logged. A run's log line holds the user's and the job's id, the state and the counts.
 - What the form's questions are can also be answered without a fill (`GetFormQuestions`): from the last run, else from the job site's own public address where it has one and its robots.txt allows it. That is Greenhouse and Workable; Lever has no such address, and Ashby's robots.txt disallows it. Those requests go through the catalog's HTTP client, at its pace and only to its list of hosts.
 

@@ -12,6 +12,8 @@ export interface World {
   /** The extension in this browser; null without one. */
   hello: () => Promise<ExtensionHello | null>;
   fill: typeof startAutofill;
+  /** Has the extension say when the api knows more about a fill, while Chrome keeps it awake. */
+  onNews: (heard: () => void) => void;
   /** Every card of the tracker, each with its last run. */
   cards: () => Promise<Application[]>;
   /** Whether the user can see this page. */
@@ -47,7 +49,10 @@ interface Known {
   run: AutofillRun | null;
 }
 
-/** News is asked for this often while a fill is at work, and after a quiet minute less often. */
+/**
+ * The extension says when there is news; a page it cannot reach asks this often while a fill is at
+ * work, and after a quiet minute less often.
+ */
 const ASK_EVERY_MS = 2_000;
 const ASK_QUIET_EVERY_MS = 10_000;
 const QUIET_AFTER_MS = 60_000;
@@ -56,8 +61,9 @@ const WAITING: ReadonlySet<Click> = new Set<Click>(['asking', 'started', 'alread
 
 /**
  * Starts fills and follows them, for the shortlist and the tracker alike. The extension tells the api
- * how a fill goes, and the page reads it there: every few seconds while one is at work or waits at a
- * bot check and the page is in sight, and once when the user comes back to the page.
+ * how a fill goes, and the page reads it there: when the extension says so, every few seconds while
+ * one is at work or waits at a bot check and the page is in sight, and once when the user comes back
+ * to the page.
  */
 export class Fills {
   private readonly clicks = new Map<string, Asked>();
@@ -142,6 +148,7 @@ export class Fills {
     this.say([[title, 'Filling the form…']]);
     this.changed();
     save();
+    this.world.onNews(this.heard);
     const click = await this.world.fill(id);
     // The extension's first report may be here before its answer.
     if (this.clicks.get(id) !== asked) return;
@@ -150,6 +157,16 @@ export class Fills {
     if (problem) this.say([[title, status]]);
     this.changed();
   }
+
+  private waits = false;
+  /** The api knows more, maybe since the read that is under way: then it is read once more. */
+  private readonly heard = async (): Promise<void> => {
+    if (this.waits) return;
+    this.waits = true;
+    await this.reading?.catch(() => undefined);
+    this.waits = false;
+    await this.refresh();
+  };
 
   closeInstall(): void {
     this.installing = false;
