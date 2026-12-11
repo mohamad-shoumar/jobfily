@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { EXTENSION_ID } from '@jobfily/shared';
 import { describe, expect, it } from 'vitest';
 import { buildSettings, manifest, originOf, PUBLIC_KEY } from './manifest';
@@ -35,9 +36,16 @@ describe('the manifest', () => {
     expect(m.optional_host_permissions).toEqual(['https://*/*']);
   });
 
-  it('asks for no permission Chrome words as reading the browsing history', () => {
-    expect(built({}).permissions).not.toContain('tabs');
-    expect(built({}).permissions).not.toContain('webNavigation');
+  it('asks only for permissions Chrome does not word as reading the browsing history', () => {
+    expect(built({}).permissions).toEqual(['storage', 'scripting', 'notifications', 'alarms']);
+  });
+
+  it('has an icon for the toolbar and for notifications, each in its own size', () => {
+    for (const [size, icon] of Object.entries(built({}).icons)) {
+      const png = readFileSync(new URL(`../${icon}`, import.meta.url));
+      // A PNG's width and height are two numbers at byte 16.
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([Number(size), Number(size)]);
+    }
   });
 
   it('adds test hosts only when the build names them', () => {
