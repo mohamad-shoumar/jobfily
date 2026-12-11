@@ -13,6 +13,7 @@ import { PlacesModule } from './modules/places/interface/places.module.js';
 import { PlatformModule } from './modules/platform/interface/platform.module.js';
 import { ProfileModule } from './modules/profile/interface/profile.module.js';
 import { ShortlistModule } from './modules/shortlist/interface/shortlist.module.js';
+import { TrackerModule } from './modules/tracker/interface/tracker.module.js';
 
 /** The HTTP process. */
 @Module({})
@@ -32,6 +33,7 @@ export class ApiModule {
         PlatformModule.forRoot(platform),
         IdentityModule.forRoot(identity, identityOverrides),
         ShortlistModule,
+        TrackerModule,
         ProfileModule,
         PlacesModule,
         // The MCP server and its authorization server: the api process only, never the worker.

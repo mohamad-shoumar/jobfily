@@ -9,8 +9,9 @@ export interface HiddenJob {
 /** Port, per user (data rule 7): every method takes the user's id first and touches only their rows. */
 export interface HiddenJobs {
   /**
-   * Hides the job for the user. Hiding one already hidden changes nothing: it keeps when it was
-   * first hidden. False when there is no such job.
+   * Hides the job for the user, and takes its card off their tracker while it is only saved; a card
+   * past saved stays. Hiding one already hidden keeps when it was first hidden. False when there is
+   * no such job.
    */
   hide(userId: string, jobId: string, at: Date): Promise<boolean>;
   /** Shows the job again. False when the user had not hidden it. */

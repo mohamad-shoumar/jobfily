@@ -61,7 +61,7 @@ describe('coming back to the consent page after signing in', () => {
 
 describe('coming back to a signed-in page after signing in', () => {
   it('the hidden jobs, the account and the shortlist are given back once', () => {
-    for (const path of ['/hidden', '/account', '/shortlist']) {
+    for (const path of ['/tracker', '/hidden', '/account', '/shortlist']) {
       const storage = memoryStorage();
       saveReturnTo(storage, path, T0);
       expect(takeReturnTo(storage, later(60_000))).toBe(path);

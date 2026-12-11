@@ -1,12 +1,16 @@
 import {
   DEFAULT_POSTED_WITHIN_DAYS,
+  type ApplicationStage,
+  type MyShortlistJob,
   type MyShortlistResponse,
   type SavedFiltersResponse,
   type ShortlistJob,
 } from '@jobfily/shared';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { getMyShortlist, hideJob, saveFilters } from '../me/api';
+import { messageFor } from '../messages';
 import { useEndOn401 } from '../session';
+import { saveJob, unsaveJob } from '../tracker/api';
 import { Loading, Problem } from '../ui/states';
 import { getShortlist } from './api';
 import { FiltersButton, FiltersCard, FiltersDrawer, FiltersPanel } from './Filters';
@@ -39,6 +43,16 @@ function NoJobs({ filters }: { filters: AppliedFilters }) {
   );
 }
 
+/** What a signed-in list can do with a job; the public one can do neither. */
+interface RowActions {
+  onHide?: (job: ShortlistJob) => void;
+  /** Saving to the tracker, and why the last try did not go through. */
+  saving?: {
+    toggle: (job: MyShortlistJob) => void;
+    problem: { jobId: string; text: string } | null;
+  };
+}
+
 const FADE_MS = 160;
 const reducedMotion = () =>
   typeof window.matchMedia === 'function' &&
@@ -49,7 +63,7 @@ const reducedMotion = () =>
  * aside takes it off the list at once and puts the keyboard on the job that took its place; from
  * the drawer, the next job opens instead.
  */
-function JobList({ jobs, onHide }: { jobs: ShortlistJob[]; onHide?: (job: ShortlistJob) => void }) {
+function JobList({ jobs, onHide, saving }: { jobs: MyShortlistJob[] } & RowActions) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
@@ -57,6 +71,10 @@ function JobList({ jobs, onHide }: { jobs: ShortlistJob[]; onHide?: (job: Shortl
   const index = openId === null ? -1 : jobs.findIndex((j) => j.id === openId);
   const job = index >= 0 ? jobs[index]! : null;
   const next = index >= 0 ? jobs[index + 1] : undefined;
+  const saveProps = (j: MyShortlistJob) => ({
+    onSave: saving && (() => saving.toggle(j)),
+    saveProblem: saving?.problem?.jobId === j.id ? saving.problem.text : null,
+  });
 
   useEffect(() => {
     if (focusId !== null) titles.current.get(focusId)?.focus();
@@ -81,6 +99,7 @@ function JobList({ jobs, onHide }: { jobs: ShortlistJob[]; onHide?: (job: Shortl
             }}
             onOpen={() => setOpenId(j.id)}
             leaving={leaving.has(j.id)}
+            {...saveProps(j)}
             onHide={
               onHide &&
               (() => {
@@ -108,6 +127,7 @@ function JobList({ jobs, onHide }: { jobs: ShortlistJob[]; onHide?: (job: Shortl
         job={job}
         onClose={() => setOpenId(null)}
         onNext={next && (() => setOpenId(next.id))}
+        {...(job && saveProps(job))}
         onHide={
           onHide && job
             ? () => {
@@ -131,9 +151,9 @@ function Results({
   applied,
   onMore,
   onRetry,
-  onHide,
+  ...actions
 }: {
-  jobs: ShortlistJob[];
+  jobs: MyShortlistJob[];
   days: number | null;
   more: boolean;
   loading: boolean;
@@ -141,8 +161,7 @@ function Results({
   applied: AppliedFilters | null;
   onMore: () => void;
   onRetry: () => void;
-  onHide?: (job: ShortlistJob) => void;
-}) {
+} & RowActions) {
   return (
     <div className="results" aria-busy={loading}>
       {days !== null && problem === null && jobs.length > 0 && (
@@ -154,7 +173,7 @@ function Results({
       {days !== null && problem === null && jobs.length === 0 && applied && !loading && (
         <NoJobs filters={applied} />
       )}
-      <JobList jobs={jobs} onHide={onHide} />
+      <JobList jobs={jobs} {...actions} />
       {loading && <Loading>Loading jobs…</Loading>}
       {problem !== null && <Problem error={problem} onRetry={onRetry} />}
       {more && problem === null && (
@@ -328,7 +347,9 @@ export function MyShortlist({
 }) {
   const endOn401 = useEndOn401();
   const [form, setForm] = useState<ShortlistForm>(() => fromSaved(saved));
-  const [jobs, setJobs] = useState<ShortlistJob[]>([]);
+  const [jobs, setJobs] = useState<MyShortlistJob[]>([]);
+  const [saveProblem, setSaveProblem] = useState<{ jobId: string; text: string } | null>(null);
+  const toggling = useRef(new Set<string>());
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [page, setPage] = useState<MyShortlistResponse | null>(null);
   const [listProblem, setListProblem] = useState<unknown>(null);
@@ -415,6 +436,28 @@ export function MyShortlist({
     });
   }
 
+  /**
+   * Save: the job goes on the tracker at once, or comes off it again while it is only saved. If the
+   * api refuses, it goes back, and its row says why. A second click waits for the first's answer.
+   */
+  function toggleSaved(job: MyShortlistJob) {
+    if (toggling.current.has(job.id)) return;
+    toggling.current.add(job.id);
+    const show = (stage: ApplicationStage | undefined) =>
+      setJobs((before) => before.map((j) => (j.id === job.id ? { ...j, stage } : j)));
+    setSaveProblem(null);
+    show(job.stage === undefined ? 'saved' : undefined);
+    const asked =
+      job.stage === undefined ? saveJob(job.id).then((card) => card.stage) : unsaveJob(job.id);
+    asked
+      .then(show, (error: unknown) => {
+        endOn401(error);
+        show(job.stage);
+        setSaveProblem({ jobId: job.id, text: messageFor(error) });
+      })
+      .finally(() => toggling.current.delete(job.id));
+  }
+
   const formProps = {
     form,
     set: (patch: Partial<ShortlistForm>) => setForm((f) => ({ ...f, ...patch })),
@@ -453,6 +496,7 @@ export function MyShortlist({
             onMore={() => void load(nextCursor)}
             onRetry={() => void load(failedCursor)}
             onHide={hide}
+            saving={{ toggle: toggleSaved, problem: saveProblem }}
           />
           <FiltersDrawer {...formProps} open={open} onClose={closeFilters} />
         </section>
