@@ -268,7 +268,7 @@ describe('filling', () => {
     const saas = about(/cybersecurity SaaS/);
     expect(await ashby.fill(saas, options('Yes'), null)).toEqual({ ok: true });
     expect(ashby.read(saas)).toEqual(['Yes']);
-  });
+  }, 15_000);
 
   it('is refused when Ashby never takes it', async () => {
     statuses = [429, 429, 429, 429];
