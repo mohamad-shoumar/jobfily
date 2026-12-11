@@ -409,6 +409,13 @@ it('a page that is followed by another is filled and left there: the user presse
   expect(clicked).not.toHaveBeenCalled();
 });
 
+it('a form that went away while it was filled is not called filled', async () => {
+  box('Are you currently a student').addEventListener('change', () =>
+    document.querySelector('form')!.remove(),
+  );
+  expect(await run(BREEZY)).toMatchObject({ page: 'no_form', filled: 0, total: 0 });
+});
+
 it('a page that is no form is said as it is, and nothing is touched', async () => {
   openPage('general', 'jazzhr-closed');
   const before = document.body.innerHTML;

@@ -67,8 +67,10 @@ export async function fillPage(
     field.kind === 'file' ||
     (typeof site.overlaps === 'function' ? site.overlaps(field) : site.overlaps === true);
   let fields: Field[] = [];
+  /** The form went away while it was filled. */
+  let gone = false;
   const result = (hasNext: boolean): PageResult => ({
-    page,
+    page: gone ? 'no_form' : page,
     ...count(fields, outcomes, opened),
     hasNext,
     steps: [...steps],
@@ -160,6 +162,7 @@ export async function fillPage(
     for (const field of undone) outcomes.set(field.id, FAILED);
     if (!signal.aborted) await fillAll(undone);
     fields = withUploads(site.fields(), fields, outcomes);
+    gone = outcomes.size > 0 && fields.length === 0;
     for (const field of fields) {
       // The rest may have been filled meanwhile, by the user or by the site from the CV.
       const outcome = outcomes.get(field.id);
