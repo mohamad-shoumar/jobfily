@@ -102,8 +102,7 @@ async function choose(widget: List, option: HTMLElement | null): Promise<FillRes
   }
   clickLikeAPerson(option);
   const shown = await until(() => (readList(widget).length > 0 ? true : null), OPEN_MS);
-  // Most lists close by themselves once chosen from.
-  if (!(await closes(widget, 300))) await closeList(widget);
+  if (openedList(widget) !== null) await closeList(widget);
   return shown ? { ok: true } : { ok: false, why: 'refused' };
 }
 
@@ -163,7 +162,8 @@ async function closeList(widget: List): Promise<void> {
   else for (const name of ['blur', 'focusout']) fire(widget.trigger, name);
   for (const name of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
     fire(document.body, name);
-  if (await closes(widget, 500)) return;
+  // More than the second a hidden tab may take: a click on a list that is closing opens it again.
+  if (await closes(widget, 1100)) return;
   clickLikeAPerson(widget.trigger);
   await closes(widget, 1000);
 }

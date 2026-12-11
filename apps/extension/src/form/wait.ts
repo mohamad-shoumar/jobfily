@@ -19,8 +19,8 @@ export function turn(): Promise<void> {
  * Calls `then` after `ms`, unless the returned function is called first. A hidden tab's timers are
  * late by up to a second, so a short wait there counts its own time, one task after another.
  */
-function after(ms: number, then: () => void): () => void {
-  if (!document.hidden || ms >= 1000) {
+export function after(ms: number, then: () => void): () => void {
+  if (!document.hidden || ms >= 1500) {
     const timer = setTimeout(then, ms);
     return () => clearTimeout(timer);
   }
@@ -51,7 +51,7 @@ export function until<T>(
     const finish = (settle: () => void) => {
       seen.disconnect();
       clearInterval(clock);
-      endLimit();
+      clearTimeout(limit);
       signal?.removeEventListener('abort', stop);
       settle();
     };
@@ -81,7 +81,8 @@ export function until<T>(
     });
     // A value set by script changes no node.
     const clock = setInterval(ask, 250);
-    const endLimit = after(ms, stop);
+    // Late in a hidden tab, like the page's own timers that it waits for.
+    const limit = setTimeout(stop, ms);
     signal?.addEventListener('abort', stop);
     if (signal?.aborted) stop();
     else ask();

@@ -4,7 +4,7 @@ import { clearHighlights, highlight } from './highlight';
 import { agrees } from './read-back';
 import { holdSubmits } from './safety';
 import type { Answer, Field, PageResult, ResumeFile, Site } from './types';
-import { turn } from './wait';
+import { after, turn, until } from './wait';
 
 /**
  * Fills one page: asks the site for its questions and the plan for the answers, sets them, reads
@@ -23,6 +23,8 @@ export interface FillOptions {
 }
 
 const ROUNDS = 5;
+/** A hidden tab runs the page's own timers once a second: parts of a form may come that late. */
+const LATE_MS = 1100;
 const FIELD_MS = 15_000;
 const UPLOAD_MS = 45_000;
 
@@ -124,9 +126,21 @@ export async function fillPage(
         console.warn('Jobfily could not add rows:', error),
       ),
     );
+    const start = performance.now();
+    const unseen = () => site.fields().filter((field) => !outcomes.has(field.id));
     for (let round = 0; round < ROUNDS && !signal.aborted; round += 1) {
+      let fresh = unseen();
+      if (fresh.length === 0) {
+        const rest = document.hidden ? LATE_MS - (performance.now() - start) : 0;
+        if (rest <= 0) break;
+        const late = new AbortController();
+        const ends = [signal, late.signal];
+        const cancel = after(rest, () => late.abort());
+        await until(() => (unseen().length > 0 ? true : null), FIELD_MS, AbortSignal.any(ends));
+        cancel();
+        fresh = unseen();
+      }
       fields = site.fields();
-      const fresh = fields.filter((field) => !outcomes.has(field.id));
       if (fresh.length === 0) break;
       await fillAll(fresh);
       // Once more, on what the page holds now: it may have redrawn the field meanwhile.
