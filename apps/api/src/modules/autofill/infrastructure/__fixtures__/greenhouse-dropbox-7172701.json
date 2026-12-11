@@ -1,0 +1,457 @@
+{
+  "_source": "GET https://boards-api.greenhouse.io/v1/boards/dropbox/jobs/7172701?questions=true, 2026-12-11; the ad itself left out",
+  "reply": {
+    "id": 7172701,
+    "title": "Backend Product Software Engineer",
+    "questions": [
+      {
+        "description": null,
+        "label": "First Name",
+        "required": true,
+        "fields": [
+          {
+            "name": "first_name",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Last Name",
+        "required": true,
+        "fields": [
+          {
+            "name": "last_name",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Preferred First Name",
+        "required": false,
+        "fields": [
+          {
+            "name": "preferred_name",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Email",
+        "required": true,
+        "fields": [
+          {
+            "name": "email",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Phone",
+        "required": true,
+        "fields": [
+          {
+            "name": "phone",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Resume/CV",
+        "required": true,
+        "fields": [
+          {
+            "name": "resume",
+            "type": "input_file",
+            "values": []
+          },
+          {
+            "name": "resume_text",
+            "type": "textarea",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Cover Letter",
+        "required": false,
+        "fields": [
+          {
+            "name": "cover_letter",
+            "type": "input_file",
+            "values": []
+          },
+          {
+            "name": "cover_letter_text",
+            "type": "textarea",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "LinkedIn Profile",
+        "required": false,
+        "fields": [
+          {
+            "name": "question_59484877",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Website",
+        "required": false,
+        "fields": [
+          {
+            "name": "question_59484878",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": "<p>Please confirm your legal first name.</p>",
+        "label": "What is your legal first name?",
+        "required": true,
+        "fields": [
+          {
+            "name": "question_59484879",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "What are your personal pronouns?",
+        "required": false,
+        "fields": [
+          {
+            "name": "question_59484880",
+            "type": "multi_value_single_select",
+            "values": [
+              {
+                "label": "She / Her / Hers",
+                "value": 583589587
+              },
+              {
+                "label": "He / Him / His",
+                "value": 583589588
+              },
+              {
+                "label": "They / Them / Their",
+                "value": 583589589
+              },
+              {
+                "label": "Zie / Ze / Zir / Hir / Zir",
+                "value": 583589590
+              },
+              {
+                "label": "Please use my name",
+                "value": 583589591
+              },
+              {
+                "label": "Multiple pronouns - Please ask me",
+                "value": 583589592
+              },
+              {
+                "label": "Other - Please ask me",
+                "value": 583589593
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Current Location",
+        "required": true,
+        "fields": [
+          {
+            "name": "question_59484881",
+            "type": "multi_value_single_select",
+            "values": [
+              {
+                "label": "Australia",
+                "value": 583589594
+              },
+              {
+                "label": "Canada - Alberta",
+                "value": 583589595
+              },
+              {
+                "label": "Canada - British Columbia",
+                "value": 583589596
+              },
+              {
+                "label": "Canada - Ontario",
+                "value": 583589597
+              },
+              {
+                "label": "Canada - Quebec",
+                "value": 583589598
+              },
+              {
+                "label": "Canada - Saskatchewan",
+                "value": 583589599
+              },
+              {
+                "label": "Canada - New Brunswick",
+                "value": 583589600
+              },
+              {
+                "label": "Canada - Newfoundland and Labrador",
+                "value": 583589601
+              },
+              {
+                "label": "Canada - Northwest Territories",
+                "value": 583589602
+              },
+              {
+                "label": "Canada - Nova Scotia",
+                "value": 583589603
+              },
+              {
+                "label": "Canada - Nunavut",
+                "value": 583589604
+              },
+              {
+                "label": "Canada - Manitoba",
+                "value": 583589605
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Do you live in Mexico?",
+        "required": true,
+        "fields": [
+          {
+            "name": "question_59484882",
+            "type": "multi_value_single_select",
+            "values": [
+              {
+                "label": "Yes",
+                "value": 1
+              },
+              {
+                "label": "No",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Are you currently authorized to work for any employer in the country outlined for this role?",
+        "required": true,
+        "fields": [
+          {
+            "name": "question_59484883",
+            "type": "multi_value_single_select",
+            "values": [
+              {
+                "label": "No, I can work for any employer in the offer location without sponsorship",
+                "value": 758723689
+              },
+              {
+                "label": "Yes, I require sponsorship for work authorization in the offer location",
+                "value": 758723690
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "How did you hear about this role? (Please select all that apply)",
+        "required": true,
+        "fields": [
+          {
+            "name": "question_59484884[]",
+            "type": "multi_value_multi_select",
+            "values": [
+              {
+                "label": "BuiltIn",
+                "value": 583589676
+              },
+              {
+                "label": "Contacted by Recruiter",
+                "value": 583589677
+              },
+              {
+                "label": "Dropbox Career Site",
+                "value": 583589678
+              },
+              {
+                "label": "Dropbox Talent Community",
+                "value": 583589679
+              },
+              {
+                "label": "Facebook",
+                "value": 583589680
+              },
+              {
+                "label": "Glassdoor",
+                "value": 583589681
+              },
+              {
+                "label": "Google Search",
+                "value": 583589682
+              },
+              {
+                "label": "In Person Event",
+                "value": 583589683
+              },
+              {
+                "label": "Indeed",
+                "value": 583589684
+              },
+              {
+                "label": "InHerSight",
+                "value": 583589685
+              },
+              {
+                "label": "Instagram",
+                "value": 583589686
+              },
+              {
+                "label": "LinkedIn",
+                "value": 583589687
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Have you previously worked for Dropbox?",
+        "required": true,
+        "fields": [
+          {
+            "name": "question_59484885",
+            "type": "multi_value_single_select",
+            "values": [
+              {
+                "label": "Yes, former employee",
+                "value": 583589690
+              },
+              {
+                "label": "Yes, former contingent worker or vendor",
+                "value": 583589691
+              },
+              {
+                "label": "No, I have not previously worked for Dropbox",
+                "value": 583589692
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Do you have at least 5 years of full time relevant working experience?",
+        "required": true,
+        "fields": [
+          {
+            "name": "question_59484886",
+            "type": "multi_value_single_select",
+            "values": [
+              {
+                "label": "Yes",
+                "value": 1
+              },
+              {
+                "label": "No",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Please email me about future job openings",
+        "required": true,
+        "fields": [
+          {
+            "name": "question_59484887",
+            "type": "multi_value_single_select",
+            "values": [
+              {
+                "label": "Yes",
+                "value": 1
+              },
+              {
+                "label": "No",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Location Cost Tier",
+        "required": false,
+        "fields": [
+          {
+            "name": "question_59484888",
+            "type": "multi_value_single_select",
+            "values": [
+              {
+                "label": "High Cost",
+                "value": 583589693
+              },
+              {
+                "label": "Mid Cost",
+                "value": 583589694
+              },
+              {
+                "label": "Low Cost",
+                "value": 583589695
+              },
+              {
+                "label": "Unknown",
+                "value": 583589696
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Fingerprint",
+        "required": false,
+        "fields": [
+          {
+            "name": "question_59484889",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      }
+    ],
+    "location_questions": [],
+    "demographic_questions": null,
+    "compliance": null,
+    "education": "education_required",
+    "employment": "employment_required"
+  }
+}

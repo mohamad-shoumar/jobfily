@@ -17,6 +17,7 @@ import { APP, type SignedInApi, signedInApi } from '../../../testing/signed-in-a
 import { storeTuneJobs } from '../../../testing/tune-catalog.js';
 import { MCP_LIMITS, windowStart } from '../../mcp/domain/limits.js';
 import { sha256 } from '../../mcp/domain/hash.js';
+import { GetFormQuestions } from '../application/form-questions.js';
 
 // The extension's routes through the real NestJS app on real Postgres: real tune postings, made-up
 // users, and tokens from the real OAuth flow.
@@ -245,6 +246,18 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
         .where('user_id', '=', sam.id)
         .executeTakeFirstOrThrow();
       expect(row.questions).toEqual([VISA]);
+    });
+
+    it('the questions it saw are what GetFormQuestions gives, to this user only', async () => {
+      const questions = api.app.get(GetFormQuestions, { strict: false });
+      await report(sam, calder, { ...FILLING, questions: [VISA] }).expect(200);
+      expect(await questions.execute(sam.id, calder)).toEqual({
+        kind: 'questions',
+        source: 'last_fill',
+        questions: [VISA],
+      });
+      // Calder's board is on Ashby, whose questions are never fetched.
+      expect((await questions.execute(alex.id, calder)).kind).toBe('unknown');
     });
 
     it('two reports at once on a job with no card both land on one run', async () => {
