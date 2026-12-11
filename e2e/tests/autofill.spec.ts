@@ -119,6 +119,44 @@ test('from the drawer and from the card: the same button, the same state', async
   await expect(jobs(page).nth(1)).toContainText('3 of 4 filled, 1 needs you');
 });
 
+test('taking back a saved job that holds answers asks first, from the row and from the drawer', async ({
+  page,
+}) => {
+  await installExtension(page);
+  const email = await newUser(page, 'take-back');
+  const { row, title, jobId } = await fillNth(page, 0);
+  await report(email, jobId, { state: 'filled', filled: 2, total: 2 });
+  await expect(row).toContainText('ready for you');
+  await keepAnswer(email, jobId, 'Why us?', 'Because of the boats.');
+  const read = page.waitForResponse((r) => r.url().endsWith('/api/me/applications') && r.ok());
+  await lookAgain(page);
+  await read;
+
+  const question = page.getByRole('dialog', {
+    name: 'Remove this job and the answers kept for it?',
+  });
+  const bookmark = button(row, `Saved: ${title}`);
+  await bookmark.click();
+  await expect(question).toContainText('cannot be undone');
+  await page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  await expect(bookmark).toBeFocused();
+
+  await button(row, title).first().click();
+  const drawer = page.getByRole('dialog', { name: title, exact: true });
+  await button(drawer, 'Saved').click();
+  await expect(button(question, 'Keep')).toBeFocused();
+  await button(question, 'Keep').click();
+  await expect(button(drawer, 'Saved')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  const removed = page.waitForResponse((r) => r.request().method() === 'DELETE' && r.ok());
+  await bookmark.click();
+  await button(question, 'Yes, remove').click();
+  await removed;
+  await expect(button(row, `Save: ${title}`)).toBeVisible();
+});
+
 test('two jobs at once, each with its own state; nothing is asked once both are done', async ({
   page,
 }) => {
