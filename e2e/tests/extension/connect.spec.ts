@@ -7,19 +7,16 @@ import { expect, test } from './fixture.js';
 
 const card = (page: Page) => page.getByRole('region', { name: 'Browser extension' });
 
-/** The api's answer to a token: 200 when it lets the token in. */
-async function statusWith(token: string): Promise<number> {
-  const res = await fetch(`${webUrl()}/api/mcp`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      accept: 'application/json, text/event-stream',
-      authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
-  });
-  return res.status;
-}
+/**
+ * The api's answer to the extension's token: 404 when it lets the token in (this user has no CV),
+ * 401 when it does not.
+ */
+const statusWith = async (token: string): Promise<number> =>
+  (
+    await fetch(`${webUrl()}/api/autofill/resume`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+  ).status;
 
 /** The tokens the extension holds; null when it holds none. */
 interface Held {
@@ -48,7 +45,7 @@ test('the account page finds the extension, also while Chrome has it asleep, and
   await extension.stopWorker();
   await page.getByRole('button', { name: 'Allow' }).click();
   await expect(page.getByRole('status')).toContainText('The Jobfily extension is connected');
-  expect(await statusWith((await held(extension.worker))!.accessToken)).toBe(200);
+  expect(await statusWith((await held(extension.worker))!.accessToken)).toBe(404);
 
   await page.getByRole('link', { name: 'Your account' }).click();
   await expect(card(page)).toContainText('connected to your account');
@@ -89,7 +86,7 @@ test('signed out, the user connects from the extension, signs in by the email li
     .poll(async () => (await held(extension.worker))?.refreshToken)
     .not.toBe(before.refreshToken);
   const after = (await held(extension.worker))!;
-  expect(await statusWith(after.accessToken)).toBe(200);
+  expect(await statusWith(after.accessToken)).toBe(404);
 
   // Someone else uses the refresh token: the api ends the connection, and the extension says so.
   const elsewhere = await fetch(`${webUrl()}/api/oauth/token`, {

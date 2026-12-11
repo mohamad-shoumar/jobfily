@@ -4,8 +4,11 @@ import {
   checkRedirectUri,
   redirectWith,
 } from './authorization-request.js';
+import { mcpEndpoints } from './resource.js';
+import { ASSISTANT_SCOPES } from './scopes.js';
 
-const RESOURCE = 'https://jobs.example.com/api/mcp';
+const ENDPOINTS = mcpEndpoints('https://jobs.example.com');
+const RESOURCE = ENDPOINTS.resource;
 const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 const CLAUDE_CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
 
@@ -21,6 +24,10 @@ const request = (over: Record<string, unknown> = {}) => ({
   resource: RESOURCE,
   ...over,
 });
+
+/** The rest of a request that came back to Claude's redirect URI. */
+const check = (params: Record<string, unknown>) =>
+  checkAuthorizationRequest(params, CLAUDE_CALLBACK, ENDPOINTS);
 
 describe('an authorization request', () => {
   describe('before anything can be sent back: the redirect URI', () => {
@@ -52,7 +59,7 @@ describe('an authorization request', () => {
 
   describe('the rest, whose errors go back to the client', () => {
     it("Claude's request is accepted as it is", () => {
-      expect(checkAuthorizationRequest(request(), RESOURCE)).toEqual({
+      expect(check(request())).toEqual({
         ok: true,
         request: {
           codeChallenge: CHALLENGE,
@@ -63,16 +70,13 @@ describe('an authorization request', () => {
       });
     });
 
-    it('no state and no scope: none is sent back, and every scope is asked for', () => {
-      const checked = checkAuthorizationRequest(
-        request({ state: undefined, scope: undefined }),
-        RESOURCE,
-      );
+    it('no state and no scope: none is sent back, and every scope an assistant may have is asked for', () => {
+      const checked = check(request({ state: undefined, scope: undefined }));
       expect(checked).toEqual({
         ok: true,
         request: {
           codeChallenge: CHALLENGE,
-          scopes: ['shortlist:read', 'shortlist:write'],
+          scopes: [...ASSISTANT_SCOPES],
           resource: RESOURCE,
           state: null,
         },
@@ -80,19 +84,14 @@ describe('an authorization request', () => {
     });
 
     it('no resource binds the token to this server anyway; an upper-case host is the same resource', () => {
-      const none = checkAuthorizationRequest(request({ resource: undefined }), RESOURCE);
+      const none = check(request({ resource: undefined }));
       expect(none.ok && none.request.resource).toBe(RESOURCE);
-      const upper = checkAuthorizationRequest(
-        request({ resource: 'HTTPS://JOBS.EXAMPLE.COM/api/mcp' }),
-        RESOURCE,
-      );
+      const upper = check(request({ resource: 'HTTPS://JOBS.EXAMPLE.COM/api/mcp' }));
       expect(upper.ok && upper.request.resource).toBe(RESOURCE);
     });
 
     it('a token for another resource is refused: invalid_target (RFC 8707)', () => {
-      expect(
-        checkAuthorizationRequest(request({ resource: 'https://other.example/mcp' }), RESOURCE),
-      ).toEqual({
+      expect(check(request({ resource: 'https://other.example/mcp' }))).toEqual({
         ok: false,
         error: 'invalid_target',
         description: 'resource must be this server: https://jobs.example.com/api/mcp',
@@ -101,7 +100,7 @@ describe('an authorization request', () => {
     });
 
     it('only the authorization code flow: response_type code', () => {
-      expect(checkAuthorizationRequest(request({ response_type: 'token' }), RESOURCE)).toEqual({
+      expect(check(request({ response_type: 'token' }))).toEqual({
         ok: false,
         error: 'unsupported_response_type',
         description: 'response_type must be code',
@@ -117,16 +116,14 @@ describe('an authorization request', () => {
         { code_challenge: 'short' },
         { code_challenge: `${CHALLENGE}!` },
       ]) {
-        const checked = checkAuthorizationRequest(request(over), RESOURCE);
+        const checked = check(request(over));
         expect(checked.ok, JSON.stringify(over)).toBe(false);
         expect(!checked.ok && checked.error).toBe('invalid_request');
       }
     });
 
     it('a scope this server does not have is invalid_scope', () => {
-      expect(
-        checkAuthorizationRequest(request({ scope: 'openid shortlist:read' }), RESOURCE),
-      ).toEqual({
+      expect(check(request({ scope: 'openid shortlist:read' }))).toEqual({
         ok: false,
         error: 'invalid_scope',
         description: 'unknown scope: openid',
@@ -135,17 +132,14 @@ describe('an authorization request', () => {
     });
 
     it('a state with a NUL, which the database cannot store, is invalid_request and not sent back', () => {
-      const nul = checkAuthorizationRequest(request({ state: 'a\u0000b' }), RESOURCE);
+      const nul = check(request({ state: 'a\u0000b' }));
       expect(nul).toMatchObject({ ok: false, error: 'invalid_request', state: null });
     });
 
     it('a parameter sent twice, or a state over 1000 characters, is invalid_request', () => {
-      const twice = checkAuthorizationRequest(
-        request({ scope: ['shortlist:read', 'shortlist:read'] }),
-        RESOURCE,
-      );
+      const twice = check(request({ scope: ['shortlist:read', 'shortlist:read'] }));
       expect(!twice.ok && twice.error).toBe('invalid_request');
-      const long = checkAuthorizationRequest(request({ state: 'x'.repeat(1001) }), RESOURCE);
+      const long = check(request({ state: 'x'.repeat(1001) }));
       expect(!long.ok && long.error).toBe('invalid_request');
       expect(!long.ok && long.state).toBeNull();
     });

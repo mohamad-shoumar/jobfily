@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MemoryMcp, RecordedMetadataFetcher } from '../../../testing/mcp-memory-ports.js';
 import type { NewTokens } from './ports/authorization-store.js';
 import { mcpEndpoints } from '../domain/resource.js';
+import { ASSISTANT_SCOPES } from '../domain/scopes.js';
 import { ResolveClient } from './clients.js';
 import { DisconnectConnection } from './connections.js';
 import { AnswerConsent, GetConsent, IssueTokens, StartAuthorization } from './oauth.js';
@@ -222,7 +223,7 @@ describe('the token endpoint, word for word', () => {
         }),
       ).toMatchObject({
         ok: true,
-        body: { scope: 'shortlist:read shortlist:write' },
+        body: { scope: ASSISTANT_SCOPES.join(' ') },
       });
       expect(await refresh(db, pair.refresh_token)).toEqual({
         ok: false,

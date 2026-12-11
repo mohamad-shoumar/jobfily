@@ -393,4 +393,33 @@ describe('the MCP authorization tables (migration 0010) on real Postgres 16', ()
       .execute();
     expect((await scopes()).sort()).toEqual(['authorize', 'registration']);
   });
+
+  it('migration 0020 (more scopes) goes down to 0019 and up again: down takes the new scopes off a connection, and drops one left with none', async () => {
+    await client();
+    const { id: userId } = await insertUser();
+    const { id: mixed } = await grant(userId, {
+      scopes: ['shortlist:read', 'applications:write', 'profile:read'],
+    });
+    const { id: extension } = await grant(userId, {
+      scopes: ['autofill'],
+      resource: 'https://jobs.example.com/api/autofill',
+    });
+    await token(mixed);
+    await token(extension);
+    await code(userId, { scopes: ['autofill'] });
+    await request({ scopes: ['shortlist:read', 'profile:write'] });
+    await request({ scopes: ['shortlist:read'] });
+    const migrator = new Migrator({ db, provider: new SqlFileMigrationProvider(MIGRATIONS_DIR) });
+    expect((await migrator.migrateTo('0019_autofill')).error).toBeUndefined();
+    const grants = await db.selectFrom('mcp_grants').select(['id', 'scopes']).execute();
+    expect(grants).toEqual([{ id: mixed, scopes: ['shortlist:read'] }]);
+    const tokens = await db.selectFrom('mcp_tokens').select('grant_id').execute();
+    expect(tokens).toEqual([{ grant_id: mixed }]);
+    expect(await db.selectFrom('mcp_authorization_codes').selectAll().execute()).toEqual([]);
+    const requests = await db.selectFrom('mcp_authorization_requests').select('scopes').execute();
+    expect(requests).toEqual([{ scopes: ['shortlist:read'] }]);
+    await expectRefused(grant(userId, { scopes: ['autofill'] }), CHECK, 'mcp_grants_scopes_check');
+    await migrateToLatest(db);
+    await grant(userId, { scopes: ['autofill'] });
+  });
 });
