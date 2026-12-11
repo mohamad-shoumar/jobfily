@@ -49,7 +49,7 @@ export class AshbyCalls {
         const op = OP.exec(entry.name)?.[1];
         if (op) this.calls.push({ op, start: entry.startTime, status: entry.responseStatus });
       }
-      for (const look of [...this.waiting]) look();
+      this.look();
     }).observe({ type: 'resource', buffered: true });
   }
 
@@ -59,12 +59,13 @@ export class AshbyCalls {
    */
   async change(make: () => Promise<boolean | void> | void): Promise<Change | null> {
     this.inLine++;
+    this.look(); // the one waiting as the last is not the last any more
     return this.oneByOne(async () => {
       this.inLine--;
       // Each reply holds the whole form, and the page draws it again from that. Replies can overtake
       // each other, so the last change goes alone: its reply knows every answer, and every question
       // those answers bring up.
-      if (this.inLine === 0) await this.settled();
+      await this.wait(() => this.open.size === 0 || this.inLine > 0, ANSWER_MS);
       await this.room();
       const change: Change = { from: performance.now(), to: Infinity };
       if (this.last) this.last.to = change.from;
@@ -83,6 +84,21 @@ export class AshbyCalls {
         throw error;
       }
     });
+  }
+
+  /**
+   * Something else whose reply holds the whole form, done beside the changes: sending a file. The
+   * last change waits for it too.
+   */
+  async beside<T>(work: () => Promise<T>): Promise<T> {
+    const now = performance.now();
+    const sending: Change = { from: now, to: now };
+    this.open.add(sending);
+    try {
+      return await work();
+    } finally {
+      this.close(sending);
+    }
   }
 
   /** How the save of a change ended. */
@@ -109,7 +125,7 @@ export class AshbyCalls {
 
   private close(change: Change): void {
     this.open.delete(change);
-    for (const look of [...this.waiting]) look();
+    this.look();
   }
 
   private judge(call: Call | null): Outcome {
@@ -134,6 +150,10 @@ export class AshbyCalls {
     const wait = this.notBefore - performance.now();
     this.notBefore = Math.max(this.notBefore, performance.now()) + SLOW_MS;
     if (wait > 0) await pause(wait);
+  }
+
+  private look(): void {
+    for (const look of [...this.waiting]) look();
   }
 
   private wait(done: () => boolean, ms: number): Promise<void> {
