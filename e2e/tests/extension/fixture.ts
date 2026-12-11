@@ -288,7 +288,7 @@ async function startChrome(extensionBuild: string, sites: JobSites, tries = 3) {
 async function forgetRegistrations(): Promise<void> {
   const db = new Client({ connectionString: process.env.E2E_DATABASE_URL! });
   await db.connect();
-  await db.query(`delete from mcp_rate_limits where scope = 'registration'`);
+  await db.query(`delete from mcp_rate_limits where scope = 'registration'`, []);
   await db.end();
 }
 
