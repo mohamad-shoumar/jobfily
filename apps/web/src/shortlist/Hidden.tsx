@@ -7,7 +7,7 @@ import { useEndOn401 } from '../session';
 import { focusIfLost } from '../ui/focus';
 import { Loading, Problem } from '../ui/states';
 import { useLoad } from '../ui/use-load';
-import { formatDay } from './format';
+import { formatMoment } from './format';
 
 type HiddenJob = HiddenJobsResponse['jobs'][number];
 
@@ -77,7 +77,7 @@ export function Hidden() {
                   <h2 className="job-title">{job.title}</h2>
                   <p className="job-meta">
                     <span className="job-company">{job.company}</span>
-                    <span>Hidden {formatDay(job.hiddenAt)}</span>
+                    <span>Hidden {formatMoment(job.hiddenAt)}</span>
                   </p>
                 </div>
                 <div className="row-actions">

@@ -14,7 +14,7 @@ import {
   type YES_NO_PREFER,
 } from '@jobfily/shared';
 import { type ReactNode, useId, useRef, useState } from 'react';
-import { formatDay } from '../shortlist/format';
+import { formatMoment } from '../shortlist/format';
 import { Choice, YES_NO, ynBool, ynValue } from './Frame';
 import { COUNTRIES, countryName, timeZones } from './countries';
 import { CityField } from './CityField';
@@ -210,7 +210,7 @@ export function ResumeDrop({
           </a>
           <span className="muted small">
             {' '}
-            · {sizeLine(resume.sizeBytes)} · added {formatDay(resume.uploadedAt)}
+            · {sizeLine(resume.sizeBytes)} · added {formatMoment(resume.uploadedAt)}
           </span>
         </span>
         <button

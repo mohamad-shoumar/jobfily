@@ -55,11 +55,22 @@ export function levelLine(level: ShortlistLevel | null, yearsMin: number | null)
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** A date ("2026-11-30") or timestamp as its UTC day in words: "30 Nov 2026". */
+const inWords = (day: number, month: number, year: number) => `${day} ${MONTHS[month]} ${year}`;
+
+/**
+ * A day ("2026-11-30"), or the UTC day of a timestamp, in words: "30 Nov 2026". For what is a date
+ * wherever it is read, like the day a job was listed.
+ */
 export function formatDay(value: string): string {
   const at = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
   if (Number.isNaN(at.getTime())) return value;
-  return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
+  return inWords(at.getUTCDate(), at.getUTCMonth(), at.getUTCFullYear());
+}
+
+/** The day something happened where the user is: "30 Nov 2026" in the browser's own time zone. */
+export function formatMoment(timestamp: string): string {
+  const at = new Date(timestamp);
+  return inWords(at.getDate(), at.getMonth(), at.getFullYear());
 }
 
 /** The filters a list was read with (the form's, or the ones the api says it applied). */
