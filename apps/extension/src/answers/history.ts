@@ -77,11 +77,13 @@ function dateOf(ask: Ask, month: string | null): Answer | null {
   if (month === null) return null;
   const part = ask.field.meaning?.split('_')[1];
   const { kind } = ask.field;
+  // A list of months that is not open yet: its order is known, so the date is enough.
+  const closed = part === 'month' && isChoice(ask) && ask.options.length === 0;
+  if (kind === 'date' || closed) return { kind: 'date', date: `${month}-01` };
   if (part === 'month')
     return isChoice(ask) ? monthOption(ask.options, monthOf(month)) : text(String(monthOf(month)));
   if (part === 'year')
     return isChoice(ask) ? byName(ask.options, String(year(month))) : text(String(year(month)));
-  if (kind === 'date') return { kind: 'date', date: `${month}-01` };
   return isText(ask) ? text(`${month.slice(5)}/${month.slice(0, 4)}`) : null;
 }
 

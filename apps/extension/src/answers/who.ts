@@ -151,7 +151,7 @@ const CITY = new RegExp(
   `^(?:current )?(?:city|town|stadt|wohnort|ville|ciudad)(?: ${LIVING})*(?: ${LIVING})?$`,
 );
 const REGION = new RegExp(
-  `^(?:current )?(?:state|county|region|province|state (?:or )?(?:province|region|county))(?: ${LIVING})?$`,
+  `^(?:current )?(?:state|region|province|state (?:or )?(?:province|region|county))(?: ${LIVING})?$`,
 );
 const COUNTRY = new RegExp(
   `^(?:current )?(?:country|land|pays|pais)(?: ${LIVING})*$|^residence country$`,

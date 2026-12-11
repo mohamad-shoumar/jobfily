@@ -169,7 +169,7 @@ const START_QUESTION =
 const WHEN_WORDS =
   wordSet(`notice period availability available avaliable able start starting join joining begin date
   when how soon much long many days weeks months what if successful new earliest possible preferred
-  desired target expected details detail most likely current currently employer any give serve required
+  desired target expected details detail most likely current currently any give serve required
   need use format dd mm yyyy kundigungsfrist preavis preaviso opzegtermijn fruhstmoglicher fruhestmoglicher
   fruhestes eintrittsdatum eintrittstermin startdatum verfugbarkeit ab wann disponibilite de debut fecha
   inicio tt jjjj aaaa ideally be`);
@@ -243,7 +243,7 @@ function noticeOption(options: string[], { low, high }: Band): Answer | null {
 
 export function start(ask: Ask): Answer | null {
   const notice = ask.plan.answers.work?.noticePeriod;
-  const asked = withoutOffer(ask.ask);
+  const asked = withoutOffer(ask.ask).replace(/ (?:with|to|for) your current employer\b/, '');
   const aboutNotice = NOTICE_ASKED.test(questionKey(ask.whole));
   const aboutStart =
     START_LABEL.test(core(asked).replace(DATE_FORMAT, '')) ||

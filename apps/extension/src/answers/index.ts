@@ -97,12 +97,12 @@ export function rowCounts({ workHistory }: AutofillPlan): { work: number; educat
   return { work: workHistory.work.length, education: workHistory.education.length };
 }
 
-/** Lists the site searches as one types: the answer is what to type. */
-const SEARCHED = ['school', 'location', 'city'];
+/** Lists the site searches as one types, and months, whose order is known. */
+const KNOWN_UNOPENED = ['school', 'location', 'city', 'start_month', 'end_month'];
 
 /** Whether the field's options must be loaded before answerFor can decide. */
 export function needsOptions(field: Field): boolean {
   const choice = field.kind === 'choice' || field.kind === 'multi_choice';
-  const searched = field.meaning !== null && SEARCHED.includes(field.meaning);
-  return choice && field.options.length === 0 && !field.userOnly && !searched;
+  const known = field.meaning !== null && KNOWN_UNOPENED.includes(field.meaning);
+  return choice && field.options.length === 0 && !field.userOnly && !known;
 }

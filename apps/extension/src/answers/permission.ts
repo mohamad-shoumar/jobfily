@@ -43,6 +43,7 @@ function scope(ask: Ask): string[] {
   const { plan } = ask;
   if (ask.named.length > 0) return ask.named.map((named) => named.code);
   if (AT_HOME.test(ask.ask)) return plan.answers.home?.country ? [plan.answers.home.country] : [];
+  if (/\byou (?:currently )?work\b/.test(ask.ask)) return [];
   const elsewhere = ask.around.some((named) => !plan.job.countries.includes(named.code));
   if (elsewhere) return [];
   // "The EU" stands for the job's countries there; a passport of one opens them all.
