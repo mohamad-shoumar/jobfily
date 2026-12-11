@@ -39,6 +39,8 @@ const FILLER = new Set(
 export function saysOnly(text: string, words: Set<string>): boolean {
   return text.split(' ').every((word) => word === '' || FILLER.has(word) || words.has(word));
 }
+/** A pattern for any of these, as whole words. */
+export const anyOf = (patterns: string[]) => new RegExp(`\\b(?:${patterns.join('|')})\\b`);
 export const wordSet = (words: string) => new Set(words.trim().split(/\s+/));
 
 /** A label without its polite words: "Please share your LinkedIn URL" → "linkedin url". */

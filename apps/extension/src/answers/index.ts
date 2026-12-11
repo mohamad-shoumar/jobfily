@@ -1,12 +1,14 @@
-import { questionKey, type AutofillPlan } from '@jobfily/shared';
+import type { AutofillPlan } from '@jobfily/shared';
 import type { Answer, AnswerSource, Field } from '../form/types';
 import { adjustments, adult, clearance, voluntary } from './about';
+import { isForTheUser } from './consent';
 import { currentJob, education, experience, rowAnswer } from './history';
 import { isChoice } from './options';
 import { citizenship, permission, permittedCountries } from './permission';
 import { keptForAll, keptForJob } from './saved';
 import { contractor, onsite, pay, relocate, start, travel } from './terms';
-import { contact, home, isSomebodyElses, link, name, phoneCountry, residence } from './who';
+import { contact, home, isOfAnEmployer, isSomebodyElses, link, name } from './who';
+import { phoneCountry, residence } from './who';
 import { asksOf, core, isConditional, type Ask } from './wording';
 
 export interface Found {
@@ -14,27 +16,14 @@ export interface Found {
   source: AnswerSource;
 }
 
-/** What only the user may say: consents, signatures, and questions that check for a person. */
-const CONSENT =
-  /\b(?:agree|consent\w*|acknowledge\w*|certif(?:y|ication that)|hereby|attest|declare|(?:privacy|data protection) (?:policy|notice|statement)|gdpr|terms (?:and conditions|of (?:use|service))|opt in|opt out|truthful|accurate|background check|talent (?:pool|community|network)|future (?:job|jobs|openings|opportunities|roles)|i understand|i have read|do you understand|do you confirm)\b/;
-const PERSON_CHECK =
-  /\bhuman\b(?! (?:resources|capital|rights|centered|computer|in the loop|review|factors))|\b(?:robot|captcha)\b|\byou are (?:an? )?(?:\w+ ){0,3}(?:ai|llm|bot|agent|language model)\b/;
-const SUM = /\bwhat is \d+\s*[+x×*-]\s*\d+/i;
-const SIGNATURE = /\bsignature\b|^sign(?:ed)?\b/;
-const isForTheUser = ({ question }: Field) => {
-  const key = questionKey(question);
-  return (
-    [CONSENT, PERSON_CHECK, SIGNATURE].some((pattern) => pattern.test(key)) || SUM.test(question)
-  );
-};
-
 const CV = /^(?:(?:upload|attach) )?(?:resume(?: cv)?|cv(?: resume)?|curriculum vitae|lebenslauf)$/;
 
 type Topic = (ask: Ask) => Answer | null;
+/** What employers and schools have as well: "Phone", "City", "Start date". */
+const OF_ANYONE: Topic[] = [name, contact, phoneCountry, home, start];
 const PROFILE: Topic[] = [
-  ...[name, contact, phoneCountry, link, home, residence],
-  ...[permission, permittedCountries, citizenship],
-  ...[pay, start, relocate, onsite, travel, contractor],
+  ...[link, residence, permission, permittedCountries, citizenship],
+  ...[pay, relocate, onsite, travel, contractor],
   ...[voluntary, adult, clearance, adjustments],
 ];
 const HISTORY: Topic[] = [currentJob, experience, education];
@@ -49,7 +38,10 @@ function known(ask: Ask): Found | null {
       const answer = topic(ask);
       return answer ? [{ answer, source }] : [];
     });
-  return agreed([...from(PROFILE, 'profile'), ...from(HISTORY, 'work_history')]);
+  return agreed([
+    ...from(isOfAnEmployer(ask) ? PROFILE : [...OF_ANYONE, ...PROFILE], 'profile'),
+    ...from(HISTORY, 'work_history'),
+  ]);
 }
 const agreed = (found: (Found | null)[]): Found | null =>
   found.every((one) => JSON.stringify(one?.answer) === JSON.stringify(found[0]?.answer))
@@ -67,7 +59,7 @@ export function answerFor(
   plan: AutofillPlan,
   today: Date,
 ): Found | null {
-  if (field.userOnly || isForTheUser(field)) return null;
+  if (field.userOnly || isForTheUser(field.question)) return null;
   const asks = asksOf(field, options, plan, today);
   const first = asks[0];
   if (!first || (isChoice(first) && options.length === 1)) return null;
@@ -86,7 +78,9 @@ export function answerFor(
   if (forJob !== undefined) return forJob && { answer: forJob, source: 'job' };
   if (field.meaning === 'cover_letter') return null;
 
-  const found = agreed(asks.map(known));
+  // Two questions in one field have no one answer, unless the second is the first in another language.
+  const isOne = asks.length === 1 || /\?\s+\/\s/.test(field.question);
+  const found = isOne ? agreed(asks.map(known)) : null;
   if (found) return found;
   const saved = keptForAll(first);
   return saved && { answer: saved, source: 'saved' };
