@@ -174,3 +174,5 @@ Issues and pull requests are welcome. Please read [CLAUDE.md](CLAUDE.md) first: 
 ## Data
 
 City search uses data from [GeoNames](https://www.geonames.org/) (cities with 15,000 people or more, and region names), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The compact copy is `apps/api/src/modules/places/infrastructure/cities.tsv.gz`; `apps/api/src/modules/places/interface/build-places.cli.ts` says how to build it again.
+
+The postings, application forms and questions in the tests and evals (`__fixtures__/`, `evals/`) are trimmed copies of public pages, kept to test against what job sites really send. Their text and names belong to the companies that published them and are not covered by this repository's [MIT licence](LICENSE).

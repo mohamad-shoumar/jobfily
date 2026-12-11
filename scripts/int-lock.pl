@@ -1,7 +1,7 @@
 #!/usr/bin/perl
-# Runs one command while holding a machine-wide lock, so parallel agents don't start Testcontainers
-# Postgres at the same time (that contention caused a flake in wave 1). Waits up to 20 min for the
-# lock, gives the command at most 15 min, and always releases the lock.
+# Runs one command while holding a machine-wide lock: test runs from several worktrees that start
+# their Postgres containers at the same moment slow each other down until some time out. Waits up to
+# 20 min for the lock, gives the command at most 15 min, and always releases the lock.
 # Usage: perl scripts/int-lock.pl pnpm test:integration > LOG 2>&1
 use strict; use warnings;
 my $lock = '/tmp/jobfily-integration.lock';
