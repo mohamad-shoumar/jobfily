@@ -1,18 +1,13 @@
 /** On the page's <html> while Jobfily fills it. */
 export const FILLING = 'data-jobfily-filling';
 
-/**
- * While a form is filled and its Next button pressed, a submit counts only when it comes from that
- * button: a page may send its form by itself once it is complete, or from a button that says "Next".
- */
-export function holdSubmitsBut(next: () => HTMLElement | null, over: AbortSignal): void {
+/** Stops every submit while a form is filled: a page may send its form by itself once it is complete. */
+export function holdSubmits(over: AbortSignal): void {
   document.documentElement.setAttribute(FILLING, '');
   over.addEventListener('abort', () => document.documentElement.removeAttribute(FILLING));
   addEventListener(
     'submit',
     (event) => {
-      const { submitter } = event as SubmitEvent;
-      if (submitter !== null && submitter === next()) return;
       event.preventDefault();
       event.stopImmediatePropagation();
     },

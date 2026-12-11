@@ -20,7 +20,8 @@ export interface Browser {
   front(tabId: number): Promise<void>;
   /** The tab the user looks at. */
   activeTab(): Promise<number | null>;
-  originOf(tabId: number): Promise<string>;
+  /** The address of the tab's page; empty where the extension is not allowed. */
+  addressOf(tabId: number): Promise<string>;
   alarm(name: string, at: number): Promise<void>;
   clearAlarm(name: string): void;
   notice(id: string, notice: Notice): Promise<void>;
@@ -51,6 +52,8 @@ export const chromeBrowser: Browser = {
       active: true,
       ...(beside && { windowId: beside.windowId, index: beside.index + 1 }),
     });
+    // Chrome empties a tab it puts to sleep, and only what the user typed keeps it from that.
+    await chrome.tabs.update(tab.id!, { autoDiscardable: false }).catch(gone);
     return tab.id!;
   },
 
@@ -88,9 +91,8 @@ export const chromeBrowser: Browser = {
     return tab?.id ?? null;
   },
 
-  async originOf(tabId) {
-    const url = (await chrome.tabs.get(tabId).catch(gone))?.url;
-    return url ? new URL(url).origin : '';
+  async addressOf(tabId) {
+    return (await chrome.tabs.get(tabId).catch(gone))?.url ?? '';
   },
 
   async alarm(name, at) {

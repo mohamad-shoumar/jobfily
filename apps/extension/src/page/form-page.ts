@@ -5,10 +5,13 @@ import { noteKey, runKey, type SessionStore } from '../fill/keys';
 import { hasOffer, NO_NOTE } from '../fill/run';
 import type { Note, Run } from '../fill/stored';
 import type { PageResult, Site } from '../form/types';
-import { pageKey, type walkForm } from '../form/walk';
+import type { fillPage } from '../form/fill-page';
+import { until } from '../form/wait';
+import { type Place, placeOf } from '../fill/place';
+import { postingOf } from '../sites/index';
 import { Bar } from './bar';
 import { keptText } from '../fill/words';
-import { holdSubmitsBut } from './hold';
+import { holdSubmits } from './hold';
 import { answerKey, merge, toSave, TypedAnswers } from './typed';
 
 export interface PageStore extends SessionStore {
@@ -18,10 +21,12 @@ export interface PageStore extends SessionStore {
 
 export interface FormPageParts {
   site: Site;
-  walk: typeof walkForm;
+  fillPage: typeof fillPage;
   send<M extends ToWorker>(message: M): Promise<Answers[M['type']] | null>;
   store: PageStore;
   now(): number;
+  /** The extension was updated or switched off under the page: nothing reaches it from here. */
+  lost(): boolean;
 }
 
 /** Progress is told this often at most. */
@@ -30,8 +35,16 @@ const PROGRESS_EVERY_MS = 5_000;
 const STANDS_AFTER_MS = 1_000;
 /** A page that still loads by then (a slow picture) is taken for loaded. */
 const LOADED_WITHIN_MS = 10_000;
+/** The browser checks a form within the click that submits it. */
+const REFUSED_WITHIN_MS = 1_000;
 /** The user stopped typing. */
 const TYPED_PAUSE_MS = 800;
+/** After the user's click on Next, the form's next page has this long to come in the same document. */
+const NEXT_WITHIN_MS = 30_000;
+
+const WAIT = 'Still filling. Go on or submit when it is done.';
+const UPDATED =
+  'What is filled stays. Check the form and submit it, then mark the job as applied in Jobfily.';
 
 /**
  * One page of a run's tab. It fills when the run says so, shows the bar, and watches what the user
@@ -58,6 +71,7 @@ export class FormPage {
 
   private constructor(
     private run: Run,
+    private place: Place,
     private readonly parts: FormPageParts,
   ) {
     const { site } = parts;
@@ -66,8 +80,9 @@ export class FormPage {
       {
         goTo: (id) => this.goTo(id),
         continueFilling: () => {
-          // The user says go on: a page they came back to may be left again.
-          this.keep({ walked: [] });
+          if (this.place === 'own') this.keep({ clickedAt: null });
+          // Where the user says so, this page is the form.
+          else this.place = 'own';
           void this.send({ type: 'continue', run: this.run.id });
         },
         openOffer: () => this.keep({ ready: true }),
@@ -82,9 +97,9 @@ export class FormPage {
 
   /** Null when this tab belongs to no run. */
   static async open(parts: FormPageParts): Promise<FormPage | null> {
-    const run = await parts.send({ type: 'hello' });
-    if (!run) return null;
-    const page = new FormPage(run, parts);
+    const hello = await parts.send({ type: 'hello', from: document.referrer });
+    if (!hello) return null;
+    const page = new FormPage(hello.run, hello.place, parts);
     await page.begin();
     return page;
   }
@@ -101,7 +116,8 @@ export class FormPage {
     document.addEventListener('click', (event) => this.clicked(event), listen);
     for (const type of ['input', 'change', 'click', 'keyup'])
       document.addEventListener(type, (event) => this.didSomething(event), listen);
-    if (this.note.clickedAt !== null) this.watchSuccess();
+    document.addEventListener('invalid', () => this.refused(), listen);
+    if (this.submitted()) this.watchSuccess();
     void this.stood.then(() => this.showFromNow());
     this.follow(this.run);
   }
@@ -117,7 +133,7 @@ export class FormPage {
     if (run?.id !== this.run.id) return this.end();
     this.run = run;
     if (run.state !== 'filling') this.fillOver(this.stopFill);
-    else if (run.attempt > this.filled) void this.fill(run.attempt);
+    else if (run.attempt > this.filled && this.place !== 'ask') void this.fill(run.attempt);
     this.show();
   }
 
@@ -136,39 +152,42 @@ export class FormPage {
     const { signal } = stop;
     this.said = '';
     try {
+      if (this.place === 'notice') return await this.readNotice(run, signal);
       const material = await this.send({ type: 'material', run });
       if (signal.aborted) return;
       if (!material) throw new Error('Jobfily did not give what to fill with');
       const { plan, resume } = material;
       this.known = [...plan.savedAnswers, ...plan.jobAnswers];
-      holdSubmitsBut(() => this.parts.site.next(), signal);
-      let told = this.parts.now();
-      await this.parts.walk(
+      holdSubmits(signal);
+      // Told at the first answer too: from then on this page is the form, wherever the tab goes.
+      let told = 0;
+      const result = await this.parts.fillPage(
         this.parts.site,
         plan,
         resume && { fileName: resume.fileName, bytes: fromBase64(resume.base64) },
         {
           signal,
-          walked: this.note.walked,
-          progress: () => {
+          now: this.parts.now,
+          onProgress: () => {
+            if (this.atAnotherPosting()) {
+              stop.abort();
+              return void this.send({ type: 'left', run });
+            }
             this.showFromNow();
             if (this.parts.now() - told < PROGRESS_EVERY_MS) return;
             told = this.parts.now();
             void this.send({ type: 'progress', run });
           },
-          page: async (result, goingOn) => {
-            // A page that only leads on to the form has none either, and is gone in a moment.
-            if (result.page === 'no_form') await this.stood;
-            if (signal.aborted) return;
-            this.stands = true;
-            this.last = result;
-            // Before the bar says so: the user may start typing at once.
-            if (goingOn) this.keep({ walked: [...this.note.walked, pageKey(result)] });
-            else this.fillOver(stop);
-            await this.send({ type: 'page', run, result, goingOn });
-          },
         },
       );
+      // A page that only leads on to the form has none either, and is gone in a moment.
+      if (result.page === 'no_form') await this.stood;
+      if (signal.aborted) return;
+      this.stands = true;
+      this.last = result;
+      // Before the bar says so: the user may start typing at once.
+      this.fillOver(stop);
+      await this.send({ type: 'page', run, result });
     } catch {
       if (!signal.aborted) await this.send({ type: 'broken', run });
     } finally {
@@ -177,11 +196,34 @@ export class FormPage {
     }
   }
 
+  /** The page a closed job leads to: told what it says, with nothing asked to fill it with. */
+  private async readNotice(run: string, signal: AbortSignal): Promise<void> {
+    const kind = await this.parts.site.ready(signal);
+    const page = kind === 'form' ? 'no_form' : kind;
+    if (page === 'no_form') await this.stood;
+    if (signal.aborted) return;
+    const none = { filled: 0, total: 0, needsYou: [], questions: [], hasNext: false, steps: [] };
+    await this.send({ type: 'page', run, result: { page, ...none } });
+  }
+
+  /** The site changed this page into another job's without opening a new one. */
+  private atAnotherPosting(): boolean {
+    const id = postingOf(new URL(location.href))?.id ?? null;
+    return id !== null && id !== this.run.posting?.externalId;
+  }
+
+  /** Whether what the user does here is about the run's job. */
+  private isOwn(): boolean {
+    const here = { url: location.href, from: '', now: this.parts.now() };
+    return this.place === 'own' && placeOf(this.run, this.note, here) === 'own';
+  }
+
   /** From here on, what comes into an empty field is the user's. */
   private fillOver(fill: AbortController | null): void {
     if (fill === null || fill !== this.stopFill) return;
     this.stopFill = null;
     fill.abort();
+    if (this.said === WAIT) this.said = '';
     this.watchTyping();
   }
 
@@ -191,7 +233,7 @@ export class FormPage {
   }
 
   private didSomething(event: Event): void {
-    if (this.stopFill !== null || !this.typed?.notice(event)) return;
+    if (this.stopFill !== null || !this.isOwn() || !this.typed?.notice(event)) return;
     clearTimeout(this.pause);
     this.pause = setTimeout(() => this.collect(), TYPED_PAUSE_MS);
   }
@@ -204,22 +246,82 @@ export class FormPage {
       ? merge(this.note.typed, typed.now(), onPage, this.note.settled)
       : this.note.typed;
     const ready = this.note.ready || (now.length > 0 && typed?.allRequiredAnswered() === true);
-    this.keep({ typed: now, ready, ...(clickedAt !== undefined && { clickedAt }) });
+    const click = clickedAt !== undefined && { clickedAt, wentAt: clickedAt, denied: false };
+    this.keep({ typed: now, ready, ...click });
   }
 
   /** Writes the note at once: the page may be gone a moment later. */
   private keep(change: Partial<Note>): void {
     this.note = { ...this.note, ...change };
+    if (this.parts.lost()) return this.letGo();
     void this.parts.store.set({ [noteKey(this.run.id)]: this.note });
     this.show();
   }
 
   private clicked(event: Event): void {
-    const submit = this.parts.site.submit();
-    if (!event.isTrusted || !submit || !event.composedPath().includes(submit)) return;
+    if (!event.isTrusted || !this.isOwn()) return;
+    const { site } = this.parts;
+    const path = event.composedPath();
+    const on = (button: HTMLElement | null) => button !== null && path.includes(button);
+    const submits = on(site.submit());
+    if (!submits && !on(site.next()) && !this.isFormButton(path)) {
+      // A link elsewhere on the page leads away from the form, however soon after a button of it.
+      if (this.note.wentAt !== null && path.some((e) => e instanceof HTMLAnchorElement))
+        this.keep({ wentAt: null });
+      return;
+    }
+    // While it is filled every submit of the page is stopped, the user's own too.
+    if (this.stopFill !== null && (submits || on(site.next()))) {
+      this.said = WAIT;
+      return this.show();
+    }
     clearTimeout(this.pause);
-    this.collect(this.parts.now());
-    this.watchSuccess();
+    if (submits) {
+      this.collect(this.parts.now());
+      this.watchSuccess();
+    } else {
+      this.keep({ wentAt: this.parts.now() });
+      void this.watchNextPage();
+    }
+  }
+
+  private isFormButton(path: EventTarget[]): boolean {
+    const form = path.find((e) => e instanceof HTMLFormElement);
+    return (
+      form !== undefined &&
+      path.some((e) => e instanceof Element && e.matches('button, [type=submit], [role=button]')) &&
+      this.parts.site.fields().some((field) => form.contains(field.element))
+    );
+  }
+
+  /** The browser found something missing in the form: the click just now sent nothing. */
+  private refused(): void {
+    const { clickedAt, wentAt } = this.note;
+    const now = this.parts.now();
+    if (Math.max(clickedAt ?? 0, wentAt ?? 0) > now - REFUSED_WITHIN_MS)
+      this.keep({ clickedAt: null, wentAt: null });
+  }
+
+  private turning = false;
+  /** A form can turn its page without opening a new one: then none of its questions is still there. */
+  private async watchNextPage(): Promise<void> {
+    const ids = () => this.parts.site.fields().map((field) => field.id);
+    const before = new Set(ids());
+    const turned = () => {
+      const now = ids();
+      return now.length > 0 && !now.some((id) => before.has(id)) ? true : null;
+    };
+    if (before.size === 0 || this.turning) return;
+    this.turning = true;
+    const is = await until(turned, NEXT_WITHIN_MS, this.ends.signal);
+    this.turning = false;
+    if (is && this.stopFill === null && this.run.state === 'filled' && this.isOwn())
+      void this.send({ type: 'continue', run: this.run.id });
+  }
+
+  /** Waits for the site's word on a submit, also after the user said that it did not go through. */
+  private submitted(): boolean {
+    return this.note.clickedAt !== null || this.note.denied;
   }
 
   private watching = false;
@@ -230,7 +332,7 @@ export class FormPage {
     let waiting = false;
     const look = () => {
       waiting = false;
-      if (this.note.clickedAt === null || !this.parts.site.submitted()) return;
+      if (!this.submitted() || !this.isOwn() || !this.parts.site.submitted()) return;
       changes.disconnect();
       void this.send({ type: 'applied', run: this.run.id });
     };
@@ -246,9 +348,9 @@ export class FormPage {
   private async wentThrough(yes: boolean): Promise<void> {
     const run = this.run.id;
     if (!yes) {
-      this.keep({ clickedAt: null });
+      this.keep({ clickedAt: null, denied: true });
       await this.send({ type: 'not_applied', run });
-    } else if (!(await this.send({ type: 'applied', run }))) {
+    } else if (!(await this.send({ type: 'applied', run, said: true }))) {
       this.said = 'Could not reach Jobfily. Try again.';
       this.show();
     }
@@ -291,11 +393,28 @@ export class FormPage {
   private show(): void {
     if (this.ends.signal.aborted || !this.stands) return;
     const { run, note } = this;
+    // On another site only the question whether this is the form: what the user typed is not shown.
+    if (this.place !== 'own') {
+      if (run.state !== 'filling')
+        this.bar.show({ run, left: [], typed: [], offering: false, said: '', again: false });
+      return;
+    }
     const offering = hasOffer(note);
+    const untouched = run.state === 'filled' && !this.last && !run.applied;
+    const again = untouched && !this.submitted() && this.parts.site.fields().length > 0;
     // A later page with nothing to say or ask stays as it is.
-    if (run.state === 'filled' && !this.last && !offering && !run.asking && !run.applied)
-      return this.bar.hide();
-    this.bar.show({ run, left: this.stillEmpty(), typed: note.typed, offering, said: this.said });
+    if (untouched && !again && !offering && !run.asking) return this.bar.hide();
+    const { said } = this;
+    this.bar.show({ run, left: this.stillEmpty(), typed: note.typed, offering, said, again });
+  }
+
+  /** Jobfily cannot be reached from this page any more: says so once, and leaves the form alone. */
+  private letGo(): void {
+    if (this.ends.signal.aborted) return;
+    this.ends.abort();
+    this.stopFill?.abort();
+    clearTimeout(this.pause);
+    this.bar.say('The Jobfily extension was updated', UPDATED);
   }
 
   private stillEmpty(): PageResult['needsYou'] {
@@ -307,8 +426,10 @@ export class FormPage {
     });
   }
 
-  private send<M extends ToWorker>(message: M): Promise<Answers[M['type']] | null> {
-    return this.parts.send(message);
+  private async send<M extends ToWorker>(message: M): Promise<Answers[M['type']] | null> {
+    const answer = await this.parts.send(message);
+    if (answer === null && this.parts.lost()) this.letGo();
+    return answer;
   }
 }
 

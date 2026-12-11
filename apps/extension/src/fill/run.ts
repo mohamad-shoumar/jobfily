@@ -14,10 +14,11 @@ export const SENT_LIMIT_MS = 30_000;
 
 export const NO_NOTE: Note = {
   clickedAt: null,
+  wentAt: null,
+  denied: false,
   typed: [],
   ready: false,
   settled: [],
-  walked: [],
 };
 export const hasOffer = (note: Note) =>
   note.typed.length > 0 && (note.ready || note.clickedAt !== null);
@@ -29,11 +30,16 @@ export function newRun(id: string, jobId: string, now: number): Run {
     title: '',
     company: '',
     tabId: null,
+    posting: null,
+    form: null,
+    begun: false,
+    away: false,
     state: 'filling',
     failure: null,
     attempt: 1,
     deadline: now + FILL_LIMIT_MS,
     reportedAt: 0,
+    untold: 0,
     pages: [],
     hasNext: false,
     asking: false,
@@ -66,12 +72,8 @@ function samePage(a: Page, b: Page): boolean {
   return a.origin === b.origin && shared * 2 > Math.max(a.questions.length, b.questions.length);
 }
 
-/** The run after one page. `goingOn`: the form's next page is being opened. */
-export function afterPage(
-  run: Run,
-  result: PageResult,
-  { origin, goingOn, now }: { origin: string; goingOn: boolean; now: number },
-): Run {
+/** The run after one page. */
+export function afterPage(run: Run, result: PageResult, origin: string): Run {
   switch (result.page) {
     case 'job_closed':
       return fail(run, 'job_closed');
@@ -99,9 +101,8 @@ export function afterPage(
         ...run,
         pages: [...before, page],
         hasNext: result.hasNext,
-        state: goingOn ? 'filling' : 'filled',
+        state: 'filled',
         failure: null,
-        deadline: now + FILL_LIMIT_MS,
       };
     }
   }
@@ -124,16 +125,18 @@ const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)
 const text = (value: string, max: number) =>
   value.replaceAll('\0', '').trim().slice(0, max).toWellFormed().trim();
 
+const NEXT_PAGE = 'The next page of the form';
+
 /** What Jobfily is told, within the limits it accepts. */
 export function toReport(run: Run): AutofillReport {
+  const left = needsYou(run).map((need) => text(need.question, 300));
+  // Else the job's card would call the form ready to submit.
+  if (run.state === 'filled' && run.hasNext) left.push(NEXT_PAGE);
   const report: AutofillReport = {
     state: run.state,
     failure: run.failure,
     ...counts(run),
-    needsYou: needsYou(run)
-      .map((need) => text(need.question, 300))
-      .filter((question) => question !== '')
-      .slice(0, 100),
+    needsYou: left.filter((question) => question !== '').slice(0, 100),
   };
   if (run.pages.length === 0) return report;
   const questions = run.pages.flatMap((page) => page.questions).slice(0, 200);
