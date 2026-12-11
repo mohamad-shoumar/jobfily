@@ -27,9 +27,9 @@ const HALF = /\p{Surrogate}/gu;
 
 /**
  * The CV's text as it is given out: tidy lines, at most MAX_RESUME_TEXT characters. With no text at
- * all (a scan is only a picture) it is unreadable.
+ * all it is a scan: a picture of a page.
  */
-export function resumeText({ text, pages, cut }: PdfText): ResumeText | 'unreadable' {
+export function resumeText({ text, pages, cut }: PdfText): ResumeText | 'scanned' {
   const tidy = text
     .replace(/\r\n?/g, '\n')
     .replace(CONTROL, '')
@@ -39,7 +39,7 @@ export function resumeText({ text, pages, cut }: PdfText): ResumeText | 'unreada
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
-  if (tidy === '') return 'unreadable';
+  if (tidy === '') return 'scanned';
   if (tidy.length <= MAX_RESUME_TEXT) return { text: tidy, pages, truncated: cut };
   // Not in the middle of a character made of two halves.
   const kept = tidy.slice(0, MAX_RESUME_TEXT).replace(/\p{Surrogate}$/u, '');
