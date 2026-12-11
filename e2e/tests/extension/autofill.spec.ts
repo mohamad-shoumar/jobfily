@@ -810,7 +810,7 @@ for (const [how, page] of [
     sites,
   }) => {
     const job = account.newJob();
-    sites.serve({ [`${SITE}/app`]: page });
+    sites.serve({ [`${SITE}/app`]: page, [`${SITE}/sent`]: sent });
     sites.nextFormsAre(`${SITE}/app`);
     const form = await openForm(browser, job);
     await expect(bar(form)).toContainText('press Next yourself');
