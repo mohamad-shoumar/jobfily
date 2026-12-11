@@ -1,3 +1,4 @@
+import type { AutofillReport } from '@jobfily/shared';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDatabase, type TestDatabase } from '../../../testing/test-database.js';
@@ -107,7 +108,13 @@ describe('saved_answers and application_answers (migration 0019) on real Postgre
 
   it('an account deleted while an answer or a report comes in goes, and the other finds no card', async () => {
     const job = jobs[0]!;
-    const report = { state: 'filling', filled: 0, total: 0, needsYou: [], failure: null } as const;
+    const report: AutofillReport = {
+      state: 'filling',
+      filled: 0,
+      total: 0,
+      needsYou: [],
+      failure: null,
+    };
     const writes = {
       answer: () => new KyselyJobAnswers(t.db).save(sam, job, [answer('why us')], T1, 10),
       report: () => new KyselyRuns(t.db).change(sam, job, (run) => nextRun(run, report, T1)),
