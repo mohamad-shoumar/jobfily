@@ -93,7 +93,7 @@ export class AutofillController {
     });
   }
 
-  /** How the fill goes (AutofillReport). A job not on the tracker is put there. */
+  /** How the fill goes (AutofillReport). Its first report puts a job not on the tracker there. */
   @Put('jobs/:jobId/run')
   async run(
     @ExtensionUser() userId: string,
