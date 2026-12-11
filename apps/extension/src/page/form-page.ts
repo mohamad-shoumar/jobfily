@@ -1,10 +1,12 @@
 import { type AutofillPlan, questionKey } from '@jobfily/shared';
 import type { Answers, ToWorker } from '../fill/messages';
-import { fromBase64 } from '../fill/messages';
-import { hasOffer, NO_NOTE, Note, Run } from '../fill/run';
-import { noteKey, runKey, type SessionStore } from '../fill/runs';
+import { fromBase64 } from '../fill/base64';
+import { noteKey, runKey, type SessionStore } from '../fill/keys';
+import { hasOffer, NO_NOTE } from '../fill/run';
+import type { Note, Run } from '../fill/stored';
 import type { PageResult, ResumeFile, Site } from '../form/types';
 import { Bar } from './bar';
+import { keptText } from '../fill/words';
 import { answerKey, merge, toSave, TypedAnswers } from './typed';
 
 /** Fills the form from this page on, calling `page` after each of its pages. */
@@ -86,10 +88,10 @@ export class FormPage {
   private async begin(): Promise<void> {
     const { store } = this.parts;
     const key = noteKey(this.run.id);
-    this.note = Note.safeParse((await store.get(key))[key]).data ?? NO_NOTE;
+    this.note = ((await store.get(key))[key] as Note | undefined) ?? NO_NOTE;
     const { signal } = this.ends;
     store.onChange((changed, value) => {
-      if (changed === runKey(this.run.jobId)) this.follow(Run.safeParse(value).data ?? null);
+      if (changed === runKey(this.run.jobId)) this.follow((value as Run | undefined) ?? null);
     }, signal);
     const listen = { capture: true, signal };
     document.addEventListener('click', (event) => this.clicked(event), listen);
@@ -103,7 +105,7 @@ export class FormPage {
   private follow(run: Run | null): void {
     if (run?.id !== this.run.id) return this.end();
     this.run = run;
-    if (run.state !== 'filling') this.stopFill?.abort();
+    if (run.state !== 'filling') this.fillOver(this.stopFill);
     else if (run.attempt > this.filled) void this.fill(run.attempt);
     this.show();
   }
@@ -141,18 +143,28 @@ export class FormPage {
             void this.send({ type: 'progress', run });
           },
           page: async (result, goingOn) => {
+            if (signal.aborted) return;
             this.last = result;
-            if (!signal.aborted) await this.send({ type: 'page', run, result, goingOn });
+            // Before the bar says so: the user may start typing at once.
+            if (!goingOn) this.fillOver(stop);
+            await this.send({ type: 'page', run, result, goingOn });
           },
         },
       );
     } catch {
       if (!signal.aborted) await this.send({ type: 'broken', run });
     } finally {
-      if (this.stopFill === stop) this.stopFill = null;
-      this.watchTyping();
+      this.fillOver(stop);
       this.show();
     }
+  }
+
+  /** From here on, what comes into an empty field is the user's. */
+  private fillOver(fill: AbortController | null): void {
+    if (fill === null || fill !== this.stopFill) return;
+    this.stopFill = null;
+    fill.abort();
+    this.watchTyping();
   }
 
   private watchTyping(): void {
@@ -226,9 +238,8 @@ export class FormPage {
 
   private async save(): Promise<void> {
     const answers = toSave(this.note.typed);
-    const count = answers.forAllJobs.length + answers.forThisJob.length;
-    if (await this.send({ type: 'save', run: this.run.id, answers }))
-      return this.settle(`Saved ${count} ${count === 1 ? 'answer' : 'answers'} to Jobfily.`);
+    const kept = await this.send({ type: 'save', run: this.run.id, answers });
+    if (kept) return this.settle(keptText(kept));
     this.said = 'Could not save. Try again.';
     this.show();
   }

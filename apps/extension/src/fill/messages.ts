@@ -1,7 +1,7 @@
 import { type AutofillPlan, SaveAnswers } from '@jobfily/shared';
 import { z } from 'zod';
 import type { PageResult } from '../form/types';
-import type { Run } from './run';
+import type { Run } from './stored';
 
 /**
  * Messages to the service worker, from the form's page and from the options page. Each names its run;
@@ -28,7 +28,7 @@ export const ToWorker = z.discriminatedUnion('type', [
   /** The site's success page followed the user's click, or the user says it went through. Answer: whether Jobfily knows. */
   z.object({ type: z.literal('applied'), ...about }),
   z.object({ type: z.literal('not_applied'), ...about }),
-  /** Answer: whether they are saved. */
+  /** Answer: how many Jobfily kept and refused; null when it could not be asked. */
   z.object({ type: z.literal('save'), ...about, answers: SaveAnswers }),
   /** The offer is dealt with. */
   z.object({ type: z.literal('settled'), ...about }),
@@ -41,6 +41,11 @@ export interface Material {
   resume: { fileName: string; base64: string } | null;
 }
 
+export interface Kept {
+  saved: number;
+  refused: number;
+}
+
 export interface Answers {
   hello: Run | null;
   material: Material | null;
@@ -50,16 +55,6 @@ export interface Answers {
   continue: null;
   applied: boolean;
   not_applied: null;
-  save: boolean;
+  save: Kept;
   settled: null;
 }
-
-export function toBase64(bytes: Uint8Array): string {
-  const parts: string[] = [];
-  for (let at = 0; at < bytes.length; at += 0x8000)
-    parts.push(String.fromCharCode(...bytes.subarray(at, at + 0x8000)));
-  return btoa(parts.join(''));
-}
-
-export const fromBase64 = (text: string): Uint8Array =>
-  Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));

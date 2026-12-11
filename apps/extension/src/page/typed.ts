@@ -1,6 +1,6 @@
 import { type AnswerInput, isAboutCompany, questionKey, type SaveAnswers } from '@jobfily/shared';
 import type { Field, Site } from '../form/types';
-import type { Typed } from '../fill/run';
+import type { Typed } from '../fill/stored';
 import { savable } from './savable';
 
 /** One answer, to know it again. */

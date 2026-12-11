@@ -1,85 +1,16 @@
 import {
-  AUTOFILL_FAILURES,
-  AUTOFILL_STATES,
   type AutofillFailure,
   type AutofillReport,
-  FormQuestion,
+  type FormQuestion,
   questionKey,
 } from '@jobfily/shared';
-import { z } from 'zod';
 import type { PageResult } from '../form/types';
+import type { Note, Page, Run } from './stored';
 
 /** A page that says nothing for this long while it is filled has failed. */
 export const FILL_LIMIT_MS = 60_000;
 /** After the user's submit click, the site has this long to show its success page. */
 export const SENT_LIMIT_MS = 30_000;
-
-const Page = z.object({
-  origin: z.string(),
-  filled: z.number(),
-  total: z.number(),
-  needsYou: z.array(z.object({ id: z.string(), question: z.string(), required: z.boolean() })),
-  questions: z.array(FormQuestion),
-});
-type Page = z.infer<typeof Page>;
-
-/**
- * One Autofill of one job, kept in storage.session: the service worker writes it, the tab's bar shows
- * it. A content script can read that storage, so nothing secret is in here: no token, profile or CV.
- */
-export const Run = z.object({
-  /** New for each start, so a message from an earlier try of the same job changes nothing. */
-  id: z.string(),
-  jobId: z.string(),
-  title: z.string(),
-  company: z.string(),
-  /** Null until the form's tab is open, and once it is closed. */
-  tabId: z.number().nullable(),
-  state: z.enum(AUTOFILL_STATES),
-  failure: z.enum(AUTOFILL_FAILURES).nullable(),
-  /** Goes up with each Continue filling: the page fills once for each. */
-  attempt: z.number(),
-  /** While filling: the moment it counts as failed if the page says nothing more. */
-  deadline: z.number(),
-  reportedAt: z.number(),
-  /** The form's pages so far, in order. */
-  pages: z.array(Page),
-  /** The form goes on after the last page filled. */
-  hasNext: z.boolean(),
-  /** Asking the user whether their application went through. */
-  asking: z.boolean(),
-  applied: z.boolean(),
-});
-export type Run = z.infer<typeof Run>;
-
-/** One answer the user typed into a field Autofill left empty. */
-export const Typed = z.object({
-  question: z.string(),
-  answer: z.string(),
-  /** About this company (isAboutCompany): never saved for all jobs. */
-  aboutCompany: z.boolean(),
-  /** Where it goes: for all jobs, or for this job only. */
-  group: z.enum(['all', 'company']),
-  /** Ticked. */
-  save: z.boolean(),
-});
-export type Typed = z.infer<typeof Typed>;
-
-/**
- * What the form's page writes down itself, beside the run: a message to a sleeping worker is lost
- * when the page goes away at once, as it does after a submit click.
- */
-export const Note = z.object({
-  /** The user's own click on the form's submit button. */
-  clickedAt: z.number().nullable(),
-  /** Answers to offer to save. */
-  typed: z.array(Typed),
-  /** The user is done typing: offer now. */
-  ready: z.boolean(),
-  /** Answers already saved or turned down here: not offered again. */
-  settled: z.array(z.string()),
-});
-export type Note = z.infer<typeof Note>;
 
 export const NO_NOTE: Note = { clickedAt: null, typed: [], ready: false, settled: [] };
 export const hasOffer = (note: Note) =>
@@ -207,16 +138,15 @@ export function toReport(run: Run): AutofillReport {
 }
 
 /** A page's questions as Jobfily accepts them: too long ones cut, empty ones left out. */
-export function cleanQuestions(questions: PageResult['questions']): FormQuestion[] {
-  return questions.flatMap((question) => {
-    const clean = FormQuestion.safeParse({
-      ...question,
-      question: text(question.question, 1000),
-      options: question.options
+export const cleanQuestions = (questions: PageResult['questions']): FormQuestion[] =>
+  questions
+    .map(({ question, kind, required, options }) => ({
+      question: text(question, 1000),
+      kind,
+      required,
+      options: options
         .map((option) => text(option, 300))
         .filter((option) => option !== '')
         .slice(0, 300),
-    });
-    return clean.success ? [clean.data] : [];
-  });
-}
+    }))
+    .filter(({ question }) => question !== '');

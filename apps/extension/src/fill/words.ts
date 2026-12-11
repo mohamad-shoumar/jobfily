@@ -1,5 +1,6 @@
 import type { AutofillFailure } from '@jobfily/shared';
-import { counts, needsYou, type Run } from './run';
+import { counts, needsYou } from './run';
+import type { Run } from './stored';
 
 /** What the user reads about a run, in the bar and in notifications. */
 
@@ -74,3 +75,8 @@ export const jobName = (run: Run) =>
 export const offerTitle = (n: number) =>
   `Save ${n} new ${n === 1 ? 'answer' : 'answers'} to Jobfily?`;
 export const WENT_THROUGH = 'Did it go through?';
+
+export function keptText({ saved, refused }: { saved: number; refused: number }): string {
+  const done = `Saved ${saved} ${saved === 1 ? 'answer' : 'answers'} to Jobfily.`;
+  return refused === 0 ? done : `${done} ${refused} could not be saved.`;
+}

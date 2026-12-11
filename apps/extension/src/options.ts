@@ -1,7 +1,8 @@
 import { openConnection } from './chrome';
 import type { ToWorker } from './fill/messages';
-import { hasOffer, type Note, type Run } from './fill/run';
+import { hasOffer } from './fill/run';
 import { Runs } from './fill/runs';
+import type { Note, Run } from './fill/stored';
 import { jobName } from './fill/words';
 import { OTHER_SITES } from './manifest';
 import { COLORS, DARK_COLORS } from './page/colors';
@@ -95,7 +96,7 @@ function waiting(): void {
   const runs = new Runs(sessionStore);
   const failed = new Set<string>();
   const tell = (message: ToWorker) =>
-    chrome.runtime.sendMessage<ToWorker, boolean | null>(message).catch(() => null);
+    chrome.runtime.sendMessage<ToWorker, unknown>(message).catch(() => null);
 
   const settle = async (run: Run, note: Note) => {
     const settled = [...note.settled, ...note.typed.map(answerKey)];

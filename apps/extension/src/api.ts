@@ -1,4 +1,9 @@
-import { AutofillPlan, type AutofillReport, type SaveAnswers } from '@jobfily/shared';
+import {
+  AutofillPlan,
+  type AutofillReport,
+  type SaveAnswers,
+  SaveAnswersResponse,
+} from '@jobfily/shared';
 
 /** No answer for this long is a failure. */
 const ANSWER_WITHIN_MS = 15_000;
@@ -34,8 +39,9 @@ export class JobfilyApi {
     await this.call('PUT', `jobs/${encodeURIComponent(jobId)}/run`, report);
   }
 
-  async save(jobId: string, answers: SaveAnswers): Promise<void> {
-    await this.call('POST', `jobs/${encodeURIComponent(jobId)}/answers`, answers);
+  async save(jobId: string, answers: SaveAnswers): Promise<SaveAnswersResponse> {
+    const answer = await this.call('POST', `jobs/${encodeURIComponent(jobId)}/answers`, answers);
+    return SaveAnswersResponse.parse(await answer.json());
   }
 
   async applied(jobId: string): Promise<void> {

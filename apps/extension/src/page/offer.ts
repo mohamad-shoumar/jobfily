@@ -1,4 +1,4 @@
-import type { Typed } from '../fill/run';
+import type { Typed } from '../fill/stored';
 import { offerTitle, WENT_THROUGH } from '../fill/words';
 import { button, el } from './dom';
 

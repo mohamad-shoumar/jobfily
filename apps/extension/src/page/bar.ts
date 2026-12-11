@@ -1,4 +1,4 @@
-import type { Run, Typed } from '../fill/run';
+import type { Run, Typed } from '../fill/stored';
 import { words } from '../fill/words';
 import { COLORS, DARK_COLORS } from './colors';
 import { button, el, redraw } from './dom';

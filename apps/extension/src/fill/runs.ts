@@ -1,16 +1,6 @@
-import { NO_NOTE, Note, Run } from './run';
-
-/** The part of chrome.storage.session used here. */
-export interface SessionStore {
-  get(key: string | null): Promise<Record<string, unknown>>;
-  set(items: Record<string, unknown>): Promise<void>;
-  remove(keys: string[]): Promise<void>;
-}
-
-const RUN = 'run:';
-const NOTE = 'note:';
-export const runKey = (jobId: string) => RUN + jobId;
-export const noteKey = (runId: string) => NOTE + runId;
+import { NO_NOTE } from './run';
+import { noteKey, RUN, runKey, type SessionStore } from './keys';
+import { Note, Run } from './stored';
 
 /** Waits for its turn: one at a time under each name, in the worker and the options page together. */
 export const alone = async <T>(name: string, run: () => Promise<T>): Promise<T> =>

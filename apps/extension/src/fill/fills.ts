@@ -1,7 +1,8 @@
 import type { AutofillFailure, AutofillPlan, ExtensionAutofill } from '@jobfily/shared';
 import { type JobfilyApi, NotConnected } from '../api';
 import type { Browser } from './browser';
-import { type Answers, type Material, type ToWorker, toBase64 } from './messages';
+import { type Answers, type Kept, type Material, type ToWorker } from './messages';
+import { toBase64 } from './base64';
 import {
   afterPage,
   cleanQuestions,
@@ -11,11 +12,11 @@ import {
   isFilling,
   newRun,
   refill,
-  type Run,
   SENT_LIMIT_MS,
   toReport,
 } from './run';
 import { alone, type Runs } from './runs';
+import type { Run } from './stored';
 import { jobName, offerTitle, WENT_THROUGH, words } from './words';
 
 /** A long page says it is still at work this often: Jobfily calls a run silent for 2 minutes failed. */
@@ -344,12 +345,15 @@ export class Fills {
   private async save(
     run: Run,
     answers: Extract<ToWorker, { type: 'save' }>['answers'],
-  ): Promise<boolean> {
+  ): Promise<Kept | null> {
     try {
-      await this.api.save(run.jobId, answers);
-      return true;
+      const { forAllJobs, forThisJob } = await this.api.save(run.jobId, answers);
+      return {
+        saved: forAllJobs.saved.length + forThisJob.saved.length,
+        refused: forAllJobs.refused.length + forThisJob.refused.length,
+      };
     } catch {
-      return false;
+      return null;
     }
   }
 
