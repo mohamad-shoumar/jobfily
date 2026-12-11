@@ -71,8 +71,12 @@ export function savable(field: Field): boolean {
   return !VOLUNTARY_SECTION.test(plainWords(field.section ?? ''));
 }
 
-/** Eight or more signs, most of them digits: it may say who someone is, whatever the question was. */
+const DATE = /^\d{1,4}[./-]\d{1,2}[./-]\d{1,4}$/;
+/** A number of eight digits or more that is no date may say who someone is, whatever was asked. */
 export function looksLikeId(answer: string): boolean {
-  const signs = answer.replace(/[\s.\-/]/g, '');
-  return /^[A-Z\d]{8,}$/i.test(signs) && signs.replace(/\D/g, '').length * 2 > signs.length;
+  const signs = answer.replace(/[\s./-]/g, '');
+  const digits = signs.replace(/\D/g, '').length;
+  return (
+    !DATE.test(answer) && /^[A-Z\d]+$/i.test(signs) && digits >= 8 && digits * 2 > signs.length
+  );
 }
