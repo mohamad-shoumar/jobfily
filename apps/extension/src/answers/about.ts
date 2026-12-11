@@ -19,7 +19,8 @@ type Voluntary = NonNullable<AutofillPlan['answers']['voluntary']>;
 type YesNoPrefer = 'yes' | 'no' | 'prefer_not' | null | undefined;
 
 const ASKING = `how what whats which would best option describes describe identify identity identities consider
-  yourself considered being following preferred personal share like if youd`;
+  yourself considered being following preferred personal share like if youd voluntary self
+  identification of`;
 
 const asksAbout = (ask: Ask, meaning: Meaning | null, pattern: RegExp) =>
   (meaning !== null && ask.field.meaning === meaning) || pattern.test(ask.ask);

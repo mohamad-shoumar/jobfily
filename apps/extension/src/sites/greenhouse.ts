@@ -481,8 +481,11 @@ export const greenhouse: Site = {
   overlaps: ({ meaning }) => SEARCHED.has(meaning),
 
   // "Current role" turns the end date off. The phone's number, with its country's code, also sets the
-  // phone's country, while choosing that country by hand makes the page focus the number.
-  order: ({ meaning }) => (meaning === 'is_current' || meaning === 'phone' ? -1 : 0),
+  // phone's country, while choosing that country by hand makes the page focus the number. The CV goes
+  // alone, after the rest: an answer given while it was sent was once seen to take it off the form,
+  // with its name still on the page.
+  order: ({ kind, meaning }) =>
+    kind === 'file' ? 1 : meaning === 'is_current' || meaning === 'phone' ? -1 : 0,
 
   next: () => null,
   submit: () =>

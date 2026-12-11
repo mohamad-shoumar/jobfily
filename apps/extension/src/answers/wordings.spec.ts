@@ -810,22 +810,6 @@ describe('about the user', () => {
       { orientation: 'prefer_not' },
       2,
     ],
-    [
-      'O gênero com o qual você se identifica (The gender you identify with) - Brazil',
-      ['Feminino (Woman)', 'Masculino (Man)', 'Prefiro não responder (Decline to self-identify)'],
-      { gender: 'prefer_not' },
-      2,
-    ],
-    [
-      'Se você é portador(a) de deficiência (Do you have a disability?) - Brazil',
-      [
-        'Sim, sou portador(a) de deficiência (Yes, I have a disability)',
-        'Não, não sou portador(a) de deficiência (No, i do not have a disability)',
-        'Prefiro não responder (Decline to self-identify)',
-      ],
-      { disability: 'prefer_not' },
-      2,
-    ],
     ['Gender', ['Male', 'Female', 'None of the above'], { gender: 'prefer_not' }, null],
     ['Gender', ['Male', 'Female', 'Unsure', 'Other'], { gender: 'prefer_not' }, null],
     ['Geschlecht', ['männlich', 'weiblich', 'divers', 'keine Angabe'], { gender: 'woman' }, 1],

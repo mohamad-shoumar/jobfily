@@ -326,7 +326,7 @@ describe('order', () => {
     open('gitlab-8962191002');
     const fields = greenhouse.fields();
     const cv = fields.find((f) => f.meaning === 'resume')!;
-    for (const other of fields.filter((f) => f !== cv))
+    for (const other of fields.filter((f) => f.kind !== 'file'))
       expect(greenhouse.order(other)).toBeLessThan(greenhouse.order(cv));
   });
 
