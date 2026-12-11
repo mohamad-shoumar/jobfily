@@ -58,8 +58,13 @@ function useMe() {
           setMe((now) => (isUser(now) && isUser(who) && who.email !== now.email ? who : now)),
         () => undefined,
       );
+    const shown = () => document.visibilityState === 'visible' && check();
     window.addEventListener('focus', check);
-    return () => window.removeEventListener('focus', check);
+    document.addEventListener('visibilitychange', shown);
+    return () => {
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', shown);
+    };
   }, [signedIn]);
   const retry = useCallback(() => {
     setMe(undefined);
