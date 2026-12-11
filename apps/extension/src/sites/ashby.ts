@@ -17,7 +17,8 @@ import {
   type Widget,
 } from './ashby-page';
 import { education, saveSchool, schoolBoxes } from './ashby-schools';
-import { matches, pickPlace, searches, type Place } from './match';
+import { cityFrom, pickHome } from './city';
+import { matches, searches } from './match';
 import { giveFile, inTurn, leave, text, turn, type, until } from './react';
 import { isUserOnly } from './user-only';
 
@@ -200,9 +201,13 @@ function placeSearch(parts: Parts, input: HTMLInputElement, meaning: Meaning | n
     read: () => (input.value === '' ? [] : [input.value.trim()]),
     async set(answer, _resume, again) {
       if (answer.kind !== 'text') return 'refused';
-      const place: Place = { text: answer.text, ...answer.place };
-      if (!again && input.value !== '' && pickPlace([input.value], place) !== null) return 'saved';
-      const outcome = await search(input, searches(place), (labels) => pickPlace(labels, place));
+      const city = answer.place ?? cityFrom(answer.text);
+      if (!city) return 'no_option';
+      if (!again && input.value !== '' && pickHome([input.value], city) !== null) return 'saved';
+      const outcome = await search(input, searches(answer.text, city), (labels) => {
+        const home = pickHome(labels, city);
+        return home === null ? null : labels.indexOf(home);
+      });
       return outcome === 'saved' && input.value === '' ? 'refused' : outcome;
     },
   };
