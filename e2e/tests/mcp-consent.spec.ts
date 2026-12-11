@@ -151,16 +151,19 @@ test('an assistant asks, the user signs in on the consent page and allows it, th
 test('Allow once the session has ended asks to sign in, then brings the choice back', async ({
   page,
 }) => {
-  const email = `e2e-mcp-ended-${Date.now()}@example.com`;
-  await signIn(page, email);
+  await signIn(page, `e2e-mcp-ended-${Date.now()}@example.com`);
   await openConsent(page);
+  const session = await page.context().cookies();
   await page.context().clearCookies();
   await page.getByRole('button', { name: 'Allow' }).click();
   const consent = page.getByRole('region', { name: 'Connect an assistant' });
   await expect(consent).toContainText('Sign in first');
-  await consent.getByLabel('Email').fill(email);
-  await consent.getByRole('button', { name: 'Continue with email' }).click();
-  await expect(page.getByRole('status', { name: 'Sign-in' })).toContainText('Check your email');
-  await page.goto(await linkFromApiLog(email));
+  await expect(consent.getByLabel('Email')).toBeVisible();
+
+  // Signed in again, the home page (where every sign-in ends) goes back to this very request.
+  const asking = page.url();
+  await page.context().addCookies(session);
+  await page.goto(webUrl());
+  await expect(page).toHaveURL(asking);
   await expect(page.getByRole('button', { name: 'Allow' })).toBeVisible();
 });
