@@ -1,11 +1,13 @@
-import type { AutofillPlan, AutofillReport } from '@jobfily/shared';
+import type { AnswerInput, AutofillPlan, AutofillReport, SaveAnswers } from '@jobfily/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { JobfilyApi } from '../api';
 import type { PageResult } from '../form/types';
 import type { Browser, Notice } from './browser';
 import { Fills } from './fills';
-import { NO_NOTE, type Note } from './run';
-import { Runs, type SessionStore } from './runs';
+import type { SessionStore } from './keys';
+import { NO_NOTE } from './run';
+import { Runs } from './runs';
+import type { Note } from './stored';
 
 // The real extension, browser and api are in e2e/tests/extension/. Here Chrome and the server are
 // small stand-ins that keep what they were told, so a test can stop the worker or close a tab at any
@@ -126,6 +128,14 @@ describe('running an Autofill', () => {
     const [, jobId, what] = path.split('/') as [string, string, string?];
     if (what === 'run') reports.push({ jobId, report: JSON.parse(String(init!.body)) });
     if (what === 'applied') applied.push(jobId);
+    if (what === 'answers') {
+      const { forAllJobs, forThisJob } = JSON.parse(String(init!.body)) as SaveAnswers;
+      const keep = (saved: AnswerInput[]) => ({
+        saved: saved.map((a) => ({ ...a, updatedAt: '2026-12-11T09:00:00Z' })),
+        refused: [],
+      });
+      return Response.json({ forAllJobs: keep(forAllJobs), forThisJob: keep(forThisJob) });
+    }
     if (what) return new Response(null, { status: 204 });
     const found = jobs.get(jobId);
     if (!found) return new Response(null, { status: 404 });
@@ -415,7 +425,10 @@ describe('running an Autofill', () => {
     await fills.noticeClicked(`ask:${id}`, 0);
     expect(chrome.optionsOpened).toBe(1);
     const answers = { forAllJobs: [{ question: 'Why?', answer: 'Yes' }], forThisJob: [] };
-    expect(await fills.message({ type: 'save', run: id, answers }, { tabId: null })).toBe(true);
+    expect(await fills.message({ type: 'save', run: id, answers }, { tabId: null })).toEqual({
+      saved: 1,
+      refused: 0,
+    });
     await runs.keepNote(id, NO_NOTE);
     await fills.message({ type: 'settled', run: id }, { tabId: null });
     expect(session.kept.size).toBe(0);
