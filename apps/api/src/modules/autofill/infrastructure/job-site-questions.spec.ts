@@ -25,6 +25,12 @@ const job = (ats: FillJob['ats'], boardSlug: string, externalId: string): FillJo
   url: 'https://jobs.example.com/7',
 });
 
+/** The questions read; a test of the form itself is never told to come back. */
+function formOf(questions: FormQuestion[] | 'busy' | null): FormQuestion[] | null {
+  if (questions === 'busy') throw new Error('busy');
+  return questions;
+}
+
 /** Reads a job's questions from a site that answers with `answer`; the addresses asked. */
 async function read(of: FillJob, answer: () => unknown) {
   const asked: string[] = [];
@@ -34,7 +40,7 @@ async function read(of: FillJob, answer: () => unknown) {
       return answer();
     },
   });
-  return { questions: await source.read(of), asked };
+  return { questions: formOf(await source.read(of, 'sam')), asked };
 }
 /** "kind* question [options]", * for required: the whole form on one screen. */
 const lines = (questions: FormQuestion[] | null) =>
@@ -162,23 +168,63 @@ describe("a form's questions as the job site's public address gives them", () =>
         expect((await read(job(ats, 'x', '1'), answer)).questions).toBeNull();
   });
 
-  it('asks for a few forms at a time and gives the rest none, so no one waits in a long queue', async () => {
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    let asked = 0;
-    const source = new JobSiteQuestions({
-      getJson: async () => {
-        asked += 1;
-        await held;
-        return { questions: [] };
-      },
+  describe('many at once', () => {
+    /** A site that answers when told to; `asked` is every address it was asked for. */
+    const slowSite = (now: () => Date = () => new Date('2026-12-11T09:00:00Z')) => {
+      const asked: string[] = [];
+      const waiting: (() => void)[] = [];
+      const source = new JobSiteQuestions(
+        {
+          getJson: async (url) => {
+            asked.push(url);
+            await new Promise<void>((resolve) => waiting.push(resolve));
+            return { questions: [] };
+          },
+        },
+        { now },
+      );
+      const read = (id: string, user: string) =>
+        source.read({ ...job('greenhouse', 'x', id), id }, user);
+      const answer = () => waiting.splice(0).forEach((resolve) => resolve());
+      return { asked, read, answer };
+    };
+
+    it('one form asked for by many is asked of the site once, and kept for ten minutes', async () => {
+      let at = new Date('2026-12-11T09:00:00Z');
+      const { asked, read, answer } = slowSite(() => at);
+      const all = ['sam', 'alex', 'kim'].map((user) => read('1', user));
+      answer();
+      expect(await Promise.all(all)).toEqual([[], [], []]);
+      at = new Date('2026-12-11T09:09:59Z');
+      expect(await read('1', 'sam')).toEqual([]);
+      expect(asked).toHaveLength(1);
+      at = new Date('2026-12-11T09:10:00Z');
+      const again = read('1', 'sam');
+      answer();
+      await again;
+      expect(asked).toHaveLength(2);
     });
-    const all = Array.from({ length: 8 }, () => source.read(job('greenhouse', 'x', '1')));
-    expect(await all[7]).toBeNull();
-    release();
-    await Promise.all(all);
-    expect(asked).toBe(5);
-    await source.read(job('greenhouse', 'x', '1'));
-    expect(asked).toBe(6);
+
+    it('a user has one form read at a time, and may ask for another after', async () => {
+      const { asked, read, answer } = slowSite();
+      const first = read('1', 'sam');
+      expect(await read('2', 'sam')).toBe('busy');
+      const other = read('3', 'alex');
+      answer();
+      await Promise.all([first, other]);
+      const next = read('2', 'sam');
+      answer();
+      expect(await next).toEqual([]);
+      expect(asked).toHaveLength(3);
+    });
+
+    it('five forms are read at a time, and the rest are busy, so no one waits in a long queue', async () => {
+      const { asked, read, answer } = slowSite();
+      const all = Array.from({ length: 8 }, (_, i) => read(`${i}`, `user ${i}`));
+      expect(await all[7]).toBe('busy');
+      answer();
+      await Promise.all(all);
+      expect(asked).toHaveLength(5);
+    });
   });
 });
