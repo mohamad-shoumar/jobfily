@@ -12,8 +12,8 @@ export type FormQuestions =
 
 const HINTS = {
   closed: 'This job is closed, so its form can no longer be read.',
-  notSaid:
-    'This job site does not say what its form asks. Running Autofill once on the job in Chrome reads the questions and keeps them.',
+  notRead:
+    'The questions could not be read without opening the form. Running Autofill once on the job in Chrome reads them and keeps them.',
 };
 
 /**
@@ -38,6 +38,6 @@ export class GetFormQuestions {
     const questions = await this.site.read(job);
     return questions?.length
       ? { kind: 'questions', source: 'job_site', questions }
-      : { kind: 'unknown', hint: HINTS.notSaid };
+      : { kind: 'unknown', hint: HINTS.notRead };
   }
 }
