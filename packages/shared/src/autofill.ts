@@ -96,6 +96,8 @@ export const AutofillPlan = z.object({
     id: z.string(),
     title: z.string(),
     company: z.string(),
+    /** The job's countries (ISO 3166-1 alpha-2): "are you authorized to work here?" means these. */
+    countries: z.array(z.string()),
     status: z.enum(['open', 'closed']),
     /** The job site, and the posting's link and id there. */
     ats: z.enum(['greenhouse', 'lever', 'ashby', 'workable']),
