@@ -18,10 +18,12 @@ async function newUser(page: Page, name: string): Promise<void> {
 /** Saves the nth job from its row and gives back its title. */
 async function saveNth(page: Page, nth: number): Promise<string> {
   const title = await titleOf(page, nth);
+  const answered = page.waitForResponse((r) => r.request().method() === 'PUT' && r.ok());
   await jobs(page)
     .nth(nth)
     .getByRole('button', { name: `Save: ${title}` })
     .click();
+  await answered;
   await expect(
     jobs(page)
       .nth(nth)
@@ -29,6 +31,17 @@ async function saveNth(page: Page, nth: number): Promise<string> {
   ).toBeVisible();
   return title;
 }
+
+/** Waits until the api has kept the last move, not just until the page shows it. */
+const kept = (page: Page, title: string, stage: string) =>
+  expect(page.getByRole('status', { name: 'Tracker' })).toContainText(`${title} is in ${stage}`);
+
+/** Makes the api slow to answer a Save, a move or a removal. */
+const slowWrites = (page: Page) =>
+  page.route('**/api/me/applications/*', async (route) => {
+    await new Promise((done) => setTimeout(done, 1_000));
+    await route.continue();
+  });
 
 const openTracker = async (page: Page) => {
   await header(page).getByRole('link', { name: 'Tracker' }).click();
@@ -56,9 +69,7 @@ test('save a job from the shortlist, mark it applied, move it on, and remove it'
   const applied = column(page, 'Applied').getByRole('article', { name: title, exact: true });
   await expect(applied).toContainText(/Applied \d{1,2} [A-Z][a-z]{2}/);
   await expect(applied.getByRole('button', { name: 'Mark applied' })).toHaveCount(0);
-  await expect(page.getByRole('status', { name: 'Tracker' })).toContainText(
-    `${title} is in Applied`,
-  );
+  await kept(page, title, 'Applied');
 
   // With the keyboard alone: open the menu, go to Interviewing, pick it.
   await applied.getByRole('button', { name: /^Move/ }).press('Enter');
@@ -72,10 +83,11 @@ test('save a job from the shortlist, mark it applied, move it on, and remove it'
     column(page, 'Interviewing').getByRole('article', { name: title, exact: true }),
   ).toBeVisible();
 
-  // It is kept: the same after a reload, and the shortlist says where it stands.
+  // The same after a reload, and the shortlist says where it stands.
+  await kept(page, title, 'Interviewing');
   await page.reload();
-  const kept = column(page, 'Interviewing').getByRole('article', { name: title, exact: true });
-  await expect(kept).toContainText(/Applied \d{1,2} [A-Z][a-z]{2}/);
+  const again = column(page, 'Interviewing').getByRole('article', { name: title, exact: true });
+  await expect(again).toContainText(/Applied \d{1,2} [A-Z][a-z]{2}/);
   await header(page).getByRole('link', { name: 'Shortlist' }).click();
   await expect(jobs(page).nth(0)).toContainText('Interviewing');
   await expect(
@@ -86,12 +98,12 @@ test('save a job from the shortlist, mark it applied, move it on, and remove it'
 
   // A card that was applied to asks before it goes.
   await openTracker(page);
-  await kept.getByRole('button', { name: 'Remove' }).click();
-  await expect(kept).toContainText('cannot be undone');
-  await kept.getByRole('button', { name: 'Keep' }).click();
-  await expect(kept.getByRole('button', { name: /^Move/ })).toBeVisible();
-  await kept.getByRole('button', { name: 'Remove' }).click();
-  await kept.getByRole('button', { name: 'Yes, remove' }).click();
+  await again.getByRole('button', { name: 'Remove' }).click();
+  await expect(again).toContainText('cannot be undone');
+  await again.getByRole('button', { name: 'Keep' }).click();
+  await expect(again.getByRole('button', { name: /^Move/ })).toBeVisible();
+  await again.getByRole('button', { name: 'Remove' }).click();
+  await again.getByRole('button', { name: 'Yes, remove' }).click();
   await expect(card(page, title)).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('main')).toContainText('Save a job from your shortlist');
@@ -114,6 +126,30 @@ test('Save in the job drawer adds the job, and a second click undoes it', async 
   await expect(page.getByRole('main')).toContainText('Save a job from your shortlist');
 });
 
+test('opened while a Save is still on its way, the tracker shows the job', async ({ page }) => {
+  await newUser(page, 'tracker-slow-save');
+  const title = await titleOf(page, 0);
+  await slowWrites(page);
+  await jobs(page)
+    .nth(0)
+    .getByRole('button', { name: `Save: ${title}` })
+    .click();
+  await openTracker(page);
+  await expect(card(page, title)).toBeVisible();
+});
+
+test('a second click while a Save is still on its way takes it back', async ({ page }) => {
+  await newUser(page, 'tracker-slow-undo');
+  const title = await titleOf(page, 0);
+  await slowWrites(page);
+  const row = jobs(page).nth(0);
+  await row.getByRole('button', { name: `Save: ${title}` }).click();
+  await row.getByRole('button', { name: `Saved: ${title}` }).click();
+  await expect(row.getByRole('button', { name: `Save: ${title}` })).toBeVisible();
+  await openTracker(page);
+  await expect(page.getByRole('main')).toContainText('Save a job from your shortlist');
+});
+
 test('a hidden job leaves the tracker while it is only saved; one applied to stays', async ({
   page,
 }) => {
@@ -122,7 +158,7 @@ test('a hidden job leaves the tracker while it is only saved; one applied to sta
   const second = await saveNth(page, 1);
   await openTracker(page);
   await card(page, second).getByRole('button', { name: 'Mark applied' }).click();
-  await expect(column(page, 'Applied').getByRole('article')).toHaveCount(1);
+  await kept(page, second, 'Applied');
 
   await header(page).getByRole('link', { name: 'Shortlist' }).click();
   expect((await hideFirst(page)).title).toBe(first);
@@ -143,7 +179,7 @@ test('a move the api refuses goes back where it was, and the card says why', asy
   await expect(column(page, 'Applied').getByRole('article')).toHaveCount(0);
   await page.unroute('**/api/me/applications/*');
   await saved.getByRole('button', { name: 'Mark applied' }).click();
-  await expect(column(page, 'Applied').getByRole('article')).toHaveCount(1);
+  await kept(page, title, 'Applied');
 
   await page.route('**/api/me/applications', (route) => route.fulfill({ status: 503 }));
   await page.reload();
@@ -159,7 +195,7 @@ test('an old shortlist page never removes a card that has moved on since', async
   const other = await page.context().newPage();
   await other.goto(`${webUrl()}/tracker`);
   await card(other, title).getByRole('button', { name: 'Mark applied' }).click();
-  await expect(column(other, 'Applied').getByRole('article')).toHaveCount(1);
+  await kept(other, title, 'Applied');
 
   await jobs(page)
     .nth(0)
@@ -202,15 +238,15 @@ test('a session that ends on the tracker goes to sign-in and comes back to it', 
   await expect(page).toHaveURL(`${webUrl()}/tracker`);
 });
 
-test('a session that ends while the app is open: the tracker’s load and a move both go to sign-in', async ({
-  page,
-}) => {
+test('a session that ends before the tracker is opened goes to sign-in', async ({ page }) => {
   await newUser(page, 'tracker-401-load');
   await saveNth(page, 0);
   await page.context().clearCookies();
   await header(page).getByRole('link', { name: 'Tracker' }).click();
   await expect(page).toHaveURL(`${webUrl()}/sign-in`);
+});
 
+test('a session that ends before a move goes to sign-in, to come back', async ({ page }) => {
   await newUser(page, 'tracker-401-move');
   const title = await saveNth(page, 0);
   await openTracker(page);

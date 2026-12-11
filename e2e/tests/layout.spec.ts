@@ -47,10 +47,12 @@ test('at 360 px no page scrolls sideways, signed out or signed in', async ({ pag
   expect(await scrollsSideways(page), 'welcome').toBe(false);
   await onboard(page);
   expect(await scrollsSideways(page), 'your shortlist').toBe(false);
+  const answered = page.waitForResponse((r) => r.request().method() === 'PUT' && r.ok());
   await jobs(page)
     .first()
     .getByRole('button', { name: /^Save:/ })
     .click();
+  await answered;
   await expect(
     jobs(page)
       .first()
