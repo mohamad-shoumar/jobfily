@@ -241,8 +241,8 @@ export function Account({ me }: { me: MeResponse }) {
       <section className="card stack">
         <h2>Log out</h2>
         <p className="muted">
-          Log out everywhere ends every session in every browser and disconnects every assistant and
-          the extension.
+          Log out ends this session only: the extension stays connected. Log out everywhere ends
+          every session in every browser and disconnects every assistant and the extension.
         </p>
         <div className="actions">
           <button type="button" onClick={() => void signOut(false)}>

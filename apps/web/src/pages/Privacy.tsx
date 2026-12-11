@@ -222,7 +222,8 @@ export function Privacy() {
             The tokens of its connection to your account, until you disconnect it. For each form, in
             memory only: the job&rsquo;s title and company, how the fill went, the form&rsquo;s
             questions, and answers you typed and have not yet saved or turned down. These go when
-            you close Chrome at the latest. Your profile and CV are not stored.
+            you disconnect it, and when you close Chrome at the latest. Your profile and CV are not
+            stored.
           </dd>
 
           <dt>What it may do in Chrome, and why</dt>
