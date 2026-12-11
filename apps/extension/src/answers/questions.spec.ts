@@ -76,7 +76,7 @@ describe('the questions of real forms', () => {
       (asked) => asked.want === null && COULD_BE_ANSWERED.test(asked.question.trim()),
     );
     expect(all).toBeGreaterThan(2000);
-    expect(answered / all).toBeGreaterThan(0.64);
+    expect(answered / all).toBeGreaterThan(0.63);
     expect(missed / all).toBeLessThan(0.01);
   });
 

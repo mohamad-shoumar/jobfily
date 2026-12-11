@@ -1,7 +1,16 @@
 import { questionKey, type AutofillPlan } from '@jobfily/shared';
 import type { Answer, Meaning } from '../form/types';
-import { decline, isChoice, isDecline, isText, lead, only, text, yesNo } from './options';
-import { inAskedFormat } from './terms';
+import {
+  answerWord,
+  decline,
+  isChoice,
+  isDecline,
+  isText,
+  lead,
+  only,
+  text,
+  yesNo,
+} from './options';
 import { core, saysOnly, withoutExamples, wordSet, type Ask } from './wording';
 
 /** What the user said about themselves: the voluntary questions, and a few plain ones. */
@@ -9,7 +18,7 @@ import { core, saysOnly, withoutExamples, wordSet, type Ask } from './wording';
 type Voluntary = NonNullable<AutofillPlan['answers']['voluntary']>;
 type YesNoPrefer = 'yes' | 'no' | 'prefer_not' | null | undefined;
 
-const ASKING = `how what which would best option describes describe identify identity identities consider
+const ASKING = `how what whats which would best option describes describe identify identity identities consider
   yourself considered being following preferred personal share like if youd`;
 
 const asksAbout = (ask: Ask, meaning: Meaning | null, pattern: RegExp) =>
@@ -23,6 +32,8 @@ const bare = (option: string) =>
   questionKey(withoutExamples(option).replace(/\((?!\s*not hispanic)[^)]*\)/gi, ' '));
 
 const GENDER_WORDS = wordSet(`${ASKING} gender sex geschlecht genre genero`);
+const TRANS = /\btrans(?:gender)?\b/;
+const CIS = /\bcis(?:gender)?\b/;
 const GENDERS: Record<string, RegExp> = {
   woman:
     /^(?:(?:cis(?:gender)? )?(?:woman|female)|woman female|female woman|weiblich|frau|femme|mujer|femenino|vrouw|donna)$/,
@@ -32,13 +43,19 @@ const GENDERS: Record<string, RegExp> = {
 function gender(ask: Ask, answers: Voluntary): Answer | null {
   const value = answers.gender;
   if (!value || !asksAbout(ask, 'gender', /\b(?:gender|sex|geschlecht)\b/)) return null;
+  if (!asksOnly(ask, 'gender', GENDER_WORDS)) return null;
   if (value === 'prefer_not') return decline(ask.options);
-  const fits = GENDERS[value];
-  if (!fits || !asksOnly(ask, 'gender', GENDER_WORDS)) return null;
-  return only(ask.options, (option) => fits.test(bare(option)));
+  const found = only(ask.options, (option) => GENDERS[value]?.test(bare(option)) ?? false);
+  const says = (words: RegExp) => ask.options.some((option) => words.test(bare(option)));
+  // "Woman" and "transgender woman" are both true of some, and "cisgender woman" of most.
+  if (answers.transgender === 'yes' && says(TRANS)) return null;
+  return found?.kind === 'options' &&
+    CIS.test(bare(found.options[0]!)) &&
+    answers.transgender !== 'no'
+    ? null
+    : found;
 }
 
-const TRANS = /\btrans(?:gender)?\b/;
 /** Several questions in one. */
 const COMMUNITY = /\b(?:lgbt\w*|queer|communit(?:y|ies))\b/;
 const TRANS_WORDS = wordSet(`${ASKING} transgender trans person`);
@@ -52,9 +69,10 @@ const ORIENTATIONS: Record<string, RegExp> = {
 function orientation(ask: Ask, answers: Voluntary): Answer | null {
   const value = answers.orientation;
   if (!value || !/\bsexual orientation\b/.test(ask.ask)) return null;
+  if (!saysOnly(ask.ask, ORIENTATION_WORDS)) return null;
   if (value === 'prefer_not') return decline(ask.options);
   const fits = ORIENTATIONS[value];
-  if (!fits || !saysOnly(ask.ask, ORIENTATION_WORDS)) return null;
+  if (!fits) return null;
   const found = only(ask.options, (option) => fits.test(bare(option)));
   if (found || value !== 'gay_or_lesbian') return found;
   const own = answers.gender === 'woman' ? 'lesbian' : answers.gender === 'man' ? 'gay' : null;
@@ -88,6 +106,9 @@ const ETHNICITY_WORDS = wordSet(
   `${ASKING} ethnicity ethnicities ies ethnic race races racial background origin`,
 );
 const ASIAN = /^asian(?: (?:or )?asian american)?$/;
+/** A closer one than "Asian", which may be the user's. */
+const PART_OF_ASIA =
+  /\b(?:(?:east|south|southeast|central) asian|indian|pakistani|bangladeshi|sri lankan|nepali|chinese|taiwanese|japanese|korean|filipin[oax]|vietnamese|thai|indonesian|malaysian)\b(?<!\bamerican indian)/;
 /** The options that fit, the most exact first. */
 const ETHNICITIES: Record<string, RegExp[]> = {
   white: [/^(?:white|caucasian)(?: (?:or )?(?:european|caucasian|white))?$/],
@@ -116,8 +137,8 @@ const NOT_HISPANIC = / not hispanic or latin[oaxe]$/;
 function ethnicity(ask: Ask, answers: Voluntary): Answer | null {
   const { ethnicity: value, hispanicOrLatino: hispanic } = answers;
   if (!value || !asksAbout(ask, 'ethnicity', /\b(?:ethnic\w*|race|racial)\b/)) return null;
-  if (value === 'prefer_not') return decline(ask.options);
   if (!asksOnly(ask, 'ethnicity', ETHNICITY_WORDS)) return null;
+  if (value === 'prefer_not') return decline(ask.options);
   const lists = (fits: RegExp) => ask.options.some((option) => fits.test(bare(option)));
   // The form wants one of two that are both true.
   if (
@@ -127,6 +148,7 @@ function ethnicity(ask: Ask, answers: Voluntary): Answer | null {
   )
     return null;
   for (const fits of ETHNICITIES[value] ?? []) {
+    if (fits === ASIAN && lists(PART_OF_ASIA)) return null;
     const found = only(ask.options, (option) => {
       const key = bare(option);
       const sure = !NOT_HISPANIC.test(key) || hispanic === 'no';
@@ -144,8 +166,8 @@ function hispanic(ask: Ask, answers: Voluntary): Answer | null {
   if (!asksAbout(ask, 'hispanic_or_latino', /\b(?:hispanic|latin[oaxe])\b/)) return null;
   const said: YesNoPrefer =
     answers.hispanicOrLatino ?? (answers.ethnicity === 'hispanic_or_latino' ? 'yes' : null);
-  if (said === 'prefer_not') return decline(ask.options);
   if (!said || !asksOnly(ask, 'hispanic_or_latino', HISPANIC_WORDS)) return null;
+  if (said === 'prefer_not') return decline(ask.options);
   return (
     yesNo(ask, said === 'yes', HISPANIC_WORDS) ??
     only(ask.options, (option) =>
@@ -159,17 +181,18 @@ const SERVING = /\b(?:active|current|currently|serving|members?|reserves?|spouse
 function veteran(ask: Ask, answers: Voluntary): Answer | null {
   const said = answers.veteran;
   if (!said || !asksAbout(ask, 'veteran', VETERAN)) return null;
+  const words =
+    wordSet(`${ASKING} veteran veterans veteranstatus status protected armed forces military active
+    current currently previous previously serving served reserve reserves member the COUNTRY`);
+  if (!asksOnly(ask, 'veteran', words) || /\bspouse\b/.test(ask.ask)) return null;
   if (said === 'prefer_not') return decline(ask.options);
   const yes = said === 'yes';
   const asked = ask.field.meaning === 'veteran' ? ask.ask.replace(/\bprotected\b/, '') : ask.ask;
-  // Not a veteran may still serve now; a veteran may not be a "protected" one.
-  if (!yes && SERVING.test(asked)) return null;
+  // Someone who is no veteran may serve now; a veteran may not, or of another country.
+  if (SERVING.test(asked) || (yes && asked.includes('COUNTRY'))) return null;
+  // Nor be a "protected" one.
   if (yes && /\bprotected\b/.test(questionKey(`${ask.whole} ${ask.options.join(' ')}`)))
     return null;
-  const words =
-    wordSet(`${ASKING} veteran veterans status protected armed forces military active member
-    the COUNTRY`);
-  if (ask.field.meaning !== 'veteran' && !saysOnly(ask.ask, words)) return null;
   return (
     yesNo(ask, yes, words) ??
     only(ask.options, (option) =>
@@ -182,15 +205,21 @@ function veteran(ask: Ask, answers: Voluntary): Answer | null {
 }
 
 const DISABILITY = /\b(?:disabilit(?:y|ies)|disabled|behinderung)\b/;
-const DISABILITY_WORDS = wordSet(`${ASKING} disability disabilities disabled having person status`);
+const DISABILITY_WORDS =
+  wordSet(`${ASKING} disability disabilities disabled having person status living long term
+  health condition conditions mental physical impairment behinderung`);
+const DISABILITY_OPTION =
+  wordSet(`disability disabilities disabled person not dont no never had past record history one
+  currently previously`);
 function disability(ask: Ask, answers: Voluntary): Answer | null {
   const said = answers.disability;
   if (!said || !asksAbout(ask, 'disability', DISABILITY)) return null;
-  if (said === 'prefer_not') return decline(ask.options);
   // The official wording: a condition that "substantially limits a major life activity".
   const official = /\bsubstantially limits\b/.test(ask.ask);
-  if (said === 'no' && /\b(?:condition|illness)\b/.test(ask.ask) && !official) return null;
   if (!official && !asksOnly(ask, 'disability', DISABILITY_WORDS)) return null;
+  if (said === 'prefer_not') return decline(ask.options);
+  if (said === 'no' && /\b(?:conditions?|illness|impairment)\b/.test(ask.ask) && !official)
+    return null;
   if (
     ask.options.some(
       (option) =>
@@ -198,14 +227,17 @@ function disability(ask: Ask, answers: Voluntary): Answer | null {
     )
   )
     return null;
-  return only(ask.options, (option) => lead(option) === (said === 'yes'));
+  const chosen = only(ask.options, (option) => lead(option) === (said === 'yes'));
+  if (chosen?.kind !== 'options') return null;
+  const rest = questionKey(withoutExamples(answerWord(chosen.options[0]!).rest));
+  return saysOnly(rest, DISABILITY_OPTION) ? chosen : null;
 }
 
 /** Yes, no or "prefer not to say" to a plain question. */
 function plainly(ask: Ask, said: YesNoPrefer, about: RegExp, words: Set<string>): Answer | null {
   if (!said || !about.test(ask.ask)) return null;
-  if (said === 'prefer_not') return decline(ask.options);
-  return saysOnly(ask.ask, words) ? yesNo(ask, said === 'yes', words) : null;
+  if (!saysOnly(ask.ask, words)) return null;
+  return said === 'prefer_not' ? decline(ask.options) : yesNo(ask, said === 'yes', words);
 }
 
 const MARITAL = /^marital status$/;
@@ -222,6 +254,18 @@ function marital(ask: Ask, answers: Voluntary): Answer | null {
 
 const BORN =
   /^(?:date birth|birth date|birthdate|birthday|dob|geburtsdatum|date naissance)(?: (?:dd|mm|yyyy|tt|jjjj)\b.*)?$/;
+/** A day written in the order of digits the question asks for; null when it asks for none. */
+function inAskedFormat(question: string, iso: string): string | null {
+  const [year = '', month = '', day = ''] = iso.split('-');
+  const format = question.match(
+    /\b(?:(?:DD|TT|JJ)([./-])MM\1(?:YYYY|JJJJ|AAAA)|MM([./-])DD\2YYYY|YYYY([./-])MM\3DD)\b/i,
+  );
+  if (!format) return null;
+  if (format[1]) return [day, month, year].join(format[1]);
+  if (format[2]) return [month, day, year].join(format[2]);
+  return [year, month, day].join(format[3]);
+}
+
 /** Plain facts, only for the exact question. */
 function facts(ask: Ask, answers: Voluntary): Answer | null {
   const label = core(ask.ask);
@@ -254,8 +298,13 @@ function facts(ask: Ask, answers: Voluntary): Answer | null {
 export function voluntary(ask: Ask): Answer | null {
   const answers = ask.plan.answers.voluntary;
   if (!answers || COMMUNITY.test(ask.ask)) return null;
-  // "Do you identify as trans or gender diverse?" is not the question about gender.
-  if (TRANS.test(ask.ask)) return plainly(ask, answers.transgender, TRANS, TRANS_WORDS);
+  // "Do you identify as trans or gender diverse?" is not the question about gender, and "no" to the
+  // first half says nothing about the second.
+  if (TRANS.test(ask.ask)) {
+    const said = answers.transgender;
+    const words = said === 'no' ? TRANS_WORDS : new Set([...TRANS_WORDS, 'gender', 'diverse']);
+    return plainly(ask, said, TRANS, words);
+  }
   if (/\bneurodiver\w+\b/.test(ask.ask))
     return plainly(
       ask,
@@ -285,7 +334,8 @@ export function adult(ask: Ask): Answer | null {
   if (over18 === null || over18 === undefined) return null;
   if (!/\b(?:18|eighteen)\b/.test(ask.ask) || !/\b(?:age|old|older|over|under)\b/.test(ask.ask))
     return null;
-  if (!saysOnly(ask.ask, AGE_WORDS)) return null;
+  // "18 or under": someone of 18 is also "over 18".
+  if (!saysOnly(ask.ask, AGE_WORDS) || /\bor under\b/.test(ask.ask)) return null;
   return yesNo(ask, /\bunder\b/.test(ask.ask) ? !over18 : over18, AGE_WORDS);
 }
 

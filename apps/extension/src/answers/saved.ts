@@ -1,7 +1,10 @@
 import { isAboutCompany, questionKey, type SavedAnswer } from '@jobfily/shared';
 import type { Answer } from '../form/types';
+import { mayBeConsent } from './consent';
 import { isText, only } from './options';
-import type { Ask } from './wording';
+import { mayStart } from './permission';
+import { isPaidThere } from './terms';
+import { anyOf, type Ask } from './wording';
 
 /** Answers the user kept: for this job, and for all jobs. */
 
@@ -38,24 +41,35 @@ function fit(ask: Ask, answer: string): Answer | null {
 /** An answer kept for this job: undefined when there is none, null when it does not fit. */
 export function keptForJob(ask: Ask): Answer | null | undefined {
   const kept = find(ask.plan.jobAnswers, ask.field.question);
-  return kept ? fit(ask, kept.answer) : undefined;
+  return kept && !mayBeConsent(ask.field, ask.options) ? fit(ask, kept.answer) : undefined;
 }
 
 /** The same words mean something else at the next company, or after another question. */
 const FOLLOW_UP =
-  /^(?:if|wenn|falls) |\b(?:please specify|specify other|above|previous question|previous answer)\b|^(?:other|please (?:explain|elaborate|describe))$/;
-const BOUND_TO_JOB =
-  /\b(?:office|commut\w+|on ?site|hybrid|in person|relocat\w+|here|we|this (?:job|location|country|city|office)|the (?:job|location|country|city|company|team|office)|applying|applied|employed by|worked (?:for|at)|referred|referral|relatives?|family members?)\b/;
+  /^(?:if|wenn|falls) |\b(?:please specify|specify other|above|previous question|previous answer|anything else)\b|^(?:(?:please )?(?:explain|elaborate|describe)(?: why)?|other|why|comments?|details?|notes?|message|additional (?:information|comments?|details))$/;
+const BOUND_TO_JOB = anyOf([
+  'here|we|company|firm|organi[sz]ation|employer|employees?|employed|staff|colleagues?|subsidiar\\w+',
+  'apply|applying|applied|application|interviewed|hir(?:e|ed|ing)|join|joining|message to|worked (?:for|at)',
+  'referr?(?:ed|al)|relatives?|related to|family members?|friends?|know (?:any|some)(?:one|body)',
+  'attract\\w*|excites?|interests? you|posting|vacancy|opening',
+  '(?:the|this) (?:job|team|product|mission|platform|posting|location|country|city|area|office)',
+  // Another place, range or sum.
+  'offices?|commut\\w+|on ?site|hybrid|in person|relocat\\w+|locals?|location|miles|km|kilomet\\w+|distance',
+  'range|budget|package|you (?:currently )?(?:live|reside|based|located)|(?:live|living|residing|based|located) (?:in|near|within)',
+]);
 const PERMISSION =
-  /\b(?:visas?|sponsor\w*|work permit|authori[sz]\w+|right to work|eligible to work)\b/;
-const PAY = /\b(?:salary|compensation|remuneration|pay|rate|ctc|gehalt\w*)\b/;
-const CURRENCY = /[£$€₹]|\b(?:GBP|USD|EUR|CAD|AUD|CHF|INR|PLN|SEK|NOK|DKK|SGD|AED|NZD)\b/i;
+  /\b(?:visas?|sponsor\w*|permits?|authori[sz]\w+|immigration|citizens?|residents?|legally|employable|(?:right|eligible|allowed) to (?:work|be employed))\b/;
+const PAY = /\b(?:salary|compensation|remuneration|pay|rate(?! your)|ctc|gehalt\w*)\b/;
+const START = /\b(?:start(?:ing)? date|(?:can|could|to) start|available|availability)\b/;
+/** "Dear Acme team", "your company". */
+const TO_ONE_COMPANY = /^(?:hi|hello|hey|dear)\b|\byour (?:company|team|product|mission|firm)\b/;
 
 /** An answer kept for all jobs, when it holds for this one too. */
 export function keptForAll(ask: Ask): Answer | null {
   const { question } = ask.field;
   const kept = find(ask.plan.savedAnswers, question);
-  if (!kept || ask.field.meaning === 'cover_letter') return null;
+  if (!kept || ask.field.meaning === 'cover_letter' || mayBeConsent(ask.field, ask.options))
+    return null;
   const key = questionKey(question);
   if (isAboutCompany(question, kept.answer, ask.plan.job.company)) {
     // "How did you hear about us?" is about the user, unless the answer names the company.
@@ -67,9 +81,10 @@ export function keptForAll(ask: Ask): Answer | null {
       return null;
     if (isAboutCompany('', kept.answer, ask.plan.job.company)) return null;
   } else if (BOUND_TO_JOB.test(key)) return null;
-  if (FOLLOW_UP.test(key)) return null;
+  if (FOLLOW_UP.test(key) || TO_ONE_COMPANY.test(questionKey(kept.answer))) return null;
   if (PERMISSION.test(key) && ask.named.length === 0) return null;
-  if (PAY.test(key) && !CURRENCY.test(`${question} ${kept.answer}`)) return null;
+  if (START.test(key) && !mayStart(ask)) return null;
+  if (PAY.test(key) && !isPaidThere(question, kept.answer, ask.plan)) return null;
   const answer = fit(ask, kept.answer);
   // A start date that has passed says nothing about this job.
   const { today } = ask;

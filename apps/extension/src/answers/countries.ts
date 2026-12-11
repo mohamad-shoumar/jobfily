@@ -240,10 +240,22 @@ export function countriesIn(key: string, likely: string[]): { named: Named[]; re
   return { named, rest: rest.join(' ') };
 }
 
-/** The country a nationality names ("british", "us"), or null. */
-export function countryOfNationality(key: string): string | null {
-  const { byName, byNationality } = load();
-  return byNationality.get(key) ?? byName.get(key) ?? null;
+/** The text with AT_ and the country's code in place of a nationality: "irish" → "AT_IE". */
+export function nationalitiesIn(key: string): string {
+  const { byNationality } = load();
+  const words = key.split(' ');
+  const out: string[] = [];
+  for (let at = 0; at < words.length;) {
+    // Short names are words of their own in some language.
+    const length = [2, 1].find((count) => {
+      const name = words.slice(at, at + count).join(' ');
+      return at + count <= words.length && name.length > 3 && byNationality.has(name);
+    });
+    const name = words.slice(at, at + (length ?? 1)).join(' ');
+    out.push(length ? `AT_${byNationality.get(name)}` : name);
+    at += length ?? 1;
+  }
+  return out.join(' ');
 }
 
 const EU = new Set(

@@ -1,7 +1,8 @@
 import type { AutofillPlan, ProfileAnswers } from '@jobfily/shared';
 import type { Answer, Field } from '../form/types';
+import { answerFor } from './index';
 
-/** A made-up applicant and made-up fields, for the tests in this folder. */
+/** Made-up applicants and made-up fields, for the tests in this folder. */
 
 export const TODAY = new Date(2026, 11, 11);
 
@@ -86,6 +87,77 @@ const EDUCATION: AutofillPlan['workHistory']['education'] = [
   },
 ];
 
+export type Changes = Parameters<typeof planFor>[0];
+
+/** Other applicants, as changes to Sam's plan. */
+export const AVA: Changes = {
+  countries: ['US'],
+  answers: {
+    home: { country: 'US', city: 'Austin', region: 'Texas' },
+    contact: { fullName: 'Ava Example', phone: '+1 512 555 0100' },
+    citizenships: ['US'],
+    workCountries: [
+      { country: 'US', authorized: true, needsSponsorship: false },
+      { country: 'DE', authorized: false, needsSponsorship: true },
+    ],
+    work: { onsite: true, relocate: true, noticePeriod: 'two_weeks', travel: 'often' },
+    pay: { currency: 'USD', period: 'year', ask: 150000 },
+    voluntary: { gender: 'woman', transgender: 'no', disability: 'no', veteran: 'no' },
+  },
+};
+/** An Indian citizen who lives in Berlin and may work in Germany, and nowhere else. */
+export const RAVI: Changes = {
+  countries: ['DE'],
+  answers: {
+    home: { country: 'DE', city: 'Berlin', region: 'Berlin' },
+    contact: { fullName: 'Ravi Kumar Example', phone: '+49 30 555 0100' },
+    citizenships: ['IN'],
+    workCountries: [
+      { country: 'DE', authorized: true, needsSponsorship: false },
+      { country: 'US', authorized: false, needsSponsorship: true },
+    ],
+    work: { onsite: true, relocate: true, noticePeriod: 'three_months_or_more', travel: 'some' },
+    background: { over18: true, adjustments: 'no' },
+    voluntary: { gender: 'man', ethnicity: 'south_asian', disability: 'yes', veteran: 'yes' },
+  },
+};
+/** An Irish citizen in Dublin who would not move, and prefers not to say. */
+export const LEE: Changes = {
+  countries: ['IE'],
+  answers: {
+    home: { country: 'IE', city: 'Dublin', region: 'County Dublin' },
+    contact: { fullName: 'Lee Example' },
+    citizenships: ['IE'],
+    workCountries: [],
+    work: { onsite: true, relocate: false, noticePeriod: 'now', travel: 'none' },
+    voluntary: {
+      ...{ gender: 'prefer_not', transgender: 'prefer_not', ethnicity: 'prefer_not' },
+      ...{ disability: 'prefer_not', veteran: 'prefer_not', neurodivergent: 'prefer_not' },
+    },
+  },
+};
+/** Allowed to work in the US now, but will need a visa sponsored later. */
+export const ON_A_VISA: Changes = {
+  countries: ['US'],
+  answers: {
+    home: { country: 'US', city: 'Boston', region: 'Massachusetts' },
+    citizenships: ['IN'],
+    workCountries: [{ country: 'US', authorized: true, needsSponsorship: true }],
+  },
+};
+export const US_CITIZEN: Changes = {
+  countries: ['US'],
+  answers: { citizenships: ['US'], workCountries: [] },
+};
+/** No citizen, but free to work in the US: on a green card, or another way they did not say. */
+export const US_RESIDENT: Changes = {
+  countries: ['US'],
+  answers: {
+    citizenships: ['IN'],
+    workCountries: [{ country: 'US', authorized: true, needsSponsorship: false }],
+  },
+};
+
 /** A plan for Sam; each answer group in `answers` replaces Sam's whole group of that name. */
 export function planFor(changes: {
   countries?: string[];
@@ -162,3 +234,16 @@ export function short(answer: Answer | undefined) {
   if (answer.kind === 'checked') return { checked: answer.checked };
   return { resume: true };
 }
+
+/** What the user gets in a field, in short. */
+export const ask = (changes: Changes, field: Field) =>
+  short(answerFor(field, field.options, planFor(changes), TODAY)?.answer);
+const first = (got: ReturnType<typeof short>) =>
+  Array.isArray(got) && got.length === 1 ? got[0] : got;
+
+export const text = (question: string, changes: Changes = {}, more: Partial<Field> = {}) =>
+  ask(changes, fieldOf(question, 'text', [], more));
+export const yesNo = (question: string, changes: Changes = {}) =>
+  first(ask(changes, fieldOf(question, 'yes_no', ['Yes', 'No'])));
+export const pick = (question: string, options: string[], changes: Changes = {}) =>
+  first(ask(changes, fieldOf(question, 'choice', options)));
