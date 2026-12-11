@@ -262,43 +262,37 @@ describe('fill', () => {
 });
 
 describe('the CV reader', () => {
-  it('its city does not stay: the user’s own is searched meanwhile and picked after it', async () => {
+  const input = () => document.querySelector<HTMLInputElement>('#location-input')!;
+  const held = () => document.querySelector<HTMLInputElement>('#selected-location')!;
+
+  /** A page whose CV reader takes a moment and then fills in its city: no event, both halves. */
+  function openWithReader(city: object & { name: string }) {
     open('mulberry');
     const working = document.querySelector<HTMLElement>('.resume-upload-working')!;
-    const input = document.querySelector<HTMLInputElement>('#location-input')!;
-    const held = document.querySelector<HTMLInputElement>('#selected-location')!;
-    const list = document.querySelector('.dropdown-results')!;
-    const found = [...list.children];
-    const events: string[] = [];
     working.style.display = 'none';
     document.querySelector<HTMLElement>('.resume-upload-oversize')!.style.display = 'none';
-    input.value = '';
+    input().value = '';
+    const events: string[] = [];
     document.querySelector('#resume-upload-input')!.addEventListener('change', () => {
       working.style.display = 'block';
       setTimeout(() => {
-        // As the site does it: no event, and both halves of the field.
-        input.value = 'Lisbon';
-        held.value = JSON.stringify({ name: 'Lisbon' });
+        input().value = city.name;
+        held().value = JSON.stringify(city);
         working.style.display = 'none';
         events.push('read');
       }, 100);
     });
-    input.addEventListener('keydown', () => {
-      events.push('searched');
-      list.append(...found);
-    });
-    list.addEventListener('mousedown', (event) => {
-      input.value = (event.target as Element).textContent!;
-      held.value = JSON.stringify({ name: input.value });
-      events.push('picked');
-    });
-    const place = { city: 'London', region: 'Ontario', country: 'CA' };
-    const result = await fillPage(
+    return events;
+  }
+
+  type Place = { city: string; region: string | null; country: string };
+  const fillWith = (text: string, place: Place) =>
+    fillPage(
       lever,
       {} as Parameters<typeof fillPage>[1],
       { fileName: 'Sam_Example.pdf', bytes: new TextEncoder().encode('%PDF-1.4') },
       {
-        signal: AbortSignal.timeout(5_000),
+        signal: AbortSignal.timeout(4_000),
         now: Date.now,
         answers: {
           needsOptions: () => false,
@@ -307,14 +301,42 @@ describe('the CV reader', () => {
             meaning === 'resume'
               ? { answer: { kind: 'resume' }, source: 'resume' }
               : meaning === 'location'
-                ? { answer: { kind: 'text', text: 'London, Canada', place }, source: 'profile' }
+                ? { answer: { kind: 'text', text, place }, source: 'profile' }
                 : null,
         },
       },
     );
+  const left = (result: Awaited<ReturnType<typeof fillWith>>) =>
+    result.needsYou.map((need) => need.question);
+
+  it('its city does not stay: the user’s own is searched meanwhile and picked after it', async () => {
+    const events = openWithReader({ name: 'Lisbon' });
+    const list = document.querySelector('.dropdown-results')!;
+    const found = [...list.children];
+    input().addEventListener('keydown', () => {
+      events.push('searched');
+      list.append(...found);
+    });
+    list.addEventListener('mousedown', (event) => {
+      input().value = (event.target as Element).textContent!;
+      held().value = JSON.stringify({ name: input().value });
+      events.push('picked');
+    });
+    const place = { city: 'London', region: 'Ontario', country: 'CA' };
+    const result = await fillWith('London, Canada', place);
     expect(events).toEqual(['searched', 'read', 'picked']);
     expect(sent('location')).toEqual(['London, ON, CAN']);
-    expect(result.needsYou.map((need) => need.question)).not.toContain('Current location');
+    expect(left(result)).not.toContain('Current location');
+  });
+
+  it('while the city search does not answer, its city is kept when it is the user’s', async () => {
+    const london = { name: 'London', address: { city: 'London', country: { code: 'UK' } } };
+    openWithReader(london);
+    const place = { city: 'London', region: 'England', country: 'GB' };
+    const result = await fillWith('London, United Kingdom', place);
+    expect(sent('location')).toEqual(['London']);
+    expect(JSON.parse(held().value)).toEqual(london);
+    expect(left(result)).not.toContain('Current location');
   });
 });
 
