@@ -20,13 +20,13 @@ Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/eval
 
 | Layer             | Holds                                                                                     | May import                             |
 | ----------------- | ----------------------------------------------------------------------------------------- | -------------------------------------- |
-| `domain/`         | pure rules and types: tagger, dedup key, skill bits, fact check                           | only `domain/` and `src/shared/`       |
+| `domain/`         | pure rules and types: tagger, dedup key, skill bits, saved answers                        | only `domain/` and `src/shared/`       |
 | `application/`    | use cases, plus the **ports** (interfaces) they need                                      | `domain/`, `shared/`                   |
 | `infrastructure/` | adapters that fill ports: Kysely repositories, pg-boss, board HTTP clients, LLM providers | `application/`, `domain/`, `database/` |
 | `interface/`      | NestJS controllers, queue handlers, `*.module.ts` wiring                                  | everything                             |
 
 - **No Nest in use cases.** A use case is a plain class taking its ports in the constructor. The module wires it with `useFactory`; copy `modules/platform/`.
-- **Contexts:** `platform` (health, queue), `catalog` (boards, postings, jobs, tagger), `identity`, `shortlist`, `tracker`, `profile`, `autofill` (saved answers, the extension's routes), `places` (city search), `prepare`, `mcp`.
+- **Contexts:** `platform` (health, queue), `catalog` (boards, postings, jobs, tagger), `identity`, `shortlist`, `tracker`, `profile`, `autofill` (saved answers, the extension's routes), `places` (city search), `mcp`; planned: `prepare`.
 - **Time comes from a `Clock`** (`src/shared/clock.ts`), never `new Date()` in a rule.
 - **Every per-user query goes through a repository method that takes `userId`** first, on `userScoped(db)` (`src/database/user-scope.ts`), which refuses a query on a per-user table that does not filter on its user (data rule 7). A new per-user table goes in `USER_SCOPED_TABLES`.
 
@@ -77,7 +77,7 @@ Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/eval
 - **No secrets.**
   - Never commit a `.env`, key or connection string. CI runs gitleaks.
   - Error messages carry variable names, never values (`loadConfig`).
-- **We never ask for or hold a user's API key** (ADR 006). Personal AI runs in the user's own assistant through MCP; whatever it sends back is checked by the server's fact check before it is stored (ADR 010).
+- **We never ask for or hold a user's API key** (ADR 006). Personal AI runs in the user's own assistant through MCP; what it sends back (draft answers, the work history) is checked for shape and size only, stored as given, and reviewed by the user on the form (ADR 014). A CV it writes will have to pass the server's fact check first (ADR 010, planned).
 - **Made-up profiles only** in tests and evals. No real person's CV, name or contact details.
 - **We never press Submit** on an application form (ADRs 007, 018). The extension's token works only on `/autofill`, and an assistant's never does.
 - **Stage files by path.** Never `git add -A`.

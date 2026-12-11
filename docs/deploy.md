@@ -188,7 +188,7 @@ What users notice:
 
 Going back only with `git checkout <previous tag>` and `up -d --build` stops at the `migrate` service: the previous code refuses a database with migrations it does not know (`previously executed migration 0017_applications is missing`). There are two ways.
 
-**Keep the data (try this first).** The previous api and worker run on the new tables; they do not use them. Start them without the `migrate` service:
+**Keep the data.** The previous api and worker run on the new tables and do not use them. Start them without the `migrate` service:
 
 ```sh
 git checkout <previous tag>
@@ -196,7 +196,10 @@ docker compose build
 docker compose up -d --no-deps api worker caddy
 ```
 
-Users' trackers, work histories and saved answers wait in the database for the next release. Until then use `--no-deps` for every `up`. One thing breaks meanwhile: the previous account page cannot show the list of connections of a user who connected the extension, or an assistant with the new permissions; **Log out everywhere** still ends them.
+Users' trackers, work histories and saved answers wait in the database for the next release. Until then use `--no-deps` for every `up`. Meanwhile:
+
+- The previous account page cannot show the list of connections of a user who connected the extension, or an assistant with the new permissions; **Log out everywhere** still ends them. Such an assistant keeps its shortlist tools.
+- A profile with a pay figure over 100 million shows its pay step blank. The figures are still stored, unless the user saves that step again.
 
 **Undo the migrations.** This deletes every user's tracker, work history, saved answers and fills, and the extension's connections; assistants keep the shortlist permissions and lose the new ones for good, also after you upgrade again. Create a Neon branch first, then, while the new code is still checked out:
 
