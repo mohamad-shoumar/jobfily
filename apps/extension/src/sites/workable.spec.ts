@@ -423,10 +423,11 @@ describe('the list of jobs', () => {
     expect(held).not.toHaveProperty('0 end_date');
   });
 
-  it('takes the jobs while the CV is sent', async () => {
-    const cv = workable.fields().find((f) => f.meaning === 'resume');
-    const all = [...ofJobs(), ...(cv ? [cv] : []), ...workable.fields().filter((f) => !f.row)];
-    expect(new Set(all.map((f) => workable.order(f))).size).toBe(1);
+  it('is filled while the CV is sent, and the phone number, checked late by the page, goes last', () => {
+    const order = new Map(workable.fields().map((f) => [f.meaning, workable.order(f)]));
+    const rest = workable.fields().filter((f) => f.meaning !== 'phone');
+    expect(new Set(rest.map((f) => workable.order(f)))).toEqual(new Set([order.get('resume')]));
+    expect(order.get('phone')).toBeGreaterThan(order.get('resume')!);
   });
 
   it('keeps an answer typed right after the editor closed', async () => {
