@@ -130,13 +130,13 @@
   color: var(--text);
 }
 
-/* A phone: the name and Account on one line, the pages under them. */
+/* Signed in on a phone: the name and Account on one line, the two pages under them. */
 @media (max-width: 40rem) {
-  .brand-row {
+  .signed-in .brand-row {
     display: contents;
   }
 
-  .brand-row nav {
+  .signed-in .brand-row nav {
     order: 1;
     flex-basis: 100%;
   }

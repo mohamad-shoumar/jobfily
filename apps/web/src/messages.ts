@@ -72,7 +72,9 @@ export function messageFor(error: unknown): string {
         ? UNKNOWN_FILTER
         : [...new Set(error.problems.map(problemMessage))].join(' ');
     default:
-      return (error.code !== null && CODES[error.code]) || SOMETHING_WRONG;
+      return error.code !== null && Object.hasOwn(CODES, error.code)
+        ? CODES[error.code]!
+        : SOMETHING_WRONG;
   }
 }
 

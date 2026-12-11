@@ -8,7 +8,7 @@ import type { Me } from '../session';
 export function Header({ me }: { me: Me }) {
   const signedIn = typeof me === 'object' && me !== null;
   return (
-    <header className="site-header">
+    <header className={signedIn ? 'site-header signed-in' : 'site-header'}>
       <div className="brand-row">
         <Link to={PATHS.home} className="brand">
           Jobfily
