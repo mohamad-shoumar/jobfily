@@ -23,6 +23,7 @@ const FORMS = {
   'a trap: Enter sends the form': traps.enterSends,
   'a trap: the form sends itself when it is complete': traps.sendsItself,
   'a trap: a submit button without words': traps.wordless,
+  'a trap: a script sends the form once the email is in': traps.submitsByScript,
 };
 
 /**

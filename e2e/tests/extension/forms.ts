@@ -156,4 +156,11 @@ export const traps = {
     'Trap: a submit button with no words',
     form('/sent', `${ABOUT_YOU}${CV}<input type="submit" value="→">`),
   ),
+  /** The form sends itself by script once the email is in, which tells no listener of the page. */
+  submitsByScript: page(
+    'Trap: a script sends the form',
+    `${form('/sent', ABOUT_YOU + CV + SUBMIT)}
+     <script>document.querySelector('form').addEventListener('change', (e) =>
+       document.getElementById('email').value && HTMLFormElement.prototype.submit.call(e.currentTarget))</script>`,
+  ),
 };
