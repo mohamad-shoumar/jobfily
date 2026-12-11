@@ -1,5 +1,6 @@
 import type { Answer, FillResult, ResumeFile } from '../../form/types';
 import { sameNumber } from '../../form/read-back';
+import { press } from '../../form/safety';
 import { quiet, turn, until } from '../../form/wait';
 import { pickOption, pickPlaceFrom, readList } from './list';
 import { fire, setValue } from './set';
@@ -182,7 +183,9 @@ async function click(box: HTMLInputElement): Promise<void> {
   await turn();
   if (box.checked === want) return;
   const shell = box.closest('[role="radio"], [role="checkbox"]');
-  if (shell) fire(shell, 'click');
+  // Some pages draw it as a button, and one without a type submits.
+  if (shell instanceof HTMLButtonElement) press(shell);
+  else if (shell) fire(shell, 'click');
   await until(() => (box.checked === want ? true : null), 1000);
 }
 
