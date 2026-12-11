@@ -70,7 +70,7 @@ const job = { id: '1', title: 'Job 1' };
 const seconds = (n: number) => vi.advanceTimersByTimeAsync(n * 1000);
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ now: new Date(at(10)) });
   cards = [];
   asked = 0;
   visible = true;
@@ -182,6 +182,16 @@ describe('following a fill', () => {
     expect(view(fills).button).toBe('Filling…');
   });
 
+  it('a fill that failed before the save was answered is the new fill’s, and shows at once', async () => {
+    const fills = open();
+    await seconds(0);
+    const closed = run(12, { state: 'failed', failure: 'job_closed', startedAt: at(11) });
+    await fills.start(job, () => undefined);
+    fills.learnCard(card('1', closed));
+    expect(view(fills).status).toBe('This job is no longer open.');
+    expect(said(fills)).toBe('Job 1: This job is no longer open.');
+  });
+
   it('a fill the api never hears of fails after two minutes, and the asking stops', async () => {
     const fills = open();
     await seconds(0);
@@ -209,6 +219,20 @@ describe('following a fill', () => {
     expect(asked).toBeLessThanOrEqual(6);
   });
 
+  it('a check left unsolved for ten minutes is asked about no more, on this page or the next', async () => {
+    cards = [card('1', run(5, { state: 'needs_check' }))];
+    const fills = open();
+    await fills.load();
+    await seconds(600);
+    asked = 0;
+    await seconds(120);
+    expect(asked).toBe(0);
+    await open().load();
+    asked = 0;
+    await seconds(60);
+    expect(asked).toBe(0);
+  });
+
   it('asks nothing while the page is hidden, and at once when it is back', async () => {
     const fills = open();
     await seconds(0);
@@ -223,6 +247,14 @@ describe('following a fill', () => {
     await seconds(0);
     expect(asked).toBe(1);
     expect(view(fills).status).toContain('ready for you');
+  });
+
+  it('a job saved on the page is read again when the user comes back: an answer may be kept for it since', async () => {
+    const fills = open();
+    await seconds(0);
+    fills.learnCard(card('1', null));
+    fills.looked();
+    expect(asked).toBe(1);
   });
 
   it('a page that shows no card has nothing to ask when it is looked at again', async () => {

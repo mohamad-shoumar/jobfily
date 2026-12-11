@@ -12,6 +12,9 @@ const UNAVAILABLE = 'Jobfily is not answering right now. Please try again in a m
 /** Refusals the api names by a code. */
 const CODES: Record<string, string> = {
   hidden: 'You marked this job "not for me". Show it again from your account page first.',
+  changed: 'This was saved somewhere else since you opened it. Reload the page to see it.',
+  too_many:
+    'Your tracker is full: it holds 2,000 jobs. Remove some you are done with, then try again.',
   moved: 'This job has moved on your tracker since. Reload the page to see where it is.',
 };
 

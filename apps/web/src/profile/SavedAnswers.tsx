@@ -4,6 +4,7 @@ import { useLeaveWarning } from '../navigation';
 import { useEndOn401 } from '../session';
 import { Loading, Problem } from '../ui/states';
 import { useLoad } from '../ui/use-load';
+import { useOnReturn } from '../ui/use-on-return';
 import { deleteAnswer, getSavedAnswers, saveAnswer } from './api';
 import { FieldError } from './fields';
 
@@ -16,7 +17,7 @@ function answerProblem(answer: string): string | null {
   return null;
 }
 
-/** One answer being changed. */
+/** One answer being changed. `saved` may change meanwhile: what is typed stays. */
 function EditAnswer({
   saved,
   onSaved,
@@ -28,11 +29,14 @@ function EditAnswer({
 }) {
   const id = useId();
   const box = useRef<HTMLTextAreaElement>(null);
-  const [answer, setAnswer] = useState(saved.answer);
+  /** What was typed, and over which answer; null while nothing was. */
+  const [typed, setTyped] = useState<{ text: string; over: string } | null>(null);
+  const answer = typed?.text ?? saved.answer;
+  const changed = answer !== saved.answer;
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
-  useLeaveWarning(answer !== saved.answer);
+  useLeaveWarning(changed);
   useEffect(() => box.current?.focus(), []);
 
   async function save(event: SubmitEvent<HTMLFormElement>) {
@@ -66,11 +70,18 @@ function EditAnswer({
         aria-invalid={problem ? true : undefined}
         aria-describedby={problem ? `${id}-error` : undefined}
         onChange={(e) => {
-          setAnswer(e.target.value);
-          if (problem) setProblem(answerProblem(e.target.value));
+          const text = e.target.value;
+          setTyped((before) => ({ text, over: before?.over ?? saved.answer }));
+          if (problem) setProblem(answerProblem(text));
         }}
       />
       {problem && <FieldError id={`${id}-error`}>{problem}</FieldError>}
+      {changed && typed !== null && typed.over !== saved.answer && (
+        <p role="alert" className="notice notice-warning">
+          This answer was saved somewhere else since you started. Saving here replaces it; cancel to
+          see it.
+        </p>
+      )}
       {failed !== null && <Problem error={failed} />}
       <div className="actions">
         <button type="submit" className="primary" disabled={busy} aria-busy={busy}>
@@ -84,15 +95,23 @@ function EditAnswer({
   );
 }
 
+/** The list with an answer put in: in place of the one to its question, else where `at` says. */
+const withAnswer = (list: SavedAnswer[], answer: SavedAnswer, at = list.length) =>
+  list.some((a) => a.question === answer.question)
+    ? list.map((a) => (a.question === answer.question ? answer : a))
+    : list.toSpliced(at, 0, answer);
+
 /**
  * The answers the extension may fill into every job's form: change one, or delete it, with Undo. New
  * ones come from the forms you fill in, so there is no Add here.
  */
 export function SavedAnswers() {
   const endOn401 = useEndOn401();
-  const { data: answers, error, loading, reload, set } = useLoad(getSavedAnswers);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [deleted, setDeleted] = useState<SavedAnswer | null>(null);
+  const { data: answers, error, loading, reload, update } = useLoad(getSavedAnswers);
+  /** The questions of the answers being changed. */
+  const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
+  /** The answer deleted last, and where it was on the list. */
+  const [deleted, setDeleted] = useState<{ answer: SavedAnswer; at: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
   const undo = useRef<HTMLButtonElement>(null);
@@ -107,11 +126,35 @@ export function SavedAnswers() {
     if (returnTo !== null) editButtons.current.get(returnTo)?.focus();
   }, [returnTo]);
 
+  // A form may have saved some meanwhile: the list is read again when the user comes back, unless a
+  // change made here crossed it. An answer being changed stays, gone or not.
+  const changes = useRef(0);
+  const open = useRef(editing);
+  useEffect(() => {
+    open.current = editing;
+  }, [editing]);
+  const [readAgain] = useState(() => async () => {
+    const before = changes.current;
+    // A failure here is nothing to show: the page still has what it had.
+    const latest = await getSavedAnswers().catch(() => null);
+    if (latest === null || changes.current !== before) return;
+    update((now) =>
+      now.reduce(
+        (list, a, at) =>
+          open.current.has(a.question) && !latest.some((l) => l.question === a.question)
+            ? withAnswer(list, a, at)
+            : list,
+        latest,
+      ),
+    );
+  });
+  useOnReturn(readAgain);
+
   if (error) return <Problem error={error} onRetry={reload} />;
   if (loading || answers === undefined) return <Loading>Loading your saved answers…</Loading>;
 
   function stopEditing(question: string) {
-    setEditing(null);
+    setEditing((now) => new Set([...now].filter((q) => q !== question)));
     setReturnTo(question);
   }
 
@@ -119,8 +162,10 @@ export function SavedAnswers() {
     setBusy(true);
     setFailed(null);
     setReturnTo(null);
+    changes.current += 1;
     try {
       await action();
+      changes.current += 1;
     } catch (e) {
       endOn401(e);
       setFailed(e);
@@ -132,14 +177,14 @@ export function SavedAnswers() {
   const remove = (answer: SavedAnswer) =>
     act(async () => {
       await deleteAnswer(answer.question);
-      set(answers.filter((a) => a !== answer));
-      setDeleted(answer);
+      update((now) => now.filter((a) => a.question !== answer.question));
+      setDeleted({ answer, at: answers.indexOf(answer) });
     });
 
-  const putBack = (answer: SavedAnswer) =>
+  const putBack = ({ answer, at }: { answer: SavedAnswer; at: number }) =>
     act(async () => {
-      await saveAnswer({ question: answer.question, answer: answer.answer });
-      set(await getSavedAnswers());
+      const back = await saveAnswer({ question: answer.question, answer: answer.answer });
+      update((now) => withAnswer(now, back, at));
       setDeleted(null);
       setReturnTo(answer.question);
     });
@@ -156,12 +201,13 @@ export function SavedAnswers() {
         <ul className="plain-list answer-list">
           {answers.map((answer) => (
             <li key={answer.question} className="answer">
-              {editing === answer.question ? (
+              {editing.has(answer.question) ? (
                 <EditAnswer
                   saved={answer}
                   onCancel={() => stopEditing(answer.question)}
                   onSaved={(next) => {
-                    set(answers.map((a) => (a === answer ? next : a)));
+                    changes.current += 1;
+                    update((now) => withAnswer(now, next));
                     stopEditing(next.question);
                   }}
                 />
@@ -182,7 +228,7 @@ export function SavedAnswers() {
                       }}
                       onClick={() => {
                         setReturnTo(null);
-                        setEditing(answer.question);
+                        setEditing((now) => new Set(now).add(answer.question));
                       }}
                     >
                       Edit<span className="visually-hidden"> {answer.question}</span>

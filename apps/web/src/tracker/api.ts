@@ -3,6 +3,8 @@ import {
   type ApplicationStage,
   ApplicationsResponse,
   type MoveApplication,
+  type SavedAnswer,
+  SavedAnswersResponse,
 } from '@jobfily/shared';
 import { ApiFailure, jsonBody, request } from '../http';
 
@@ -34,6 +36,12 @@ export async function getApplications(): Promise<Application[]> {
     const answer: unknown = await (await request('/me/applications')).json();
     if (made === before) return ApplicationsResponse.parse(answer).applications;
   }
+}
+
+/** The answers kept for one job only. */
+export async function getJobAnswers(jobId: string): Promise<SavedAnswer[]> {
+  return SavedAnswersResponse.parse(await (await request(`${pathOf(jobId)}/answers`)).json())
+    .answers;
 }
 
 /** Saves a job to your tracker. One already there keeps its stage, which the answer says. */

@@ -9,16 +9,33 @@ import { titleFor, type Route } from './routes';
 const CHANGE = 'jobfily:navigate';
 
 function subscribe(onChange: () => void): () => void {
-  window.addEventListener('popstate', onChange);
   window.addEventListener(CHANGE, onChange);
-  return () => {
-    window.removeEventListener('popstate', onChange);
-    window.removeEventListener(CHANGE, onChange);
-  };
+  return () => window.removeEventListener(CHANGE, onChange);
 }
 
 /** The path in the address bar; "/shortlist/" is "/shortlist". */
 export const currentPath = (): string => window.location.pathname.replace(/(.)\/$/, '$1');
+
+const currentAddress = () => window.location.pathname + window.location.search;
+
+/** The address of the page on screen: what to go back to when the user stays on it. */
+let shown = currentAddress();
+
+const changed = () => {
+  shown = currentAddress();
+  window.dispatchEvent(new Event(CHANGE));
+};
+
+/**
+ * Back and Forward, once the browser has changed the address. Asked here, before any part of the app
+ * hears of it: browsers call listeners in the order they were added, and this one is first.
+ */
+window.addEventListener('popstate', (event) => {
+  const samePage = new URL(shown, window.location.href).pathname === window.location.pathname;
+  if (samePage || mayLeave()) return changed();
+  event.stopImmediatePropagation();
+  window.history.pushState(null, '', shown);
+});
 
 /** The current path, kept up to date. */
 export function usePath(): string {
@@ -34,7 +51,7 @@ export function navigate(to: string, { replace = false } = {}): void {
   if (replace || here) window.history.replaceState(null, '', to);
   else window.history.pushState(null, '', to);
   window.scrollTo(0, 0);
-  window.dispatchEvent(new Event(CHANGE));
+  changed();
 }
 
 /** How many parts of the page hold changes not saved yet. */
@@ -55,21 +72,13 @@ const mayLeave = () =>
 export function useLeaveWarning(unsaved: boolean): void {
   useEffect(() => {
     if (!unsaved) return;
-    const { pathname, search } = window.location;
     const onClose = (event: BeforeUnloadEvent) => event.preventDefault();
-    const onBack = (event: PopStateEvent) => {
-      if (window.location.pathname === pathname || mayLeave()) return;
-      // The browser has already changed the address: put it back, and tell no one.
-      event.stopImmediatePropagation();
-      window.history.pushState(null, '', pathname + search);
-    };
+    shown = currentAddress();
     unsavedParts += 1;
     window.addEventListener('beforeunload', onClose);
-    window.addEventListener('popstate', onBack, { capture: true });
     return () => {
       unsavedParts -= 1;
       window.removeEventListener('beforeunload', onClose);
-      window.removeEventListener('popstate', onBack, { capture: true });
     };
   }, [unsaved]);
 }

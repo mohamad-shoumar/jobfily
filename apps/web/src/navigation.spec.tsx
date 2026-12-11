@@ -50,6 +50,18 @@ describe('leaving a page with unsaved changes', () => {
     expect(screen.getByText('/profile')).toBeVisible();
   });
 
+  it('Back between the steps of one page never asks, and a refused one goes back to the step shown', () => {
+    render(<Page unsaved />);
+    navigate('/profile?step=two');
+    window.history.replaceState(null, '', '/profile?step=one');
+    fireEvent.popState(window);
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockReturnValue(false);
+    window.history.replaceState(null, '', '/shortlist');
+    fireEvent.popState(window);
+    expect(window.location.pathname + window.location.search).toBe('/profile?step=one');
+  });
+
   it('closing or reloading the tab makes the browser ask', () => {
     render(<Page unsaved />);
     expect(closing()).toBe(true);

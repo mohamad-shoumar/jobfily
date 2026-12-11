@@ -13,8 +13,13 @@ export async function getWorkHistory(): Promise<WorkHistoryResponse> {
   return WorkHistoryResponse.parse(await (await request('/me/work-history')).json());
 }
 
-/** Saves the whole list in place of the one before. */
-export async function saveWorkHistory(history: WorkHistoryInput): Promise<WorkHistoryResponse> {
+/**
+ * Saves the whole list in place of the one `basedOn` names (its `updatedAt`, null for none): a 409
+ * `changed` when another has been saved since.
+ */
+export async function saveWorkHistory(
+  history: WorkHistoryInput & { basedOn: string | null },
+): Promise<WorkHistoryResponse> {
   return WorkHistoryResponse.parse(
     await (await request('/me/work-history', jsonBody('PUT', history))).json(),
   );

@@ -51,6 +51,8 @@ interface Known {
 const ASK_EVERY_MS = 2_000;
 const ASK_QUIET_EVERY_MS = 10_000;
 const QUIET_AFTER_MS = 60_000;
+/** A bot check left alone for this long is asked about no more, until the user comes back. */
+const CHECK_LEFT_MS = 10 * 60_000;
 
 const WAITING: ReadonlySet<Click> = new Set<Click>(['asking', 'started', 'already_filling']);
 
@@ -67,7 +69,7 @@ export class Fills {
   private installing = false;
   private shown: Shown;
   private turn = 0;
-  /** The tracker was read once: from then on it is read again when the user comes back. */
+  /** A card is known here: from then on the tracker is read again when the user comes back. */
   private read = false;
   private reading: Promise<Application[]> | null = null;
   private newsAt = 0;
@@ -179,10 +181,17 @@ export class Fills {
   /** A card the api answered to a change made on the page. */
   learnCard(card: Application): void {
     this.known.set(card.jobId, knownOf(card));
+    this.read = true;
     const asked = this.clicks.get(card.jobId);
-    // Answered as the fill was starting: a run that has ended is the one before it.
-    if (asked && card.autofill && card.autofill.state !== 'filling')
-      asked.before = card.autofill.updatedAt;
+    // Answered as the fill was starting: a run that began before the click is the one before it, a
+    // later one that has already ended is this fill's.
+    if (asked && card.autofill && card.autofill.state !== 'filling') {
+      if (Date.parse(card.autofill.startedAt) < asked.at) asked.before = card.autofill.updatedAt;
+      else {
+        this.clicks.delete(card.jobId);
+        this.say([[card.title, this.viewOf(card.jobId).status]]);
+      }
+    }
     this.changed();
   }
 
@@ -254,7 +263,11 @@ export class Fills {
     return (
       [...this.clicks.values()].some(({ click }) => WAITING.has(click)) ||
       [...this.known.values()].some(
-        ({ saved, run }) => saved && (run?.state === 'filling' || run?.state === 'needs_check'),
+        ({ saved, run }) =>
+          saved &&
+          (run?.state === 'filling' ||
+            (run?.state === 'needs_check' &&
+              Date.now() - Date.parse(run.updatedAt) < CHECK_LEFT_MS)),
       )
     );
   }

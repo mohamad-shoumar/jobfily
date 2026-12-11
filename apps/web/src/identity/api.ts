@@ -29,7 +29,7 @@ export async function logOut(): Promise<void> {
   await request('/auth/logout', { method: 'POST' });
 }
 
-/** Logs out every browser and disconnects every assistant. */
+/** Logs out every browser and disconnects every assistant and the extension. */
 export async function logOutEverywhere(): Promise<void> {
   await request('/auth/logout-everywhere', { method: 'POST' });
 }
@@ -39,12 +39,12 @@ export async function deleteAccount(): Promise<void> {
   await request('/me', { method: 'DELETE' });
 }
 
-/** The assistants you connected over MCP, newest first. */
+/** The assistants you connected over MCP, and the extension, newest first. */
 export async function getConnections(): Promise<ConnectionsResponse> {
   return ConnectionsResponse.parse(await (await request('/me/connections')).json());
 }
 
-/** Disconnects one assistant: its access stops at once. */
+/** Disconnects one of them: its access stops at once. */
 export async function disconnect(connectionId: string): Promise<void> {
   await request(`/me/connections/${encodeURIComponent(connectionId)}`, { method: 'DELETE' });
 }

@@ -339,11 +339,11 @@ test('typed answers are offered in two groups, and saved only as the user says',
   // "Why us" can never go to all jobs; the notice period can go to this company alone.
   await expect(offer.getByRole('button', { name: /^For all jobs/ })).toHaveCount(0);
   await expect(offer.getByRole('button', { name: /^Only for/ })).toHaveCount(1);
-  expect((await account.card(job))?.answers).toEqual([]);
+  expect(await account.jobAnswers(job)).toEqual([]);
 
   await offer.getByRole('button', { name: 'Save 2 answers' }).click();
   await expect(bar(form)).toContainText('Saved 2 answers to Jobfily.');
-  expect((await account.card(job))?.answers).toMatchObject([
+  expect(await account.jobAnswers(job)).toMatchObject([
     { question: WHY, answer: 'I use your product.' },
   ]);
   const mine = (await (await account.api('GET', '/me/answers')).json()) as {
@@ -379,7 +379,7 @@ test('submitted first: applied is marked, and the answers are offered on the nex
   await offer.getByRole('checkbox', { name: new RegExp(NOTICE.slice(0, 20)) }).uncheck();
   await offer.getByRole('button', { name: 'Save 1 answer' }).click();
   await expect(bar(form)).toContainText('Saved 1 answer to Jobfily.');
-  expect((await account.card(job))?.answers).toMatchObject([{ question: WHY }]);
+  expect(await account.jobAnswers(job)).toMatchObject([{ question: WHY }]);
 });
 
 test('a submit click with no success page: "Did it go through?", and only the user’s Yes marks it applied', async ({

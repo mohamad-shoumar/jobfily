@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getConnections } from '../identity/api';
 import { isAssistant } from '../identity/connections';
 import { getSavedFilters, saveFilters } from '../me/api';
-import { navigate } from '../navigation';
+import { navigate, useLeaveWarning } from '../navigation';
 import { claudeCodeCommand, mcpUrl } from '../pages/mcp-url';
 import { CopyButton } from '../pages/McpSteps';
 import { PATHS } from '../routes';
@@ -187,6 +187,13 @@ export function Welcome({ me }: { me: MeResponse }) {
   const fieldContinue = useRef<HTMLButtonElement>(null);
   const [answers, setAnswers] = useState<ProfileAnswers>({});
   const [answersForm, setAnswersForm] = useState<AnswersForm>(answersFormOf({}));
+  /** Something was typed since the last save: the page then asks before it is left. */
+  const [typed, setTyped] = useState(false);
+  useLeaveWarning(typed);
+  const editAnswers = (change: (answers: ProfileAnswers) => ProfileAnswers) => {
+    setTyped(true);
+    setAnswers(change);
+  };
 
   useEffect(() => {
     let live = true;
@@ -234,8 +241,7 @@ export function Welcome({ me }: { me: MeResponse }) {
     setNote(null);
     setSoon(null);
     setStep(to);
-    window.history.pushState(null, '', stepPath(to));
-    window.scrollTo(0, 0);
+    navigate(stepPath(to));
   }
 
   async function run(work: () => Promise<void>) {
@@ -252,7 +258,10 @@ export function Welcome({ me }: { me: MeResponse }) {
     }
   }
 
-  const save = async (patch: ProfilePatchInput) => setProfile(await patchProfile(patch));
+  const save = async (patch: ProfilePatchInput) => {
+    setProfile(await patchProfile(patch));
+    setTyped(false);
+  };
 
   /** Saves the patch, then moves on. */
   const saveAndNext = (patch: ProfilePatchInput) =>
@@ -263,6 +272,7 @@ export function Welcome({ me }: { me: MeResponse }) {
     });
 
   const skip = () => {
+    setTyped(false);
     const next = nextStep(step);
     if (next) go(next);
   };
@@ -372,7 +382,7 @@ export function Welcome({ me }: { me: MeResponse }) {
         >
           <HomeFields
             home={answers.home ?? {}}
-            set={(home) => setAnswers((a) => ({ ...a, home }))}
+            set={(home) => editAnswers((a) => ({ ...a, home }))}
           />
         </StepFrame>
       );
@@ -389,7 +399,7 @@ export function Welcome({ me }: { me: MeResponse }) {
         >
           <ContactFields
             contact={answers.contact ?? {}}
-            set={(contact) => setAnswers((a) => ({ ...a, contact }))}
+            set={(contact) => editAnswers((a) => ({ ...a, contact }))}
           />
         </StepFrame>
       );
@@ -423,6 +433,7 @@ export function Welcome({ me }: { me: MeResponse }) {
                 setSaved(await saveFilters(filters));
               }
               setProfile(updated);
+              setTyped(false);
               go('answers');
             })
           }
@@ -432,10 +443,10 @@ export function Welcome({ me }: { me: MeResponse }) {
             citizenships={answers.citizenships ?? []}
             workCountries={answers.workCountries ?? []}
             contractorOk={answers.work?.contractorOk}
-            setCitizenships={(citizenships) => setAnswers((a) => ({ ...a, citizenships }))}
-            setWorkCountries={(workCountries) => setAnswers((a) => ({ ...a, workCountries }))}
+            setCitizenships={(citizenships) => editAnswers((a) => ({ ...a, citizenships }))}
+            setWorkCountries={(workCountries) => editAnswers((a) => ({ ...a, workCountries }))}
             setContractorOk={(contractorOk) =>
-              setAnswers((a) => ({ ...a, work: { ...(a.work ?? {}), contractorOk } }))
+              editAnswers((a) => ({ ...a, work: { ...(a.work ?? {}), contractorOk } }))
             }
           />
         </StepFrame>
@@ -477,7 +488,10 @@ export function Welcome({ me }: { me: MeResponse }) {
         >
           <AnswersFields
             form={answersForm}
-            set={(patch) => setAnswersForm((f) => ({ ...f, ...patch }))}
+            set={(patch) => {
+              setTyped(true);
+              setAnswersForm((f) => ({ ...f, ...patch }));
+            }}
           />
         </StepFrame>
       );

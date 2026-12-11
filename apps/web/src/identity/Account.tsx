@@ -6,7 +6,7 @@ import { McpSteps } from '../pages/McpSteps';
 import { PATHS } from '../routes';
 import { useEndOn401, useSession } from '../session';
 import { Loading, Problem } from '../ui/states';
-import { formatDay } from '../shortlist/format';
+import { formatMoment } from '../shortlist/format';
 import { useLoad } from '../ui/use-load';
 import { getProfile, patchProfile } from '../welcome/api';
 import { notifyLine } from '../welcome/flow';
@@ -46,17 +46,17 @@ function Connections() {
   }
 
   if (error) return <Problem error={error} onRetry={reload} />;
-  if (loading || connections === undefined) return <Loading>Loading your assistants…</Loading>;
+  if (loading || connections === undefined) return <Loading>Loading your connections…</Loading>;
   if (connections.length === 0)
-    return <p className="muted">No assistant is connected to your account.</p>;
+    return <p className="muted">No assistant or extension is connected to your account.</p>;
   return (
-    <section aria-label="Connected assistants">
+    <section aria-label="Connected assistants and extension">
       <ul className="plain-list connections">
         {connections.map((c) => (
           <li key={c.id} className="connection">
             <span className="break">
               <strong>{connectionName(c)}</strong>
-              <span className="muted"> · connected {formatDay(c.connectedAt)}</span>
+              <span className="muted"> · connected {formatMoment(c.connectedAt)}</span>
               {c.expired && <span className="connection-expired">{expiredLine(c)}</span>}
               {accessLine(c) && <span className="connection-note">{accessLine(c)}</span>}
             </span>
@@ -155,8 +155,9 @@ function DeleteAccount() {
   return (
     <div className="confirm" role="group" aria-label="Delete account">
       <p>
-        This deletes your account, your saved filters, your answers, work history and CV, the jobs
-        you hid and every connected assistant, at once. It cannot be undone.
+        This deletes your account, your tracker, your saved filters, your answers, saved answers,
+        work history and CV, the jobs you hid, and the connections of every assistant and the
+        extension, at once. It cannot be undone.
       </p>
       <div className="actions">
         <button
@@ -177,7 +178,7 @@ function DeleteAccount() {
   );
 }
 
-/** Your account: who you are, your assistants, and the ways out. */
+/** Your account: who you are, what is connected to it, and the ways out. */
 export function Account({ me }: { me: MeResponse }) {
   const { signedOut } = useSession();
   const endOn401 = useEndOn401();
@@ -223,7 +224,7 @@ export function Account({ me }: { me: MeResponse }) {
       </section>
 
       <section className="card stack">
-        <h2>Connected assistants</h2>
+        <h2>Connected assistants and extension</h2>
         <Connections />
       </section>
 
@@ -237,7 +238,8 @@ export function Account({ me }: { me: MeResponse }) {
       <section className="card stack">
         <h2>Log out</h2>
         <p className="muted">
-          Log out everywhere ends every session in every browser and disconnects every assistant.
+          Log out everywhere ends every session in every browser and disconnects every assistant and
+          the extension.
         </p>
         <div className="actions">
           <button type="button" onClick={() => void signOut(false)}>

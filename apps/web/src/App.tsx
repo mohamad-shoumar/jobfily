@@ -29,6 +29,13 @@ import { Loading, Problem } from './ui/states';
 import { useLoad } from './ui/use-load';
 import { Welcome } from './welcome/Welcome';
 
+/** The page on screen, as the one to come back to after signing in: the welcome with its step. */
+function pageToReturnTo(): string {
+  const path = currentPath();
+  const step = new URLSearchParams(window.location.search).get('step') ?? '';
+  return path === PATHS.welcome && /^[a-z]+$/.test(step) ? `${path}?step=${step}` : path;
+}
+
 const isUser = (me: Me): me is MeResponse => typeof me === 'object' && me !== null;
 
 /**
@@ -175,7 +182,7 @@ export function App() {
   );
   const ended = useCallback(() => {
     setMe(null);
-    saveReturnTo(window.localStorage, currentPath(), new Date());
+    saveReturnTo(window.localStorage, pageToReturnTo(), new Date());
     navigate(PATHS.sign_in, { replace: true });
   }, [setMe]);
   const session: Session = useMemo(
@@ -188,7 +195,7 @@ export function App() {
   // shortlist.
   useEffect(() => {
     if (SIGNED_IN_ONLY.has(route) && me === null) {
-      saveReturnTo(window.localStorage, path, new Date());
+      saveReturnTo(window.localStorage, pageToReturnTo(), new Date());
       navigate(PATHS.sign_in, { replace: true });
     } else if ((route === 'home' || route === 'sign_in') && isUser(me)) {
       const back = takeReturnTo(window.localStorage, new Date());

@@ -44,6 +44,8 @@ describe('coming back to the consent page after signing in', () => {
       '/somewhere-else',
       '/hidden?next=https://evil.example',
       '/hidden/../..//evil.example',
+      '/welcome?step=//evil.example',
+      '/welcome?next=home',
       '/oauth/consent?error=client',
       '/oauth/consent?request=not-a-request',
     ]) {
@@ -61,7 +63,15 @@ describe('coming back to the consent page after signing in', () => {
 
 describe('coming back to a signed-in page after signing in', () => {
   it('every page that needs a session is given back once', () => {
-    for (const path of ['/tracker', '/hidden', '/account', '/profile', '/shortlist']) {
+    for (const path of [
+      '/tracker',
+      '/hidden',
+      '/account',
+      '/profile',
+      '/shortlist',
+      '/welcome',
+      '/welcome?step=home',
+    ]) {
       const storage = memoryStorage();
       saveReturnTo(storage, path, T0);
       expect(takeReturnTo(storage, later(60_000))).toBe(path);

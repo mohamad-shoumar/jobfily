@@ -51,6 +51,7 @@ describe('what a job says about its Autofill', () => {
       status: 'Filled: ready for you to review and submit',
       problem: false,
       ended: true,
+      filled: true,
     });
   });
 
@@ -72,6 +73,8 @@ describe('what a job says about its Autofill', () => {
       busy: false,
       problem: false,
       ended: true,
+      // Nothing to have applied with yet: Mark applied waits.
+      filled: false,
     });
   });
 

@@ -114,7 +114,7 @@ test('without the extension the account page says nothing about it, and the cons
   page.on('console', (message) => said.push(message.text()));
   page.on('pageerror', (error) => said.push(error.message));
   await page.goto(`${webUrl()}/account`);
-  await expect(page.getByText('No assistant is connected')).toBeVisible();
+  await expect(page.getByText('No assistant or extension is connected')).toBeVisible();
   await expect(card(page)).toHaveCount(0);
   expect(said).toEqual([]);
 });

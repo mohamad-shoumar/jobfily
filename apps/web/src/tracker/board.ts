@@ -6,7 +6,7 @@ import {
   type MoveApplication,
   NO_REPLY_DAYS,
 } from '@jobfily/shared';
-import { formatDay } from '../shortlist/format';
+import { formatMoment } from '../shortlist/format';
 
 /** The tracker's board: its columns, and what a card says in words. */
 
@@ -50,7 +50,7 @@ export const moveChoices = (from: ApplicationStage) =>
 
 /** "3 Dec", with the year only when it is not this one. */
 function shortDay(value: string, now: Date): string {
-  return formatDay(value).replace(` ${now.getUTCFullYear()}`, '');
+  return formatMoment(value).replace(` ${now.getFullYear()}`, '');
 }
 
 /** "Applied 3 Dec", or "Saved 1 Dec" when no applied date is known. */

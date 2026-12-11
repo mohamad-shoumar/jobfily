@@ -298,6 +298,15 @@
   .facts {
     grid-template-columns: max-content minmax(0, 1fr);
   }
+
+  /* One term may have several descriptions: each stays in the second column. */
+  .facts dt {
+    grid-column: 1;
+  }
+
+  .facts dd {
+    grid-column: 2;
+  }
 }
 
 .facts dt {

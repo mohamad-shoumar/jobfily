@@ -1,7 +1,6 @@
 import {
   DEFAULT_POSTED_WITHIN_DAYS,
   type Application,
-  type ApplicationStage,
   type MoveApplication,
   type MyShortlistJob,
   type MyShortlistResponse,
@@ -24,6 +23,7 @@ import { useEndOn401 } from '../session';
 import { moveApplication, saveJob, unsaveJob } from '../tracker/api';
 import { STAGE_NAMES } from '../tracker/board';
 import { focusIfLost } from '../ui/focus';
+import { Modal } from '../ui/Modal';
 import { Loading, Problem } from '../ui/states';
 import { getShortlist } from './api';
 import { FiltersButton, FiltersCard, FiltersDrawer, FiltersPanel } from './Filters';
@@ -55,6 +55,9 @@ function NoJobs({ filters }: { filters: AppliedFilters }) {
     </section>
   );
 }
+
+/** Where a job stands on the tracker; empty when it has no card there. */
+type Standing = Pick<MyShortlistJob, 'stage' | 'keptAnswers'>;
 
 /** "Not for me" that did not work: the job is still on the list. */
 interface HideProblem {
@@ -444,6 +447,8 @@ export function MyShortlist({
   const [form, setForm] = useState<ShortlistForm>(() => fromSaved(saved));
   const [jobs, setJobs] = useState<MyShortlistJob[]>([]);
   const [saveProblem, setSaveProblem] = useState<{ jobId: string; text: string } | null>(null);
+  /** The job the page asks about before it takes it, and the answers kept for it, off the tracker. */
+  const [asking, setAsking] = useState<MyShortlistJob | null>(null);
   const lastToggle = useRef(new Map<string, object>());
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [page, setPage] = useState<MyShortlistResponse | null>(null);
@@ -468,16 +473,21 @@ export function MyShortlist({
   useEffect(
     () =>
       fills.onCards((cards) => {
-        const stages = new Map(cards.map((card) => [card.jobId, card.stage]));
+        const now = new Map(cards.map((card) => [card.jobId, card]));
         const moved = shown.current.filter(
-          (j) => j.stage === 'saved' && (stages.get(j.id) ?? 'saved') !== 'saved',
+          (j) => j.stage === 'saved' && (now.get(j.id)?.stage ?? 'saved') !== 'saved',
         );
         if (moved.length > 0)
           fills.tell(
-            moved.map((j) => `${j.title} is in ${STAGE_NAMES[stages.get(j.id)!]}.`).join(' '),
+            moved.map((j) => `${j.title} is in ${STAGE_NAMES[now.get(j.id)!.stage]}.`).join(' '),
           );
         setJobs((before) =>
-          before.map((j) => (j.stage === stages.get(j.id) ? j : { ...j, stage: stages.get(j.id) })),
+          before.map((j) => {
+            const { stage, keptAnswers } = now.get(j.id) ?? {};
+            return j.stage === stage && j.keptAnswers === keptAnswers
+              ? j
+              : { ...j, stage, keptAnswers };
+          }),
         );
       }),
     [fills],
@@ -581,41 +591,55 @@ export function MyShortlist({
    * A change of where a job stands on the tracker shows at once. If the api refuses, it goes back, and
    * its row says why. Only the last click's answer is shown, whatever came before it.
    */
-  function change(
-    job: MyShortlistJob,
-    next: ApplicationStage | undefined,
-    ask: () => Promise<ApplicationStage | undefined>,
-  ) {
+  function change(job: MyShortlistJob, next: Standing, ask: () => Promise<Standing>) {
     const click = {};
     lastToggle.current.set(job.id, click);
     const isLast = () => lastToggle.current.get(job.id) === click;
-    const show = (stage: ApplicationStage | undefined) => {
-      if (isLast()) setJobs((before) => before.map((j) => (j.id === job.id ? { ...j, stage } : j)));
+    const show = ({ stage, keptAnswers }: Standing) => {
+      if (isLast())
+        setJobs((before) =>
+          before.map((j) => (j.id === job.id ? { ...j, stage, keptAnswers } : j)),
+        );
     };
     setSaveProblem(null);
     show(next);
     ask().then(show, (error: unknown) => {
       endOn401(error);
-      show(job.stage);
+      show(job);
       if (isLast()) setSaveProblem({ jobId: job.id, text: messageFor(error) });
     });
   }
-  const stageOf = (card: Application) => {
+  const standingOf = (card: Application): Standing => {
     fills.learnCard(card);
-    return card.stage;
+    return card;
   };
 
-  /** Save: the job goes on the tracker, or comes off it again while it is only saved. */
-  function toggleSaved(job: MyShortlistJob) {
-    if (job.stage === undefined) return change(job, 'saved', () => saveJob(job.id).then(stageOf));
-    change(job, undefined, async () => {
+  function takeBack(job: MyShortlistJob) {
+    setAsking(null);
+    change(job, {}, async () => {
       const stage = await unsaveJob(job.id);
-      if (stage === undefined) fills.forget(job.id);
-      return stage;
+      if (stage === undefined) {
+        fills.forget(job.id);
+        return {};
+      }
+      return { stage, keptAnswers: job.keptAnswers };
     });
   }
+
+  /**
+   * Save: the job goes on the tracker, or comes off it again while it is only saved. Answers kept for
+   * it would go too, so then the page asks first.
+   */
+  function toggleSaved(job: MyShortlistJob) {
+    if (job.stage === undefined)
+      change(job, { stage: 'saved', keptAnswers: 0 }, () => saveJob(job.id).then(standingOf));
+    else if (job.keptAnswers) setAsking(job);
+    else takeBack(job);
+  }
   const move = (job: MyShortlistJob, to: MoveApplication) =>
-    change(job, to.stage, () => moveApplication(job.id, to).then(stageOf));
+    change(job, { stage: to.stage, keptAnswers: job.keptAnswers }, () =>
+      moveApplication(job.id, to).then(standingOf),
+    );
 
   const formProps = {
     form,
@@ -672,6 +696,24 @@ export function MyShortlist({
         </section>
         <Rail signedIn filters={<FiltersPanel {...formProps} />} />
       </div>
+      <Modal
+        open={asking !== null}
+        onClose={() => setAsking(null)}
+        title="Remove this job and the answers kept for it?"
+      >
+        <p>
+          <span className="break">{asking?.title}</span> is only saved on your tracker. This cannot
+          be undone.
+        </p>
+        <div className="actions">
+          <button type="button" className="danger" onClick={() => asking && takeBack(asking)}>
+            Yes, remove
+          </button>
+          <button type="button" data-autofocus onClick={() => setAsking(null)}>
+            Keep
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }
