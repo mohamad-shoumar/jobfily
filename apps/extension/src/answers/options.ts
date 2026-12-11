@@ -26,19 +26,24 @@ const DECLINES =
 export const isDecline = (option: string) => DECLINES.test(questionKey(option));
 export const decline = (options: string[]) => only(options, isDecline);
 
-const YES = /^(?:yes|ja|oui|si|sim|y)(?= |$)/;
-const NO = /^(?:no|nein|non|nee|nao|n)(?= |$)/;
-/** How an option starts: yes, no, or neither. */
-export function lead(option: string): boolean | null {
-  const key = questionKey(option);
-  if (YES.test(key)) return true;
-  return NO.test(key) ? false : null;
+/**
+ * An option that answers yes or no, and what it adds. The word is the answer only when it stands on its
+ * own: "No, I need a visa", but not "No right to work" or "Non-EU citizen".
+ */
+const ANSWER =
+  /^\s*(?:(yes|ja|oui|s[ií]|sim|y)|(no|nein|non|nee|n[aã]o|n))(?:\s*$|\s*[,.;:!(–—]|\s+[-/]|\s+(?=(?:i|i['’]\w+|we|because|but)\b))\s*/i;
+export function answerWord(option: string): { says: boolean | null; rest: string } {
+  const found = option.match(ANSWER);
+  return found
+    ? { says: found[1] !== undefined, rest: option.slice(found[0].length) }
+    : { says: null, rest: option };
 }
-/** What an option says after its yes or no. */
-const body = (option: string, ask: Ask) =>
-  plain(withoutExamples(option), ask.plan).text.replace(YES, '').replace(NO, '').trim();
+/** How an option answers: yes, no, or neither. */
+export const lead = (option: string) => answerWord(option).says;
 
 const NEGATIONS = new Set(['not', 'dont', 'no', 'cannot', 'cant', 'any', 'im', 'id', 'there']);
+
+const WHICH = /^(?:in |from |to |for |at )?(?:which|what|where|who|when|why|how)\b/;
 
 /**
  * Yes or no. Among options, the only one that starts so, when every other option is the opposite or a
@@ -47,6 +52,8 @@ const NEGATIONS = new Set(['not', 'dont', 'no', 'cannot', 'cant', 'any', 'im', '
 export function yesNo(ask: Ask, value: boolean | null, words: Set<string>): Answer | null {
   if (value === null) return null;
   const { options, field } = ask;
+  // "Which country ...?" has no yes or no.
+  if (!options.length && WHICH.test(ask.ask)) return null;
   if (isText(ask)) return ask.wantsMore && value ? null : text(value ? 'Yes' : 'No');
   if (!isChoice(ask)) return null;
   if (options.length === 0)
@@ -54,7 +61,8 @@ export function yesNo(ask: Ask, value: boolean | null, words: Set<string>): Answ
   if (options.some((option) => lead(option) === null && !isDecline(option))) return null;
   const asked = new Set([...words, ...ask.ask.split(' '), ...(value ? [] : NEGATIONS)]);
   const chosen = only(options, (option) => lead(option) === value);
-  return chosen?.kind === 'options' && saysOnly(body(chosen.options[0]!, ask), asked)
+  return chosen?.kind === 'options' &&
+    saysOnly(plain(withoutExamples(answerWord(chosen.options[0]!).rest), ask.plan).text, asked)
     ? chosen
     : null;
 }
