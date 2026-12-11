@@ -58,8 +58,8 @@ By code in `apps/extension/src/answers/`, for each question the form shows:
 1. A consent, a signature, a riddle or a question that checks for a person is the user's. So is a password.
 2. An answer kept for this job comes first; then the profile and the work history; then an answer kept for every job.
 3. Every rule knows the words it may meet. A question with a word none of them knows, one that starts with a condition ("If yes, ..."), or one that two rules answer differently is left.
-4. An answer kept for every job is not used where the same words would mean something else: about the company, the job or its place; after another question ("If yes, please specify"); about a work permit when no country is named; about pay when no currency is; or a date that has passed.
-5. A choice is made only when one of the form's options says the answer. A cover letter is written only from an answer kept for this job.
+4. An answer kept for every job is used only for a question of a kind that is the same at every company: experience with a named tool, languages, education, how the user heard of the job, general questions about themselves ("Tell us about yourself"), expected pay in a stated currency, and a start that has not passed. Any other wording is left, and so is one that points at the job, the company, a place, a requirement or a promise.
+5. A choice is made only when one of the form's options says the answer, and everything that option says is known to be so: "I need sponsorship, I have an H-1B" is not chosen for someone whose visa we do not know. A cover letter is written only from an answer kept for this job.
 6. Voluntary questions (gender, ethnicity, disability and the like) are answered only from the voluntary answers the user gave.
 
 The rules are checked on 1,372 questions of real forms, each with the answer a made-up applicant must get or "left".
