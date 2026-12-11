@@ -76,6 +76,16 @@ describe('KyselySpendLedger on real Postgres', { timeout: 60_000 }, () => {
     expect(Number(row.cost_usd)).toBeCloseTo(0.0012, 9);
   });
 
+  it('a released reservation leaves no trace on the day; a settled one stays', async () => {
+    const first = await reserve(1);
+    const second = await reserve(1);
+    const settlement = { calls: 1, inputTokens: 10, cachedInputTokens: 0, outputTokens: 1 };
+    await ledger.settle(first!.id, { costUsd: 0.001, ...settlement }, AT);
+    await ledger.release(first!.id);
+    await ledger.release(second!.id);
+    expect(await ledger.total(DAY)).toEqual({ day: DAY, spentUsd: 0.001, postings: 1, calls: 1 });
+  });
+
   it('a reservation that would pass the cap is refused and writes nothing', async () => {
     expect(await reserve(0.012)).not.toBeNull();
     expect(await reserve(0.012)).not.toBeNull();

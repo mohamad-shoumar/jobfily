@@ -2,7 +2,8 @@ import { existsSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AiTagger } from '../../application/ai-tagger/ai-tagger.js';
 import { readPrompt } from '../../application/ai-tagger/prompts.js';
-import type { ModelPrompt } from '../../application/ports/tag-model.js';
+import { type ModelPrompt, ModelUnavailableError } from '../../application/ports/tag-model.js';
+import signedOut from './__fixtures__/claude-cli-signed-out-2026-12-11.json' with { type: 'json' };
 import cli from './__fixtures__/claude-cli-result-2026-12-03.json' with { type: 'json' };
 import { CLAUDE_TAG_MODEL, ClaudeCliTagModel } from './claude-cli-tag-model.js';
 import type { ProcessRequest, ProcessResult, ProcessRunner } from './process-runner.js';
@@ -107,6 +108,28 @@ describe('ClaudeCliTagModel: the call', () => {
     expect(runner.requests[0]).toMatchObject({ timeoutMs: 1234, maxOutputBytes: 99_999 });
   });
 
+  it('has the posting written to the 5-minute prompt cache: it is read once, so the 1-hour price buys nothing', async () => {
+    const { model: m, runner } = model();
+    await m.complete(PROMPT);
+    expect(runner.requests[0]!.env).toMatchObject({ FORCE_PROMPT_CACHING_5M: '1' });
+  });
+
+  it('gets the environment without our own secrets', async () => {
+    const { runner } = model();
+    const env = {
+      PATH: '/usr/bin',
+      HOME: '/home/sam',
+      DATABASE_URL: `postgres://jobfily:${SECRET}@db.example.com/jobfily`,
+      RENDER_API_KEY: SECRET,
+      RESEND_API_KEY: SECRET,
+      GOOGLE_CLIENT_SECRET: SECRET,
+    };
+    await new ClaudeCliTagModel({ run: runner.run, env }).complete(PROMPT);
+    const given = runner.requests[0]!.env;
+    expect(given).toMatchObject({ PATH: '/usr/bin', HOME: '/home/sam' });
+    expect(JSON.stringify(given)).not.toContain(SECRET);
+  });
+
   it('is named after the model that answers, for the tagger version and the recorded replies', () => {
     expect(CLAUDE_TAG_MODEL).toBe('claude-haiku-5-5');
     expect(model().model.name).toBe(CLAUDE_TAG_MODEL);
@@ -198,11 +221,11 @@ describe('ClaudeCliTagModel: failures carry the exit status or reason, never the
     expect(error.message).toBe('claude output over 1000000 bytes');
   });
 
-  it('a CLI that cannot be started', async () => {
+  it('a CLI that cannot be started for another reason than not being there', async () => {
     const error = await failure(() => {
-      throw Object.assign(new Error(`spawn claude ENOENT ${SECRET}`), { code: 'ENOENT' });
+      throw Object.assign(new Error(`spawn claude EAGAIN ${SECRET}`), { code: 'EAGAIN' });
     });
-    expect(error.message).toBe('could not start claude (ENOENT)');
+    expect(error.message).toBe('could not start claude (EAGAIN)');
   });
 
   it('a kind or model name that is not a plain word is not repeated', async () => {
@@ -210,6 +233,47 @@ describe('ClaudeCliTagModel: failures carry the exit status or reason, never the
     expect(error.message).toBe('claude reported an error (unknown)');
     const named = await failure(variant({ modelUsage: { [`${SECRET} x`]: {} } }));
     expect(named.message).toBe('answered by another model, not claude-haiku-5-5');
+  });
+});
+
+describe('ClaudeCliTagModel: a CLI no call can get an answer from says what to do about it', () => {
+  async function unavailable(result: ProcessResult | (() => never)): Promise<string> {
+    const error = await model(result)
+      .model.complete(PROMPT)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ModelUnavailableError);
+    return (error as Error).message;
+  }
+  const exit1 = (change: Record<string, unknown>): ProcessResult => ({
+    ...variant({ is_error: true, stop_reason: 'stop_sequence', modelUsage: {}, ...change }),
+    exitCode: 1,
+  });
+
+  it('not installed, or not on PATH', async () => {
+    const message = await unavailable(() => {
+      throw Object.assign(new Error(`spawn claude ENOENT ${SECRET}`), { code: 'ENOENT' });
+    });
+    expect(message).toBe('claude was not found: install the Claude Code CLI and put it on PATH');
+    // A wrapper script on PATH that finds no claude behind it answers with the shell's status 127.
+    expect(await unavailable({ ...ok(''), exitCode: 127 })).toBe(message);
+  });
+
+  it('signed out (a recorded real result)', async () => {
+    const message = 'claude is not signed in: run `claude`, sign in with /login, and try again';
+    expect(await unavailable({ ...ok(signedOut.stdout), exitCode: 1 })).toBe(message);
+    // A sign-in the API no longer accepts. Hand-edited: no real sample of one.
+    expect(await unavailable(exit1({ api_error_status: 401 }))).toBe(message);
+  });
+
+  it("the plan's usage limit reached (hand-edited: no real sample of one)", async () => {
+    expect(await unavailable(exit1({ api_error_status: 429, result: SECRET }))).toBe(
+      "claude's usage limit is reached: try again later",
+    );
+  });
+
+  it('a busy API is a failed call, not an unavailable CLI: the next posting may get through', async () => {
+    const error = await failure(exit1({ api_error_status: 529 }));
+    expect(error.message).toBe('claude exited with status 1 (API status 529)');
   });
 });
 

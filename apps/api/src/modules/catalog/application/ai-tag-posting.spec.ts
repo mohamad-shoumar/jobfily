@@ -22,7 +22,7 @@ import type {
   PostingForTagging,
 } from './ports/catalog-store.js';
 import type { DaySpend, Reservation, Settlement, SpendLedger } from './ports/spend-ledger.js';
-import type { ModelReply, TagModel } from './ports/tag-model.js';
+import { type ModelReply, ModelUnavailableError, type TagModel } from './ports/tag-model.js';
 
 // The model is the one outside service: it is stood in for by recorded real DeepSeek replies
 // (ai-tagger/__fixtures__/deepseek-replies-2026-12-03.json) to the iOS Developer posting
@@ -69,6 +69,9 @@ class Ledger implements SpendLedger {
   }
   async settle(id: string, settlement: Settlement): Promise<void> {
     this.reservations.find((r) => r.id === id)!.settled = settlement;
+  }
+  async release(id: string): Promise<void> {
+    this.reservations = this.reservations.filter((r) => r.id !== id);
   }
   async total(day: string): Promise<DaySpend> {
     return { day, spentUsd: 0.05, postings: this.reservations.length, calls: 0 };
@@ -288,12 +291,24 @@ describe('AiTagPosting: one queued AI-tag job', () => {
 
   it('a failed call keeps the code tags and stores why; the reservation is charged, since the call may have cost', async () => {
     const outcome = await run(new Model([new Error('claude timed out after 120000 ms')]));
-    expect(outcome).toMatchObject({ outcome: 'tagged', fallback: 'model_error' });
+    expect(outcome).toMatchObject({
+      outcome: 'tagged',
+      fallback: 'model_error',
+      fallbackDetail: 'Error: claude timed out after 120000 ms',
+    });
     const stored = store.rows.get('7')!.stored!;
     expect(stored.tags).toEqual(forStorage(tagPosting(ios)));
     expect(stored.aiFallback).toBe('model_error');
     expect(stored.aiFallbackDetail).toBe('Error: claude timed out after 120000 ms');
     expect(ledger.reservations[0]!.settled!.costUsd).toBe(RESERVE_USD_PER_POSTING);
+  });
+
+  it('a model no call can reach (signed out) stops the job: nothing written, and nothing charged for a read never made', async () => {
+    const down = new ModelUnavailableError('claude is not signed in');
+    await expect(run(new Model([down]))).rejects.toBe(down);
+    expect(store.writes).toBe(0);
+    expect(store.rows.get('7')!.stored).toEqual(codeTags(HASH, ios));
+    expect(ledger.reservations).toEqual([]);
   });
 
   it('tags that come out the same as the stored ones are not written again (data rule 3)', async () => {
