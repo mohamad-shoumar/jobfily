@@ -46,7 +46,7 @@ function score(form: Element): number | null {
     Number(APPLIES.test(spaced(itself))) * 3 +
     Number(APPLIES.test(spaced(address))) * 2;
   if (signs === 0) return null;
-  const meanings = new Set(shown.filter((box) => inSight(box)).map(meaningOf));
+  const meanings = new Set(shown.filter((box) => inSight(box)).map((box) => meaningOf(box, '')));
   const asks = ['email', 'phone', 'first_name', 'full_name'].filter((meaning) =>
     meanings.has(meaning as never),
   ).length;
