@@ -46,25 +46,18 @@ const Output = z
   .nullable();
 
 /**
- * PdfTextReader on pdf.js (the unpdf package) in a process of its own, one PDF at a time: a hostile
- * file can crash, stall or fill only that process, which is stopped at a time or a memory limit.
+ * PdfTextReader on pdf.js (the unpdf package) in a process of its own: a hostile file can crash,
+ * stall or fill only that process, which is stopped at a time or a memory limit. Two at once would
+ * take twice the memory: GetResumeText asks for one at a time.
  */
 export class ChildProcessPdfText implements PdfTextReader {
   private readonly timeoutMs: number;
-  private last: Promise<unknown> = Promise.resolve();
 
   constructor({ timeoutMs = TIMEOUT_MS } = {}) {
     this.timeoutMs = timeoutMs;
   }
 
   read(pdf: Buffer): Promise<PdfText | null> {
-    // Two at once would take twice the memory: each waits for the one before, however it ended.
-    const next = this.last.then(() => this.run(pdf));
-    this.last = next.catch(() => undefined);
-    return next;
-  }
-
-  private run(pdf: Buffer): Promise<PdfText | null> {
     const { args, options } = sandbox();
     const limits = [MAX_RESUME_PAGES, MAX_RESUME_TEXT, MAX_MEMORY].map(String);
     return new Promise((resolve, reject) => {
