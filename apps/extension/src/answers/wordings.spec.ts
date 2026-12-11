@@ -130,6 +130,7 @@ describe('contact, address and links', () => {
     'Email address of a referee',
     'WhatsApp number',
     'Address line 2',
+    'County',
     'Company address',
     'City of birth',
     'Which city would you like to work in?',
@@ -311,6 +312,7 @@ describe('may the user work there, and do they need a visa', () => {
     ['Are you authorized to work in Georgia?', US, null],
     ['Are you authorized to work in Europe?', DE, null],
     ['Are you authorized to work outside the US?', {}, null],
+    ['Do you have the right to work in the country where you currently work?', {}, null],
     ['Are you authorized to work in the country where this job is located?', {}, 'Yes'],
     [
       'Are you authorized to work in the country where this job is located?',
@@ -712,6 +714,8 @@ describe('notice period and start date', () => {
     ['Start date of your last job', {}, null],
     ['When did you start programming?', {}, null],
     ['When can you start, and where?', {}, null],
+    ['Current employer and notice period', {}, null],
+    ['What is your notice period with your current employer (if any)?', {}, '1 month'],
     ['How many weeks of notice do you need to give?', notice('two_weeks'), '2'],
   ])('"%s" %j %s', (question, changes, answer) => {
     expect(text(question, changes)).toBe(answer);
@@ -921,6 +925,8 @@ describe('jobs and schools', () => {
     expect(row('work', 1, 'end_month', 'choice', ['Jan', 'Feb', 'Mar'])).toEqual(['Feb']);
     expect(row('work', 1, 'end_year', 'choice', ['2023', '2022', '2021'])).toEqual(['2022']);
     expect(row('work', 1, 'start_year', 'number')).toBe('2020');
+    // A list of months not opened yet: the site knows their order, so a date is enough.
+    expect(row('work', 1, 'end_month', 'choice')).toEqual({ date: '2022-02-01' });
     expect(row('work', 0, 'end_date', 'date')).toBeNull();
     expect(row('work', 0, 'end_year')).toBeNull();
   });
@@ -1155,6 +1161,7 @@ describe('needsOptions', () => {
     expect(needs('choice', { meaning: 'school' })).toBe(false);
     expect(needs('choice', { meaning: 'location' })).toBe(false);
     expect(needs('choice', { meaning: 'degree' })).toBe(true);
+    expect(needs('choice', { meaning: 'end_month' })).toBe(false);
   });
 
   it('a choice without its options gets no answer', () => {
