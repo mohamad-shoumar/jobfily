@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { type Connection, connectionName, expiredLine, isAssistant } from './connections';
+import {
+  type Connection,
+  accessLine,
+  connectionName,
+  expiredLine,
+  isAssistant,
+} from './connections';
 
 const connection = (over: Partial<Connection>): Connection => ({
   id: '1',
@@ -25,6 +31,24 @@ describe('the connections on the account page', () => {
   it('an assistant is called by its own name, or said to have none', () => {
     expect(connectionName(connection({}))).toBe('Some Tool');
     expect(connectionName(connection({ clientName: null }))).toBe('An app that gave no name');
+  });
+
+  it('an assistant allowed less than it can ask for today is told how to get the rest', () => {
+    const all = connection({
+      scopes: [
+        'shortlist:read',
+        'shortlist:write',
+        'applications:read',
+        'applications:write',
+        'profile:read',
+        'profile:write',
+      ],
+    });
+    expect(accessLine(all)).toBeNull();
+    const older = connection({ scopes: ['shortlist:read', 'shortlist:write'] });
+    expect(accessLine(older)).toMatch(/cannot use.*tracker.*work history.*add Jobfily.*again/i);
+    expect(accessLine(connection({ scopes: ['autofill'] }))).toBeNull();
+    expect(accessLine({ ...older, expired: true })).toBeNull();
   });
 
   it('an expired one says where to connect again: in the assistant, or the extension', () => {

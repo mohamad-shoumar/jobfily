@@ -29,6 +29,7 @@ test('the privacy page is linked from the footer and the sign-in page, and says 
     await expect(main).toContainText(stored);
   await expect(main).toContainText('tell you once when that field opens');
   await expect(main).toContainText('only when an assistant you connected asks for it');
+  await expect(main).toContainText('An assistant never gets your voluntary answers');
   await expect(main).toContainText('never sold');
   await expect(main).toContainText('Delete account');
   await expect(main.getByRole('link', { name: 'privacy@jobfily.example' })).toHaveAttribute(
