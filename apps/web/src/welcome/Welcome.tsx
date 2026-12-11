@@ -413,12 +413,14 @@ export function Welcome({ me }: { me: MeResponse }) {
                   },
                 },
               });
-              // The shortlist looks in these countries, unless you set countries yourself.
-              const filters =
-                saved &&
-                filtersForCountries(saved, profile.answers.workCountries ?? [], workCountries);
-              if (filters) setSaved(await saveFilters(filters));
-              // Last, so that after a failed save of the filters, Continue tries them again.
+              // The shortlist looks in these countries, unless you set countries yourself. Until it
+              // does, the earlier ones are kept here, so Continue tries again after a failed save.
+              const before = profile.answers.workCountries ?? [];
+              const filters = saved && filtersForCountries(saved, before, workCountries);
+              if (filters) {
+                setProfile({ ...updated, answers: { ...updated.answers, workCountries: before } });
+                setSaved(await saveFilters(filters));
+              }
               setProfile(updated);
               go('answers');
             })
