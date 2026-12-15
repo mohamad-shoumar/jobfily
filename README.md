@@ -2,7 +2,7 @@
 
 Jobfily is an AI-native job-search app for software developers. It reads the public job boards of thousands of companies every day and tags each opening once (role, level, years, place, skills), every tag quoting the posting; today the tags come from code rules, and an AI tagger (Claude Haiku) whose quotes are checked by code is being built. You work with it from your own Claude or ChatGPT: ask for jobs that fit your profile, then ask it to prepare one. Your assistant writes the tailored CV and form answers, and Jobfily's server fact-checks every line against your profile before keeping it, so nothing is invented. **You** press Submit.
 
-> **Status: early development.** The job catalog works end to end. The tagger is being improved against its evals. Sign-in (email link or Google), the welcome steps (your field of work, CV, where you live with a city search, the answers application forms ask, and connecting an assistant), saved filters (beside the list), the shortlist, "not for me" and the list of jobs you hid work in the web app, which also has a home page, an account page (connected assistants, log out, delete the account) and a privacy page, and from Claude or ChatGPT through the MCP server (with OAuth); Prepare is planned. See the [roadmap](#roadmap).
+> **Status: live, in active development.** Jobfily is deployed and reads the job boards every day. The job catalog works end to end. The tagger is being improved against its evals. Sign-in (email link or Google), the welcome steps (your field of work, CV, where you live with a city search, the answers application forms ask, and connecting an assistant), saved filters (beside the list), the shortlist, "not for me" and the list of jobs you hid work in the web app, which also has a home page, an account page (connected assistants, log out, delete the account) and a privacy page, and from Claude or ChatGPT through the MCP server (with OAuth); Prepare is planned. See the [roadmap](#roadmap).
 
 ## Features
 
@@ -132,12 +132,13 @@ pnpm eval tagger                          # or: pnpm eval dedup
 - [ ] AI catalog tagger with checked quotes, meeting its targets on the hidden set (in progress)
 - [ ] One job per opening across boards (pair rule on key, text and requisition meets eval 5's targets on tune; hidden run pending)
 - [ ] Sign-in and a ranked shortlist (p95 < 500 ms) (sign-in, the welcome steps, saved filters, "not for me", `GET /me/shortlist`, and the web screens (home, sign-in, welcome, shortlist, jobs you hid, account, privacy; phone and desktop, light and dark) are built and tested, eval 13 included; what remains: eval 4's labels, and eval 14 on hosted Postgres)
-- [ ] MCP server with OAuth: search, postings, profile, shortlist (the OAuth server, the consent page, and tools for the shortlist, filters, hidden jobs and postings are built and tested, eval 13 included; what remains: profile tools, the 2026-07-28 transport, and eval 11 in real Claude and ChatGPT once deployed)
+- [ ] MCP server with OAuth: search, postings, profile, shortlist (the OAuth server, the consent page, and tools for the shortlist, filters, hidden jobs and postings are built and tested, eval 13 included; what remains: profile tools, the 2026-07-28 transport, and eval 11 in real Claude and ChatGPT)
 - [ ] Tracker: saved, applied, stages
 - [ ] Profile and answer bank
 - [ ] Prepare through MCP, with the server-side fact check
 - [ ] Built-in AI quota for users without a Claude or ChatGPT plan
-- [ ] Load tests, deletion tests, deploy (the images, Caddy, compose file, Resend mail sender, board loading and the daily clean-up are built and tested locally; what remains is a server)
+- [x] Deploy: live on Render from the Blueprint, with Resend for sign-in emails, the boards loaded and the daily clean-up
+- [ ] Load tests, deletion tests
 
 ## Contributing
 
