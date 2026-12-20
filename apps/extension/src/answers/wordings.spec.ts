@@ -701,6 +701,40 @@ describe('notice period and start date', () => {
     expect(text(question, changes)).toBe(answer);
   });
 
+  it('notice and start in one text, where a visa must come first: the notice, then that it must', () => {
+    const DE: Changes = { countries: ['DE'] };
+    const inDE = (noticePeriod: NonNullable<ProfileAnswers['work']>['noticePeriod']) => ({
+      ...DE,
+      ...work({ ...SAM.work, noticePeriod }),
+    });
+    const visa = 'I would also need visa sponsorship before starting.';
+    // iwoca, on Ashby.
+    const iwoca = 'What is your notice period/availability to start a new role?';
+    expect(text(iwoca, inDE('two_weeks'))).toBe(`2 weeks' notice. ${visa}`);
+    expect(text(iwoca, inDE('one_week'))).toBe(`1 week's notice. ${visa}`);
+    expect(text(iwoca, DE)).toBe(`1 month's notice. ${visa}`);
+    expect(text(iwoca, inDE('three_months_or_more'))).toBe(`3 months' notice or more. ${visa}`);
+    expect(text(iwoca, inDE('now'))).toBe(`No notice period. ${visa}`);
+    expect(ask(DE, fieldOf(iwoca, 'long_text'))).toBe(`1 month's notice. ${visa}`);
+    expect(text('Kündigungsfrist / frühestmöglicher Eintrittstermin', DE)).toBe(
+      'Kündigungsfrist: 1 Monat. Vor dem Start bräuchte ich außerdem ein Visum mit Sponsoring.',
+    );
+    // Free to start there: the notice alone, as before.
+    expect(text(iwoca)).toBe('1 month');
+    // Allowed now, a visa later: "before starting" would not be so.
+    expect(text(iwoca, ON_A_VISA)).toBeNull();
+    // Nothing said about the country, no country, or two that differ.
+    expect(text(iwoca, { countries: ['FR'] })).toBeNull();
+    expect(text(iwoca, { countries: [] })).toBeNull();
+    expect(text(iwoca, { countries: ['GB', 'DE'] })).toBeNull();
+    // Only the start: no notice to tell.
+    expect(text('When can you start?', DE)).toBeNull();
+    // A day, a list or a count would say when, which nobody knows.
+    expect(ask(DE, fieldOf(iwoca, 'date'))).toBeNull();
+    expect(pick(iwoca, ['Immediately', '2 weeks', '1 month', 'More than 1 month'], DE)).toBeNull();
+    expect(text('In how many weeks can you join (notice period)?', DE)).toBeNull();
+  });
+
   it('as a date, the first working day after the notice', () => {
     const date = (changes: Changes) => ask(changes, fieldOf('Earliest start date', 'date'));
     expect(date({})).toEqual({ date: '2027-01-11' });

@@ -116,6 +116,7 @@ describe('moving, offices and travel', () => {
 });
 
 describe('when they can start', () => {
+  const VISA_FIRST = "1 month's notice. I would also need visa sponsorship before starting.";
   const AVA_IN_DE = { ...AVA, countries: ['DE'] };
   const NOWHERE = { countries: [] };
   it.each<[string, Changes, string | null]>([
@@ -133,8 +134,10 @@ describe('when they can start', () => {
     ['Frühstmöglicher Start', DE, null],
     ['Frühstmöglicher Start', {}, '1 Monat nach Zusage'],
     ['What is your availability to start? E.g. 4 weeks notice period', { countries: ['NZ'] }, null],
-    ['How soon can you join (notice period)?', DE, null],
-    ['Notice period / availability details', DE, null],
+    // Asked with the notice, the start waits for a visa: both are said.
+    ['How soon can you join (notice period)?', DE, VISA_FIRST],
+    ['Notice period / availability details', DE, VISA_FIRST],
+    ['How soon can you join (notice period)?', { countries: ['FR'] }, null],
     // How long the notice is stays the same everywhere.
     ['What is your notice period?', DE, '1 month'],
     ['What is your notice period?', NOWHERE, '1 month'],
