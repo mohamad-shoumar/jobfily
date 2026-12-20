@@ -442,6 +442,31 @@ describe('may the user work there, and do they need a visa', () => {
     );
   });
 
+  it('the locations chosen in the answer before are not known to the rules: both questions are left, unless an answer was kept for this job', () => {
+    // Stripe, on Greenhouse (Frontend Engineer, Payments & Risk, 8289422): the question before is
+    // "Please select the country or countries you anticipate working in ...", a list of boxes.
+    const authorized =
+      'Are you authorized to work in the location(s) you selected in your previous response?';
+    const sponsor =
+      'Will you require Stripe to sponsor you for a work permit now or in the future for the location(s) you selected in in your previous response?';
+    const inLebanon: Changes = {
+      answers: {
+        home: { country: 'LB', city: 'Beirut', region: null },
+        citizenships: ['LB'],
+        workCountries: [{ country: 'GB', authorized: false, needsSponsorship: true }],
+      },
+    };
+    const people: Changes[] = [{}, US, DE, ON_A_VISA, US_CITIZEN, US_RESIDENT, inLebanon];
+    for (const person of people)
+      for (const question of [authorized, sponsor])
+        expect(pick(question, ['Yes', 'No'], { ...person, company: 'Stripe' })).toBeNull();
+    const kept = { company: 'Stripe', job: { [sponsor]: 'Yes' } };
+    expect(pick(sponsor, ['Yes', 'No'], kept)).toBe('Yes');
+    expect(pick(authorized, ['Yes', 'No'], kept)).toBeNull();
+    const keptNo = { company: 'Stripe', job: { [authorized]: 'No' } };
+    expect(pick(authorized, ['Yes', 'No'], keptNo)).toBe('No');
+  });
+
   describe('options say more than yes and no', () => {
     // Dropbox, on Greenhouse: the answers fit another question than the one asked.
     const dropbox = [
@@ -1116,6 +1141,40 @@ describe('jobs and schools', () => {
     };
     expect(text('Current job title', two)).toBeNull();
     expect(text('Why are you leaving your current company?')).toBeNull();
+  });
+
+  it('"current or previous" is the one current job, or else the last one ended; several current jobs, or one with no end, are left', () => {
+    // Stripe, on Greenhouse (Frontend Engineer, Payments & Risk, 8289422).
+    const employer = 'Who is your current or previous employer?';
+    const title = 'What is your current or previous job title?';
+    const now = planFor({}).workHistory.work[0]!;
+    const former = planFor({}).workHistory.work[1]!;
+    expect(text(employer)).toBe('Example Software Ltd');
+    expect(text(title)).toBe('Software Engineer');
+    expect(text(employer, { work: [former] })).toBe('Sample Systems');
+    expect(text(title, { work: [former] })).toBe('Junior Developer');
+    // Which of two they would name, or whether a job with no end is still theirs, is for them to say.
+    const twoNow = { work: [now, { ...former, end: null, current: true }] };
+    const noEnd = { work: [{ ...now, current: false }, former] };
+    for (const changes of [twoNow, noEnd]) {
+      expect(text(employer, changes)).toBeNull();
+      expect(text(title, changes)).toBeNull();
+    }
+    // About another company, or another time: Stripe, Quantinuum (Lever), Plane and 1Password (Ashby).
+    const stripe = { company: 'Stripe' };
+    const before = 'Have you ever been employed by Stripe or a Stripe affiliate?';
+    expect(pick(before, ['Yes', 'No'], stripe)).toBeNull();
+    expect(
+      text('What is your reason for leaving your current or most recent 3 employers?'),
+    ).toBeNull();
+    expect(
+      text(
+        'If available immediately, what was your last working day in the previous organisation?',
+      ),
+    ).toBeNull();
+    expect(
+      pick('Size of company you have worked for most recently', ['>100', '101-999', '5000+']),
+    ).toBeNull();
   });
 });
 
