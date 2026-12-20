@@ -728,6 +728,15 @@ describe('running an Autofill', () => {
       expect((await runs.note(id)).unsaved).toEqual(left);
     });
 
+    it('ones the page left as its tab was closed are saved before the run is forgotten', async () => {
+      await start();
+      await page();
+      await note({ unsaved: [{ answer: notice, forAllJobs: false }] });
+      await fills.tabClosed(tab());
+      expect(sent.map((one) => one.body)).toEqual([{ forAllJobs: [], forThisJob: [notice] }]);
+      expect(session.kept.size).toBe(0);
+    });
+
     it('a closed tab leaves nothing to save: the run is forgotten', async () => {
       await start();
       await page();
