@@ -73,6 +73,9 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
+      # Who may see the site stats at /stats: sign-in emails separated by commas. Empty: nobody.
+      - key: OWNER_EMAILS
+        sync: false
       # What the privacy page says (apps/web/src/site.ts). Render passes each service variable to the
       # Docker build as a build argument; the Dockerfile reads only the VITE_* ones it declares.
       # VITE_PRIVACY_CONTACT and VITE_SOURCE_CODE_URL are added in the dashboard

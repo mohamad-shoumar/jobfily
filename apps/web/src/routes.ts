@@ -11,6 +11,7 @@ export type Route =
   | 'sign_in'
   | 'email_landing'
   | 'consent'
+  | 'stats'
   | 'not_found';
 
 /** Each page's path. The email link's page is EMAIL_LINK_PATH in the api; the consent page's, ADR 014. */
@@ -26,6 +27,7 @@ export const PATHS = {
   sign_in: '/sign-in',
   email_landing: '/sign-in/email',
   consent: '/oauth/consent',
+  stats: '/stats',
 } as const satisfies Record<Exclude<Route, 'not_found'>, string>;
 
 const BY_PATH = new Map<string, Route>(
@@ -59,6 +61,7 @@ const TITLES: Record<Route, string | null> = {
   sign_in: 'Sign in',
   email_landing: 'Signing in',
   consent: 'Connect an assistant',
+  stats: 'Site stats',
   not_found: 'Page not found',
 };
 

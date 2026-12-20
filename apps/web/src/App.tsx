@@ -23,6 +23,7 @@ import { legacyPath, PATHS, routeFor, SIGNED_IN_ONLY } from './routes';
 import { type Me, type Notice, type Session, SessionContext } from './session';
 import { Hidden } from './shortlist/Hidden';
 import { MyShortlist, Shortlist } from './shortlist/Shortlist';
+import { Stats } from './stats/Stats';
 import { Tracker } from './tracker/Tracker';
 import { focusIfLost } from './ui/focus';
 import { Loading, Problem } from './ui/states';
@@ -150,8 +151,9 @@ function signedInPage(me: Me, retry: () => void, page: (me: MeResponse) => React
 export function App() {
   const path = usePath();
   const route = routeFor(path);
-  usePageTitle(route);
   const [me, setMe, retry] = useMe();
+  // The site stats are a page that does not exist to anyone but an owner, in the tab's title too.
+  usePageTitle(route === 'stats' && !(isUser(me) && me.owner) ? 'not_found' : route);
   const [notice, setNotice] = useState<(Notice & { path: string }) | null>(null);
   // Said once: it is gone when you leave the page it was for.
   if (notice && notice.path !== path) setNotice(null);
@@ -253,6 +255,12 @@ export function App() {
       break;
     case 'welcome':
       content = signedInPage(me, retry, (who) => <Welcome me={who} />);
+      break;
+    case 'stats':
+      // Never sends anyone to sign in: signed out, the page does not exist, as for anyone not an owner.
+      if (me === undefined) content = <Loading>Loading…</Loading>;
+      else if (me === 'failed') content = <Problem error={unreachable()} onRetry={retry} />;
+      else content = isUser(me) && me.owner ? <Stats key={me.email} /> : <NotFound />;
       break;
     case 'not_found':
       content = <NotFound />;

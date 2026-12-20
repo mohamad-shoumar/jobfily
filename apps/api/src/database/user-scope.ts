@@ -195,3 +195,13 @@ export class UserScopeGuard implements KyselyPlugin {
 export function userScoped(db: Database): Database {
   return db.withPlugin(new UserScopeGuard());
 }
+
+/**
+ * The plain handle, named for the one use rule 7 allows it here: the site owner's counts
+ * (`modules/stats`), which read every user's rows to count them and return no row of anyone's. A
+ * test (`across-all-users.spec.ts`) fails when any other file uses it; a new use is a change to
+ * data rule 7, reviewed as one.
+ */
+export function acrossAllUsers(db: Database): Database {
+  return db;
+}

@@ -238,6 +238,19 @@ export function Account({ me }: { me: MeResponse }) {
         <McpSteps />
       </section>
 
+      {me.owner && (
+        <section className="card stack">
+          <h2>Site owner</h2>
+          <p>
+            <Link to={PATHS.stats}>Site stats</Link>
+            <span className="muted">
+              {' '}
+              · sign-ups, connections, Autofill and the catalog, counts only
+            </span>
+          </p>
+        </section>
+      )}
+
       <section className="card stack">
         <h2>Log out</h2>
         <p className="muted">
