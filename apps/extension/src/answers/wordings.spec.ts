@@ -262,6 +262,40 @@ describe('countries in the form’s own list', () => {
     expect(pick('Country', ['United States', 'Other'])).toBeNull();
   });
 
+  it('a list without the country they live in takes its one "other", where it asks where they live', () => {
+    const inLebanon = home({ country: 'LB', city: 'Beirut', region: null });
+    // Stripe, on Greenhouse (cut).
+    const stripe = 'Please select the country where you currently reside.';
+    const stripeList = ['Canada', 'Germany', 'The Netherlands', 'UAE', 'UK', 'US', 'Other'];
+    expect(pick(stripe, stripeList, inLebanon)).toBe('Other');
+    expect(pick(stripe, stripeList)).toBe('UK');
+    const live = 'Which country do you live in?';
+    expect(pick(live, ['Germany', 'France', 'Other'], inLebanon)).toBe('Other');
+    expect(pick(live, ['United States', 'Rest of the World'], inLebanon)).toBe('Rest of the World');
+    expect(pick('Country of residence', ['Spain', 'Country not listed'], inLebanon)).toBe(
+      'Country not listed',
+    );
+    expect(pick(live, ['Germany', 'France', 'Other'])).toBe('Other');
+    // Their country is there, under any name.
+    expect(pick(live, ['Liban', 'Other'], inLebanon)).toBe('Liban');
+    expect(pick(live, ['LB', 'Other'], inLebanon)).toBe('LB');
+    // Two that may be meant, or a region that may hold their country.
+    expect(pick(live, ['Germany', 'Other', 'Not listed'], inLebanon)).toBeNull();
+    expect(pick(live, ['Europe', 'Middle East', 'Other'], inLebanon)).toBeNull();
+    expect(pick(live, ['Germany', 'France'], inLebanon)).toBeNull();
+    // Where they would work, their passport, or a country that is no more than a field.
+    expect(pick('Which country would you work from?', ['Germany', 'Other'], inLebanon)).toBeNull();
+    expect(pick('Country of citizenship', ['Germany', 'Other'], inLebanon)).toBeNull();
+    expect(
+      pick(
+        'Please select the country or countries you anticipate working in for the role.',
+        ['Germany', 'Other'],
+        inLebanon,
+      ),
+    ).toBeNull();
+    expect(pick('Country', ['Germany', 'Other'], inLebanon)).toBeNull();
+  });
+
   it.each([
     ['KR', ['Korea, Democratic People’s Republic of', 'Korea, Republic of'], 1],
     ['CD', ['Congo, Republic of the', 'Congo, Democratic Republic of the'], 1],
