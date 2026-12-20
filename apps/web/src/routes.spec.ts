@@ -14,6 +14,7 @@ describe('which page an address shows', () => {
     expect(routeFor('/sign-in')).toBe('sign_in');
     expect(routeFor('/sign-in/email')).toBe('email_landing');
     expect(routeFor('/oauth/consent')).toBe('consent');
+    expect(routeFor('/stats')).toBe('stats');
   });
 
   it('a trailing slash is the same page', () => {
@@ -37,6 +38,10 @@ describe('which page an address shows', () => {
     expect(SIGNED_IN_ONLY.has('shortlist')).toBe(false);
     expect(SIGNED_IN_ONLY.has('home')).toBe(false);
   });
+
+  it('the site stats never send you to sign in: signed out, they are a page that does not exist', () => {
+    expect(SIGNED_IN_ONLY.has('stats')).toBe(false);
+  });
 });
 
 describe('page titles', () => {
@@ -48,6 +53,7 @@ describe('page titles', () => {
     expect(titleFor('welcome')).toBe('Welcome · Jobfily');
     expect(titleFor('privacy')).toBe('Privacy · Jobfily');
     expect(titleFor('not_found')).toBe('Page not found · Jobfily');
+    expect(titleFor('stats')).toBe('Site stats · Jobfily');
   });
 
   it('the home page is the app name alone', () => {
