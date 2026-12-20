@@ -1,7 +1,7 @@
 import type { AutofillPlan } from '@jobfily/shared';
 import type { Answer } from '../form/types';
 import { isSo, read, type Claim, type Reading, type Standing, type Truth } from './claims';
-import { countryName, countryOfOption, inEU } from './countries';
+import { countryName, countryOfOption, inEU, nationalityOf } from './countries';
 import {
   answerWord,
   isChoice,
@@ -13,7 +13,7 @@ import {
   text,
   yesNo,
 } from './options';
-import { core, plain, withoutExamples, type Ask } from './wording';
+import { core, plain, saysOnly, withoutExamples, wordSet, type Ask } from './wording';
 
 /** May the user work there, do they need a visa, and which passports they hold. */
 
@@ -47,6 +47,12 @@ function standing(countries: string[], plan: AutofillPlan): Standing {
 export function mayStart({ plan }: Ask): boolean {
   const { authorized, sponsor } = standing(plan.job.countries, plan);
   return authorized === true && sponsor === false;
+}
+
+/** Whether the user may not work for this job yet and needs a visa sponsored first. */
+export function waitsForVisa({ plan }: Ask): boolean {
+  const { authorized, sponsor } = standing(plan.job.countries, plan);
+  return authorized === false && sponsor === true;
 }
 
 const LIVING = '(?:live|living|reside|residing|located|based)';
@@ -232,4 +238,62 @@ export function citizenship(ask: Ask): Answer | null {
     return found?.kind === 'options' ? found.options : [];
   });
   return chosen.length === passports.length ? { kind: 'options', options: chosen } : null;
+}
+
+/** Short names, as people write them after "in" and before "citizen". */
+const SHORT: Record<string, string> = { GB: 'UK', US: 'US', AE: 'UAE' };
+const WITH_THE =
+  /^(?:United|Netherlands|Philippines|Czech Republic|Dominican Republic|Bahamas|Gambia|Maldives)\b|\bIslands$/;
+/** "the UK", "Germany". */
+function placeOf(code: string): string {
+  const short = SHORT[code];
+  if (short) return `the ${short}`;
+  const name = countryName(code);
+  return WITH_THE.test(name) ? `the ${name}` : name;
+}
+
+/** The one country a question in words is about. */
+function oneCountry(ask: Ask): string | null {
+  const countries = scope(ask);
+  return countries.length === 1 ? countries[0]! : null;
+}
+
+const STATUS_IN_WORDS = /\b(?:visa|immigration|work authori[sz]ation|right to work|work permit)\b/;
+const STATUS_WORDS = wordSet(`what current currently visa status legal legally right rights to work
+  in COUNTRY immigration authorization authorisation permit`);
+/** "What is your current visa status or legal right to work in the UK?", in a box for words. */
+export function statusInWords(ask: Ask): Answer | null {
+  const asked = ask.ask;
+  if (!isText(ask) || !STATUS_IN_WORDS.test(asked) || !saysOnly(asked, STATUS_WORDS)) return null;
+  if (/\b(?:are|do|does|will|would|can|have|has) you\b/.test(asked)) return null;
+  const country = oneCountry(ask);
+  if (!country) return null;
+  const { citizen, authorized, sponsor } = standingIn(country, ask.plan);
+  const nationality = SHORT[country] ?? nationalityOf(country);
+  if (citizen && authorized !== false && sponsor !== true && nationality)
+    return text(`${nationality} citizen.`);
+  if (authorized === true && sponsor === false)
+    return text(`I have the right to work in ${placeOf(country)} without sponsorship.`);
+  if (authorized === false && sponsor === true)
+    return text(`No visa. I would need sponsorship to work in ${placeOf(country)}.`);
+  return null;
+}
+
+const IF_SPONSORED =
+  /^if you (?:will |would |do )?(?:require|need) (?:(?:a )?(?:visa|work) )?sponsorship\b/;
+const DETAILS_WORDS = wordSet(`if will would require need visa work sponsorship in COUNTRY details
+  detail when type kind`);
+/** "If you will require sponsorship, please give details of when, and the visa type." */
+export function sponsorshipDetails(ask: Ask): Answer | null {
+  const asked = ask.ask;
+  if (!isText(ask) || !IF_SPONSORED.test(asked) || !saysOnly(asked, DETAILS_WORDS)) return null;
+  const country = oneCountry(ask);
+  if (!country) return null;
+  const { authorized, sponsor } = standingIn(country, ask.plan);
+  // From the start, since they may not work there now; which visa, nobody said.
+  return authorized === false && sponsor === true
+    ? text(
+        `I would need sponsorship from the start; I don't hold a work visa for ${placeOf(country)}.`,
+      )
+    : null;
 }

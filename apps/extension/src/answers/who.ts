@@ -21,7 +21,11 @@ const PARTICLES = new Set(
 /** First halves of a first name, never one alone. */
 const HALF_NAMES = /^(?:abd|abdul|abdel|abdal|abu|umm)$/i;
 
-/** A full name split where there is no doubt; else null for the part in doubt. */
+/**
+ * A full name split as most forms mean it: the first word is the first name and the rest the last,
+ * so a father's name goes with the family name. Null for a part in doubt: "Abdul" alone, or a name
+ * in another script.
+ */
 function splitName(fullName: string): { first: string | null; last: string | null } {
   const name = fullName.trim().replace(/\s+/g, ' ');
   if (!/^[\p{Script=Latin}\p{M}\s.,'’-]+$/u.test(name)) return { first: null, last: null };
@@ -29,23 +33,43 @@ function splitName(fullName: string): { first: string | null; last: string | nul
   if (comma.length === 2 && comma[0] && comma[1]) return { first: comma[1], last: comma[0] };
   const words = name.split(' ');
   if (words.length === 1) return { first: words[0]!, last: null };
-  const particles = words.slice(1, -1);
-  const clear = particles.every((word) => PARTICLES.has(word)) && !HALF_NAMES.test(words[0]!);
-  return clear ? { first: words[0]!, last: words.slice(1).join(' ') } : { first: null, last: null };
+  // "Abdul Karim" is one first name; a particle starts the family name: "Maria de la Cruz".
+  const firstLength = HALF_NAMES.test(words[0]!) && !PARTICLES.has(words[1]!) ? 2 : 1;
+  if (words.length <= firstLength) return { first: null, last: null };
+  return { first: words.slice(0, firstLength).join(' '), last: words.slice(firstLength).join(' ') };
 }
 
-/** The user's names; a first or last name they saved as an answer settles a doubtful split. */
+/** The rest of the full name when `part` starts it (or ends it), in any case or accent. */
+function restOf(full: string, part: string, fromEnd = false): string | null {
+  const words = full.split(' ');
+  const size = part.split(/\s+/).length;
+  if (size >= words.length) return null;
+  const said = fromEnd ? words.slice(-size) : words.slice(0, size);
+  if (plainWords(said.join(' ')) !== plainWords(part)) return null;
+  return (fromEnd ? words.slice(0, -size) : words.slice(size)).join(' ');
+}
+
+/**
+ * The user's names: a first or last name in the profile comes first, then one they saved as an
+ * answer, then the split. Given one, the other is what is left of the full name, or else left.
+ */
 function names(plan: AutofillPlan) {
-  const full = plan.answers.contact?.fullName?.trim().replace(/\s+/g, ' ') ?? null;
-  const split = full ? splitName(full) : { first: null, last: null };
+  const contact = plan.answers.contact;
+  const full = contact?.fullName?.trim().replace(/\s+/g, ' ') ?? null;
   const saved = (label: RegExp) =>
     plan.savedAnswers.find((kept) => label.test(core(plainWords(kept.question))))?.answer.trim() ??
     null;
-  let first = split.first ?? saved(FIRST);
-  let last = split.last ?? (full?.includes(' ') ? saved(LAST) : null);
-  if (full && first && !last && full.startsWith(`${first} `)) last = full.slice(first.length + 1);
-  if (full && last && !first && full.endsWith(` ${last}`)) first = full.slice(0, -last.length - 1);
-  return { full, first, last };
+  const first = contact?.firstName?.trim() || saved(FIRST);
+  const last = contact?.lastName?.trim() || (full?.includes(' ') ? saved(LAST) : null);
+  if (first || last) {
+    const rest = (part: string, fromEnd = false) => (full ? restOf(full, part, fromEnd) : null);
+    return {
+      full,
+      first: first || (last ? rest(last, true) : null),
+      last: last || (first ? rest(first) : null),
+    };
+  }
+  return { full, ...(full ? splitName(full) : { first: null, last: null }) };
 }
 
 /** Somebody else's details, or a signature. */
@@ -286,4 +310,22 @@ export function residence(ask: Ask): Answer | null {
   // Nobody told us they live in two.
   const inTwo = ask.named.length > 1 && /\band\b/.test(where);
   return sure && !inTwo ? yesNo(ask, true, new Set()) : null;
+}
+
+const LIVES_IN =
+  /^(?:(?:please )?(?:select|choose|indicate|confirm|enter) )?(?:(?:what|which) is )?(?:your |the )?(?:current )?(?:country (?:of residence|(?:where|in which) you (?:currently )?(?:live|reside|are (?:currently )?(?:based|located))|you (?:currently )?(?:live|reside) in)|(?:which|what) country do you (?:currently )?(?:live|reside) in|in (?:which|what) country do you (?:currently )?(?:live|reside)|residence country)$/;
+const OTHER =
+  /^(?:others?|other country|another country|(?:country )?not (?:listed|in (?:the|this) list)|(?:my )?country (?:is )?not (?:listed|in (?:the|this) list)|rest of (?:the )?world|none of the above|elsewhere|other please specify)$/;
+
+/** "Which country do you live in?": their country, or the list's one "Other" when it is not there. */
+export function residenceCountry(ask: Ask): Answer | null {
+  const country = ask.plan.answers.home?.country;
+  if (!country || ask.field.kind !== 'choice' || !LIVES_IN.test(ask.ask)) return null;
+  const others = ask.options.filter((option) => OTHER.test(plainWords(option)));
+  const named = ask.options.filter((option) => !others.includes(option));
+  if (named.some((option) => countryOfOption(option) === country))
+    return countryAnswer(ask, country);
+  // An option that is no country may be a region that holds theirs.
+  if (others.length !== 1 || named.some((option) => countryOfOption(option) === null)) return null;
+  return { kind: 'options', options: others };
 }

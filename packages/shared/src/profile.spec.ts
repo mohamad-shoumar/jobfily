@@ -31,6 +31,18 @@ describe('fields', () => {
 });
 
 describe('PATCH /me/profile', () => {
+  it('keeps a first and last name beside the full name, for forms that ask them apart', () => {
+    const contact = { fullName: 'Rami Fadi Example', firstName: ' Rami Fadi ', lastName: '' };
+    expect(ProfilePatch.parse({ answers: { contact } }).answers?.contact).toEqual({
+      fullName: 'Rami Fadi Example',
+      firstName: 'Rami Fadi',
+      lastName: null,
+    });
+    expect(problems({ answers: { contact: { firstName: 'x'.repeat(61) } } })).toEqual([
+      'answers.contact.firstName',
+    ]);
+  });
+
   it('takes nothing at all, and drops a key it does not know', () => {
     expect(ProfilePatch.parse({})).toEqual({});
     expect(ProfilePatch.parse({ userId: 'x', field: 'finance' })).toEqual({ field: 'finance' });
