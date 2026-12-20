@@ -1,8 +1,11 @@
 import {
   type AnswerInput,
+  type JobAnswer,
+  JobAnswersResponse,
   SavedAnswer,
   type SavedAnswer as SavedAnswerType,
   SavedAnswersResponse,
+  type SaveAnswerBody,
   type WorkHistoryInput,
   WorkHistoryResponse,
 } from '@jobfily/shared';
@@ -30,12 +33,30 @@ export async function getSavedAnswers(): Promise<SavedAnswerType[]> {
   return SavedAnswersResponse.parse(await (await request('/me/answers')).json()).answers;
 }
 
-export async function saveAnswer(answer: AnswerInput): Promise<SavedAnswerType> {
+/** Saves one for every job's form; with `fromJob`, as an answer given for that job. */
+export async function saveAnswer(answer: SaveAnswerBody): Promise<SavedAnswerType> {
   return SavedAnswer.parse(await (await request('/me/answers', jsonBody('PUT', answer))).json());
 }
 
 export async function deleteAnswer(question: string): Promise<void> {
   await request(`/me/answers?${new URLSearchParams({ question }).toString()}`, {
+    method: 'DELETE',
+  });
+}
+
+/** Your answers kept for one job only, with their job. */
+export async function getJobAnswers(): Promise<JobAnswer[]> {
+  return JobAnswersResponse.parse(await (await request('/me/job-answers')).json()).answers;
+}
+
+export async function saveJobAnswer(jobId: string, answer: AnswerInput): Promise<SavedAnswerType> {
+  const path = `/me/applications/${encodeURIComponent(jobId)}/answers`;
+  return SavedAnswer.parse(await (await request(path, jsonBody('PUT', answer))).json());
+}
+
+export async function deleteJobAnswer(jobId: string, question: string): Promise<void> {
+  const query = new URLSearchParams({ question }).toString();
+  await request(`/me/applications/${encodeURIComponent(jobId)}/answers?${query}`, {
     method: 'DELETE',
   });
 }
