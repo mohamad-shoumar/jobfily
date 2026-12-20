@@ -83,6 +83,12 @@ describe('isAboutCompany', () => {
     expect(about('Cover letter')).toBe(true);
     expect(about('Why are you interested in joining?')).toBe(true);
   });
+  it('"about us" in capitals is the company, and "US" before a word the country', () => {
+    expect(about('HOW DID YOU HEAR ABOUT US? Please select one.')).toBe(true);
+    expect(about('How did you hear about US?')).toBe(true);
+    expect(about('What do you know About Us and our work?')).toBe(true);
+    expect(about('What do you know about US tax law?')).toBe(false);
+  });
   it('an answer that names the company is about one company', () => {
     expect(about('What would you build first?', 'A new app for Example Labs.')).toBe(true);
   });

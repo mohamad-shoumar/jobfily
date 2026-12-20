@@ -2,6 +2,7 @@ import type { ProfileAnswers } from '@jobfily/shared';
 import { describe, expect, it } from 'vitest';
 import type { Field, Meaning } from '../form/types';
 import { answerFor, needsOptions, rowCounts } from './index';
+import { asksOf } from './wording';
 import {
   ON_A_VISA,
   SAM,
@@ -1069,6 +1070,21 @@ describe('jobs and schools', () => {
     };
     expect(text('Current job title', two)).toBeNull();
     expect(text('Why are you leaving your current company?')).toBeNull();
+  });
+});
+
+describe('"us" the company and "US" the country', () => {
+  it.each<[string, string[]]>([
+    ['HOW DID YOU HEAR ABOUT US? Please select one.', []],
+    ['How did you hear about US?', []],
+    ['Tell us About Us, in your words', []],
+    ['HOW DID YOU HEAR ABOUT US?', []],
+    ['What do you know about US tax law?', ['US']],
+    ['Are you authorized to work in the US?', ['US']],
+    ['Do you have a US work permit?', ['US']],
+  ])('"%s" names %j', (question, countries) => {
+    const [first] = asksOf(fieldOf(question), [], planFor({}), TODAY);
+    expect(first?.named.map(({ code }) => code)).toEqual(countries);
   });
 });
 
