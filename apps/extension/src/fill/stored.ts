@@ -52,19 +52,6 @@ export const Run = z.object({
 });
 export type Run = z.infer<typeof Run>;
 
-/** One answer the user typed into a field Autofill left empty. */
-export const Typed = z.object({
-  question: z.string(),
-  answer: z.string(),
-  /** About this company (isAboutCompany): never saved for all jobs. */
-  aboutCompany: z.boolean(),
-  /** Where it goes: for all jobs, or for this job only. */
-  group: z.enum(['all', 'company']),
-  /** Ticked. */
-  save: z.boolean(),
-});
-export type Typed = z.infer<typeof Typed>;
-
 /**
  * What the form's page writes down itself, beside the run: a message to a sleeping worker is lost
  * when the page goes away at once, as it does after a submit click.
@@ -76,11 +63,5 @@ export const Note = z.object({
   wentAt: z.number().nullable(),
   /** They said that the submit did not go through. The site may still say that it did. */
   denied: z.boolean(),
-  /** Answers to offer to save. */
-  typed: z.array(Typed),
-  /** The user is done typing: offer now. */
-  ready: z.boolean(),
-  /** Answers already saved or turned down here: not offered again. */
-  settled: z.array(z.string()),
 });
 export type Note = z.infer<typeof Note>;

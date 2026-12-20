@@ -9,7 +9,6 @@ import {
   cleanQuestions,
   fail,
   FILL_LIMIT_MS,
-  hasOffer,
   isFilling,
   newRun,
   refill,
@@ -19,7 +18,7 @@ import {
 import { type Place, placeOf, wentOn } from './place';
 import { alone, type Runs } from './runs';
 import type { Note, Run } from './stored';
-import { jobName, offerTitle, WENT_THROUGH, words } from './words';
+import { jobName, WENT_THROUGH, words } from './words';
 
 /** A long page says it is still at work this often: Jobfily calls a run silent for 2 minutes failed. */
 const REPORT_EVERY_MS = 45_000;
@@ -151,10 +150,8 @@ export class Fills {
 
   /** The tab shows a page that is not the run's: nothing is said or asked there. */
   private async left(run: Run): Promise<void> {
-    const before = run.away;
     await this.runs.change(run.id, (r) => (r.away ? r : { ...r, away: true }));
     if (run.state === 'filling') await this.failed(run.id, 'tab_closed');
-    else if (!before) await this.offerByNotice(run);
   }
 
   /** Chrome gave the tab another id (it had put it to sleep). */
@@ -200,9 +197,9 @@ export class Fills {
       case 'not_applied':
         return this.notApplied(run, tabId !== null);
       case 'save':
-        return this.save(run, message.answers);
-      case 'settled':
-        return this.forgetWhenDone(run.id);
+        return this.save(run, message);
+      case 'undo':
+        return this.undo(run, message.undo);
     }
   }
 
@@ -447,26 +444,39 @@ export class Fills {
     return null;
   }
 
-  /** What the user typed before that click stays on offer. */
   private async forgetClick(runId: string): Promise<void> {
     const note = await this.runs.note(runId);
     if (note.clickedAt === null && note.wentAt === null) return;
-    const ready = note.ready || hasOffer(note);
-    await this.runs.keepNote(runId, { ...note, ready, clickedAt: null, wentAt: null });
+    await this.runs.keepNote(runId, { ...note, clickedAt: null, wentAt: null });
   }
 
+  /** An answer, always for this job; null when Jobfily did not keep it there. */
   private async save(
     run: Run,
-    answers: Extract<ToWorker, { type: 'save' }>['answers'],
+    { answer, forAllJobs, profile }: Extract<ToWorker, { type: 'save' }>,
   ): Promise<Kept | null> {
     try {
-      const { forAllJobs, forThisJob } = await this.api.save(run.jobId, answers);
-      return {
-        saved: forAllJobs.saved.length + forThisJob.saved.length,
-        refused: forAllJobs.refused.length + forThisJob.refused.length,
-      };
+      const kept = await this.api.save(run.jobId, {
+        forAllJobs: forAllJobs ? [answer] : [],
+        forThisJob: [answer],
+        ...(profile && { profile }),
+      });
+      if (kept.forThisJob.saved.length === 0) return null;
+      return { forAllJobs: kept.forAllJobs.saved.length > 0, profile: kept.profile };
     } catch {
       return null;
+    }
+  }
+
+  private async undo(
+    run: Run,
+    undo: Extract<ToWorker, { type: 'undo' }>['undo'],
+  ): Promise<boolean> {
+    try {
+      await this.api.undo(run.jobId, undo);
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -483,19 +493,8 @@ export class Fills {
     if (note.clickedAt !== null && !run.applied) {
       this.browser.clearAlarm(SENT + run.id);
       await this.ask(run.id);
-    } else await this.offerByNotice(run);
+    }
     await this.forgetWhenDone(run.id);
-  }
-
-  private async offerByNotice(run: Run): Promise<void> {
-    const note = await this.runs.note(run.id);
-    if (!hasOffer(note)) return;
-    await this.browser.notice(ASK + run.id, {
-      title: offerTitle(note.typed.length),
-      message: `You typed them for ${jobName(run)}.`,
-      buttons: ['Choose'],
-      stays: true,
-    });
   }
 
   async noticeClicked(id: string, button: number | null): Promise<void> {
@@ -505,7 +504,7 @@ export class Fills {
     if (id.startsWith(ASK)) {
       if (run.asking && button === 0) await this.applied(run, true);
       else if (run.asking && button === 1) await this.notApplied(run);
-      // What is still open (the answers to save, or the question itself) is on the options page.
+      // The question, while it is still open, is on the options page.
       if (await this.runs.byId(run.id)) await this.browser.openOptions();
     } else if (run.failure === 'no_access') await this.browser.openOptions();
     else if (button === 0) await this.continueFilling(run.id);
@@ -515,7 +514,7 @@ export class Fills {
   /** A run whose tab is gone stays only while something is asked of the user. */
   private async forgetWhenDone(runId: string): Promise<null> {
     const run = await this.runs.byId(runId);
-    if (run && run.tabId === null && !run.asking && !hasOffer(await this.runs.note(runId))) {
+    if (run && run.tabId === null && !run.asking) {
       this.browser.clearNotice(ASK + runId);
       await this.runs.forget(run);
     }

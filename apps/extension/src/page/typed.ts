@@ -1,91 +1,69 @@
-import { type AnswerInput, isAboutCompany, questionKey, type SaveAnswers } from '@jobfily/shared';
 import type { Field, Site } from '../form/types';
-import type { Typed } from '../fill/stored';
 import { looksLikeId, savable } from './savable';
 
-/** One answer, to know it again. */
-export const answerKey = (a: AnswerInput) => `${questionKey(a.question)}\n${a.answer}`;
+/** The longest question and answer Jobfily keeps whole. */
+const MAX_QUESTION = 1000;
+const MAX_ANSWER = 5000;
 
 /**
- * The answers the user types, by hand, into the fields Autofill left empty. It only reads the page.
+ * The answers the user gives in the form's fields, by hand: in a field the fill left empty, or one it
+ * filled and they changed. It only reads the page. Made when a fill ends, so what the fill wrote is
+ * where each field starts from.
  */
 export class TypedAnswers {
-  /** Fields that held something when the fill ended: whatever they say is not the user's typing. */
-  private readonly filled: Set<string>;
   /** Fields the user did something in. A site can also fill one by itself, from the CV. */
   private readonly touched: Set<string>;
-  private readonly known: Set<string>;
+  /** What each field said when the fill ended, or when its answer was last kept. */
+  private readonly last = new Map<string, string>();
 
-  /** Made when a fill ends. `before`: the one of an earlier fill of this page. */
+  /** `before`: the one of an earlier fill of this page. */
   constructor(
     private readonly site: Site,
-    private readonly company: string,
-    known: AnswerInput[],
     before: TypedAnswers | null = null,
   ) {
-    const full = site.fields().filter((field) => site.read(field).length > 0);
-    const byHand = full.filter((field) => before?.isByHand(field)).map((field) => field.id);
-    this.touched = new Set(byHand);
-    this.filled = new Set(full.map((field) => field.id).filter((id) => !this.touched.has(id)));
-    this.known = new Set(known.map(answerKey));
+    this.touched = new Set(before?.touched);
+    for (const field of site.fields()) {
+      const kept = before?.last.get(field.id);
+      this.last.set(field.id, kept ?? this.answerIn(field));
+    }
   }
 
-  private isByHand(field: Field): boolean {
-    return this.touched.has(field.id) && !this.filled.has(field.id);
-  }
-
-  /** Something the user did on the page. False when it was not in a field. */
-  notice(event: Event): boolean {
-    if (!event.isTrusted) return false;
+  /**
+   * Something the user did on the page: the field it was in, or null. Only leaving a field is not
+   * doing something in it: a site may have written there by itself.
+   */
+  notice(event: Event): Field | null {
+    if (!event.isTrusted) return null;
     const path = event.composedPath();
-    const field = this.site.fields().find((f) => path.includes(f.element));
-    if (field) this.touched.add(field.id);
-    return field !== undefined;
+    const field = this.site.fields().find((f) => path.includes(f.element)) ?? null;
+    if (field && event.type !== 'focusout') this.touched.add(field.id);
+    return field;
   }
 
-  now(): Typed[] {
-    return this.site.fields().flatMap((field) => {
-      if (!this.isByHand(field) || !savable(field)) return [];
-      const question = field.question.trim();
-      const answer = this.site.read(field).join('\n').trim();
-      // Only what can be saved whole: an answer to the start of a question is not its answer.
-      if (answer === '' || answer.length > 5000 || question.length > 1000) return [];
-      if (this.known.has(answerKey({ question, answer }))) return [];
-      const aboutCompany = isAboutCompany(question, answer, this.company);
-      const group = aboutCompany ? 'company' : 'all';
-      return [{ question, answer, aboutCompany, group, save: !looksLikeId(answer) }];
-    });
+  /**
+   * The user's answer in the field, when there is one to keep: they changed it since the fill or
+   * since it was last kept, it is whole, and it is not one only they may give each time. An emptied
+   * field takes nothing away.
+   */
+  toKeep(field: Field): string | null {
+    if (!this.touched.has(field.id) || !savable(field)) return null;
+    const answer = this.answerIn(field);
+    if (answer === '' || answer === (this.last.get(field.id) ?? '')) return null;
+    if (answer.length > MAX_ANSWER || field.question.trim().length > MAX_QUESTION) return null;
+    return looksLikeId(answer) ? null : answer;
   }
 
-  /** Whether the user answered everything the form insists on. */
-  allRequiredAnswered(): boolean {
-    return this.site
-      .fields()
-      .every((field: Field) => !field.required || this.site.read(field).length > 0);
+  /** The answer was kept, or the user took it back: it is not kept again until it changes. */
+  kept(field: Field, answer: string): void {
+    this.last.set(field.id, answer);
   }
-}
 
-/** What to offer: earlier pages' answers and this page's, keeping what the user chose for each. */
-export function merge(before: Typed[], now: Typed[], onPage: Set<string>, settled: string[]) {
-  const chosen = new Map(before.map((t) => [questionKey(t.question), t]));
-  const earlier = before.filter((t) => !onPage.has(questionKey(t.question)));
-  const here = now.map((t) => {
-    const was = chosen.get(questionKey(t.question));
-    if (!was) return t;
-    // Half of a number does not look like one yet.
-    const save = was.save && (t.save || t.answer === was.answer);
-    return { ...t, save, group: t.aboutCompany ? ('company' as const) : was.group };
-  });
-  const done = new Set(settled);
-  return [...earlier, ...here].filter((t) => !done.has(answerKey(t)));
-}
+  /** Jobfily did not keep it: leaving the field again tries again. */
+  notKept(field: Field): void {
+    this.last.delete(field.id);
+  }
 
-/** The ticked answers as Jobfily takes them, in the group the user left each in. */
-export function toSave(typed: Typed[]): SaveAnswers {
-  const of = (company: boolean) =>
-    typed
-      .filter((t) => t.save && (t.aboutCompany || t.group === 'company') === company)
-      .map(({ question, answer }) => ({ question, answer }))
-      .slice(0, 50);
-  return { forAllJobs: of(false), forThisJob: of(true) };
+  private answerIn(field: Field): string {
+    return this.site.read(field).join('\n').trim();
+  }
 }

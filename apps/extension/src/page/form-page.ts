@@ -1,8 +1,9 @@
-import { type AutofillPlan, questionKey } from '@jobfily/shared';
+import { type AutofillPlan, questionKey, type UndoAnswer } from '@jobfily/shared';
+import { keeping } from '../answers/keep';
 import type { Answers, ToWorker } from '../fill/messages';
 import { fromBase64 } from '../fill/base64';
 import { noteKey, runKey, type SessionStore } from '../fill/keys';
-import { hasOffer, NO_NOTE } from '../fill/run';
+import { NO_NOTE } from '../fill/run';
 import type { Note, Run } from '../fill/stored';
 import type { PageResult, Site } from '../form/types';
 import type { fillPage } from '../form/fill-page';
@@ -10,9 +11,10 @@ import { until } from '../form/wait';
 import { type Place, placeOf } from '../fill/place';
 import { postingOf } from '../sites/index';
 import { Bar } from './bar';
-import { keptText } from '../fill/words';
+import { NOT_SAVED } from '../fill/words';
+import { AutoSave } from './autosave';
 import { holdSubmits } from './hold';
-import { answerKey, merge, toSave, TypedAnswers } from './typed';
+import { TypedAnswers } from './typed';
 
 export interface PageStore extends SessionStore {
   /** Calls back with the new value (undefined when removed) of every change. */
@@ -37,8 +39,8 @@ const STANDS_AFTER_MS = 1_000;
 const LOADED_WITHIN_MS = 10_000;
 /** The browser checks a form within the click that submits it. */
 const REFUSED_WITHIN_MS = 1_000;
-/** The user stopped typing. */
-const TYPED_PAUSE_MS = 800;
+/** "Saved · Undo" stays this long after an answer is saved. */
+const SAVED_FOR_MS = 6_000;
 /** After the user's click on Next, the form's next page has this long to come in the same document. */
 const NEXT_WITHIN_MS = 30_000;
 
@@ -46,10 +48,17 @@ const WAIT = 'Still filling. Go on or submit when it is done.';
 const UPDATED =
   'What is filled stays. Check the form and submit it, then mark the job as applied in Jobfily.';
 
+/** What Jobfily keeps for a question now: for this job, and for all jobs with where it came from. */
+interface KeptNow {
+  job: string | null;
+  all: { answer: string; sourceJobId: string | null } | null;
+}
+
 /**
  * One page of a run's tab. It fills when the run says so, shows the bar, and watches what the user
- * does: the answers they type, and their own click on the submit button. The run in storage is the
- * one truth: the bar follows every change of it, and a run started anew ends this page's part.
+ * does: the answers they give, each saved as they leave its field, and their own click on the submit
+ * button. The run in storage is the one truth: the bar follows every change of it, and a run started
+ * anew ends this page's part.
  */
 export class FormPage {
   private note: Note = NO_NOTE;
@@ -57,7 +66,12 @@ export class FormPage {
   private stopFill: AbortController | null = null;
   private last: PageResult | null = null;
   private typed: TypedAnswers | null = null;
-  private known: AutofillPlan['savedAnswers'] = [];
+  private plan: AutofillPlan | null = null;
+  private readonly autosave = new AutoSave((id) => void this.keepAnswer(id));
+  /** What this page saved or took back, by question key: the plan says the rest. */
+  private readonly keptHere = new Map<string, KeptNow>();
+  /** The answer saved last, while the bar offers to take it back. */
+  private saved: { undo: UndoAnswer; ends: ReturnType<typeof setTimeout> } | null = null;
   private said = '';
   private readonly ends = new AbortController();
   private readonly bar: Bar;
@@ -67,7 +81,6 @@ export class FormPage {
    */
   private stands = false;
   private readonly stood: Promise<void>;
-  private pause: ReturnType<typeof setTimeout> | undefined;
 
   private constructor(
     private run: Run,
@@ -85,10 +98,7 @@ export class FormPage {
           else this.place = 'own';
           void this.send({ type: 'continue', run: this.run.id });
         },
-        openOffer: () => this.keep({ ready: true }),
-        changeOffer: (typed) => this.keep({ typed }),
-        save: () => void this.save(),
-        dismissOffer: () => this.settle(''),
+        undo: () => void this.undo(),
         wentThrough: (yes) => void this.wentThrough(yes),
       },
       () => [site.submit(), site.next()],
@@ -115,8 +125,10 @@ export class FormPage {
     }, signal);
     const listen = { capture: true, signal };
     document.addEventListener('click', (event) => this.clicked(event), listen);
-    for (const type of ['input', 'change', 'click', 'keyup'])
+    for (const type of ['input', 'change', 'click', 'keyup', 'focusout'])
       document.addEventListener(type, (event) => this.didSomething(event), listen);
+    // The page may be gone in a moment: what the user left is saved now.
+    addEventListener('pagehide', () => this.autosave.flush(), { signal });
     document.addEventListener('invalid', () => this.refused(), listen);
     if (this.submitted()) this.watchSuccess();
     void this.stood.then(() => this.showFromNow());
@@ -141,7 +153,8 @@ export class FormPage {
   private end(): void {
     this.ends.abort();
     this.stopFill?.abort();
-    clearTimeout(this.pause);
+    this.autosave.stop();
+    clearTimeout(this.saved?.ends);
     this.bar.remove();
   }
 
@@ -158,7 +171,7 @@ export class FormPage {
       if (signal.aborted) return;
       if (!material) throw new Error('Jobfily did not give what to fill with');
       const { plan, resume } = material;
-      this.known = [...plan.savedAnswers, ...plan.jobAnswers];
+      this.plan = plan;
       holdSubmits(signal);
       // Told at the first answer too: from then on this page is the form, wherever the tab goes.
       let told = 0;
@@ -230,25 +243,103 @@ export class FormPage {
 
   private watchTyping(): void {
     if (this.ends.signal.aborted) return;
-    this.typed = new TypedAnswers(this.parts.site, this.run.company, this.known, this.typed);
+    this.typed = new TypedAnswers(this.parts.site, this.typed);
   }
 
+  /** While the fill writes, nothing is the user's. A field they leave is saved. */
   private didSomething(event: Event): void {
-    if (this.stopFill !== null || !this.isOwn() || !this.typed?.notice(event)) return;
-    clearTimeout(this.pause);
-    this.pause = setTimeout(() => this.collect(), TYPED_PAUSE_MS);
+    if (this.stopFill !== null || !this.isOwn()) return;
+    const field = this.typed?.notice(event);
+    if (field && (event.type === 'change' || event.type === 'focusout'))
+      this.autosave.left(field.id);
   }
 
-  /** Writes down what the user typed so far; when nothing the form insists on is left, offers it. */
-  private collect(clickedAt?: number): void {
-    const { typed } = this;
-    const onPage = new Set(this.parts.site.fields().map((f) => questionKey(f.question)));
-    const now = typed
-      ? merge(this.note.typed, typed.now(), onPage, this.note.settled)
-      : this.note.typed;
-    const ready = this.note.ready || (now.length > 0 && typed?.allRequiredAnswered() === true);
-    const click = clickedAt !== undefined && { clickedAt, wentAt: clickedAt, denied: false };
-    this.keep({ typed: now, ready, ...click });
+  /**
+   * Saves the user's answer in a field they left, when it is new: for this job always, for all jobs
+   * too when the question is the same everywhere, and the facts the profile has an empty field for.
+   */
+  private async keepAnswer(id: string): Promise<void> {
+    const { typed, plan } = this;
+    const field = this.parts.site.fields().find((f) => f.id === id);
+    if (!typed || !field || this.stopFill !== null || !this.isOwn()) return;
+    const answer = typed.toKeep(field);
+    if (answer === null) return;
+    // Taken as kept at once: leaving it again while it is on its way does not save it twice.
+    typed.kept(field, answer);
+    const question = field.question.trim();
+    const today = new Date(this.parts.now());
+    const { forAllJobs, profile } = plan
+      ? keeping(field, answer, plan, today)
+      : { forAllJobs: false, profile: null };
+    const before = this.keptNow(question);
+    const run = this.run.id;
+    const message = { type: 'save', run, answer: { question, answer }, forAllJobs } as const;
+    const kept = await this.send(profile ? { ...message, profile } : message);
+    if (!kept) {
+      typed.notKept(field);
+      this.said = NOT_SAVED;
+      return this.show();
+    }
+    const all = kept.forAllJobs ? { answer, sourceJobId: this.run.jobId } : before.all;
+    this.keptHere.set(questionKey(question), { job: answer, all });
+    const filled = Object.fromEntries(
+      Object.entries(profile ?? {}).filter(([fact]) => kept.profile.some((one) => one === fact)),
+    );
+    const undo: UndoAnswer = {
+      question,
+      answer,
+      before: { forThisJob: before.job, ...(kept.forAllJobs && { forAllJobs: before.all }) },
+      ...(Object.keys(filled).length > 0 && { profile: filled }),
+    };
+    if (this.said === NOT_SAVED) this.said = '';
+    this.showSaved(undo);
+  }
+
+  /** What Jobfily keeps for a question now, as far as this page knows. */
+  private keptNow(question: string): KeptNow {
+    const key = questionKey(question);
+    const here = this.keptHere.get(key);
+    if (here) return here;
+    const find = (list: AutofillPlan['savedAnswers']) =>
+      list.find((one) => questionKey(one.question) === key);
+    const all = find(this.plan?.savedAnswers ?? []);
+    return {
+      job: find(this.plan?.jobAnswers ?? [])?.answer ?? null,
+      all: all ? { answer: all.answer, sourceJobId: all.source?.jobId ?? null } : null,
+    };
+  }
+
+  /** "Saved · Undo", for a few seconds. */
+  private showSaved(undo: UndoAnswer): void {
+    clearTimeout(this.saved?.ends);
+    const ends = setTimeout(() => {
+      this.saved = null;
+      this.show();
+    }, SAVED_FOR_MS);
+    this.saved = { undo, ends };
+    this.show();
+  }
+
+  /** Takes back the answer saved last: what was kept before it is kept again. */
+  private async undo(): Promise<void> {
+    const last = this.saved;
+    if (!last) return;
+    clearTimeout(last.ends);
+    this.saved = null;
+    this.show();
+    const { undo } = last;
+    if (!(await this.send({ type: 'undo', run: this.run.id, undo }))) {
+      this.said = 'Could not reach Jobfily. Try again.';
+      return this.showSaved(undo);
+    }
+    const now = this.keptNow(undo.question);
+    const { forThisJob, forAllJobs } = undo.before;
+    this.keptHere.set(questionKey(undo.question), {
+      job: forThisJob,
+      all: forAllJobs === undefined ? now.all : forAllJobs,
+    });
+    this.said = '';
+    this.show();
   }
 
   /** Writes the note at once: the page may be gone a moment later. */
@@ -276,9 +367,11 @@ export class FormPage {
       this.said = WAIT;
       return this.show();
     }
-    clearTimeout(this.pause);
+    // The page that comes next may come at once: what the user left is saved now.
+    this.autosave.flush();
     if (submits) {
-      this.collect(this.parts.now());
+      const at = this.parts.now();
+      this.keep({ clickedAt: at, wentAt: at, denied: false });
       this.watchSuccess();
     } else {
       this.keep({ wentAt: this.parts.now() });
@@ -361,25 +454,6 @@ export class FormPage {
     }
   }
 
-  private async save(): Promise<void> {
-    const answers = toSave(this.note.typed);
-    const kept = await this.send({ type: 'save', run: this.run.id, answers });
-    if (kept) return this.settle(keptText(kept));
-    this.said = 'Could not save. Try again.';
-    this.show();
-  }
-
-  /** The offer is dealt with: none of these answers is offered again. */
-  private settle(said: string): void {
-    this.said = said;
-    this.keep({
-      typed: [],
-      ready: false,
-      settled: [...this.note.settled, ...this.note.typed.map(answerKey)],
-    });
-    void this.send({ type: 'settled', run: this.run.id });
-  }
-
   /** Scrolls to a question, marks it for a moment, and puts the keyboard there: the user asked for it. */
   private goTo(id: string): void {
     const element = this.parts.site.fields().find((field) => field.id === id)?.element;
@@ -401,20 +475,20 @@ export class FormPage {
 
   private show(): void {
     if (this.ends.signal.aborted || !this.stands) return;
-    const { run, note } = this;
+    const { run } = this;
     // On another site only the question whether this is the form: what the user typed is not shown.
     if (this.place !== 'own') {
       if (run.state !== 'filling')
-        this.bar.show({ run, left: [], typed: [], offering: false, said: '', again: false });
+        this.bar.show({ run, left: [], saved: null, said: '', again: false });
       return;
     }
-    const offering = hasOffer(note);
+    const saved = this.saved && { question: this.saved.undo.question };
     const untouched = run.state === 'filled' && !this.last && !run.applied;
     const again = untouched && !this.submitted() && this.parts.site.fields().length > 0;
     // A later page with nothing to say or ask stays as it is.
-    if (untouched && !again && !offering && !run.asking) return this.bar.hide();
+    if (untouched && !again && !saved && !run.asking) return this.bar.hide();
     const { said } = this;
-    this.bar.show({ run, left: this.stillEmpty(), typed: note.typed, offering, said, again });
+    this.bar.show({ run, left: this.stillEmpty(), saved, said, again });
   }
 
   /** Jobfily cannot be reached from this page any more: says so once, and leaves the form alone. */
@@ -422,7 +496,8 @@ export class FormPage {
     if (this.ends.signal.aborted) return;
     this.ends.abort();
     this.stopFill?.abort();
-    clearTimeout(this.pause);
+    this.autosave.stop();
+    clearTimeout(this.saved?.ends);
     this.bar.say('The Jobfily extension was updated', UPDATED);
   }
 

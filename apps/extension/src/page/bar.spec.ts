@@ -13,12 +13,13 @@ it('says an answer was saved, with Undo beside it, and asks nothing before savin
   const bar = new Bar({} as BarEvents, () => []);
   const run = { ...newRun('r1', '1', 0), state: 'filled' as const };
   bar.show({ run, left: [], saved: { question: 'Notice period' }, said: '', again: false });
-  const note = inside().querySelector('[role="status"]')!;
+  const note = inside().querySelector('.saved')!;
+  expect(note.getAttribute('role')).toBe('status');
   expect(note.textContent).toBe('Saved · Undo');
   const undo = note.querySelector('button')!;
   expect(undo.getAttribute('aria-label')).toBe('Undo saving your answer to “Notice period”');
   expect(inside().textContent).not.toMatch(/Save answers|new answers?/);
 
   bar.show({ run, left: [], saved: null, said: '', again: false });
-  expect(inside().querySelector('[role="status"]')).toBeNull();
+  expect(inside().querySelector('.saved')).toBeNull();
 });

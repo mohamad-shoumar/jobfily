@@ -3,9 +3,12 @@ import { isForTheUser } from '../answers/consent';
 import { anyOf } from '../answers/wording';
 import type { Field, Meaning } from '../form/types';
 
-/** Answers that are never offered for saving, whatever the user typed. */
+/** Answers that are never saved from a form, whatever the user typed. */
 
-/** Voluntary self-identification: saved only where the user gives it on purpose, their profile. */
+/**
+ * Voluntary self-identification, health, a criminal record and age: saved only where the user gives
+ * it on purpose, their profile.
+ */
 const VOLUNTARY_MEANINGS = new Set<Meaning>([
   'pronouns',
   'gender',
@@ -32,6 +35,7 @@ const VOLUNTARY = anyOf([
   'marital|familienstand|etat civil|situation (?:familiale|matrimoniale)|estado civil|stato civile|burgerlijke staat|stan cywilny',
   'dependants?|dependents?|children|kinder|enfants|hijos|filhos|figli|pregnan\\w*|schwanger\\w*|enceinte|embaraz\\w*|zwanger\\w*',
   'birth|birthday|birthdate|dob|born|age|geburt\\w*|geboren|wie alt|naissance|nacimiento|nascimento|nascita|edad|idade|geboorte\\w*|leeftijd|urodz\\w*|f[oø]dsels\\w*',
+  'criminal\\w*|convict\\w*|felon\\w*|vorstraf\\w*|fuhrungszeugnis|casier judiciaire|antecedentes penales|condena\\w*|strafblad|karalno\\w*',
 ]);
 const VOLUNTARY_SECTION =
   /\b(?:voluntary|self identif\w*|equal (?:employment )?opportunit\w*|eeoc?|diversity|demographics?|inclusion|ofccp)\b/;
@@ -56,7 +60,7 @@ const SECRET = anyOf([
 const PRIVATE_INPUT =
   'input[type="password"], input[autocomplete="one-time-code"], input[autocomplete*="password"], input[autocomplete^="cc-"], input[autocomplete^="bday"]';
 
-/** Whether the user's answer to this question may be offered for saving. */
+/** Whether the user's answer to this question may be saved. */
 export function savable(field: Field): boolean {
   if (field.userOnly || field.kind === 'file' || field.row !== null) return false;
   if (field.meaning !== null && VOLUNTARY_MEANINGS.has(field.meaning)) return false;

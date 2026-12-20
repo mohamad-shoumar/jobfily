@@ -45,8 +45,11 @@ it('a form’s page speaks for the run of its own tab only', async () => {
   await progress('mine');
   expect(await deadline('mine')).toBeGreaterThan(before);
 
-  const answers = { forAllJobs: [{ question: 'Why?', answer: 'Yes' }], forThisJob: [] };
-  expect(await fills.message({ type: 'save', run: 'other', answers }, { tabId: 7 })).toBeNull();
+  const answer = { question: 'Why?', answer: 'Yes' };
+  const save = { type: 'save', run: 'other', answer, forAllJobs: true } as const;
+  expect(await fills.message(save, { tabId: 7 })).toBeNull();
+  const undo = { ...answer, before: { forThisJob: null } };
+  expect(await fills.message({ type: 'undo', run: 'other', undo }, { tabId: 7 })).toBeNull();
   expect(asked.filter((url) => url.includes('/jobs/2/'))).toEqual([]);
 });
 
