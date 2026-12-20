@@ -1,14 +1,8 @@
-import {
-  AnswerInput,
-  type AutofillPlan,
-  type ProfileFact,
-  ProfileFacts,
-  UndoAnswer,
-} from '@jobfily/shared';
+import { type AutofillPlan, type ProfileFact, UndoAnswer } from '@jobfily/shared';
 import { z } from 'zod';
 import type { PageResult } from '../form/types';
 import type { Place } from './place';
-import type { Run } from './stored';
+import { type Run, ToSave } from './stored';
 
 /**
  * Messages to the service worker, from the form's page and from the options page. Each names its run;
@@ -36,17 +30,8 @@ export const ToWorker = z.discriminatedUnion('type', [
   /** The site's success page followed the user's click, or the user says it went through (`said`). Answer: whether Jobfily knows. */
   z.object({ type: z.literal('applied'), ...about, said: z.boolean().optional() }),
   z.object({ type: z.literal('not_applied'), ...about }),
-  /**
-   * An answer the user gave, as they left its field: kept for this job, and for all jobs too when
-   * `forAllJobs`; `profile`: facts for the profile's empty fields. Answer: Kept, null when it was not.
-   */
-  z.object({
-    type: z.literal('save'),
-    ...about,
-    answer: AnswerInput,
-    forAllJobs: z.boolean(),
-    profile: ProfileFacts.optional(),
-  }),
+  /** An answer the user gave, as they left its field. Answer: Kept, null when it was not. */
+  z.object({ type: z.literal('save'), ...about, ...ToSave.shape }),
   /** The user took a saved answer back. Answer: whether Jobfily did. */
   z.object({ type: z.literal('undo'), ...about, undo: UndoAnswer }),
 ]);

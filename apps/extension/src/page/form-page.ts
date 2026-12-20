@@ -4,8 +4,8 @@ import type { Answers, ToWorker } from '../fill/messages';
 import { fromBase64 } from '../fill/base64';
 import { noteKey, runKey, type SessionStore } from '../fill/keys';
 import { NO_NOTE } from '../fill/run';
-import type { Note, Run } from '../fill/stored';
-import type { PageResult, Site } from '../form/types';
+import type { Note, Run, ToSave } from '../fill/stored';
+import type { Field, PageResult, Site } from '../form/types';
 import type { fillPage } from '../form/fill-page';
 import { until } from '../form/wait';
 import { type Place, placeOf } from '../fill/place';
@@ -118,17 +118,29 @@ export class FormPage {
   private async begin(): Promise<void> {
     const { store } = this.parts;
     const key = noteKey(this.run.id);
-    this.note = ((await store.get(key))[key] as Note | undefined) ?? NO_NOTE;
+    this.note = { ...NO_NOTE, ...((await store.get(key))[key] as Partial<Note> | undefined) };
     const { signal } = this.ends;
     store.onChange((changed, value) => {
       if (changed === runKey(this.run.jobId)) this.follow((value as Run | undefined) ?? null);
+      // The worker takes out the answers it saved: they are not written down again.
+      if (changed === key) {
+        const unsaved = (value as Partial<Note> | undefined)?.unsaved ?? [];
+        this.note = { ...this.note, unsaved };
+      }
     }, signal);
     const listen = { capture: true, signal };
     document.addEventListener('click', (event) => this.clicked(event), listen);
     for (const type of ['input', 'change', 'click', 'keyup', 'focusout'])
       document.addEventListener(type, (event) => this.didSomething(event), listen);
     // The page may be gone in a moment: what the user left is saved now.
-    addEventListener('pagehide', () => this.autosave.flush(), { signal });
+    addEventListener(
+      'pagehide',
+      () => {
+        const left = this.leftNow();
+        if (left.unsaved.length > this.note.unsaved.length) this.keep(left);
+      },
+      { signal },
+    );
     document.addEventListener('invalid', () => this.refused(), listen);
     if (this.submitted()) this.watchSuccess();
     void this.stood.then(() => this.showFromNow());
@@ -259,27 +271,18 @@ export class FormPage {
    * too when the question is the same everywhere, and the facts the profile has an empty field for.
    */
   private async keepAnswer(id: string): Promise<void> {
-    const { typed, plan } = this;
-    const field = this.parts.site.fields().find((f) => f.id === id);
-    if (!typed || !field || this.stopFill !== null || !this.isOwn()) return;
-    const answer = typed.toKeep(field);
-    if (answer === null) return;
-    // Taken as kept at once: leaving it again while it is on its way does not save it twice.
-    typed.kept(field, answer);
-    const question = field.question.trim();
-    const today = new Date(this.parts.now());
-    const { forAllJobs, profile } = plan
-      ? keeping(field, answer, plan, today)
-      : { forAllJobs: false, profile: null };
+    const found = this.toSave(id);
+    if (!found) return;
+    const { field, save } = found;
+    const { question, answer } = save.answer;
     const before = this.keptNow(question);
-    const run = this.run.id;
-    const message = { type: 'save', run, answer: { question, answer }, forAllJobs } as const;
-    const kept = await this.send(profile ? { ...message, profile } : message);
+    const kept = await this.send({ type: 'save', run: this.run.id, ...save });
     if (!kept) {
-      typed.notKept(field);
+      this.typed?.notKept(field);
       this.said = NOT_SAVED;
       return this.show();
     }
+    const { profile } = save;
     const all = kept.forAllJobs ? { answer, sourceJobId: this.run.jobId } : before.all;
     this.keptHere.set(questionKey(question), { job: answer, all });
     const filled = Object.fromEntries(
@@ -293,6 +296,36 @@ export class FormPage {
     };
     if (this.said === NOT_SAVED) this.said = '';
     this.showSaved(undo);
+  }
+
+  /** The user's new answer in a field, and where it is kept; taken as kept from now on. */
+  private toSave(id: string): { field: Field; save: ToSave } | null {
+    const { typed, plan } = this;
+    const field = this.parts.site.fields().find((f) => f.id === id);
+    if (!typed || !field || this.stopFill !== null || !this.isOwn()) return null;
+    const answer = typed.toKeep(field);
+    if (answer === null) return null;
+    // Leaving it again while it is on its way does not save it twice.
+    typed.kept(field, answer);
+    const today = new Date(this.parts.now());
+    const { forAllJobs, profile } = plan
+      ? keeping(field, answer, plan, today)
+      : { forAllJobs: false, profile: null };
+    const save = { answer: { question: field.question.trim(), answer }, forAllJobs };
+    return { field, save: profile ? { ...save, profile } : save };
+  }
+
+  /**
+   * The answers in the fields the user left and not saved yet, for the note: the page may be gone in
+   * a moment, and a message to a sleeping worker with it. The worker saves them.
+   */
+  private leftNow(): Pick<Note, 'unsaved'> {
+    const now: ToSave[] = [];
+    this.autosave.flush((id) => {
+      const found = this.toSave(id);
+      if (found) now.push(found.save);
+    });
+    return { unsaved: [...this.note.unsaved, ...now] };
   }
 
   /** What Jobfily keeps for a question now, as far as this page knows. */
@@ -367,14 +400,14 @@ export class FormPage {
       this.said = WAIT;
       return this.show();
     }
-    // The page that comes next may come at once: what the user left is saved now.
-    this.autosave.flush();
+    // The page that comes next may come at once.
+    const left = this.leftNow();
     if (submits) {
       const at = this.parts.now();
-      this.keep({ clickedAt: at, wentAt: at, denied: false });
+      this.keep({ ...left, clickedAt: at, wentAt: at, denied: false });
       this.watchSuccess();
     } else {
-      this.keep({ wentAt: this.parts.now() });
+      this.keep({ ...left, wentAt: this.parts.now() });
       void this.watchNextPage();
     }
   }

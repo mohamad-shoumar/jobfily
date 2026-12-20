@@ -1,4 +1,11 @@
-import { AUTOFILL_FAILURES, AUTOFILL_STATES, AutofillPlan, FormQuestion } from '@jobfily/shared';
+import {
+  AnswerInput,
+  AUTOFILL_FAILURES,
+  AUTOFILL_STATES,
+  AutofillPlan,
+  FormQuestion,
+  ProfileFacts,
+} from '@jobfily/shared';
 import { z } from 'zod';
 
 /**
@@ -53,6 +60,17 @@ export const Run = z.object({
 export type Run = z.infer<typeof Run>;
 
 /**
+ * An answer the user gave on the form, to keep for this job, and for all jobs too when `forAllJobs`;
+ * `profile`: facts it gives for the profile's empty fields.
+ */
+export const ToSave = z.object({
+  answer: AnswerInput,
+  forAllJobs: z.boolean(),
+  profile: ProfileFacts.optional(),
+});
+export type ToSave = z.infer<typeof ToSave>;
+
+/**
  * What the form's page writes down itself, beside the run: a message to a sleeping worker is lost
  * when the page goes away at once, as it does after a submit click.
  */
@@ -63,5 +81,7 @@ export const Note = z.object({
   wentAt: z.number().nullable(),
   /** They said that the submit did not go through. The site may still say that it did. */
   denied: z.boolean(),
+  /** Answers the user left as the page went away: the worker saves them. */
+  unsaved: z.array(ToSave).default([]),
 });
 export type Note = z.infer<typeof Note>;

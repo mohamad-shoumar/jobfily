@@ -17,8 +17,10 @@ import {
 } from './run';
 import { type Place, placeOf, wentOn } from './place';
 import { alone, type Runs } from './runs';
-import type { Note, Run } from './stored';
+import type { Note, Run, ToSave } from './stored';
 import { jobName, WENT_THROUGH, words } from './words';
+
+const same = (one: ToSave, other: ToSave) => JSON.stringify(one) === JSON.stringify(other);
 
 /** A long page says it is still at work this often: Jobfily calls a run silent for 2 minutes failed. */
 const REPORT_EVERY_MS = 45_000;
@@ -47,6 +49,8 @@ interface Prepared {
  */
 export class Fills {
   private readonly prepared = new Map<string, Prepared>();
+  /** Runs whose left answers are being saved: a change of the note while it goes is not a second. */
+  private readonly savingLeft = new Set<string>();
 
   constructor(
     private readonly runs: Runs,
@@ -450,11 +454,29 @@ export class Fills {
     await this.runs.keepNote(runId, { ...note, clickedAt: null, wentAt: null });
   }
 
+  /**
+   * Saves the answers the page left in its note as it went away. Each is taken out once Jobfily has
+   * it; one it could not take stays for the next try (the next change of the note, or of the page).
+   */
+  async saveLeft(runId: string): Promise<void> {
+    if (this.savingLeft.has(runId)) return;
+    this.savingLeft.add(runId);
+    try {
+      const run = await this.runs.byId(runId);
+      const { unsaved } = await this.runs.note(runId);
+      const kept: ToSave[] = [];
+      if (run) for (const one of unsaved) if (await this.save(run, one)) kept.push(one);
+      if (kept.length === 0) return;
+      const now = await this.runs.note(runId);
+      const left = now.unsaved.filter((one) => !kept.some((k) => same(k, one)));
+      await this.runs.keepNote(runId, { ...now, unsaved: left });
+    } finally {
+      this.savingLeft.delete(runId);
+    }
+  }
+
   /** An answer, always for this job; null when Jobfily did not keep it there. */
-  private async save(
-    run: Run,
-    { answer, forAllJobs, profile }: Extract<ToWorker, { type: 'save' }>,
-  ): Promise<Kept | null> {
+  private async save(run: Run, { answer, forAllJobs, profile }: ToSave): Promise<Kept | null> {
     try {
       const kept = await this.api.save(run.jobId, {
         forAllJobs: forAllJobs ? [answer] : [],

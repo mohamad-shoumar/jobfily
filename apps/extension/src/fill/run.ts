@@ -12,7 +12,7 @@ export const FILL_LIMIT_MS = 60_000;
 /** After the user's submit click, the site has this long to show its success page. */
 export const SENT_LIMIT_MS = 30_000;
 
-export const NO_NOTE: Note = { clickedAt: null, wentAt: null, denied: false };
+export const NO_NOTE: Note = { clickedAt: null, wentAt: null, denied: false, unsaved: [] };
 
 export function newRun(id: string, jobId: string, now: number): Run {
   return {

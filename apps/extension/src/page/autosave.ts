@@ -20,9 +20,9 @@ export class AutoSave {
     );
   }
 
-  /** Saves every field left and not saved yet, now: the page may be gone in a moment. */
-  flush(): void {
-    for (const fieldId of [...this.waiting.keys()]) this.now(fieldId);
+  /** Saves every field left and not saved yet, now, by `save` when given: the page may be gone. */
+  flush(save = this.save): void {
+    for (const fieldId of [...this.waiting.keys()]) this.now(fieldId, save);
   }
 
   stop(): void {
@@ -31,9 +31,9 @@ export class AutoSave {
     this.waiting.clear();
   }
 
-  private now(fieldId: string): void {
+  private now(fieldId: string, save = this.save): void {
     clearTimeout(this.waiting.get(fieldId));
     this.waiting.delete(fieldId);
-    if (!this.stopped) this.save(fieldId);
+    if (!this.stopped) save(fieldId);
   }
 }
