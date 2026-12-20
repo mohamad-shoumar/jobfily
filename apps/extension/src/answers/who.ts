@@ -21,7 +21,11 @@ const PARTICLES = new Set(
 /** First halves of a first name, never one alone. */
 const HALF_NAMES = /^(?:abd|abdul|abdel|abdal|abu|umm)$/i;
 
-/** A full name split where there is no doubt; else null for the part in doubt. */
+/**
+ * A full name split as most forms mean it: the first word is the first name and the rest the last,
+ * so a father's name goes with the family name. Null for a part in doubt: "Abdul" alone, or a name
+ * in another script.
+ */
 function splitName(fullName: string): { first: string | null; last: string | null } {
   const name = fullName.trim().replace(/\s+/g, ' ');
   if (!/^[\p{Script=Latin}\p{M}\s.,'’-]+$/u.test(name)) return { first: null, last: null };
@@ -29,23 +33,28 @@ function splitName(fullName: string): { first: string | null; last: string | nul
   if (comma.length === 2 && comma[0] && comma[1]) return { first: comma[1], last: comma[0] };
   const words = name.split(' ');
   if (words.length === 1) return { first: words[0]!, last: null };
-  const particles = words.slice(1, -1);
-  const clear = particles.every((word) => PARTICLES.has(word)) && !HALF_NAMES.test(words[0]!);
-  return clear ? { first: words[0]!, last: words.slice(1).join(' ') } : { first: null, last: null };
+  // "Abdul Karim" is one first name; a particle starts the family name: "Maria de la Cruz".
+  const firstLength = HALF_NAMES.test(words[0]!) && !PARTICLES.has(words[1]!) ? 2 : 1;
+  if (words.length <= firstLength) return { first: null, last: null };
+  return { first: words.slice(0, firstLength).join(' '), last: words.slice(firstLength).join(' ') };
 }
 
-/** The user's names; a first or last name they saved as an answer settles a doubtful split. */
+/**
+ * The user's names: a first or last name in the profile comes first, then one they saved as an
+ * answer, then the split. Given one, the other is what is left of the full name.
+ */
 function names(plan: AutofillPlan) {
-  const full = plan.answers.contact?.fullName?.trim().replace(/\s+/g, ' ') ?? null;
-  const split = full ? splitName(full) : { first: null, last: null };
+  const contact = plan.answers.contact;
+  const full = contact?.fullName?.trim().replace(/\s+/g, ' ') ?? null;
   const saved = (label: RegExp) =>
     plan.savedAnswers.find((kept) => label.test(core(plainWords(kept.question))))?.answer.trim() ??
     null;
-  let first = split.first ?? saved(FIRST);
-  let last = split.last ?? (full?.includes(' ') ? saved(LAST) : null);
+  let first = contact?.firstName?.trim() || saved(FIRST);
+  let last = contact?.lastName?.trim() || (full?.includes(' ') ? saved(LAST) : null);
   if (full && first && !last && full.startsWith(`${first} `)) last = full.slice(first.length + 1);
   if (full && last && !first && full.endsWith(` ${last}`)) first = full.slice(0, -last.length - 1);
-  return { full, first, last };
+  const split = full ? splitName(full) : { first: null, last: null };
+  return { full, first: first || split.first, last: last || split.last };
 }
 
 /** Somebody else's details, or a signature. */

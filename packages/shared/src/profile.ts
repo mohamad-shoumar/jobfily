@@ -135,6 +135,9 @@ export const HomeAnswers = z.object({
 
 export const ContactAnswers = z.object({
   fullName: text(120),
+  /** For forms that ask them apart; without them the full name is split after its first word. */
+  firstName: text(60),
+  lastName: text(60),
   /** With the country code; digits, spaces and + ( ) - only. */
   phone: z
     .string()
