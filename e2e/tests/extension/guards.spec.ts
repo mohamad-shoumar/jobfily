@@ -45,19 +45,19 @@ test('an answer taken back with Undo is not saved again until the user changes i
   const job = account.newJob();
   const form = await openForm(browser, job);
   await expect(bar(form)).toContainText('2 need you');
-  await form.getByLabel(NOTICE).fill('4');
-  await form.getByLabel(NOTICE).press('Tab');
+  await form.getByLabel(NOTICE, { exact: true }).fill('4');
+  await form.getByLabel(NOTICE, { exact: true }).press('Tab');
   await expect.poll(() => account.jobAnswers(job)).toHaveLength(1);
   await bar(form)
     .getByRole('button', { name: /^Undo saving/ })
     .click();
   await expect.poll(() => account.jobAnswers(job)).toEqual([]);
-  await form.getByLabel(NOTICE).focus();
-  await form.getByLabel(NOTICE).press('Tab');
+  await form.getByLabel(NOTICE, { exact: true }).focus();
+  await form.getByLabel(NOTICE, { exact: true }).press('Tab');
   await form.waitForTimeout(1500);
   expect(await account.jobAnswers(job)).toEqual([]);
-  await form.getByLabel(NOTICE).fill('6');
-  await form.getByLabel(NOTICE).press('Tab');
+  await form.getByLabel(NOTICE, { exact: true }).fill('6');
+  await form.getByLabel(NOTICE, { exact: true }).press('Tab');
   await expect
     .poll(() => account.jobAnswers(job))
     .toMatchObject([{ question: NOTICE, answer: '6' }]);
