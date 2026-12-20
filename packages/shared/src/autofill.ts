@@ -4,7 +4,7 @@ import { WorkHistory } from './work-history.js';
 
 /**
  * Autofill: the browser extension fills a job's application form from the user's profile, work
- * history, saved answers and CV, and tells Jobfily how it went (ADR 018). It never submits.
+ * history, saved answers and CV, and tells Joblify how it went (ADR 018). It never submits.
  */
 
 /** One question of an application form, as the form asks it. */

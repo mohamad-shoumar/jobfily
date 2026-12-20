@@ -7,7 +7,7 @@ import { ApiFailure } from './http';
 
 const UNKNOWN_FILTER = 'These filters could not be used. Please check them and try again.';
 const SOMETHING_WRONG = 'Something went wrong. Please try again.';
-const UNAVAILABLE = 'Jobfily is not answering right now. Please try again in a moment.';
+const UNAVAILABLE = 'Joblify is not answering right now. Please try again in a moment.';
 
 /** Refusals the api names by a code. */
 const CODES: Record<string, string> = {
@@ -40,7 +40,7 @@ function profilePageMessage(problem: string, path: string): string | null {
   if (path === 'question' || path === 'answer')
     return 'This answer could not be saved. Please check it and try again.';
   if (problem === 'work: too much text')
-    return 'Your jobs have more text than Jobfily can keep. Please shorten the descriptions.';
+    return 'Your jobs have more text than Joblify can keep. Please shorten the descriptions.';
   if (/^(work|education)(\.|$)/.test(path))
     return 'Some of your work history could not be saved. Please check it and try again.';
   return null;
@@ -52,7 +52,7 @@ export function problemMessage(problem: string): string {
   if (path.startsWith('answers.') || path === 'answers') return answerMessage(path);
   if (path === 'field') return 'Pick a field from the list.';
   if (path === 'notifyWhenFieldOpens')
-    return 'Emails are only for a field Jobfily has no jobs in yet. Pick your field and try again.';
+    return 'Emails are only for a field Joblify has no jobs in yet. Pick your field and try again.';
   const profilePage = profilePageMessage(problem, path);
   if (profilePage) return profilePage;
   const field = path.split('.', 1)[0]!;
@@ -61,7 +61,7 @@ export function problemMessage(problem: string): string {
   if (field === 'skills') {
     const unknown = /^skills: not in the skill registry: ([^<>]{1,600})$/.exec(problem)?.[1];
     return unknown
-      ? `Jobfily does not know these skills: ${unknown}. Check the spelling, or leave them out.`
+      ? `Joblify does not know these skills: ${unknown}. Check the spelling, or leave them out.`
       : 'Some of your skills could not be used. Check the spelling, or leave them out.';
   }
   return UNKNOWN_FILTER;

@@ -1,4 +1,4 @@
-# Jobfily on Render, as a Blueprint (ADR 017). Step by step: docs/deploy-render.md.
+# Joblify on Render, as a Blueprint (ADR 017). Step by step: docs/deploy-render.md.
 #
 #   jobfily-web     Docker web service: Caddy on Render's PORT in front of the api on 127.0.0.1:3000,
 #                   one container (deploy/render-start.sh, deploy/Caddyfile.render). Render
@@ -65,7 +65,7 @@ services:
         sync: false
       - key: RESEND_API_KEY
         sync: false
-      # An address on the domain verified in Resend, e.g. Jobfily <sign-in@jobfily.example>.
+      # An address on the domain verified in Resend, e.g. Joblify <sign-in@jobfily.example>.
       - key: MAIL_FROM
         sync: false
       # "Continue with Google": both or neither; leave both empty to turn it off.

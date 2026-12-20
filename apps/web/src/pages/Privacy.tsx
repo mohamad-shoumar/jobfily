@@ -3,7 +3,7 @@ import { PATHS } from '../routes';
 import { HOSTING, MAIL_PROVIDER, PRIVACY_CONTACT } from '../site';
 
 /**
- * What Jobfily keeps about a signed-in user, why and for how long. Every line here is what the code
+ * What Joblify keeps about a signed-in user, why and for how long. Every line here is what the code
  * and the schema do (docs/data-model.md, ADR 009, ADR 014, ADR 018); change both together.
  */
 export function Privacy() {
@@ -12,7 +12,7 @@ export function Privacy() {
       <header className="page-head">
         <h1>Privacy</h1>
         <p className="lead">
-          What Jobfily keeps about you, why, for how long, and how to delete it. Jobfily keeps only
+          What Joblify keeps about you, why, for how long, and how to delete it. Joblify keeps only
           what it needs to sign you in, remember your shortlist and fill in application forms.
         </p>
       </header>
@@ -26,7 +26,7 @@ export function Privacy() {
         <h2>Without an account</h2>
         <p>
           The public shortlist needs no account and stores nothing about you. The job catalog is
-          made from public job postings and holds no one&rsquo;s personal data. Jobfily sets no
+          made from public job postings and holds no one&rsquo;s personal data. Joblify sets no
           cookie until you start to sign in, runs no analytics and loads nothing from other sites.
         </p>
       </section>
@@ -44,7 +44,7 @@ export function Privacy() {
           <dt>Your Google account id, if you sign in with Google</dt>
           <dd>
             Google&rsquo;s id for your account, so the same Google account always reaches the same
-            Jobfily account. Google tells us your verified email address; we ask for nothing else.
+            Joblify account. Google tells us your verified email address; we ask for nothing else.
             Kept until you delete your account.
           </dd>
 
@@ -87,7 +87,7 @@ export function Privacy() {
           <dd>
             Each job you save or use Autofill on: its stage, when you saved it and applied, why it
             was closed, and the answers kept for that job. A job that stays in Applied for 30 days
-            with no change is taken as &ldquo;no reply&rdquo;: Jobfily moves it to Closed, deletes
+            with no change is taken as &ldquo;no reply&rdquo;: Joblify moves it to Closed, deletes
             nothing, and you can move it back. A saved job you mark &ldquo;not for me&rdquo; leaves
             the tracker and comes back when you show it again. Kept until you remove the job from
             your <Link to={PATHS.tracker}>tracker</Link> or take back its Save, or delete your
@@ -109,7 +109,7 @@ export function Privacy() {
             links, your citizenships, the countries you would work in with your work-permit answers,
             your work, background and pay answers, and your notes. Every answer is optional, and you
             see and can change each one before it is saved. Kept until you change it or delete your
-            account. The city you type is looked up in a list of places on Jobfily&rsquo;s own
+            account. The city you type is looked up in a list of places on Joblify&rsquo;s own
             server (from GeoNames) to offer matches; that search is not kept. If you ask to be
             emailed when your field opens, the field you picked is kept with your email address so
             we can tell you once when that field opens; you can stop it on your{' '}
@@ -128,8 +128,8 @@ export function Privacy() {
           <dt>Your CV</dt>
           <dd>
             The PDF you add, as you sent it, with its file name, size and when you added it.
-            Autofill attaches it to the forms you fill. Jobfily reads its text only when an
-            assistant you connected asks for it, on Jobfily&rsquo;s own server, gives the text to
+            Autofill attaches it to the forms you fill. Joblify reads its text only when an
+            assistant you connected asks for it, on Joblify&rsquo;s own server, gives the text to
             that assistant and does not keep it. Removing the PDF on the welcome steps deletes it at
             once; deleting your account deletes it too.
           </dd>
@@ -172,7 +172,7 @@ export function Privacy() {
 
           <dt>Server logs</dt>
           <dd>
-            Each time an assistant uses one of Jobfily&rsquo;s tools, the server logs your account
+            Each time an assistant uses one of Joblify&rsquo;s tools, the server logs your account
             id, the app, the tool, how long it took and whether it worked; never what it asked or
             what it got back. Each time Autofill reports on a form, it logs your account id, the
             job, how the fill went and how many questions were filled; never a question or an
@@ -185,7 +185,7 @@ export function Privacy() {
       <section className="stack" aria-labelledby="extension">
         <h2 id="extension">The browser extension</h2>
         <p>
-          Autofill needs the Jobfily extension, which you install and connect yourself. It starts
+          Autofill needs the Joblify extension, which you install and connect yourself. It starts
           only when you click Autofill on a job, and works only in the tabs it opens itself, on that
           job&rsquo;s form: another page you open there gets nothing. It never submits an
           application, goes on to a form&rsquo;s next page, ticks a consent box, signs, or passes a
@@ -195,7 +195,7 @@ export function Privacy() {
           <dt>What it reads</dt>
           <dd>
             The application form in that tab: its questions, the choices they offer, and what each
-            field holds, so it does not write over it. From Jobfily: your answers (the voluntary
+            field holds, so it does not write over it. From Joblify: your answers (the voluntary
             ones too), work history, saved answers and CV, for the job you clicked.
           </dd>
 
@@ -207,7 +207,7 @@ export function Privacy() {
             Next may send the page before it. That site&rsquo;s own privacy notice applies.
           </dd>
 
-          <dt>What Jobfily gets</dt>
+          <dt>What Joblify gets</dt>
           <dd>
             How the fill goes, how many questions were filled, which are left, and the form&rsquo;s
             questions; never what is written in the form. Two things come after that, and only from
@@ -236,7 +236,7 @@ export function Privacy() {
           <dd>
             <ul>
               <li>
-                Sites: Jobfily, and application forms on Greenhouse, Lever, Ashby and Workable.
+                Sites: Joblify, and application forms on Greenhouse, Lever, Ashby and Workable.
               </li>
               <li>
                 All other job sites: off, until you allow them in the extension&rsquo;s options.
@@ -284,7 +284,7 @@ export function Privacy() {
       <section className="stack">
         <h2>What we never do</h2>
         <p>
-          Your data is never sold and never used for ads. Jobfily does not ask for or keep your AI
+          Your data is never sold and never used for ads. Joblify does not ask for or keep your AI
           provider&rsquo;s API keys, and it never submits a job application for you.
         </p>
       </section>
@@ -298,7 +298,7 @@ export function Privacy() {
           runs, your answers, work history, saved answers and CV, the connected assistants and
           extension with their tokens, your unused sign-in links and the limit counts for your email
           address. The database host keeps a short history for restoring after a failure; the last
-          copies leave it when that window ends (one day is the setting Jobfily plans for). Log
+          copies leave it when that window ends (one day is the setting Joblify plans for). Log
           lines are not deleted; they are overwritten as described above.
         </p>
         <p>

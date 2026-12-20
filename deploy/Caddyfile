@@ -1,4 +1,4 @@
-# Caddy in front of Jobfily with Docker Compose (ADR 015): HTTPS, the routing apps/web/vite.config.ts
+# Caddy in front of Joblify with Docker Compose (ADR 015): HTTPS, the routing apps/web/vite.config.ts
 # does in development, the built web app, and the security headers. The site's routes and headers
 # are in jobfily.caddy, shared with the Render setup (Caddyfile.render, ADR 017). Settings come from
 # the environment:

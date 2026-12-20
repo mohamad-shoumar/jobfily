@@ -1,7 +1,7 @@
 import type { HttpClient } from '../../application/ports/board-source.js';
 import { systemClock, type Clock } from '../../../../shared/clock.js';
 
-export const DEFAULT_USER_AGENT = 'Jobfily/0.1 (+https://jobfily.com)';
+export const DEFAULT_USER_AGENT = 'Joblify/0.1';
 
 /** The job board APIs the adapters ask (their `boardUrl`s); no other host is ever asked. */
 export const BOARD_ORIGINS: readonly string[] = [

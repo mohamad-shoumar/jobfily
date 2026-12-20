@@ -101,7 +101,7 @@ export async function fillPage(
   const attempt = async (field: Field): Promise<boolean> => {
     await timed(field.kind === 'file' ? `file ${field.id}` : field.id, () =>
       within(fill(field), besideOthers(field) ? UPLOAD_MS : FIELD_MS, signal),
-    ).catch((error: unknown) => console.warn('Jobfily could not fill a field:', error));
+    ).catch((error: unknown) => console.warn('Joblify could not fill a field:', error));
     onProgress?.(result(false));
     return outcomes.get(field.id)?.how !== 'left';
   };
@@ -128,7 +128,7 @@ export async function fillPage(
   try {
     await timed('rows', () =>
       within(site.openRows(answers.rowCounts(plan)), FIELD_MS, signal).catch((error: unknown) =>
-        console.warn('Jobfily could not add rows:', error),
+        console.warn('Joblify could not add rows:', error),
       ),
     );
     const start = performance.now();

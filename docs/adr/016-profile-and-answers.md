@@ -2,7 +2,7 @@
 
 **Status:** accepted, 2026-12-09. Extended 2026-12-11: the work history, the saved answers, reading the CV's text, and both over MCP.
 
-**Context:** after the first sign-in, the web app asks a few questions once (the onboarding), so that later Prepare (ADR 010) can fill application forms without asking again: the field you work in, where you live, how to reach you, the countries you may work in and whether you need a visa there, how you like to work, pay, and the voluntary self-identification questions many forms ask. It also takes your CV. These are some of the most personal things Jobfily will hold, so what is stored, how it is checked, and how it goes away must be settled before anything is built on it.
+**Context:** after the first sign-in, the web app asks a few questions once (the onboarding), so that later Prepare (ADR 010) can fill application forms without asking again: the field you work in, where you live, how to reach you, the countries you may work in and whether you need a visa there, how you like to work, pay, and the voluntary self-identification questions many forms ask. It also takes your CV. These are some of the most personal things Joblify will hold, so what is stored, how it is checked, and how it goes away must be settled before anything is built on it.
 
 **Decision:** a `profile` module in the api (`apps/api/src/modules/profile/`), with three per-user tables (migrations 0014 and 0018, [data model](../data-model.md)) and the routes below, all behind the session and the Origin check like every other `/me` route. The saved answers are the `autofill` module's (`apps/api/src/modules/autofill/`, migration 0019), because forms are where they come from and go. The contracts are `profile.ts`, `work-history.ts`, `autofill.ts` and `questions.ts` in `packages/shared/src/`.
 
@@ -33,7 +33,7 @@
 Many forms ask for every job and school again, one box at a time. The user keeps them once: for a job the company, title, place, start, end (or "I work here now") and what they did; for a school its name, degree, subject and dates.
 
 - **Saved whole.** The order is part of what is saved, so a PUT replaces both lists. The web page warns when the lists were saved somewhere else (by the user's assistant, or in another tab) while there are unsaved changes; the last save wins.
-- **Typed by the user, or written by their own assistant from their CV** and then checked by them on the profile page. Jobfily's server never fills it in itself: reading jobs out of a CV's free text is guessing, and Jobfily has no model of its own for personal data (ADR 012).
+- **Typed by the user, or written by their own assistant from their CV** and then checked by them on the profile page. Joblify's server never fills it in itself: reading jobs out of a CV's free text is guessing, and Joblify has no model of its own for personal data (ADR 012).
 - **A date is a month**, and one not given stays blank.
 
 ## Saved answers

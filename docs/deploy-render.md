@@ -1,6 +1,6 @@
-# Deploying Jobfily on Render
+# Deploying Joblify on Render
 
-This guide puts Jobfily on [Render](https://render.com) from the Blueprint in the repo, `render.yaml`. Why it is built this way is [ADR 017](adr/017-render.md). To run Jobfily on your own server with Docker Compose instead, see [deploy.md](deploy.md). Everything below uses the placeholder domain `jobfily.example`.
+This guide puts Joblify on [Render](https://render.com) from the Blueprint in the repo, `render.yaml`. Why it is built this way is [ADR 017](adr/017-render.md). To run Joblify on your own server with Docker Compose instead, see [deploy.md](deploy.md). Everything below uses the placeholder domain `jobfily.example`.
 
 ```
 Visitor ─► Cloudflare ─► Render's load balancer (HTTPS ends here)
@@ -29,7 +29,7 @@ All three are on paid plans: the pre-deploy command, SSH and backups need them.
 
 ## Before you start
 
-- A Render account, and your copy (fork) of the Jobfily repository on GitHub.
+- A Render account, and your copy (fork) of the Joblify repository on GitHub.
 - A domain whose DNS you control.
 - A [Resend](https://resend.com) account, for the sign-in emails.
 - Optional: a Google OAuth client, for "Continue with Google".
@@ -59,7 +59,7 @@ Keep its client ID and client secret for step 3. Without them, Google sign-in is
 
 ## 3. Create the Blueprint
 
-1. In the Render Dashboard, connect your GitHub account and give Render access to your Jobfily repository.
+1. In the Render Dashboard, connect your GitHub account and give Render access to your Joblify repository.
 2. Click **New > Blueprint** and **Connect** next to the repository.
 3. Give the Blueprint a name, pick the branch to deploy, and leave **Blueprint Path** empty (Render then reads `render.yaml` at the root).
 4. Render asks for the values the file leaves out (`sync: false`). It asks only now, when the services are created; later you change them on the service's **Environment** page.
@@ -68,7 +68,7 @@ Keep its client ID and client secret for step 3. Without them, Google sign-in is
    | ---------------------- | ---------------------------------------------------------------------------------------------------- |
    | `PUBLIC_BASE_URL`      | `https://jobfily.example`: your domain, https, no path or trailing slash                             |
    | `RESEND_API_KEY`       | the key from step 1                                                                                  |
-   | `MAIL_FROM`            | an address on the verified domain, with a name if you like: `Jobfily <sign-in@mail.jobfily.example>` |
+   | `MAIL_FROM`            | an address on the verified domain, with a name if you like: `Joblify <sign-in@mail.jobfily.example>` |
    | `GOOGLE_CLIENT_ID`     | from step 2, or leave empty                                                                          |
    | `GOOGLE_CLIENT_SECRET` | from step 2, or leave empty (both or neither)                                                        |
    | `OWNER_EMAILS`         | the email you sign in with, to see the site stats at `/stats`; several separated by commas; or empty |
@@ -185,7 +185,7 @@ It adds migrations 0017 to 0020 and needs no new setting on either service.
 4. Check the deploy's log for `migrate up: done`, then sign in, save a job and open the Tracker.
 5. Build the extension for your address, load it, connect it, and fill one form without submitting it: the steps are in the web app, under **Autofill** on any job ([README](../README.md#the-browser-extension)). It is built on each user's computer, not by Render, and only for the address it was built with.
 
-Assistants connected before keep working, with the shortlist tools only; for the new tools, users disconnect the assistant on the account page and add Jobfily to it again. The migrations change no existing row.
+Assistants connected before keep working, with the shortlist tools only; for the new tools, users disconnect the assistant on the account page and add Joblify to it again. The migrations change no existing row.
 
 ## 9. Rolling back
 

@@ -109,7 +109,7 @@ function MyShortlistPage() {
 }
 
 /**
- * The sign-in page, in two halves: what Jobfily is on the left, signing in on the right (stacked on
+ * The sign-in page, in two halves: what Joblify is on the left, signing in on the right (stacked on
  * small screens). It says so when a page is waiting for you to come back to.
  */
 function SignInPage() {

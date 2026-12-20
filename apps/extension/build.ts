@@ -52,7 +52,7 @@ mkdirSync(join(outDir, 'icons'), { recursive: true });
 for (const icon of Object.values(manifest(settings).icons))
   copyFileSync(join(root, icon), join(outDir, icon));
 writeFileSync(join(outDir, 'manifest.json'), `${JSON.stringify(manifest(settings), null, 2)}\n`);
-console.warn(`Jobfily extension ${version} for ${settings.origin}: ${outDir}`);
+console.warn(`Joblify extension ${version} for ${settings.origin}: ${outDir}`);
 
 if (settings.store) {
   const zip = join(storeDir, `joblify-extension-${version}.zip`);

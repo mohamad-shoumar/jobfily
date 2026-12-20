@@ -132,7 +132,7 @@ function AssistantStep() {
               <em>Add custom connector</em>, paste the address.
             </li>
             <li>
-              <em>Connect</em>, then allow Jobfily.
+              <em>Connect</em>, then allow Joblify.
             </li>
           </ol>
           <p className="small muted">
@@ -152,7 +152,7 @@ function AssistantStep() {
             <li>
               <em>Add custom MCP server</em> with the address, OAuth sign-in.
             </li>
-            <li>Sign in to Jobfily and allow it.</li>
+            <li>Sign in to Joblify and allow it.</li>
           </ol>
           <p className="small muted">Your plan or workspace decides whether you may add one.</p>
         </section>

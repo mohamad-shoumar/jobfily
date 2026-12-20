@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 /**
- * The Jobfily Chrome extension (apps/extension) and the web app: the extension's id, and the messages
- * a Jobfily page sends it with chrome.runtime.sendMessage. Chrome lets only pages of the app's own
+ * The Joblify Chrome extension (apps/extension) and the web app: the extension's id, and the messages
+ * a Joblify page sends it with chrome.runtime.sendMessage. Chrome lets only pages of the app's own
  * origin send them (externally_connectable in the extension's manifest).
  */
 

@@ -64,7 +64,7 @@ ${ASK_STYLES}
 .saved button { padding: 0; border: 0; color: var(--link); text-decoration: underline; font-size: inherit; }`;
 
 /**
- * Jobfily's small box on the form's page. It lives in a shadow root, so the page's styles and the
+ * Joblify's small box on the form's page. It lives in a shadow root, so the page's styles and the
  * filler's search for fields do not reach it, and it moves to another corner when it would lie over
  * one of the form's buttons. In a window of 1280 it is narrower, to fit beside a form some 700 wide.
  */
@@ -89,7 +89,7 @@ export class Bar {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(STYLES);
     root.adoptedStyleSheets = [sheet];
-    this.box.setAttribute('aria-label', 'Jobfily');
+    this.box.setAttribute('aria-label', 'Joblify');
     // Read out when it changes, without taking the user away from the form.
     this.status.setAttribute('role', 'status');
     root.append(this.box);
@@ -122,10 +122,10 @@ export class Bar {
     this.status.replaceChildren(el('b', { textContent: title }), el('p', {}, line));
     const close = button('✕', () => this.host.remove());
     close.className = 'close';
-    close.setAttribute('aria-label', 'Hide Jobfily');
+    close.setAttribute('aria-label', 'Hide Joblify');
     this.box.classList.remove('folded');
     this.box.replaceChildren(
-      el('header', {}, el('span', { textContent: 'Jobfily' }), close),
+      el('header', {}, el('span', { textContent: 'Joblify' }), close),
       this.status,
     );
     this.putHome();
@@ -151,18 +151,18 @@ export class Bar {
     this.box.classList.toggle('folded', this.folded);
     const left = run.applied || run.state === 'filling' ? [] : view.left;
     const count = left.length > 0 ? `: ${left.length} need${left.length === 1 ? 's' : ''} you` : '';
-    const fold = button(this.folded ? `Jobfily${count}` : '✕', () => {
+    const fold = button(this.folded ? `Joblify${count}` : '✕', () => {
       this.folded = !this.folded;
       this.show(view);
     });
     fold.className = 'close';
     fold.dataset.key = 'fold';
-    fold.setAttribute('aria-label', this.folded ? `Show Jobfily${count}` : 'Hide Jobfily');
+    fold.setAttribute('aria-label', this.folded ? `Show Joblify${count}` : 'Hide Joblify');
     fold.setAttribute('aria-expanded', String(!this.folded));
     if (this.folded) return this.box.replaceChildren(fold);
 
     const { title, next } = run.applied
-      ? { title: 'Applied', next: 'Jobfily has marked this job as applied.' }
+      ? { title: 'Applied', next: 'Joblify has marked this job as applied.' }
       : view.again
         ? { title: 'This page was loaded again', next: 'Click Continue filling to fill it.' }
         : words(run);
@@ -208,7 +208,7 @@ export class Bar {
       ].filter((part) => part !== false && part !== null),
     );
     this.box.replaceChildren(
-      el('header', {}, el('span', { textContent: 'Jobfily' }), fold),
+      el('header', {}, el('span', { textContent: 'Joblify' }), fold),
       this.status,
       this.rest,
     );

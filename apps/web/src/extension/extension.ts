@@ -70,7 +70,7 @@ async function ask(message: ExtensionRequest, withinMs: number): Promise<unknown
   return found === null ? null : send(found, message, withinMs);
 }
 
-/** The Jobfily extension in this browser; null without one. */
+/** The Joblify extension in this browser; null without one. */
 export async function findExtension(): Promise<ExtensionHello | null> {
   return locate();
 }

@@ -68,7 +68,7 @@ const sha256 = async (text: string) =>
  * works once, and using it twice ends the connection. Nothing is kept in memory, since Chrome stops
  * the worker whenever it is idle.
  */
-export class JobfilyConnection {
+export class JoblifyConnection {
   constructor(
     private readonly origin: string,
     private readonly store: Store,
@@ -83,12 +83,12 @@ export class JobfilyConnection {
       const answer = await this.post(
         'register',
         JSON.stringify({
-          client_name: 'Jobfily extension',
+          client_name: 'Joblify extension',
           redirect_uris: [EXTENSION_REDIRECT_URI],
         }),
         'application/json',
       );
-      if (!answer.ok) throw new Error(`Jobfily refused to start connecting (${answer.status})`);
+      if (!answer.ok) throw new Error(`Joblify refused to start connecting (${answer.status})`);
       const { client_id: clientId } = Registered.parse(await answer.json());
       const state = random();
       const verifier = random();
@@ -146,8 +146,8 @@ export class JobfilyConnection {
   }
 
   /**
-   * An access token good for at least a minute, and not the one Jobfily just `refused`; null when not connected, or when Jobfily ended the
-   * connection (the user disconnected it, or it was unused for 30 days). Throws when Jobfily cannot
+   * An access token good for at least a minute, and not the one Joblify just `refused`; null when not connected, or when Joblify ended the
+   * connection (the user disconnected it, or it was unused for 30 days). Throws when Joblify cannot
    * be reached or is failing: the connection is kept, and the next call tries again.
    */
   accessToken(refused?: string): Promise<string | null> {
@@ -167,13 +167,13 @@ export class JobfilyConnection {
       if (answer.ok) return (await this.keep(connection.clientId, answer)).accessToken;
       const problem = Refused.safeParse(await answer.json().catch(() => null)).data;
       if (problem?.error !== 'invalid_grant')
-        throw new Error(`Jobfily did not refresh the connection (${answer.status})`);
+        throw new Error(`Joblify did not refresh the connection (${answer.status})`);
       await this.store.remove(CONNECTION);
       return null;
     });
   }
 
-  /** Forgets the connection here and ends it at Jobfily, as far as Jobfily can be reached. */
+  /** Forgets the connection here and ends it at Joblify, as far as Joblify can be reached. */
   disconnect(): Promise<void> {
     return this.alone(async () => {
       const connection = await this.current();
@@ -206,7 +206,7 @@ export class JobfilyConnection {
     ).catch(() => null);
   }
 
-  /** Without cookies: Chrome would add the user's web session to a request to Jobfily. */
+  /** Without cookies: Chrome would add the user's web session to a request to Joblify. */
   private post(
     path: 'register' | 'token' | 'revoke',
     body: string | URLSearchParams,

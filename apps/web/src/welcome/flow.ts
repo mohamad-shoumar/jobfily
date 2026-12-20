@@ -40,7 +40,7 @@ export const FIELD_NAMES: Record<Field, { name: string; icon: string }> = {
   education_social: { name: 'Education & social care', icon: '🎓' },
 };
 
-/** Whether Jobfily lists jobs in this field yet. */
+/** Whether Joblify lists jobs in this field yet. */
 export const isSupported = (field: Field): boolean => field === 'software';
 
 /** Whether you asked to be emailed, and about which field: the profile's two parts that say so. */
@@ -69,7 +69,7 @@ export function soonText(
     case 'offer':
       return {
         heading,
-        text: `Jobfily only has software jobs for now. Want an email when ${name} jobs open?`,
+        text: `Joblify only has software jobs for now. Want an email when ${name} jobs open?`,
       };
     case 'done':
       return { heading, text: `Done. We'll email ${email} when ${name} jobs open.` };

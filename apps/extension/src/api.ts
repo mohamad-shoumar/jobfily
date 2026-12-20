@@ -14,16 +14,16 @@ export class NotConnected extends Error {
   override name = 'NotConnected';
 }
 
-/** Jobfily will not take this, now or later: the job is gone, or the user hid it. */
+/** Joblify will not take this, now or later: the job is gone, or the user hid it. */
 export class Refused extends Error {
   override name = 'Refused';
 }
 
-/** Jobfily's routes for the extension (/autofill), with the connection's token and never a cookie. */
-export class JobfilyApi {
+/** Joblify's routes for the extension (/autofill), with the connection's token and never a cookie. */
+export class JoblifyApi {
   constructor(
     private readonly origin: string,
-    /** `refused`: the token Jobfily did not take, so a newer one is needed. */
+    /** `refused`: the token Joblify did not take, so a newer one is needed. */
     private readonly accessToken: (refused?: string) => Promise<string | null>,
     private readonly request: typeof fetch,
   ) {}
@@ -74,7 +74,7 @@ export class JobfilyApi {
     refused?: string,
   ): Promise<Response> {
     const token = await this.accessToken(refused);
-    if (token === null) throw new NotConnected('not connected to a Jobfily account');
+    if (token === null) throw new NotConnected('not connected to a Joblify account');
     const request = this.request;
     const answer = await request(`${this.origin}/api/autofill/${path}`, {
       method,
@@ -87,12 +87,12 @@ export class JobfilyApi {
       signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
     });
     if (answer.status === 401) {
-      if (refused !== undefined) throw new NotConnected('Jobfily refused a new token too');
-      // Disconnected at Jobfily, most often: asking for a new token finds out, and forgets the connection.
+      if (refused !== undefined) throw new NotConnected('Joblify refused a new token too');
+      // Disconnected at Joblify, most often: asking for a new token finds out, and forgets the connection.
       return this.call(method, path, body, allowed, token);
     }
     if (!answer.ok && !allowed.includes(answer.status)) {
-      const said = `Jobfily answered ${answer.status} to ${method} ${path}`;
+      const said = `Joblify answered ${answer.status} to ${method} ${path}`;
       throw answer.status < 500 && answer.status !== 429 ? new Refused(said) : new Error(said);
     }
     return answer;

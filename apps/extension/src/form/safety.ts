@@ -1,5 +1,5 @@
 /**
- * Jobfily never submits an application (ADR 007). Every click on a button goes through press(), which
+ * Joblify never submits an application (ADR 007). Every click on a button goes through press(), which
  * refuses one that could submit, and one that goes on to another page: no page says for sure that
  * its Next does not send. While a form is being filled, a submit started by anything on the page is
  * stopped.

@@ -1,5 +1,5 @@
 import type { AutofillFailure, AutofillPlan, ExtensionAutofill } from '@jobfily/shared';
-import { type JobfilyApi, NotConnected, Refused } from '../api';
+import { type JoblifyApi, NotConnected, Refused } from '../api';
 import type { Browser } from './browser';
 import { type Answers, type Kept, type Material, type ToWorker } from './messages';
 import { toBase64 } from './base64';
@@ -22,9 +22,9 @@ import { jobName, WENT_THROUGH, words } from './words';
 
 const same = (one: ToSave, other: ToSave) => JSON.stringify(one) === JSON.stringify(other);
 
-/** A long page says it is still at work this often: Jobfily calls a run silent for 2 minutes failed. */
+/** A long page says it is still at work this often: Joblify calls a run silent for 2 minutes failed. */
 const REPORT_EVERY_MS = 45_000;
-/** What Jobfily could not be told is told again after this long: the shortest alarm Chrome gives. */
+/** What Joblify could not be told is told again after this long: the shortest alarm Chrome gives. */
 const TELL_AGAIN_MS = 30_000;
 
 const FILL = 'fill:';
@@ -54,7 +54,7 @@ export class Fills {
 
   constructor(
     private readonly runs: Runs,
-    private readonly api: JobfilyApi,
+    private readonly api: JoblifyApi,
     private readonly browser: Browser,
     private readonly formAddress: (job: AutofillPlan['job']) => string,
     private readonly now: () => number,
@@ -337,7 +337,7 @@ export class Fills {
     return null;
   }
 
-  /** The fill is over, or waits for the user: Jobfily knows, and the form comes to the front. */
+  /** The fill is over, or waits for the user: Joblify knows, and the form comes to the front. */
   private async ended(run: Run): Promise<void> {
     this.prepared.delete(run.id);
     this.browser.clearAlarm(FILL + run.id);
@@ -355,7 +355,7 @@ export class Fills {
     if (run.tabId === null) await this.forgetWhenDone(run.id);
   }
 
-  /** Not while the user is at work on another form Jobfily filled: the notification tells them. */
+  /** Not while the user is at work on another form Joblify filled: the notification tells them. */
   private async bringToFront(tabId: number): Promise<void> {
     const active = await this.browser.activeTab();
     const other = active === null || active === tabId ? null : await this.runs.byTab(active);
@@ -455,7 +455,7 @@ export class Fills {
   }
 
   /**
-   * Saves the answers the page left in its note as it went away. Each is taken out once Jobfily has
+   * Saves the answers the page left in its note as it went away. Each is taken out once Joblify has
    * it; one it could not take stays for the next try (the next change of the note, or of the page).
    */
   async saveLeft(runId: string): Promise<void> {
@@ -476,7 +476,7 @@ export class Fills {
     }
   }
 
-  /** An answer, always for this job; null when Jobfily did not keep it there. */
+  /** An answer, always for this job; null when Joblify did not keep it there. */
   private async save(run: Run, { answer, forAllJobs, profile }: ToSave): Promise<Kept | null> {
     try {
       const kept = await this.api.save(run.jobId, {

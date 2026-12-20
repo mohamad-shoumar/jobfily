@@ -21,7 +21,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
 }
 
 /**
- * How to add Jobfily to an assistant as a remote MCP server (README, ADR 014). The address is this
+ * How to add Joblify to an assistant as a remote MCP server (README, ADR 014). The address is this
  * page's own origin with /api/mcp.
  */
 export function McpSteps() {
@@ -30,7 +30,7 @@ export function McpSteps() {
   return (
     <div className="stack">
       <p>
-        Jobfily is a remote MCP server with its own sign-in. Add it to your assistant and sign in
+        Joblify is a remote MCP server with its own sign-in. Add it to your assistant and sign in
         once, on the plan you already pay for. No API keys. Then you can ask it to:
       </p>
       <ul className="steps">
@@ -55,7 +55,7 @@ export function McpSteps() {
             your connectors
           </a>
           , choose <em>Add</em>, then <em>Add custom connector</em>, paste the address and continue.
-          Then <em>Connect</em>, and allow Jobfily on its consent page.
+          Then <em>Connect</em>, and allow Joblify on its consent page.
         </li>
         <li>
           <strong>Claude Code</strong>: run{' '}
@@ -68,16 +68,16 @@ export function McpSteps() {
           </a>
           , choose the plus button, then <em>Add custom MCP server</em>, with the address above and
           OAuth as the authentication. Your account or workspace settings decide whether you may add
-          one; on ChatGPT&rsquo;s Free, Plus and Pro plans this needs Jobfily to pass OpenAI&rsquo;s
+          one; on ChatGPT&rsquo;s Free, Plus and Pro plans this needs Joblify to pass OpenAI&rsquo;s
           app review first.
         </li>
         <li>
-          <strong>Other MCP clients</strong> work the same way: give them the address; Jobfily asks
+          <strong>Other MCP clients</strong> work the same way: give them the address; Joblify asks
           you to sign in and allow them.
         </li>
       </ul>
       <p className="small muted">
-        Assistants connect from their own servers, so this works only when Jobfily is on a public
+        Assistants connect from their own servers, so this works only when Joblify is on a public
         https address. The assistants&rsquo; menus change often, so these steps may lag behind them.
         Your account page lists the assistants you connected, and disconnects any of them at once.
       </p>

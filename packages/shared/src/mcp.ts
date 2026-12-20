@@ -5,7 +5,7 @@ import { z } from 'zod';
  * connected assistants.
  */
 
-/** What a connection may do. `autofill` is the Jobfily extension's alone, the others assistants'. */
+/** What a connection may do. `autofill` is the Joblify extension's alone, the others assistants'. */
 export const McpScope = z.enum([
   'shortlist:read',
   'shortlist:write',

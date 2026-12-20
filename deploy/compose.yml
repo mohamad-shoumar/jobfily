@@ -1,4 +1,4 @@
-# Jobfily on one server (ADR 002, ADR 015): Caddy in front, the api and the worker from one image, and
+# Joblify on one server (ADR 002, ADR 015): Caddy in front, the api and the worker from one image, and
 # a one-shot migrate that must finish before either starts. Postgres is Neon, not a service here.
 #
 #   cd deploy

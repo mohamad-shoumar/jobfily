@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { JobfilyConnection } from './connection';
+import { JoblifyConnection } from './connection';
 import { originOf } from './manifest';
 
 // Zod tries `new Function`, which the extension's CSP blocks and reports; this skips the try.
@@ -12,7 +12,7 @@ export const ORIGIN = originOf(chrome.runtime.getManifest());
  * in storage.local, which every content script can read unless it is closed to them: they run inside
  * the job sites' processes. (storage.session is where a content script may leave a note.)
  */
-export async function openConnection(): Promise<JobfilyConnection> {
+export async function openConnection(): Promise<JoblifyConnection> {
   await chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
-  return new JobfilyConnection(ORIGIN, chrome.storage.local, fetch, Date.now);
+  return new JoblifyConnection(ORIGIN, chrome.storage.local, fetch, Date.now);
 }

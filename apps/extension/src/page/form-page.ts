@@ -47,9 +47,9 @@ const NEXT_WITHIN_MS = 30_000;
 
 const WAIT = 'Still filling. Go on or submit when it is done.';
 const UPDATED =
-  'What is filled stays. Check the form and submit it, then mark the job as applied in Jobfily.';
+  'What is filled stays. Check the form and submit it, then mark the job as applied in Joblify.';
 
-/** What Jobfily keeps for a question now: for this job, and for all jobs with where it came from. */
+/** What Joblify keeps for a question now: for this job, and for all jobs with where it came from. */
 interface KeptNow {
   job: string | null;
   all: { answer: string; sourceJobId: string | null } | null;
@@ -182,7 +182,7 @@ export class FormPage {
       if (this.place === 'notice') return await this.readNotice(run, signal);
       const material = await this.send({ type: 'material', run });
       if (signal.aborted) return;
-      if (!material) throw new Error('Jobfily did not give what to fill with');
+      if (!material) throw new Error('Joblify did not give what to fill with');
       const { plan, resume } = material;
       this.plan = plan;
       holdSubmits(signal);
@@ -329,7 +329,7 @@ export class FormPage {
     return { unsaved: [...this.note.unsaved, ...now] };
   }
 
-  /** What Jobfily keeps for a question now, as far as this page knows. */
+  /** What Joblify keeps for a question now, as far as this page knows. */
   private keptNow(question: string): KeptNow {
     const key = questionKey(question);
     const here = this.keptHere.get(key);
@@ -484,7 +484,7 @@ export class FormPage {
       this.keep({ clickedAt: null, denied: true });
       await this.send({ type: 'not_applied', run });
     } else if (!(await this.send({ type: 'applied', run, said: true }))) {
-      this.said = 'Could not reach Jobfily. Try again.';
+      this.said = 'Could not reach Joblify. Try again.';
       this.show();
     }
   }
@@ -528,14 +528,14 @@ export class FormPage {
     this.bar.show({ run, left, drafts, saved, said, again });
   }
 
-  /** Jobfily cannot be reached from this page any more: says so once, and leaves the form alone. */
+  /** Joblify cannot be reached from this page any more: says so once, and leaves the form alone. */
   private letGo(): void {
     if (this.ends.signal.aborted) return;
     this.ends.abort();
     this.stopFill?.abort();
     this.autosave.stop();
     clearTimeout(this.saved?.ends);
-    this.bar.say('The Jobfily extension was updated', UPDATED);
+    this.bar.say('The Joblify extension was updated', UPDATED);
   }
 
   private stillEmpty(): PageResult['needsYou'] {

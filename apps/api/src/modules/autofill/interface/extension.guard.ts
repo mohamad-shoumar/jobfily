@@ -23,7 +23,7 @@ import { isExtensionOrigin } from '../domain/extension-origin.js';
 type ExtensionRequest = HttpRequest & { extension?: Principal };
 
 /**
- * Lets in the Jobfily extension with its own token, and no one else (ADR 018). In order: the Origin,
+ * Lets in the Joblify extension with its own token, and no one else (ADR 018). In order: the Origin,
  * the bearer token (issued for the autofill resource, so an assistant's never passes), the
  * connection's rate limit, the scope. The session cookie is never read, so there is nothing for
  * another site's page to ride on.

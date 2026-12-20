@@ -15,7 +15,7 @@ export function installIn({
   return userAgent.includes('Chrome/') ? 'yes' : 'other_browser';
 }
 
-/** The command that builds the extension for this Jobfily: PowerShell sets a variable its own way. */
+/** The command that builds the extension for this Joblify: PowerShell sets a variable its own way. */
 export function buildCommand(origin: string, userAgent: string): string {
   const build = 'pnpm --filter @jobfily/extension build';
   return userAgent.includes('Windows')

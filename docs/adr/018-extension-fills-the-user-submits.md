@@ -2,7 +2,7 @@
 
 **Status:** accepted, 2026-12-11; replaces the "no extension" part of [ADR 007](007-user-presses-submit.md)
 
-**Context:** applying means typing the same answers into form after form. ADR 007 started with copy buttons and no extension, to spare a second install, and said we would look again if users asked for one. Most of a form is asked everywhere (name, work history, right to work, the CV), the user has already told Jobfily the answers, and nothing but software in the user's own browser can put them in the form on the job site's page. What ADR 007 says about submitting does not change.
+**Context:** applying means typing the same answers into form after form. ADR 007 started with copy buttons and no extension, to spare a second install, and said we would look again if users asked for one. Most of a form is asked everywhere (name, work history, right to work, the CV), the user has already told Joblify the answers, and nothing but software in the user's own browser can put them in the form on the job site's page. What ADR 007 says about submitting does not change.
 
 **Decision:** a Chrome extension, "Autofill". The user clicks Autofill on a job in the web app; the extension opens the job's application form in a new tab, fills what it knows by code from the user's profile, work history, saved answers and CV, and stops there. On a form with more pages the user presses Next, and each page is filled when it opens. It says what it filled and what is left. The user reads the form, finishes it and submits it. No AI model takes part: an answer comes from what the user saved, or the question is left for them.
 
@@ -27,7 +27,7 @@
 | `scripting`                                                                                                           | put the form filler in an application page                                                                                                                                                                                                                                        |
 | `notifications`                                                                                                       | say when a form is ready, or needs the user                                                                                                                                                                                                                                       |
 | `alarms`                                                                                                              | end a fill that hangs; after the user pressed Submit, ask whether it went through when the page does not say                                                                                                                                                                      |
-| The Jobfily address; `*.greenhouse.io`, `jobs.lever.co`, `jobs.eu.lever.co`, `jobs.ashbyhq.com`, `apply.workable.com` | the api, and the forms: every board in the catalog is on one of these four job sites                                                                                                                                                                                              |
+| The Joblify address; `*.greenhouse.io`, `jobs.lever.co`, `jobs.eu.lever.co`, `jobs.ashbyhq.com`, `apply.workable.com` | the api, and the forms: every board in the catalog is on one of these four job sites                                                                                                                                                                                              |
 | Any other https site: **optional**                                                                                    | some companies show the form on their own site. Off until the user clicks "Allow on other job sites" in the extension's options; Chrome then asks once, for all https sites, and the same page takes it back. A fill that needs it ends as `no_access` and says where to allow it |
 
 Whatever it is allowed, it puts its script only in the tabs it opened after a click on Autofill, and there the plan and the CV go only to the job's own form, since the user can lead that tab anywhere. The service worker decides it from the page's address (`fill/place.ts`):
@@ -40,7 +40,7 @@ It does not ask for `tabs` or `webNavigation`, which Chrome words as "Read your 
 
 ## What it reads and sends
 
-The extension itself talks to Jobfily only. What it writes goes into the job site's page, and that page may send it on before the user submits: Ashby saves each answer as it changes, and the sites upload the CV as soon as it is attached. A form left unsent can therefore leave answers with the job site, as it would when typed by hand; the privacy page says so.
+The extension itself talks to Joblify only. What it writes goes into the job site's page, and that page may send it on before the user submits: Ashby saves each answer as it changes, and the sites upload the CV as soon as it is attached. A form left unsent can therefore leave answers with the job site, as it would when typed by hand; the privacy page says so.
 
 Six routes (`/autofill`, contracts in `packages/shared/src/autofill.ts`):
 
@@ -56,7 +56,7 @@ Six routes (`/autofill`, contracts in `packages/shared/src/autofill.ts`):
 
 - The posting in the plan is the open one the job shows; a closed job says so before a tab is opened.
 - A new "filling" after a run ended (filled, failed, or silent for 2 minutes) starts a new run with its own start. The form's questions are kept until a run gives them again.
-- The web app reads how a fill goes from the api, like any card. After each report the api took, the extension says "look" to the Jobfily page that asked (a port, with nothing in it), so the page need not wait for its next question; without it, after Chrome stopped the extension or in another browser, the page asks every few seconds while a fill is at work.
+- The web app reads how a fill goes from the api, like any card. After each report the api took, the extension says "look" to the Joblify page that asked (a port, with nothing in it), so the page need not wait for its next question; without it, after Chrome stopped the extension or in another browser, the page asks every few seconds while a fill is at work.
 - Questions and answers are never logged. A run's log line holds the user's and the job's id, the state and the counts.
 - What the form's questions are can also be answered without a fill (`GetFormQuestions`): from the last run, else from the job site's own public address where it has one and its robots.txt allows it. That is Greenhouse and Workable; Lever has no such address, and Ashby's robots.txt disallows it. Those requests go through the catalog's HTTP client, at its pace and only to its list of hosts.
 
@@ -91,7 +91,7 @@ Greenhouse, Lever, Ashby and Workable each have an adapter that knows their mark
 | a page that says nothing                                               | 60 s, then `timed_out`; the web app and the assistants read a fill silent for 2 minutes, or waiting at a check for an hour, the same way |
 | one field, one file                                                    | 15 s, 45 s; then it is left to the user                                                                                                  |
 | looking at a page again for questions its answers revealed             | 5 times                                                                                                                                  |
-| telling Jobfily again what it could not be told                        | after 30 s, for as long as the extension keeps the run                                                                                   |
+| telling Joblify again what it could not be told                        | after 30 s, for as long as the extension keeps the run                                                                                   |
 | waiting for the site's thank-you page after the user's click on Submit | 30 s, then it asks                                                                                                                       |
 | one connection's requests                                              | 120 a minute                                                                                                                             |
 
@@ -116,9 +116,9 @@ A token works at the resource it was issued for and nowhere else, so an assistan
 
 In the browser, the tokens are kept in `chrome.storage.local`, closed to the scripts that run in pages, and requests are sent without cookies. The state of each fill (the job, the counts, the form's questions, and answers the page left as it went away, until the worker saves them) is in `chrome.storage.session`: in memory, gone when the browser closes, and forgotten when the form's tab is closed and nothing is left to ask, or when the extension is disconnected or connected to another account. The plan and the CV are never stored.
 
-Only Jobfily's own pages may message the extension (`externally_connectable`), so no other site can ask whether it is there or start a fill.
+Only Joblify's own pages may message the extension (`externally_connectable`), so no other site can ask whether it is there or start a fill.
 
-**The web app and the extension may be signed in to different accounts**, on a shared computer or after a sign-out. So a page says whose it is (the email) when it asks for a fill, and the extension compares that with the account in the plan before it opens or reports anything: for another account it answers `not_connected`, and the page offers Connect. The page hears yes or no, never the other account's email, and job sites get neither. The same request finds out that the user disconnected the extension in Jobfily: on a 401 it asks for a new token once, and the refusal makes it forget the connection.
+**The web app and the extension may be signed in to different accounts**, on a shared computer or after a sign-out. So a page says whose it is (the email) when it asks for a fill, and the extension compares that with the account in the plan before it opens or reports anything: for another account it answers `not_connected`, and the page offers Connect. The page hears yes or no, never the other account's email, and job sites get neither. The same request finds out that the user disconnected the extension in Joblify: on a 401 it asks for a new token once, and the refusal makes it forget the connection.
 
 ## Rejected
 

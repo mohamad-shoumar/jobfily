@@ -22,7 +22,7 @@ const FAILED: Record<AutofillFailure, { title: string; next: string }> = {
     next: 'What is filled stays. Click Continue filling to try the rest.',
   },
   no_access: {
-    title: 'Jobfily may not fill forms on this site',
+    title: 'Joblify may not fill forms on this site',
     next: 'Allow other job sites in the extension’s options, then click Autofill again.',
   },
   tab_closed: {

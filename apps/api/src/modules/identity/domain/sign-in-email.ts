@@ -31,18 +31,18 @@ export function signInEmail(input: {
 }): SignInEmail {
   const minutes = `${input.validMinutes} minute${input.validMinutes === 1 ? '' : 's'}`;
   const valid = `It works once, for ${minutes} (until ${utcMinute(input.expiresAt)}).`;
-  const intro = 'Sign in to Jobfily with this link:';
+  const intro = 'Sign in to Joblify with this link:';
   const ignore =
     "If you didn't ask for this, ignore this email. No one can sign in without the link.";
   const link = escapeHtml(input.link);
   return {
-    subject: 'Your Jobfily sign-in link',
+    subject: 'Your Joblify sign-in link',
     text: [intro, '', input.link, '', valid, '', ignore, ''].join('\n'),
     html: [
       '<!doctype html>',
       '<html><body>',
       `<p>${intro}</p>`,
-      `<p><a href="${link}">Sign in to Jobfily</a></p>`,
+      `<p><a href="${link}">Sign in to Joblify</a></p>`,
       `<p>${link}</p>`,
       `<p>${valid}</p>`,
       `<p>${escapeHtml(ignore)}</p>`,

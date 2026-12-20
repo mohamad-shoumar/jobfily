@@ -254,7 +254,7 @@ export type ProfileAnswersInput = z.input<typeof ProfileAnswers>;
  * it does not know is dropped.
  *
  * `notifyWhenFieldOpens: true` asks for one email when your field gets jobs; `false` takes that
- * back. It is only for a field Jobfily has no jobs in yet: asking while the field is software or
+ * back. It is only for a field Joblify has no jobs in yet: asking while the field is software or
  * none is refused. Changing the field takes the request back, unless the same patch asks again.
  */
 export const ProfilePatch = z.object({

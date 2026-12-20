@@ -1,6 +1,6 @@
-# The Jobfily extension
+# The Joblify extension
 
-Fills application forms in the user's own browser, from what they saved in Jobfily. It never submits. What it may do, what it sends and why is [ADR 018](../../docs/adr/018-extension-fills-the-user-submits.md); how a user installs it is in the [main README](../../README.md#the-browser-extension).
+Fills application forms in the user's own browser, from what they saved in Joblify. It never submits. What it may do, what it sends and why is [ADR 018](../../docs/adr/018-extension-fills-the-user-submits.md); how a user installs it is in the [main README](../../README.md#the-browser-extension).
 
 ```sh
 pnpm --filter @jobfily/extension build      # into dist/, for JOBFILY_ORIGIN (http://localhost:5173 unless set)
@@ -30,8 +30,8 @@ It writes `dist-store/extension/` and the file to upload, `dist-store/joblify-ex
 | `background.ts`              | the service worker: hears the web app, the tabs it opened, alarms and notifications, and passes each to `fill/`                                                                               |
 | `content.ts`                 | the script put in the form's page                                                                                                                                                             |
 | `options.ts`, `options.html` | the options page: connect, disconnect, allow other job sites, and what a closed form left open                                                                                                |
-| `manifest.ts`, `../build.ts` | the manifest for one Jobfily address, and the build                                                                                                                                           |
-| `connection.ts`, `api.ts`    | the sign-in and its tokens, and Jobfily's `/autofill` routes                                                                                                                                  |
+| `manifest.ts`, `../build.ts` | the manifest for one Joblify address, and the build                                                                                                                                           |
+| `connection.ts`, `api.ts`    | the sign-in and its tokens, and Joblify's `/autofill` routes                                                                                                                                  |
 | `fill/`                      | one run, from the click to its end, in the service worker: its state (`run.ts`, pure), where that is kept (`runs.ts`, `stored.ts`), the messages to and from the page, the words shown for it |
 | `form/`                      | one page: ask for the answers, fill, read back (`fill-page.ts`), and what may be pressed (`safety.ts`). `types.ts` is the contract between the parts                                          |
 | `sites/`                     | one adapter per job site, and `general.ts` with `general/` for any other form: finds the questions and sets a value in a way that site accepts. Knows nothing about the user                  |
