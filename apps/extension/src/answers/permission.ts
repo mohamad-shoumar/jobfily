@@ -49,6 +49,12 @@ export function mayStart({ plan }: Ask): boolean {
   return authorized === true && sponsor === false;
 }
 
+/** Whether the user may not work for this job yet and needs a visa sponsored first. */
+export function waitsForVisa({ plan }: Ask): boolean {
+  const { authorized, sponsor } = standing(plan.job.countries, plan);
+  return authorized === false && sponsor === true;
+}
+
 const LIVING = '(?:live|living|reside|residing|located|based)';
 const AT_HOME = new RegExp(
   `\\b(?:country|location) (?:(?:where|in which|that|which) )?you (?:are )?(?:currently )?${LIVING}\\b|\\b(?:country|location) you (?:are )?(?:currently )?apply(?:ing)? from\\b|\\bcountry of residence\\b|\\byour (?:current |home )?(?:country|location)\\b|\\bwhere you (?:are )?(?:currently )?${LIVING}\\b`,

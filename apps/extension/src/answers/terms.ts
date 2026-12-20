@@ -2,7 +2,7 @@ import { plainWords, type AutofillPlan } from '@jobfily/shared';
 import type { Answer } from '../form/types';
 import { countryName, currencyOf } from './countries';
 import { bandOf, isText, only, text, yesNo, type Band } from './options';
-import { mayStart } from './permission';
+import { mayStart, waitsForVisa } from './permission';
 import { core, isPlace, saysOnly, withoutOffer, wordSet, type Ask } from './wording';
 
 /** The terms the user would work on: pay, when they can start, and where. */
@@ -175,6 +175,24 @@ const NO_NOTICE: Record<Language, [string, string]> = {
   fr: ['Aucun', ', je peux commencer immédiatement'],
   es: ['Ninguno', ', puedo empezar de inmediato'],
 };
+/** The notice as a sentence, before the visa that must come first. */
+function noticeSaid(notice: Notice, language: Language): string {
+  const { length } = NOTICE[notice];
+  if (language === 'en') {
+    if (notice === 'now') return 'No notice period.';
+    if (notice === 'three_months_or_more') return "3 months' notice or more.";
+    return `${length.en}${length.en.startsWith('1 ') ? "'s" : "'"} notice.`;
+  }
+  const none = { de: 'Keine Kündigungsfrist.', fr: 'Aucun préavis.', es: 'Sin preaviso.' };
+  const named = { de: 'Kündigungsfrist:', fr: 'Préavis :', es: 'Preaviso:' };
+  return notice === 'now' ? none[language] : `${named[language]} ${length[language]}.`;
+}
+const VISA_FIRST: Record<Language, string> = {
+  en: 'I would also need visa sponsorship before starting.',
+  de: 'Vor dem Start bräuchte ich außerdem ein Visum mit Sponsoring.',
+  fr: "J'aurais aussi besoin d'un parrainage de visa avant de commencer.",
+  es: 'También necesitaría patrocinio de visa antes de empezar.',
+};
 const AFTER_OFFER: Record<Language, string> = {
   en: 'after an offer',
   de: 'nach Zusage',
@@ -275,7 +293,9 @@ export function start(ask: Ask): Answer | null {
   if (!notice || !understood || !saysOnly(asked, WHEN_WORDS)) return null;
   if (YES_OR_NO.test(asked) || NOT_THE_EARLIEST.test(label)) return null;
   const free = mayStart(ask);
-  if (aboutStart && !free) return null;
+  // Asked with the notice, a start that waits for a visa is said in words; never as a day.
+  const visaFirst = !free && aboutNotice && aboutStart && waitsForVisa(ask);
+  if (aboutStart && !free && !visaFirst) return null;
 
   // "When does your notice start?" asks for a day nobody gave.
   if (
@@ -286,6 +306,10 @@ export function start(ask: Ask): Answer | null {
     return null;
   const { days, length, wait } = NOTICE[notice];
   const language = languageOf(asked);
+  if (visaFirst) {
+    const isWords = isText(ask) && !/\b(?:how many|dd|tt|mm|yyyy)\b/i.test(`${asked} ${ask.whole}`);
+    return isWords ? text(`${noticeSaid(notice, language)} ${VISA_FIRST[language]}`) : null;
+  }
   if (ask.field.kind === 'date')
     return wait && !aboutNotice ? { kind: 'date', date: firstDay(ask.today, wait) } : null;
   if (ask.field.kind === 'choice' || ask.field.kind === 'multi_choice')
