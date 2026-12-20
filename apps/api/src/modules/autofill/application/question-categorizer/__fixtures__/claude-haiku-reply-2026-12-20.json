@@ -1,0 +1,70 @@
+{
+  "_source": "A real reply of the Claude Code CLI (claude -p --model haiku, claude-haiku-5-5), 2026-12-20, to categorizePrompt with prompt questions-v1-c28dd4f9+claude-haiku-5-5, for eight questions of real forms in apps/extension/src/answers/__fixtures__/questions.jsonl: 1password, Monzo, quantinuum, Dropbox (two), keyloop (two) and WATI.io.",
+  "version": "questions-v1-c28dd4f9+claude-haiku-5-5",
+  "questions": [
+    {
+      "key": "do you have experience in cybersecurity saas",
+      "question": "Do you have experience in cybersecurity SaaS?",
+      "kind": "yes_no",
+      "options": ["Yes", "No"]
+    },
+    {
+      "key": "how did you hear about this role please select all that apply",
+      "question": "How did you hear about this role? (Please select all that apply)",
+      "kind": "multi_choice",
+      "options": [
+        "BuiltIn",
+        "Contacted by Recruiter",
+        "Dropbox Career Site",
+        "Dropbox Talent Community",
+        "Facebook",
+        "Glassdoor"
+      ]
+    },
+    {
+      "key": "keeping your data safe is really important to us please take a look at our candidate data privacy notice linked below and confirm that you have",
+      "question": "🔐 Keeping your data safe is really important to us. Please take a look at our Candidate Data Privacy Notice (linked below) and confirm that you have.",
+      "kind": "choice",
+      "options": ["I’ve read it 👍"]
+    },
+    {
+      "key": "location cost tier",
+      "question": "Location Cost Tier",
+      "kind": "choice",
+      "options": ["High Cost", "Mid Cost", "Low Cost", "Unknown"]
+    },
+    {
+      "key": "please select your fluency in english",
+      "question": "Please select your fluency in English",
+      "kind": "choice",
+      "options": ["Native/Bilingual (C2)", "Advanced (C1)", "Intermediate (B1-B2)", "Basic (A1-A2)"]
+    },
+    {
+      "key": "what is your experience with ai tools like claude",
+      "question": "What is your experience with AI Tools like Claude?",
+      "kind": "long_text",
+      "options": []
+    },
+    {
+      "key": "what is your reason for leaving your current or most recent 3 employers",
+      "question": "What is your reason for leaving your current or most recent 3 employers?",
+      "kind": "long_text",
+      "options": []
+    },
+    {
+      "key": "will you now or in future require visa sponsorship to work in country of the job",
+      "question": "Will you now or in future require visa sponsorship to work in country of the job",
+      "kind": "yes_no",
+      "options": ["Yes", "No"]
+    }
+  ],
+  "reply": {
+    "content": "{\"answers\":[{\"n\":1,\"category\":\"tool_experience\",\"subject\":\"cybersecurity saas\",\"sure\":true},{\"n\":2,\"category\":\"how_heard\",\"subject\":null,\"sure\":true},{\"n\":3,\"category\":\"consent\",\"subject\":null,\"sure\":true},{\"n\":4,\"category\":\"home_location\",\"subject\":null,\"sure\":false},{\"n\":5,\"category\":\"language_level\",\"subject\":\"english\",\"sure\":true},{\"n\":6,\"category\":\"ai_use\",\"subject\":null,\"sure\":true},{\"n\":7,\"category\":\"why_leaving\",\"subject\":null,\"sure\":true},{\"n\":8,\"category\":\"visa_sponsorship\",\"subject\":null,\"sure\":true}]}",
+    "usage": {
+      "inputTokens": 5590,
+      "cachedInputTokens": 0,
+      "outputTokens": 711,
+      "costUsd": 0.0010542
+    }
+  }
+}
