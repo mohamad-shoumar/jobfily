@@ -108,6 +108,8 @@ const ABOUT_COMPANY = [
 ];
 /** "us" the company, not "US" the country: read before the case is dropped. */
 const US_THE_COMPANY = /\b[Uu]s\b/;
+/** "HOW DID YOU HEAR ABOUT US?" ends with the company, in any case. */
+const ABOUT_US = /\babout us\b(?=\s*(?:[?.!,;:)]|$|(?:and|or)\b))/i;
 
 /**
  * Whether an answer belongs to one company only and must never fill another company's form: the
@@ -118,6 +120,7 @@ export function isAboutCompany(question: string, answer: string, company: string
   const asked = plainWords(question);
   if (
     US_THE_COMPANY.test(withoutInvisible(question)) ||
+    ABOUT_US.test(withoutInvisible(question)) ||
     ABOUT_COMPANY.some((pattern) => pattern.test(asked))
   )
     return true;
