@@ -53,6 +53,13 @@ describe('the option that says the user’s right to work', () => {
   const passport = ['Yes, EU passport', 'Yes, work permit', 'No, I need sponsorship'];
   const eu = ['Yes, I am an EU citizen', 'Yes, I have a residence permit', 'No, I need a visa'];
   const german = ['EU citizen', 'Residence permit', 'No right to work'];
+  const HUMANOID =
+    'What is your work authorization status for the country where this role is based?';
+  const humanoid = [
+    'Authorized to work without employer sponsorship',
+    'Authorized to work now, but will require employer sponsorship in the future (e.g. on a time‑limited visa)',
+    'Not currently authorized to work and would require employer sponsorship to begin working',
+  ];
   const own = [
     'I am a citizen of the country where the job is located',
     'I have work authorization but am not a citizen',
@@ -232,6 +239,13 @@ describe('the option that says the user’s right to work', () => {
     [SPONSOR, ['Yes', 'No', 'N/A'], 'SAM', 1],
     ['Work authorization', ['Yes', 'No'], 'SAM', 0],
     [WORK_US, ['Yes, with sponsorship', 'No, not without sponsorship'], 'US', null],
+    // Humanoid, on Ashby: "to begin working" is now.
+    [HUMANOID, humanoid, 'SAM', 0],
+    [HUMANOID, humanoid, 'ON_A_VISA', 1],
+    [HUMANOID, humanoid, 'US', 2],
+    [HUMANOID, humanoid, 'SILENT', null],
+    [HUMANOID, ['Authorized to work', 'Would require sponsorship to start working'], 'US', 1],
+    [HUMANOID, ['Authorized to work', 'Would require sponsorship to begin work'], 'DE', 1],
   ])('"%s" %j %s', (question, options, who, index) => {
     expect(pick(question, options, PEOPLE[who])).toBe(index === null ? null : options[index]);
   });
