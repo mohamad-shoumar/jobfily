@@ -696,6 +696,38 @@ describe('running an Autofill', () => {
       expect(await save(false)).toBeNull();
     });
 
+    it('ones the page left in its note as it went away (a submit, a closed page) are saved by the worker', async () => {
+      await start();
+      await page();
+      const why = { question: 'Why us?', answer: 'I use your product.' };
+      const left = [
+        { answer: notice, forAllJobs: false, profile: { noticePeriod: 'one_month' as const } },
+        { answer: why, forAllJobs: false },
+      ];
+      await note({ clickedAt: now, unsaved: left });
+      const id = (await run()).id;
+      await fills.saveLeft(id);
+      expect(sent.map((one) => one.body)).toEqual([
+        { forAllJobs: [], forThisJob: [notice], profile: { noticePeriod: 'one_month' } },
+        { forAllJobs: [], forThisJob: [why] },
+      ]);
+      expect(await runs.note(id)).toMatchObject({ clickedAt: now, unsaved: [] });
+      // Saved once: a second call finds nothing left.
+      await fills.saveLeft(id);
+      expect(sent).toHaveLength(2);
+    });
+
+    it('ones Jobfily could not take stay in the note for the next try', async () => {
+      await start();
+      await page();
+      const left = [{ answer: notice, forAllJobs: true }];
+      await note({ unsaved: left });
+      down = true;
+      const id = (await run()).id;
+      await fills.saveLeft(id);
+      expect((await runs.note(id)).unsaved).toEqual(left);
+    });
+
     it('a closed tab leaves nothing to save: the run is forgotten', async () => {
       await start();
       await page();
