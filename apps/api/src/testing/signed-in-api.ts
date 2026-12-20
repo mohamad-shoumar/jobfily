@@ -22,12 +22,12 @@ export interface SignedInApi {
   close(): Promise<void>;
 }
 
-/** The only stand-in is the mail provider, an outside service. */
-export async function signedInApi(): Promise<SignedInApi> {
+/** The only stand-in is the mail provider, an outside service. `env` adds to the api's settings. */
+export async function signedInApi(env: Record<string, string> = {}): Promise<SignedInApi> {
   const t = await createTestDatabase();
   const mail = new MemoryMail();
   const app = await createApi(
-    { DATABASE_URL: t.url, NODE_ENV: 'test', PUBLIC_BASE_URL: APP, TRUST_PROXY_HOPS: '1' },
+    { DATABASE_URL: t.url, NODE_ENV: 'test', PUBLIC_BASE_URL: APP, TRUST_PROXY_HOPS: '1', ...env },
     { identity: { mailSender: mail } },
   );
   await app.init();

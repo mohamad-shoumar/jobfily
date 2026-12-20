@@ -60,4 +60,17 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...valid, LISTEN_HOST: 'not an address' })).toThrow(/LISTEN_HOST/);
     expect(() => loadConfig({ ...valid, LISTEN_HOST: '' })).toThrow(/LISTEN_HOST/);
   });
+
+  it("takes the extension's store id (VITE_EXTENSION_STORE_ID), blank as none, and refuses one in another shape", () => {
+    expect(loadConfig(valid).extensionStoreId).toBeNull();
+    expect(loadConfig({ ...valid, VITE_EXTENSION_STORE_ID: '' }).extensionStoreId).toBeNull();
+    expect(
+      loadConfig({ ...valid, VITE_EXTENSION_STORE_ID: ' abcdefghijklmnopabcdefghijklmnop ' })
+        .extensionStoreId,
+    ).toBe('abcdefghijklmnopabcdefghijklmnop');
+    for (const bad of ['https://chromewebstore.google.com/detail/x', 'ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP'])
+      expect(() => loadConfig({ ...valid, VITE_EXTENSION_STORE_ID: bad })).toThrow(
+        /VITE_EXTENSION_STORE_ID/,
+      );
+  });
 });
