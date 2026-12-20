@@ -139,12 +139,16 @@ describe('/me/answers', { timeout: 120_000 }, () => {
     let stripe: string;
     beforeAll(async () => {
       const at = new Date();
-      [calder, stripe] = (
+      [stripe] = (
         await storeTuneJobs(api.t.db, [
-          { id: 'ashby:calder:def536e4-8ac4-42c9-be4a-a415af316119', postedAt: at, firstSeen: at },
           { id: 'greenhouse:stripe:8243615', postedAt: at, firstSeen: at },
         ])
-      ).map((j) => j.jobId) as [string, string];
+      ).map((j) => j.jobId) as [string];
+      // Stored by the test above.
+      const { rows } = await sql<{ id: string }>`
+        select j.id from jobs j join companies c on c.id = j.company_id
+        where c.name = 'calder'`.execute(api.t.db);
+      calder = rows[0]!.id;
     });
     const jobAnswers = async (cookie: string) =>
       JobAnswersResponse.parse((await api.as(cookie)('get', '/me/job-answers').expect(200)).body)

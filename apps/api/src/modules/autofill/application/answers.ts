@@ -3,12 +3,14 @@ import type { Clock } from '../../../shared/clock.js';
 import { jobIdOf } from '../../shortlist/domain/hidden-jobs.js';
 import {
   type Answer,
+  type AnswerJob,
   type AnswerSource,
   judgeAnswers,
   type RefusedAnswer,
   type StoredAnswer,
 } from '../domain/answers.js';
 import type { JobAnswerStore, SavedAnswerStore, SaveOutcome } from './ports/answers.js';
+import type { FillJobs } from './ports/fill-jobs.js';
 
 /**
  * The answers a user agreed to keep for application forms: for all jobs, or for one job only. They
@@ -112,5 +114,37 @@ export class SaveJobAnswers {
     const { answers, refused } = judgeAnswers(given);
     const outcome = await this.store.save(userId, id, answers, this.clock.now(), MAX_JOB_ANSWERS);
     return outcome ? result(outcome, refused) : 'no_application';
+  }
+}
+
+/** Every answer kept for one job only, each with its job, by company, job and question. */
+export class ListAllJobAnswers {
+  constructor(private readonly store: Pick<JobAnswerStore, 'listAll'>) {}
+
+  async execute(userId: string): Promise<(AnswerView & { job: AnswerJob })[]> {
+    return (await this.store.listAll(userId)).map((a) => ({ ...view(a), job: a.job }));
+  }
+}
+
+/** Deletes the answer to a question kept for one job, however the question is written. */
+export class DeleteJobAnswer {
+  constructor(private readonly store: Pick<JobAnswerStore, 'delete'>) {}
+
+  async execute(userId: string, jobId: string, question: string): Promise<'deleted' | 'not_found'> {
+    const id = jobIdOf(jobId);
+    const key = questionKey(question);
+    if (id === null || key === '') return 'not_found';
+    return (await this.store.delete(userId, id, key)) ? 'deleted' : 'not_found';
+  }
+}
+
+/** Where an answer moved from one job's answers to all jobs comes from: that job and its company. */
+export class FindAnswerSource {
+  constructor(private readonly jobs: Pick<FillJobs, 'company'>) {}
+
+  async execute(jobIdText: string): Promise<AnswerSource | null> {
+    const jobId = jobIdOf(jobIdText);
+    const company = jobId === null ? null : await this.jobs.company(jobId);
+    return jobId !== null && company !== null ? { jobId, company } : null;
   }
 }

@@ -201,4 +201,22 @@ export type SaveAnswersResponse = z.infer<typeof SaveAnswersResponse>;
 export const SavedAnswersResponse = z.object({ answers: z.array(SavedAnswer) });
 export type SavedAnswersResponse = z.infer<typeof SavedAnswersResponse>;
 
-/** PUT /me/answers: saves or changes one; DELETE /me/answers?question=... removes one. */
+/**
+ * PUT /me/answers: saves or changes one; DELETE /me/answers?question=... removes one. `fromJob`: it
+ * moves there from that job's answers, so it comes from that job, and may not name its company.
+ */
+export const SaveAnswerBody = AnswerInput.extend({ fromJob: z.string().max(20).optional() });
+export type SaveAnswerBody = z.infer<typeof SaveAnswerBody>;
+
+/** An answer kept for one job only, with the job. */
+export const JobAnswer = SavedAnswer.extend({
+  job: z.object({ id: z.string(), title: z.string(), company: z.string() }),
+});
+export type JobAnswer = z.infer<typeof JobAnswer>;
+
+/**
+ * GET /me/job-answers: every answer kept for one job only, by company, job and question. PUT and
+ * DELETE /me/applications/:jobId/answers (?question=...) change or remove one; 404 without the card.
+ */
+export const JobAnswersResponse = z.object({ answers: z.array(JobAnswer) });
+export type JobAnswersResponse = z.infer<typeof JobAnswersResponse>;

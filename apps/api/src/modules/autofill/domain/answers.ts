@@ -18,6 +18,13 @@ export interface AnswerSource {
   company: string;
 }
 
+/** The job an answer kept for one job belongs to. */
+export interface AnswerJob {
+  id: string;
+  title: string;
+  company: string;
+}
+
 export interface StoredAnswer extends KeyedAnswer {
   updatedAt: Date;
   /** Only for an answer for all jobs: where it came from; null when from no form. */

@@ -70,6 +70,12 @@ class MemoryJobAnswers extends MemoryAnswers implements JobAnswerStore {
     return this.cards.has(owner) ? this.keep(owner, answers, at, max) : null;
   }
   async takeBack() {}
+  async listAll() {
+    return [];
+  }
+  async delete() {
+    return false;
+  }
 }
 const many = (n: number, from = 0) =>
   Array.from({ length: n }, (_, i) => ({ question: `Question ${i + from}`, answer: 'Yes' }));

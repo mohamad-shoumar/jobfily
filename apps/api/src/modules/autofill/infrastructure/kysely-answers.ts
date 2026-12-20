@@ -8,6 +8,7 @@ import type {
   SaveOutcome,
 } from '../application/ports/answers.js';
 import {
+  type AnswerJob,
   type AnswerSource,
   type KeyedAnswer,
   planSave,
@@ -199,6 +200,37 @@ export class KyselyJobAnswers implements JobAnswerStore {
           .execute();
       return { saved, full };
     });
+  }
+
+  async listAll(userId: string): Promise<(StoredAnswer & { job: AnswerJob })[]> {
+    if (!isUuid(userId)) return [];
+    const rows = await this.db
+      .selectFrom('application_answers as a')
+      .innerJoin('jobs as j', 'j.id', 'a.job_id')
+      .innerJoin('companies as c', 'c.id', 'j.company_id')
+      .select(['a.question_key', 'a.question', 'a.answer', 'a.updated_at', 'a.job_id'])
+      .select(['j.title', 'c.name as company'])
+      .where('a.user_id', '=', userId)
+      .orderBy('c.name')
+      .orderBy('a.job_id')
+      .orderBy('a.question_key')
+      .execute();
+    return rows.map((r) => ({
+      ...stored(r),
+      job: { id: r.job_id, title: r.title, company: r.company },
+    }));
+  }
+
+  async delete(userId: string, jobId: string, key: string): Promise<boolean> {
+    if (!isUuid(userId)) return false;
+    const deleted = await this.db
+      .deleteFrom('application_answers')
+      .where('user_id', '=', userId)
+      .where('job_id', '=', jobId)
+      .where('question_key', '=', key)
+      .returning('question_key')
+      .executeTakeFirst();
+    return deleted !== undefined;
   }
 
   async takeBack(

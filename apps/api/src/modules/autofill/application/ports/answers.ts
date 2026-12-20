@@ -1,4 +1,4 @@
-import type { AnswerSource, KeyedAnswer, StoredAnswer } from '../../domain/answers.js';
+import type { AnswerJob, AnswerSource, KeyedAnswer, StoredAnswer } from '../../domain/answers.js';
 
 /** What one save did: every answer now kept, and the new questions left out because it was full. */
 export interface SaveOutcome {
@@ -38,6 +38,10 @@ export interface SavedAnswerStore {
 /** The same for the answers of one job, which belong to the job's card in the tracker. */
 export interface JobAnswerStore {
   list(userId: string, jobId: string): Promise<StoredAnswer[]>;
+  /** Every job's, by company, job and question. */
+  listAll(userId: string): Promise<(StoredAnswer & { job: AnswerJob })[]>;
+  /** Whether there was one to delete. */
+  delete(userId: string, jobId: string, key: string): Promise<boolean>;
   /** Null when the user has no card for the job. */
   save(
     userId: string,

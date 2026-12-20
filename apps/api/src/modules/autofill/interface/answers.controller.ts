@@ -13,7 +13,10 @@ import {
 } from '@nestjs/common';
 import {
   AnswerInput,
+  type JobAnswersResponse,
+  MAX_JOB_ANSWERS,
   MAX_SAVED_ANSWERS,
+  SaveAnswerBody,
   type SavedAnswer,
   type SavedAnswersResponse,
 } from '@jobfily/shared';
@@ -23,10 +26,14 @@ import { problemsOf, refused } from '../../shortlist/interface/refused.js';
 import { GetApplication } from '../../tracker/application/applications.js';
 import {
   type AnswerView,
+  DeleteJobAnswer,
   DeleteSavedAnswer,
+  FindAnswerSource,
+  ListAllJobAnswers,
   ListJobAnswers,
   ListSavedAnswers,
   SaveAnswersForAllJobs,
+  SaveJobAnswers,
 } from '../application/answers.js';
 import type { AnswerRefusal } from '../domain/answers.js';
 
@@ -37,6 +44,11 @@ const PROBLEMS: Record<AnswerRefusal, string> = {
   about_company: 'question: about one company only',
   too_many: `question: at most ${MAX_SAVED_ANSWERS} answers are kept`,
 };
+const JOB_PROBLEMS: Record<AnswerRefusal, string> = {
+  ...PROBLEMS,
+  too_many: `question: at most ${MAX_JOB_ANSWERS} answers are kept for one job`,
+};
+const notFound = () => new NotFoundException({ error: 'not_found' });
 
 /** A saved answer as the contract sends it. */
 export const answerResponse = ({
@@ -63,6 +75,7 @@ export class AnswersController {
     @Inject(ListSavedAnswers) private readonly listAnswers: ListSavedAnswers,
     @Inject(SaveAnswersForAllJobs) private readonly saveAnswers: SaveAnswersForAllJobs,
     @Inject(DeleteSavedAnswer) private readonly deleteAnswer: DeleteSavedAnswer,
+    @Inject(FindAnswerSource) private readonly findSource: FindAnswerSource,
   ) {}
 
   /** Every answer, by question. */
@@ -72,12 +85,18 @@ export class AnswersController {
     return { answers: answers.map(answerResponse) };
   }
 
-  /** Saves one answer (packages/shared AnswerInput), or changes the one to the same question. */
+  /**
+   * Saves one answer (packages/shared SaveAnswerBody), or changes the one to the same question. With
+   * `fromJob` it comes from that job (404 when there is none) and may not name its company.
+   */
   @Put()
   async save(@SignedIn() user: CurrentUser, @Body() body: unknown): Promise<SavedAnswer> {
-    const parsed = AnswerInput.safeParse(body);
+    const parsed = SaveAnswerBody.safeParse(body);
     if (!parsed.success) throw refused(problemsOf(parsed.error.issues));
-    const result = await this.saveAnswers.execute(user.userId, [parsed.data], null);
+    const { fromJob, question, answer } = parsed.data;
+    const source = fromJob === undefined ? null : await this.findSource.execute(fromJob);
+    if (fromJob !== undefined && source === null) throw notFound();
+    const result = await this.saveAnswers.execute(user.userId, [{ question, answer }], source);
     if (result.refused.length > 0) throw refused(result.refused.map((r) => PROBLEMS[r.reason]));
     return answerResponse(result.saved[0]!);
   }
@@ -87,8 +106,20 @@ export class AnswersController {
   @HttpCode(204)
   async remove(@SignedIn() user: CurrentUser, @Query('question') question: unknown): Promise<void> {
     if (typeof question !== 'string') throw refused(['question: name one question']);
-    if ((await this.deleteAnswer.execute(user.userId, question)) === 'not_found')
-      throw new NotFoundException({ error: 'not_found' });
+    if ((await this.deleteAnswer.execute(user.userId, question)) === 'not_found') throw notFound();
+  }
+}
+
+/** Every answer the signed-in user keeps for one job only, with its job. */
+@Controller('me/job-answers')
+@UseGuards(SessionGuard)
+export class AllJobAnswersController {
+  constructor(@Inject(ListAllJobAnswers) private readonly listAnswers: ListAllJobAnswers) {}
+
+  @Get()
+  async list(@SignedIn() user: CurrentUser): Promise<JobAnswersResponse> {
+    const answers = await this.listAnswers.execute(user.userId);
+    return { answers: answers.map((a) => ({ ...answerResponse(a), job: a.job })) };
   }
 }
 
@@ -99,7 +130,37 @@ export class JobAnswersController {
   constructor(
     @Inject(ListJobAnswers) private readonly listAnswers: ListJobAnswers,
     @Inject(GetApplication) private readonly getApplication: GetApplication,
+    @Inject(SaveJobAnswers) private readonly saveAnswer: SaveJobAnswers,
+    @Inject(DeleteJobAnswer) private readonly deleteAnswer: DeleteJobAnswer,
   ) {}
+
+  /** Saves one (AnswerInput), or changes the one to the same question; 404 without the job's card. */
+  @Put()
+  async save(
+    @SignedIn() user: CurrentUser,
+    @Param('jobId') jobId: string,
+    @Body() body: unknown,
+  ): Promise<SavedAnswer> {
+    const parsed = AnswerInput.safeParse(body);
+    if (!parsed.success) throw refused(problemsOf(parsed.error.issues));
+    const result = await this.saveAnswer.execute(user.userId, jobId, [parsed.data]);
+    if (result === 'no_application') throw notFound();
+    if (result.refused.length > 0) throw refused(result.refused.map((r) => JOB_PROBLEMS[r.reason]));
+    return answerResponse(result.saved[0]!);
+  }
+
+  /** Deletes the answer to `question`; 404 when there is none. */
+  @Delete()
+  @HttpCode(204)
+  async remove(
+    @SignedIn() user: CurrentUser,
+    @Param('jobId') jobId: string,
+    @Query('question') question: unknown,
+  ): Promise<void> {
+    if (typeof question !== 'string') throw refused(['question: name one question']);
+    if ((await this.deleteAnswer.execute(user.userId, jobId, question)) === 'not_found')
+      throw notFound();
+  }
 
   /** By question; 404 when the user has no card for the job. */
   @Get()
