@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ProfileAnswers } from './profile.js';
+import { NOTICE_PERIODS, PAY_PERIODS, ProfileAnswers } from './profile.js';
 import { WorkHistory } from './work-history.js';
 
 /**
@@ -125,14 +125,56 @@ export const AutofillPlan = z.object({
 export type AutofillPlan = z.infer<typeof AutofillPlan>;
 
 /**
- * POST /autofill/jobs/:jobId/answers: the answers the user typed and agreed to save, in two groups.
- * An answer about this company is refused in `forAllJobs` (isAboutCompany).
+ * Facts of the profile that a form asked and the user typed there. Each fills its profile field only
+ * while that field is empty: a form never writes over the profile. The pay is what they ask for.
+ */
+export const PROFILE_FACTS = ['noticePeriod', 'pay'] as const;
+export type ProfileFact = (typeof PROFILE_FACTS)[number];
+export const ProfileFacts = z.object({
+  noticePeriod: z.enum(NOTICE_PERIODS).optional(),
+  pay: z
+    .object({
+      ask: z.number().int().min(1).max(10_000_000_000),
+      currency: z.string().regex(/^[A-Z]{3}$/),
+      period: z.enum(PAY_PERIODS),
+    })
+    .optional(),
+});
+export type ProfileFacts = z.infer<typeof ProfileFacts>;
+
+/**
+ * POST /autofill/jobs/:jobId/answers: the answers the user typed on the job's form, saved as they
+ * leave each question: for this job, and those that are the same everywhere for all jobs too. An
+ * answer about this company is refused in `forAllJobs` (isAboutCompany). `profile`: facts for the
+ * profile's empty fields.
  */
 export const SaveAnswers = z.object({
   forAllJobs: z.array(AnswerInput).max(50),
   forThisJob: z.array(AnswerInput).max(50),
+  profile: ProfileFacts.optional(),
 });
 export type SaveAnswers = z.infer<typeof SaveAnswers>;
+
+/**
+ * POST /autofill/jobs/:jobId/answers/undo: takes back one answer saved on the job's form. Where it
+ * still holds `answer`, what was there `before` is put back, or the answer removed when there was
+ * none. For all jobs only when that save kept it there (`before.forAllJobs` given) and it still comes
+ * from this job; a later change is never taken back. `profile`: the facts that save filled, emptied
+ * again while the profile still says them.
+ */
+export const UndoAnswer = z.object({
+  question: AnswerInput.shape.question,
+  answer: AnswerInput.shape.answer,
+  before: z.object({
+    forThisJob: AnswerInput.shape.answer.nullable(),
+    forAllJobs: z
+      .object({ answer: AnswerInput.shape.answer, sourceJobId: z.string().max(20).nullable() })
+      .nullable()
+      .optional(),
+  }),
+  profile: ProfileFacts.optional(),
+});
+export type UndoAnswer = z.infer<typeof UndoAnswer>;
 
 /** Why an answer was not kept: too_many is past MAX_SAVED_ANSWERS or MAX_JOB_ANSWERS. */
 export const ANSWER_REFUSALS = ['no_question', 'bad_text', 'about_company', 'too_many'] as const;
@@ -141,8 +183,15 @@ const KeptAnswers = z.object({
   refused: z.array(z.object({ question: z.string(), reason: z.enum(ANSWER_REFUSALS) })),
 });
 
-/** The answer to SaveAnswers: what was kept where, and each answer that was not, with why. */
-export const SaveAnswersResponse = z.object({ forAllJobs: KeptAnswers, forThisJob: KeptAnswers });
+/**
+ * The answer to SaveAnswers: what was kept where, and each answer that was not, with why; and which
+ * profile facts filled an empty field.
+ */
+export const SaveAnswersResponse = z.object({
+  forAllJobs: KeptAnswers,
+  forThisJob: KeptAnswers,
+  profile: z.array(z.enum(PROFILE_FACTS)),
+});
 export type SaveAnswersResponse = z.infer<typeof SaveAnswersResponse>;
 
 /**

@@ -50,6 +50,7 @@ class MemorySavedAnswers extends MemoryAnswers implements SavedAnswerStore {
   ) {
     return this.keep(userId, answers, at, max, source);
   }
+  async takeBack() {}
   async delete(userId: string, key: string) {
     const before = this.rows.get(userId) ?? [];
     this.rows.set(
@@ -68,6 +69,7 @@ class MemoryJobAnswers extends MemoryAnswers implements JobAnswerStore {
     const owner = `${userId}/${jobId}`;
     return this.cards.has(owner) ? this.keep(owner, answers, at, max) : null;
   }
+  async takeBack() {}
 }
 const many = (n: number, from = 0) =>
   Array.from({ length: n }, (_, i) => ({ question: `Question ${i + from}`, answer: 'Yes' }));

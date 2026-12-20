@@ -18,6 +18,7 @@ import { KyselyWorkHistories } from '../infrastructure/kysely-work-histories.js'
 import { ChildProcessPdfText } from '../infrastructure/pdf-text.js';
 import { ProfileController } from './profile.controller.js';
 import { WorkHistoryController } from './work-history.controller.js';
+import { FillEmptyProfileFacts, TakeBackProfileFacts } from '../application/facts.js';
 
 /**
  * Wiring only: the api side of /me/profile, /me/resume and /me/work-history (SessionGuard comes from
@@ -62,6 +63,16 @@ import { WorkHistoryController } from './work-history.controller.js';
         new GetResumeText(new KyselyResumes(db), new ChildProcessPdfText()),
     },
     {
+      provide: FillEmptyProfileFacts,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new FillEmptyProfileFacts(new KyselyProfiles(db), systemClock),
+    },
+    {
+      provide: TakeBackProfileFacts,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new TakeBackProfileFacts(new KyselyProfiles(db), systemClock),
+    },
+    {
       provide: GetWorkHistory,
       inject: [DATABASE],
       useFactory: (db: Database) => new GetWorkHistory(new KyselyWorkHistories(db)),
@@ -72,6 +83,14 @@ import { WorkHistoryController } from './work-history.controller.js';
       useFactory: (db: Database) => new SaveWorkHistory(new KyselyWorkHistories(db), systemClock),
     },
   ],
-  exports: [GetProfile, GetResume, GetResumeText, GetWorkHistory, SaveWorkHistory],
+  exports: [
+    GetProfile,
+    GetResume,
+    GetResumeText,
+    GetWorkHistory,
+    SaveWorkHistory,
+    FillEmptyProfileFacts,
+    TakeBackProfileFacts,
+  ],
 })
 export class ProfileModule {}

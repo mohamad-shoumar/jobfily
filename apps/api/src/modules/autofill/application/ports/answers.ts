@@ -23,6 +23,16 @@ export interface SavedAnswerStore {
   ): Promise<SaveOutcome>;
   /** Whether there was one to delete. */
   delete(userId: string, key: string): Promise<boolean>;
+  /**
+   * Takes back the answer to `key` while it still says `taken.answer` and comes from the job
+   * `taken.sourceJobId`: puts `back` in its place, or removes it when `back` is null.
+   */
+  takeBack(
+    userId: string,
+    key: string,
+    taken: { answer: string; sourceJobId: string },
+    back: StoredAnswer | null,
+  ): Promise<void>;
 }
 
 /** The same for the answers of one job, which belong to the job's card in the tracker. */
@@ -36,4 +46,12 @@ export interface JobAnswerStore {
     at: Date,
     max: number,
   ): Promise<SaveOutcome | null>;
+  /** The same as for all jobs, for the answer kept for the job. */
+  takeBack(
+    userId: string,
+    jobId: string,
+    key: string,
+    taken: string,
+    back: StoredAnswer | null,
+  ): Promise<void>;
 }

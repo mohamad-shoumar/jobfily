@@ -98,6 +98,38 @@ export class KyselySavedAnswers implements SavedAnswerStore {
     });
   }
 
+  async takeBack(
+    userId: string,
+    key: string,
+    taken: { answer: string; sourceJobId: string },
+    back: StoredAnswer | null,
+  ): Promise<void> {
+    if (!isUuid(userId)) return;
+    await this.db.transaction().execute(async (trx) => {
+      if (!(await holdUser(trx, userId))) return;
+      const now = await trx
+        .selectFrom('saved_answers')
+        .select(['answer', 'source_job_id'])
+        .where('user_id', '=', userId)
+        .where('question_key', '=', key)
+        .executeTakeFirst();
+      if (now?.answer !== taken.answer || now.source_job_id !== taken.sourceJobId) return;
+      if (back)
+        await trx
+          .updateTable('saved_answers')
+          .set({ ...row(back), ...sourceRow(back) })
+          .where('user_id', '=', userId)
+          .where('question_key', '=', key)
+          .execute();
+      else
+        await trx
+          .deleteFrom('saved_answers')
+          .where('user_id', '=', userId)
+          .where('question_key', '=', key)
+          .execute();
+    });
+  }
+
   async delete(userId: string, key: string): Promise<boolean> {
     if (!isUuid(userId)) return false;
     const deleted = await this.db
@@ -168,6 +200,51 @@ export class KyselyJobAnswers implements JobAnswerStore {
       return { saved, full };
     });
   }
+
+  async takeBack(
+    userId: string,
+    jobId: string,
+    key: string,
+    taken: string,
+    back: StoredAnswer | null,
+  ): Promise<void> {
+    if (isUuid(userId)) await takeBackJobAnswer(this.db, { userId, jobId, key }, taken, back);
+  }
+}
+
+/** The answer kept for one job, taken back (JobAnswerStore.takeBack). */
+async function takeBackJobAnswer(
+  db: Database,
+  { userId, jobId, key }: { userId: string; jobId: string; key: string },
+  taken: string,
+  back: StoredAnswer | null,
+): Promise<void> {
+  await db.transaction().execute(async (trx) => {
+    if (!(await holdUser(trx, userId))) return;
+    const now = await trx
+      .selectFrom('application_answers')
+      .select('answer')
+      .where('user_id', '=', userId)
+      .where('job_id', '=', jobId)
+      .where('question_key', '=', key)
+      .executeTakeFirst();
+    if (now?.answer !== taken) return;
+    if (back)
+      await trx
+        .updateTable('application_answers')
+        .set(row(back))
+        .where('user_id', '=', userId)
+        .where('job_id', '=', jobId)
+        .where('question_key', '=', key)
+        .execute();
+    else
+      await trx
+        .deleteFrom('application_answers')
+        .where('user_id', '=', userId)
+        .where('job_id', '=', jobId)
+        .where('question_key', '=', key)
+        .execute();
+  });
 }
 
 async function listOfJob(db: Database, userId: string, jobId: string): Promise<StoredAnswer[]> {

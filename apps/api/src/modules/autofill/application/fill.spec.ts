@@ -106,6 +106,7 @@ describe('the fill of a form', () => {
           },
         },
         memory,
+        { execute: async () => [] },
       );
     const notice = { question: 'Notice period', answer: 'One month' };
     const why = { question: 'Why us?', answer: 'The product.' };

@@ -1,6 +1,16 @@
-import type { AutofillReport, SaveAnswers } from '@jobfily/shared';
+import {
+  type AutofillReport,
+  questionKey,
+  type SaveAnswers,
+  type UndoAnswer,
+} from '@jobfily/shared';
 import type { Clock } from '../../../shared/clock.js';
 import type { GetAccount } from '../../identity/application/account.js';
+import type {
+  FillEmptyProfileFacts,
+  TakeBackProfileFacts,
+} from '../../profile/application/facts.js';
+import type { Fact } from '../../profile/domain/facts.js';
 import type { GetProfile, ProfileView } from '../../profile/application/profile.js';
 import type { GetWorkHistory, WorkHistoryView } from '../../profile/application/work-history.js';
 import { jobIdOf } from '../../shortlist/domain/hidden-jobs.js';
@@ -13,6 +23,7 @@ import type {
   SaveAnswersResult,
   SaveJobAnswers,
 } from './answers.js';
+import type { JobAnswerStore, SavedAnswerStore } from './ports/answers.js';
 import type { FillJob, FillJobs } from './ports/fill-jobs.js';
 import type { RunStore } from './ports/runs.js';
 
@@ -121,12 +132,14 @@ export class ReportRun {
 export interface SavedFormAnswers {
   forAllJobs: SaveAnswersResult;
   forThisJob: SaveAnswersResult;
+  /** The profile's empty fields that a fact filled. */
+  profile: Fact[];
 }
 
 /**
- * Keeps the answers the user typed on a form and agreed to save, each group where they chose. An
- * answer about the job's company is refused for all jobs, never moved to this job on its own: what is
- * kept where is the user's choice. The job's own go first, so a hidden job keeps nothing at all.
+ * Keeps the answers the user typed on a form, each group where the extension sent it, and fills the
+ * profile's empty fields with the facts. An answer about the job's company is refused for all jobs,
+ * never moved to this job on its own. The job's own go first, so a hidden job keeps nothing at all.
  */
 export class SaveFormAnswers {
   constructor(
@@ -134,6 +147,7 @@ export class SaveFormAnswers {
     private readonly forAllJobs: Pick<SaveAnswersForAllJobs, 'execute'>,
     private readonly forThisJob: Pick<SaveJobAnswers, 'execute'>,
     private readonly cards: CardSaver,
+    private readonly facts: Pick<FillEmptyProfileFacts, 'execute'>,
   ) {}
 
   async execute(
@@ -155,6 +169,52 @@ export class SaveFormAnswers {
     }
     const source = { jobId, company };
     const forAllJobs = await this.forAllJobs.execute(userId, given.forAllJobs, source);
-    return { kind: 'done', value: { forAllJobs, forThisJob } };
+    const profile = given.profile ? await this.facts.execute(userId, given.profile) : [];
+    return { kind: 'done', value: { forAllJobs, forThisJob, profile } };
+  }
+}
+
+/**
+ * Takes back one answer saved on a job's form (packages/shared UndoAnswer): where it still says what
+ * was saved, what was there before is put back, or it is removed. For all jobs only where it still
+ * comes from this job, so an answer typed on another form since stays. The profile facts that save
+ * filled are emptied again while the profile still says them.
+ */
+export class UndoFormAnswer {
+  constructor(
+    private readonly jobs: Pick<FillJobs, 'company'>,
+    private readonly forAllJobs: Pick<SavedAnswerStore, 'takeBack'>,
+    private readonly forThisJob: Pick<JobAnswerStore, 'takeBack'>,
+    private readonly facts: Pick<TakeBackProfileFacts, 'execute'>,
+    private readonly clock: Clock,
+  ) {}
+
+  async execute(
+    userId: string,
+    jobIdText: string,
+    undo: UndoAnswer,
+  ): Promise<'done' | 'not_found'> {
+    const jobId = jobIdOf(jobIdText);
+    if (jobId === null || (await this.jobs.company(jobId)) === null) return 'not_found';
+    const key = questionKey(undo.question);
+    if (key === '') return 'done';
+    const at = this.clock.now();
+    const { question, answer, before } = undo;
+    const back = (text: string) => ({ key, question, answer: text, updatedAt: at });
+    const job = before.forThisJob === null ? null : back(before.forThisJob);
+    await this.forThisJob.takeBack(userId, jobId, key, answer, job);
+    if (before.forAllJobs !== undefined) {
+      const was = before.forAllJobs;
+      const all = was && { ...back(was.answer), source: await this.sourceOf(was.sourceJobId) };
+      await this.forAllJobs.takeBack(userId, key, { answer, sourceJobId: jobId }, all);
+    }
+    if (undo.profile) await this.facts.execute(userId, undo.profile);
+    return 'done';
+  }
+
+  private async sourceOf(jobIdText: string | null) {
+    const jobId = jobIdText === null ? null : jobIdOf(jobIdText);
+    const company = jobId === null ? null : await this.jobs.company(jobId);
+    return jobId !== null && company !== null ? { jobId, company } : null;
   }
 }

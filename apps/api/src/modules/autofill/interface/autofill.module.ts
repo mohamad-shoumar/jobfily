@@ -11,6 +11,7 @@ import {
 import { AuthenticateBearer, CountConnectionRequest } from '../../mcp/application/oauth.js';
 import { mcpEndpoints } from '../../mcp/domain/resource.js';
 import { KyselyAuthorizationStore } from '../../mcp/infrastructure/kysely-authorization-store.js';
+import { FillEmptyProfileFacts, TakeBackProfileFacts } from '../../profile/application/facts.js';
 import { GetProfile } from '../../profile/application/profile.js';
 import { GetWorkHistory } from '../../profile/application/work-history.js';
 import { ProfileModule } from '../../profile/interface/profile.module.js';
@@ -24,7 +25,7 @@ import {
   SaveJobAnswers,
 } from '../application/answers.js';
 import { GetFormQuestions } from '../application/form-questions.js';
-import { GetFillPlan, ReportRun, SaveFormAnswers } from '../application/fill.js';
+import { GetFillPlan, ReportRun, SaveFormAnswers, UndoFormAnswer } from '../application/fill.js';
 import { KyselyJobAnswers, KyselySavedAnswers } from '../infrastructure/kysely-answers.js';
 import { KyselyFillJobs } from '../infrastructure/kysely-fill-jobs.js';
 import { JobSiteQuestions } from '../infrastructure/job-site-questions.js';
@@ -86,13 +87,32 @@ import { AutofillController } from './autofill.controller.js';
     },
     {
       provide: SaveFormAnswers,
-      inject: [DATABASE, SaveAnswersForAllJobs, SaveJobAnswers, SaveApplication],
+      inject: [
+        DATABASE,
+        SaveAnswersForAllJobs,
+        SaveJobAnswers,
+        SaveApplication,
+        FillEmptyProfileFacts,
+      ],
       useFactory: (
         db: Database,
         forAllJobs: SaveAnswersForAllJobs,
         forThisJob: SaveJobAnswers,
         cards: SaveApplication,
-      ) => new SaveFormAnswers(new KyselyFillJobs(db), forAllJobs, forThisJob, cards),
+        facts: FillEmptyProfileFacts,
+      ) => new SaveFormAnswers(new KyselyFillJobs(db), forAllJobs, forThisJob, cards, facts),
+    },
+    {
+      provide: UndoFormAnswer,
+      inject: [DATABASE, TakeBackProfileFacts],
+      useFactory: (db: Database, facts: TakeBackProfileFacts) =>
+        new UndoFormAnswer(
+          new KyselyFillJobs(db),
+          new KyselySavedAnswers(db),
+          new KyselyJobAnswers(db),
+          facts,
+          systemClock,
+        ),
     },
     {
       provide: GetFormQuestions,
