@@ -384,3 +384,70 @@ describe('yes or no about the right to work', () => {
     expect(box('I am authorized to work in the US', AVA)).toBeNull();
   });
 });
+
+describe('the right to work, asked in words', () => {
+  // iwoca, on Ashby.
+  const STATUS_UK = 'What is your current VISA status or legal right to work in the UK?';
+  const DETAILS_UK =
+    'If you will require VISA sponsorship the UK, please provide details of when, and VISA type.';
+  const uk = (authorized: boolean, needsSponsorship: boolean): Changes => ({
+    countries: ['GB'],
+    answers: {
+      citizenships: ['IN'],
+      workCountries: [{ country: 'GB', authorized, needsSponsorship }],
+    },
+  });
+  const NEEDS_UK = uk(false, true);
+  const NO_VISA = 'No visa. I would need sponsorship to work in the UK.';
+  const FREE_UK = 'I have the right to work in the UK without sponsorship.';
+  it.each<[string, Changes, string | null]>([
+    [STATUS_UK, NEEDS_UK, NO_VISA],
+    [STATUS_UK, {}, 'UK citizen.'],
+    [STATUS_UK, uk(true, false), FREE_UK],
+    // On a visa now, sponsorship later: which visa, nobody said.
+    [STATUS_UK, uk(true, true), null],
+    [STATUS_UK, uk(false, false), null],
+    [STATUS_UK, RAVI, null],
+    [
+      'What is your visa status?',
+      PEOPLE.DE,
+      'No visa. I would need sponsorship to work in Germany.',
+    ],
+    ['Visa status', PEOPLE.LEE_IN_DE, 'I have the right to work in Germany without sponsorship.'],
+    ['Right to work status', US_CITIZEN, 'US citizen.'],
+    ['Work authorization', US_RESIDENT, 'I have the right to work in the US without sponsorship.'],
+    ['What is your immigration status?', { countries: ['GB', 'DE'] }, null],
+    ['What is your current visa status?', { countries: [] }, null],
+    ['What is your current visa status?', PEOPLE.SILENT, null],
+    // Something else than the status.
+    ['Please confirm type of right to work document', NEEDS_UK, null],
+    ['Visa type and expiry date', NEEDS_UK, null],
+    ['When does your visa expire?', NEEDS_UK, null],
+    ['What is your visa status in your current country of residence?', NEEDS_UK, null],
+  ])('"%s" %j %s', (question, changes, answer) => {
+    expect(text(question, changes)).toBe(answer);
+    expect(ask(changes, fieldOf(question, 'long_text'))).toBe(answer);
+  });
+
+  it('a list or a yes and no is not written in words', () => {
+    expect(pick(STATUS_UK, ['Citizen', 'Visa holder', 'Other'], NEEDS_UK)).not.toBe(NO_VISA);
+    expect(yesNo(STATUS_UK, NEEDS_UK)).toBeNull();
+  });
+
+  it.each<[string, Changes, string | null]>([
+    [
+      DETAILS_UK,
+      NEEDS_UK,
+      "I would need sponsorship from the start; I don't hold a work visa for the UK.",
+    ],
+    // Needs none, or holds one now: when and which, nobody said.
+    [DETAILS_UK, {}, null],
+    [DETAILS_UK, uk(true, true), null],
+    [DETAILS_UK, RAVI, null],
+    ['If you require sponsorship, which visa do you hold now?', NEEDS_UK, null],
+    ['If you are currently on a visa, please give its type and expiry date.', NEEDS_UK, null],
+    ['If you have answered no above, please give details.', NEEDS_UK, null],
+  ])('the follow-up "%s" %j %s', (question, changes, answer) => {
+    expect(ask(changes, fieldOf(question, 'long_text'))).toBe(answer);
+  });
+});

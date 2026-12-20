@@ -410,7 +410,7 @@ describe('an answer kept for all jobs', () => {
     const changes: Changes = { company: 'Zeta Systems', saved: { [question]: answer } };
     const field: Partial<Field> = options.length > 0 ? { kind: 'choice', options } : {};
     return ask(
-      { ...changes, answers: { workCountries: [] } },
+      { ...changes, answers: { workCountries: [], citizenships: [] } },
       fieldOf(question, 'text', [], field),
     );
   };

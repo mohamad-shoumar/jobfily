@@ -359,8 +359,11 @@ describe('may the user work there, and do they need a visa', () => {
     expect(text('Do you require visa sponsorship, and if so which type?', US)).toBeNull();
     expect(text('Do you have the right to work in the UK? Specify your citizenship.')).toBeNull();
     expect(text('What type of visa do you hold?')).toBeNull();
-    expect(text('Work authorization status')).toBeNull();
-    expect(text('What is your current visa status or legal right to work in the UK?')).toBeNull();
+    // A status asked in words is said in words: permission.spec.ts.
+    expect(text('Work authorization status')).toBe('UK citizen.');
+    expect(text('What is your current visa status or legal right to work in the UK?')).toBe(
+      'UK citizen.',
+    );
   });
 
   describe('options say more than yes and no', () => {
