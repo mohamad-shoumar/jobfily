@@ -336,6 +336,11 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
       expect(await cards(sam)).toMatchObject([{ jobId: calder, stage: 'saved', keptAnswers: 1 }]);
       const mine = await api.as(sam.cookie)('get', '/me/answers').expect(200);
       expect(mine.body.answers).toMatchObject([notice]);
+      // Where it came from goes with it, to the web app and to the next form.
+      const source = { jobId: calder, company: 'calder' };
+      expect(mine.body.answers[0].source).toEqual(source);
+      const plan = await asExtension(sam, 'get', `/autofill/jobs/${stripe}`).expect(200);
+      expect(AutofillPlan.parse(plan.body).savedAnswers).toMatchObject([{ ...notice, source }]);
       const theirs = await api.as(alex.cookie)('get', '/me/answers').expect(200);
       expect(theirs.body.answers).toEqual([]);
     });
