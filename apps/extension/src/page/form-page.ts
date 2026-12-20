@@ -11,7 +11,7 @@ import { until } from '../form/wait';
 import { type Place, placeOf } from '../fill/place';
 import { postingOf } from '../sites/index';
 import { Bar } from './bar';
-import { NOT_SAVED } from '../fill/words';
+import { NOT_SAVED, NOT_TAKEN_BACK } from '../fill/words';
 import { AutoSave } from './autosave';
 import { isWritten } from './draft';
 import { holdSubmits } from './hold';
@@ -348,6 +348,7 @@ export class FormPage {
     clearTimeout(this.saved?.ends);
     const ends = setTimeout(() => {
       this.saved = null;
+      if (this.said === NOT_TAKEN_BACK) this.said = '';
       this.show();
     }, SAVED_FOR_MS);
     this.saved = { undo, ends };
@@ -363,7 +364,7 @@ export class FormPage {
     this.show();
     const { undo } = last;
     if (!(await this.send({ type: 'undo', run: this.run.id, undo }))) {
-      this.said = 'Could not reach Jobfily. Try again.';
+      this.said = NOT_TAKEN_BACK;
       return this.showSaved(undo);
     }
     const now = this.keptNow(undo.question);

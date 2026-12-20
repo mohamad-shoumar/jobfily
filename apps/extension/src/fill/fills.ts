@@ -466,7 +466,8 @@ export class Fills {
       const { unsaved } = await this.runs.note(runId);
       const kept: ToSave[] = [];
       if (run) for (const one of unsaved) if (await this.save(run, one)) kept.push(one);
-      if (kept.length === 0) return;
+      // A run forgotten meanwhile has no note to write again.
+      if (kept.length === 0 || !(await this.runs.byId(runId))) return;
       const now = await this.runs.note(runId);
       const left = now.unsaved.filter((one) => !kept.some((k) => same(k, one)));
       await this.runs.keepNote(runId, { ...now, unsaved: left });
@@ -511,6 +512,8 @@ export class Fills {
       return;
     }
     this.browser.clearNotice(run.id);
+    // What the page left as it closed goes before the run may be forgotten.
+    await this.saveLeft(run.id);
     const note = await this.runs.note(run.id);
     if (note.clickedAt !== null && !run.applied) {
       this.browser.clearAlarm(SENT + run.id);
