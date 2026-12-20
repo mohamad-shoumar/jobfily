@@ -68,7 +68,10 @@ describe('loadConfig', () => {
       loadConfig({ ...valid, VITE_EXTENSION_STORE_ID: ' abcdefghijklmnopabcdefghijklmnop ' })
         .extensionStoreId,
     ).toBe('abcdefghijklmnopabcdefghijklmnop');
-    for (const bad of ['https://chromewebstore.google.com/detail/x', 'ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP'])
+    for (const bad of [
+      'https://chromewebstore.google.com/detail/x',
+      'ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP',
+    ])
       expect(() => loadConfig({ ...valid, VITE_EXTENSION_STORE_ID: bad })).toThrow(
         /VITE_EXTENSION_STORE_ID/,
       );

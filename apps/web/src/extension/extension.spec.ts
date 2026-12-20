@@ -89,7 +89,9 @@ describe('talking to the extension', () => {
         onDisconnect: { addListener: (ended: () => void) => (port.ends = ended) },
       };
     };
-    vi.stubGlobal('chrome', { runtime: { connect, sendMessage: async () => ({ version: '0.1.0' }) } });
+    vi.stubGlobal('chrome', {
+      runtime: { connect, sendMessage: async () => ({ version: '0.1.0' }) },
+    });
     // News comes after a fill, so the page has found the extension by then.
     await findExtension();
     const heard = vi.fn();

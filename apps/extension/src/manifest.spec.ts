@@ -53,7 +53,10 @@ describe('the manifest', () => {
 
     it('leaves out the key: the store gives the item its own id', () => {
       expect(built(store)).not.toHaveProperty('key');
-      expect(built({ JOBFILY_ORIGIN: 'https://jobfily.example' })).toHaveProperty('key', PUBLIC_KEY);
+      expect(built({ JOBFILY_ORIGIN: 'https://jobfily.example' })).toHaveProperty(
+        'key',
+        PUBLIC_KEY,
+      );
     });
 
     it('is otherwise the same manifest as the unpacked build', () => {
@@ -64,9 +67,7 @@ describe('the manifest', () => {
     it.each([{ JOBFILY_ORIGIN: 'http://localhost:5173' }, { JOBFILY_ORIGIN: undefined }])(
       'refuses an origin on this computer: users install it for a real site (%o)',
       (origin) => {
-        expect(() => built({ ...store, ...origin })).toThrow(
-          /JOBFILY_STORE.*https/,
-        );
+        expect(() => built({ ...store, ...origin })).toThrow(/JOBFILY_STORE.*https/);
       },
     );
 

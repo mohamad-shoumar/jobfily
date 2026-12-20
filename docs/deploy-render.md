@@ -263,7 +263,7 @@ Until the extension is in the Chrome Web Store, the Autofill dialog has the step
    ```
 
 2. In the [Chrome Web Store developer dashboard](https://chrome.google.com/webstore/devconsole), click **New item** and upload `apps/extension/dist-store/joblify-extension-<version>.zip`. Fill in the listing and the **Privacy** tab (its privacy policy link is your `https://jobfily.example/privacy`), choose **Unlisted** under **Distribution**, and submit it for review.
-3. Copy the item's id (32 letters, at the top of the item's page in the dashboard) and its store page's address. On `jobfily-web`, **Environment**, set:
+3. Copy the item's id (32 letters from a to p, shown with the item in the dashboard and as the last part of its store page's address) and the store page's address. On `jobfily-web`, **Environment**, set:
    - `VITE_EXTENSION_STORE_ID`: the id. The web app talks to that copy first, then to one built from source; the api lets it in.
    - `VITE_EXTENSION_STORE_URL`: the store page's address, starting `https://chromewebstore.google.com/detail/`. The Autofill dialog then shows **Add to Chrome**, with the build steps folded under it.
 4. **Save, rebuild, and deploy.** Both are built into the web app, so they take effect only with a new build. The worker needs neither.

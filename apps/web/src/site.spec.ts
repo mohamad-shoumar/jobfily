@@ -34,7 +34,8 @@ describe('the deploy facts the pages show, from build-time values (VITE_*)', () 
         VITE_PRIVACY_CONTACT: 'help@jobfily.example',
         VITE_SOURCE_CODE_URL: 'https://code.jobfily.example/jobfily',
         VITE_EXTENSION_STORE_ID: ' abcdefghijklmnopabcdefghijklmnop ',
-        VITE_EXTENSION_STORE_URL: 'https://store.jobfily.example/detail/abcdefghijklmnopabcdefghijklmnop',
+        VITE_EXTENSION_STORE_URL:
+          'https://store.jobfily.example/detail/abcdefghijklmnopabcdefghijklmnop',
       }),
     ).toEqual({
       hosting: 'Example Cloud, Frankfurt (EU)',
@@ -58,7 +59,11 @@ describe('the deploy facts the pages show, from build-time values (VITE_*)', () 
   });
 
   it("takes a store id only in Chrome's shape, 32 letters from a to p: anything else is ignored", () => {
-    for (const bad of ['ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP', 'abcdefghijklmnopabcdefghijklmnoz', 'abc'])
+    for (const bad of [
+      'ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP',
+      'abcdefghijklmnopabcdefghijklmnoz',
+      'abc',
+    ])
       expect(siteFacts({ VITE_EXTENSION_STORE_ID: bad }).extensionStoreId, bad).toBeNull();
   });
 
