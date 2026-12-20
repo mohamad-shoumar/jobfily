@@ -42,9 +42,13 @@ describe('names', () => {
     ['Ana de la Example', 'Ana', 'de la Example'],
     // One word: it is the first name, and there is no last one.
     ['Sam', 'Sam', null],
-    // Where the first name ends is anybody's guess.
-    ['Sam James Example', null, null],
-    ['Maria del Carmen Example', null, null],
+    // The first word is the first name, and the rest the last: a father's name goes with the family's.
+    ['Sam James Example', 'Sam', 'James Example'],
+    ['Rami Fadi Example', 'Rami', 'Fadi Example'],
+    ['Maria del Carmen Example', 'Maria', 'del Carmen Example'],
+    ['Example, Sam James', 'Sam James', 'Example'],
+    // "Abdul" is half a first name.
+    ['Abdul Karim Example', 'Abdul Karim', 'Example'],
     ['Abdul Example', null, null],
     ['山田 太郎', null, null],
   ])('"%s" is %s and %s', (fullName, first, last) => {
@@ -62,6 +66,31 @@ describe('names', () => {
     expect(text('Legal First Name', changes)).toBe('Sam James');
     expect(text('Prénom', changes, { meaning: 'first_name' })).toBe('Sam James');
     expect(text('Surname', changes)).toBe('Example');
+  });
+
+  it('a last name saved once is kept, and the first is the rest', () => {
+    const changes = {
+      answers: { contact: { fullName: 'Sam James Example' } },
+      saved: { 'Last name': 'Example' },
+    };
+    expect(text('First name', changes)).toBe('Sam James');
+    expect(text('Last name', changes)).toBe('Example');
+  });
+
+  it('a first and last name in the profile come before a saved answer and the split', () => {
+    const contact = { fullName: 'Rami Fadi Example', firstName: 'Rami Fadi', lastName: 'Example' };
+    const changes = { answers: { contact }, saved: { 'First name': 'Rami' } };
+    expect(text('First name', changes)).toBe('Rami Fadi');
+    expect(text('Last name', changes, { meaning: 'last_name' })).toBe('Example');
+    expect(text('Full name', changes)).toBe('Rami Fadi Example');
+    const lastOnly = {
+      answers: { contact: { fullName: 'Rami Fadi Example', lastName: 'Example' } },
+    };
+    expect(text('First name', lastOnly)).toBe('Rami Fadi');
+    const noFull = { answers: { contact: { firstName: 'Rami', lastName: 'Example' } } };
+    expect(text('First name', noFull)).toBe('Rami');
+    expect(text('Surname', noFull)).toBe('Example');
+    expect(text('Full name', noFull)).toBeNull();
   });
 
   it.each([
