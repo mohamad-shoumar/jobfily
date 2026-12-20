@@ -39,9 +39,19 @@ function splitName(fullName: string): { first: string | null; last: string | nul
   return { first: words.slice(0, firstLength).join(' '), last: words.slice(firstLength).join(' ') };
 }
 
+/** The rest of the full name when `part` starts it (or ends it), in any case or accent. */
+function restOf(full: string, part: string, fromEnd = false): string | null {
+  const words = full.split(' ');
+  const size = part.split(/\s+/).length;
+  if (size >= words.length) return null;
+  const said = fromEnd ? words.slice(-size) : words.slice(0, size);
+  if (plainWords(said.join(' ')) !== plainWords(part)) return null;
+  return (fromEnd ? words.slice(0, -size) : words.slice(size)).join(' ');
+}
+
 /**
  * The user's names: a first or last name in the profile comes first, then one they saved as an
- * answer, then the split. Given one, the other is what is left of the full name.
+ * answer, then the split. Given one, the other is what is left of the full name, or else left.
  */
 function names(plan: AutofillPlan) {
   const contact = plan.answers.contact;
@@ -49,12 +59,17 @@ function names(plan: AutofillPlan) {
   const saved = (label: RegExp) =>
     plan.savedAnswers.find((kept) => label.test(core(plainWords(kept.question))))?.answer.trim() ??
     null;
-  let first = contact?.firstName?.trim() || saved(FIRST);
-  let last = contact?.lastName?.trim() || (full?.includes(' ') ? saved(LAST) : null);
-  if (full && first && !last && full.startsWith(`${first} `)) last = full.slice(first.length + 1);
-  if (full && last && !first && full.endsWith(` ${last}`)) first = full.slice(0, -last.length - 1);
-  const split = full ? splitName(full) : { first: null, last: null };
-  return { full, first: first || split.first, last: last || split.last };
+  const first = contact?.firstName?.trim() || saved(FIRST);
+  const last = contact?.lastName?.trim() || (full?.includes(' ') ? saved(LAST) : null);
+  if (first || last) {
+    const rest = (part: string, fromEnd = false) => (full ? restOf(full, part, fromEnd) : null);
+    return {
+      full,
+      first: first || (last ? rest(last, true) : null),
+      last: last || (first ? rest(first) : null),
+    };
+  }
+  return { full, ...(full ? splitName(full) : { first: null, last: null }) };
 }
 
 /** Somebody else's details, or a signature. */
