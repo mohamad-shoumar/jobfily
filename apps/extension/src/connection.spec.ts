@@ -1,6 +1,6 @@
 import { EXTENSION_REDIRECT_URI } from '@jobfily/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { JobfilyConnection, type Store } from './connection';
+import { JoblifyConnection, type Store } from './connection';
 
 // The real authorization server answers in e2e/tests/extension/. Here it is a list of answers, so a
 // test can say what the server does at a bad moment.
@@ -27,7 +27,7 @@ describe("the extension's connection to an account", () => {
   let now: number;
   let sent: { path: string; body: string; init: RequestInit }[];
   let answers: (() => Response)[];
-  let connection: JobfilyConnection;
+  let connection: JoblifyConnection;
 
   beforeEach(() => {
     store = new MemoryStore();
@@ -41,7 +41,7 @@ describe("the extension's connection to an account", () => {
       if (path === 'revoke') return new Response(null);
       return answers.shift()!();
     };
-    connection = new JobfilyConnection(ORIGIN, store, server as typeof fetch, () => now);
+    connection = new JoblifyConnection(ORIGIN, store, server as typeof fetch, () => now);
   });
 
   const answerTo = (authorize: string, params: Record<string, string>) => {
@@ -126,7 +126,7 @@ describe("the extension's connection to an account", () => {
     ]);
   });
 
-  it('keeps the connection when Jobfily is down, and forgets it when Jobfily ended it', async () => {
+  it('keeps the connection when Joblify is down, and forgets it when Joblify ended it', async () => {
     await connect();
     now += 3600 * 1000;
     answers.push(() => new Response('bad gateway', { status: 502 }));
@@ -136,7 +136,7 @@ describe("the extension's connection to an account", () => {
     expect(store.kept.size).toBe(0);
   });
 
-  it('a token Jobfily refused is replaced though its hour is not over, once for all who were refused', async () => {
+  it('a token Joblify refused is replaced though its hour is not over, once for all who were refused', async () => {
     await connect();
     answers.push(() => tokens(2));
     expect(
@@ -144,7 +144,7 @@ describe("the extension's connection to an account", () => {
     ).toEqual(['jfa_2', 'jfa_2']);
   });
 
-  it('a connection ended at Jobfily is forgotten as soon as its token is refused', async () => {
+  it('a connection ended at Joblify is forgotten as soon as its token is refused', async () => {
     await connect();
     answers.push(() => Response.json({ error: 'invalid_grant' }, { status: 400 }));
     expect(await connection.accessToken('jfa_1')).toBeNull();

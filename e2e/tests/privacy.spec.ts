@@ -8,7 +8,7 @@ test('the privacy page is linked from the footer and the sign-in page, and says 
   await page.goto(webUrl());
   await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' }).click();
   await expect(page).toHaveURL(`${webUrl()}/privacy`);
-  await expect(page).toHaveTitle('Privacy · Jobfily');
+  await expect(page).toHaveTitle('Privacy · Joblify');
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
 

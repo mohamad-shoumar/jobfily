@@ -34,7 +34,7 @@ function chromeStandIn(origin: string) {
 }
 
 // A match pattern without a port, as a real address gives, lets every port of that host in.
-it('only Jobfily’s own pages are answered, not another port of its address', async () => {
+it('only Joblify’s own pages are answered, not another port of its address', async () => {
   const ask = chromeStandIn('https://jobfily.example');
   await import('./background');
   expect(await ask('https://jobfily.example')).toEqual({ version: '0.1.0' });

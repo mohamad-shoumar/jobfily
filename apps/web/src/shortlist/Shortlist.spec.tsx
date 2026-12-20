@@ -153,7 +153,7 @@ describe('your shortlist: "Not for me" that does not work', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Not for me: Job 1' }));
     await waitFor(() => expect(titles()).toEqual(['Job 1', 'Job 2']));
     const row = screen.getByRole('article', { name: 'Job 1' });
-    expect(within(row).getByRole('alert')).toHaveTextContent('Jobfily is not answering right now');
+    expect(within(row).getByRole('alert')).toHaveTextContent('Joblify is not answering right now');
     expect(screen.getByRole('status', { name: 'Shortlist results' })).toBeInTheDocument();
     expect(button('More jobs')).toBeEnabled();
   });
@@ -200,7 +200,7 @@ describe('your shortlist: "Not for me" that does not work', () => {
     );
     const drawer = await screen.findByRole('dialog', { name: 'Job 2' });
     expect(await within(drawer).findByRole('alert')).toHaveTextContent(
-      /Job 1.*Jobfily is not answering right now/,
+      /Job 1.*Joblify is not answering right now/,
     );
   });
 });

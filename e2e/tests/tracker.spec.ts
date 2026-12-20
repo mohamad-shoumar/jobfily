@@ -46,7 +46,7 @@ const slowWrites = (page: Page) =>
 const openTracker = async (page: Page) => {
   await header(page).getByRole('link', { name: 'Tracker' }).click();
   await expect(page).toHaveURL(`${webUrl()}/tracker`);
-  await expect(page).toHaveTitle('Tracker · Jobfily');
+  await expect(page).toHaveTitle('Tracker · Joblify');
 };
 
 test('save a job from the shortlist, mark it applied, move it on, and remove it', async ({

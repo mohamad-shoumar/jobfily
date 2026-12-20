@@ -43,7 +43,7 @@ test('on a form in a modal dialog the bar can be used', async ({
   await expect(bar(form)).toContainText('2 need you');
   await bar(form).getByRole('button', { name: NOTICE }).click({ timeout: 5000 });
   await expect(form.getByLabel(NOTICE, { exact: true })).toBeFocused();
-  await bar(form).getByRole('button', { name: 'Hide Jobfily' }).click({ timeout: 5000 });
+  await bar(form).getByRole('button', { name: 'Hide Joblify' }).click({ timeout: 5000 });
   await expect(bar(form)).not.toContainText('Left for you');
 });
 
@@ -60,8 +60,8 @@ test('in a window of 1280 at 400% zoom the bar starts folded, with the count on 
   await form.setViewportSize({ width: 320, height: 256 });
   await form.getByRole('button', { name: 'Next' }).click();
   await expect(form).toHaveURL(`https://${SITE}/step2`);
-  const folded = bar(form).getByRole('button', { name: 'Show Jobfily' });
-  await expect(folded).toHaveText('Jobfily: 2 need you');
+  const folded = bar(form).getByRole('button', { name: 'Show Joblify' });
+  await expect(folded).toHaveText('Joblify: 2 need you');
   const over = (await bar(form).boundingBox())!;
   for (const label of ['First Name', 'Last Name']) {
     const box = (await form.getByLabel(label).boundingBox())!;

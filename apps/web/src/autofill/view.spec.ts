@@ -96,7 +96,7 @@ describe('what a job says about its Autofill', () => {
     );
   });
 
-  it('only a closed job offers Closed, and only a form Jobfily cannot fill offers the posting', () => {
+  it('only a closed job offers Closed, and only a form Joblify cannot fill offers the posting', () => {
     const which = (offer: 'close' | 'posting') =>
       AUTOFILL_FAILURES.filter((f) => viewOf(undefined, failed(f)).offer === offer);
     expect(which('close')).toEqual(['job_closed']);

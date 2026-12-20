@@ -55,7 +55,7 @@ describe('what the page says about a failure: its own words, never the api text'
       'Countries are two-letter codes, like DE or GB.',
     );
     expect(problemMessage('skills: not in the skill registry: Cobol, Fortran')).toBe(
-      'Jobfily does not know these skills: Cobol, Fortran. Check the spelling, or leave them out.',
+      'Joblify does not know these skills: Cobol, Fortran. Check the spelling, or leave them out.',
     );
   });
 
@@ -68,7 +68,7 @@ describe('what the page says about a failure: its own words, never the api text'
 
   it('asking to be emailed about a field that has jobs is told in plain words', () => {
     expect(problemMessage('notifyWhenFieldOpens: only for a field with no jobs yet')).toBe(
-      'Emails are only for a field Jobfily has no jobs in yet. Pick your field and try again.',
+      'Emails are only for a field Joblify has no jobs in yet. Pick your field and try again.',
     );
   });
 
@@ -91,7 +91,7 @@ describe('what the page says about a failure: its own words, never the api text'
   it('an api that is down says so plainly and can be tried again', () => {
     const down = failureOf(502, null, null);
     expect(messageFor(down)).toBe(
-      'Jobfily is not answering right now. Please try again in a moment.',
+      'Joblify is not answering right now. Please try again in a moment.',
     );
     expect(canRetry(down)).toBe(true);
     expect(canRetry(failureOf(400, null, null))).toBe(false);

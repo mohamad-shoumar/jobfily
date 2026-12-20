@@ -11,7 +11,7 @@ describe('what a refused work history or answer says', () => {
       'Some of your work history could not be saved. Please check it and try again.',
     );
     expect(problemMessage('work: too much text')).toBe(
-      'Your jobs have more text than Jobfily can keep. Please shorten the descriptions.',
+      'Your jobs have more text than Joblify can keep. Please shorten the descriptions.',
     );
     expect(problemMessage('question: about one company only')).toBe(
       'This answer is about one company, so it cannot be saved for every job.',

@@ -156,7 +156,7 @@ describe('the site counts in Postgres: every user, counts only', { timeout: 120_
     const claude = await client('Claude', 'metadata_document');
     const chatgpt = await client('ChatGPT', 'registered');
     const unnamed = await client(null, 'registered');
-    const extension = await client('Jobfily extension', 'registered');
+    const extension = await client('Joblify extension', 'registered');
     await grant(today, claude, { tokens: 'access' });
     await grant(sixDays, claude, { tokens: 'refresh' });
     await grant(overAWeek, claude, { tokens: 'access', revoked: true });

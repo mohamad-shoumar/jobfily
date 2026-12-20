@@ -46,18 +46,18 @@ describe('which page an address shows', () => {
 
 describe('page titles', () => {
   it('each page has its own title, with the app name last', () => {
-    expect(titleFor('shortlist')).toBe('Shortlist · Jobfily');
-    expect(titleFor('tracker')).toBe('Tracker · Jobfily');
-    expect(titleFor('hidden')).toBe('Jobs you hid · Jobfily');
-    expect(titleFor('profile')).toBe('Your profile · Jobfily');
-    expect(titleFor('welcome')).toBe('Welcome · Jobfily');
-    expect(titleFor('privacy')).toBe('Privacy · Jobfily');
-    expect(titleFor('not_found')).toBe('Page not found · Jobfily');
-    expect(titleFor('stats')).toBe('Site stats · Jobfily');
+    expect(titleFor('shortlist')).toBe('Shortlist · Joblify');
+    expect(titleFor('tracker')).toBe('Tracker · Joblify');
+    expect(titleFor('hidden')).toBe('Jobs you hid · Joblify');
+    expect(titleFor('profile')).toBe('Your profile · Joblify');
+    expect(titleFor('welcome')).toBe('Welcome · Joblify');
+    expect(titleFor('privacy')).toBe('Privacy · Joblify');
+    expect(titleFor('not_found')).toBe('Page not found · Joblify');
+    expect(titleFor('stats')).toBe('Site stats · Joblify');
   });
 
   it('the home page is the app name alone', () => {
-    expect(titleFor('home')).toBe('Jobfily');
+    expect(titleFor('home')).toBe('Joblify');
   });
 });
 

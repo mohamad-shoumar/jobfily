@@ -41,7 +41,7 @@ describe('where the extension can be loaded', () => {
 });
 
 describe('the command that builds the extension', () => {
-  it('names this Jobfily, as the computer’s own shell writes it', () => {
+  it('names this Joblify, as the computer’s own shell writes it', () => {
     expect(buildCommand('https://jobfily.example', MAC)).toBe(
       'JOBFILY_ORIGIN=https://jobfily.example pnpm --filter @jobfily/extension build',
     );

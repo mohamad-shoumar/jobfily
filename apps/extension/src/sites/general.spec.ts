@@ -161,7 +161,7 @@ describe('the questions of a form, in its own words and order', () => {
     ]);
   });
 
-  it.each(FORMS)('%s: every question can be sent to Jobfily, and has an id of its own', (name) => {
+  it.each(FORMS)('%s: every question can be sent to Joblify, and has an id of its own', (name) => {
     open(name);
     const fields = general.fields();
     expect(fields.length).toBeGreaterThan(0);

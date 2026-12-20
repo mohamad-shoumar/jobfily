@@ -37,7 +37,7 @@ export function appEnv(s: { name: string }): string[] {
     MAIL_SENDER: 'resend',
     // Never used: no test asks for a sign-in email.
     RESEND_API_KEY: 're_render_smoke_not_a_key',
-    MAIL_FROM: 'Jobfily <sign-in@jobfily.example>',
+    MAIL_FROM: 'Joblify <sign-in@jobfily.example>',
     CATALOG_AI_TAGGER: 'off',
     // Render sets PORT for every web service; 10000 is its default.
     PORT: '10000',

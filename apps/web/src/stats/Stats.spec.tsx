@@ -94,7 +94,7 @@ describe('the site stats page (/stats)', () => {
       '17',
     );
     expect(screen.getByText('Open jobs').nextElementSibling).toHaveTextContent('3,456');
-    expect(document.title).toBe('Site stats · Jobfily');
+    expect(document.title).toBe('Site stats · Joblify');
   });
 
   it('sign-ups per day: one bar a day for 30 days, and the same as a list with each day’s count', async () => {
@@ -112,7 +112,7 @@ describe('the site stats page (/stats)', () => {
     answers['GET /me'] = () => json({ email: 'sam@example.com' });
     open('/stats');
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
-    await waitFor(() => expect(document.title).toBe('Page not found · Jobfily'));
+    await waitFor(() => expect(document.title).toBe('Page not found · Joblify'));
     expect(asked).not.toContain('GET /owner/stats');
   });
 
@@ -121,7 +121,7 @@ describe('the site stats page (/stats)', () => {
     open('/stats');
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
     expect(window.location.pathname).toBe('/stats');
-    expect(document.title).toBe('Page not found · Jobfily');
+    expect(document.title).toBe('Page not found · Joblify');
     expect(asked).not.toContain('GET /owner/stats');
   });
 

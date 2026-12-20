@@ -109,7 +109,7 @@ export class TestOAuthProvider implements OAuthClientProvider {
 
   get clientMetadata(): OAuthClientMetadata {
     return {
-      client_name: this.options.clientName ?? 'Jobfily test client',
+      client_name: this.options.clientName ?? 'Joblify test client',
       redirect_uris: [this.redirectUrl],
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],

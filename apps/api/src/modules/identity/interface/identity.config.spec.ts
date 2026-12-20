@@ -66,12 +66,12 @@ describe('loadIdentityConfig', () => {
           ...PRODUCTION,
           MAIL_SENDER: 'resend',
           RESEND_API_KEY: 're_test_key',
-          MAIL_FROM: 'Jobfily <sign-in@jobfily.example>',
+          MAIL_FROM: 'Joblify <sign-in@jobfily.example>',
         }).mailSender,
       ).toEqual({
         kind: 'resend',
         apiKey: 're_test_key',
-        from: 'Jobfily <sign-in@jobfily.example>',
+        from: 'Joblify <sign-in@jobfily.example>',
       });
     });
 
@@ -100,17 +100,17 @@ describe('loadIdentityConfig', () => {
     const resend = { NODE_ENV: 'test', MAIL_SENDER: 'resend', RESEND_API_KEY: 're_test_key' };
     for (const from of [
       'sign-in@jobfily.example',
-      'Jobfily <sign-in@jobfily.example>',
-      '"Jobfily sign-in" <sign-in@mail.jobfily.example>',
+      'Joblify <sign-in@jobfily.example>',
+      '"Joblify sign-in" <sign-in@mail.jobfily.example>',
     ])
       expect(loadIdentityConfig({ ...resend, MAIL_FROM: from }).mailSender).toMatchObject({ from });
     for (const from of [
       'jobfily',
-      'Jobfily <>',
-      'Jobfily sign-in@jobfily.example',
+      'Joblify <>',
+      'Joblify sign-in@jobfily.example',
       '<sign-in@jobfily>',
       'a@b@jobfily.example',
-      'Jobfily <sign-in@jobfily.example> extra',
+      'Joblify <sign-in@jobfily.example> extra',
       'sign-in@jobfily.example\nBcc: x@example.com',
     ])
       expect(variablesOf({ ...resend, MAIL_FROM: from }), from).toEqual(['MAIL_FROM']);

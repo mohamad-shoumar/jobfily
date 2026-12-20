@@ -200,7 +200,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
     it('registration, consent with a session, code with state and issuer, token: the tools are listed', async () => {
       expect(adaProvider.approval).toMatchObject({ iss: origin });
       expect(adaProvider.approval!.consent).toMatchObject({
-        client: { kind: 'registered', name: 'Jobfily test client', domain: null },
+        client: { kind: 'registered', name: 'Joblify test client', domain: null },
         redirectHost: '127.0.0.1',
         loopbackOnly: true,
       });

@@ -16,14 +16,14 @@ describe('the manifest', () => {
     expect(id).toBe(EXTENSION_ID);
   });
 
-  it("lets only the Jobfily origin's pages message the extension, and reads the origin back", () => {
+  it("lets only the Joblify origin's pages message the extension, and reads the origin back", () => {
     const m = built({ JOBFILY_ORIGIN: 'https://jobfily.example' });
     expect(m.externally_connectable).toEqual({ matches: ['https://jobfily.example/*'] });
     expect(originOf(m)).toBe('https://jobfily.example');
     expect(originOf(built({}))).toBe('http://localhost:5173');
   });
 
-  it('may read Jobfily and the four job sites; any other site is asked for when it is needed', () => {
+  it('may read Joblify and the four job sites; any other site is asked for when it is needed', () => {
     const m = built({ JOBFILY_ORIGIN: 'https://jobfily.example' });
     expect(m.host_permissions).toEqual([
       'https://jobfily.example/*',

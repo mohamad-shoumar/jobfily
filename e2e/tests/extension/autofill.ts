@@ -26,7 +26,7 @@ export async function openForm(browser: ExtensionBrowser, jobId: string): Promis
   return opened;
 }
 
-export const bar = (page: Page) => page.getByRole('region', { name: 'Jobfily', exact: true });
+export const bar = (page: Page) => page.getByRole('region', { name: 'Joblify', exact: true });
 
 export interface Notice {
   id: string;

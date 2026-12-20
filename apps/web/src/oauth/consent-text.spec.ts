@@ -27,7 +27,7 @@ describe('the consent page text', () => {
         ...claude,
         client: { id: 'jfm_x', kind: 'registered', name: 'Some Tool', uri: null, domain: null },
       }),
-    ).toBe('"Some Tool" (a name the app gave itself; Jobfily has not checked it)');
+    ).toBe('"Some Tool" (a name the app gave itself; Joblify has not checked it)');
     expect(
       clientLine({
         ...claude,
@@ -36,11 +36,11 @@ describe('the consent page text', () => {
     ).toBe('An app that gave no name');
   });
 
-  it('the Jobfily extension is known by where its answer goes, never by the name a client gives', () => {
+  it('the Joblify extension is known by where its answer goes, never by the name a client gives', () => {
     expect(isExtension({ ...claude, redirectUri: EXTENSION_REDIRECT_URI })).toBe(true);
     expect(isExtension({ ...claude, redirectUri: `${EXTENSION_REDIRECT_URI}/x` })).toBe(false);
     expect(
-      isExtension({ ...claude, client: { ...claude.client, name: 'Jobfily extension' } }),
+      isExtension({ ...claude, client: { ...claude.client, name: 'Joblify extension' } }),
     ).toBe(false);
   });
 

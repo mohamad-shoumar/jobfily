@@ -25,7 +25,7 @@ describe('cookies', () => {
     });
   });
 
-  describe('setCookie: the attributes every Jobfily cookie gets', () => {
+  describe('setCookie: the attributes every Joblify cookie gets', () => {
     it('is httpOnly, SameSite=Lax, path /, with Max-Age, and Secure when asked', () => {
       expect(setCookie('s', 'v', { maxAgeSeconds: 60, secure: true })).toBe(
         's=v; Path=/; Max-Age=60; HttpOnly; SameSite=Lax; Secure',

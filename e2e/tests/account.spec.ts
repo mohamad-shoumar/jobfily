@@ -9,7 +9,7 @@ test('the account page shows who you are and the MCP address, and Delete account
   await signIn(page, email);
   await header(page).getByRole('link', { name: 'Account' }).click();
   await expect(page).toHaveURL(`${webUrl()}/account`);
-  await expect(page).toHaveTitle('Account · Jobfily');
+  await expect(page).toHaveTitle('Account · Joblify');
   await expect(page.getByRole('main')).toContainText(`Signed in as ${email}`);
   await expect(page.getByRole('main').getByLabel('MCP address')).toHaveText(`${webUrl()}/api/mcp`);
 
@@ -40,7 +40,7 @@ test('the account page shows who you are and the MCP address, and Delete account
   // Said once: it is not there again when you come back to the home page.
   await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' }).click();
   await expect(page).toHaveURL(`${webUrl()}/privacy`);
-  await header(page).getByRole('link', { name: 'Jobfily' }).click();
+  await header(page).getByRole('link', { name: 'Joblify' }).click();
   await expect(page).toHaveURL(`${webUrl()}/`);
   await expect(page.getByRole('status', { name: 'Account deleted' })).toHaveCount(0);
 });
