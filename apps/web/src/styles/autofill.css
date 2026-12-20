@@ -70,3 +70,13 @@
 .install-steps .copy-row {
   margin-top: var(--space-2);
 }
+
+/* The build steps, folded under the store's button. */
+.install-yourself {
+  margin-top: var(--space-3);
+}
+
+.install-yourself summary {
+  cursor: pointer;
+  font-weight: 600;
+}
