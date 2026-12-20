@@ -2,3 +2,11 @@
 36035f7262c35acbcbae9dca1287600de87dce35:apps/api/src/modules/catalog/infrastructure/ai/deepseek-tag-model.spec.ts:generic-api-key:12
 # A made-up Resend key in the first version of the Resend sender's spec (since replaced).
 abcce071b0e1558ae44b18760aaae6b6335a0f82:apps/api/src/modules/identity/infrastructure/resend-mail-sender.spec.ts:generic-api-key:7
+# Saved Lever forms: the hCaptcha site key every Lever form publishes in its page (public by design), and a posting id in a saved page's title.
+2750ef9156552914e43947ae513fcb2b0eac78e2:apps/extension/src/sites/__fixtures__/lever/arraylabs.html:generic-api-key:28
+2750ef9156552914e43947ae513fcb2b0eac78e2:apps/extension/src/sites/__fixtures__/lever/elty.html:generic-api-key:30
+2750ef9156552914e43947ae513fcb2b0eac78e2:apps/extension/src/sites/__fixtures__/lever/keyloop.html:generic-api-key:86
+2750ef9156552914e43947ae513fcb2b0eac78e2:apps/extension/src/sites/__fixtures__/lever/mulberry.html:generic-api-key:101
+2750ef9156552914e43947ae513fcb2b0eac78e2:apps/extension/src/sites/__fixtures__/lever/redwoodstrategygroup.html:generic-api-key:1
+2750ef9156552914e43947ae513fcb2b0eac78e2:apps/extension/src/sites/__fixtures__/lever/redwoodstrategygroup.html:generic-api-key:36
+2750ef9156552914e43947ae513fcb2b0eac78e2:apps/extension/src/sites/__fixtures__/lever/skaylink.html:generic-api-key:33
