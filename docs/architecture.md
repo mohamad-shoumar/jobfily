@@ -97,14 +97,14 @@ React with no router or UI library. `src/routes.ts` maps each path to a page (`/
 - **Styling.** Plain CSS files bundled by Vite (`src/styles/`): design tokens as custom properties, light and dark by `prefers-color-scheme`, a system font stack. The CSP (`style-src 'self'`, ADR 015) allows no inline styles, so there are no `style` attributes.
 - **Deploy facts** the privacy page and footer show (hosting, mail provider, contact, source code link) come from build-time values (`VITE_HOSTING`, `VITE_MAIL_PROVIDER`, `VITE_PRIVACY_CONTACT`, `VITE_SOURCE_CODE_URL`), read in `src/site.ts`; unset, the page says they are not filled in, the contact is a placeholder and no source code link is shown (`layout/SourceCodeLink.tsx`).
 
-- **The extension.** The web app finds it by messaging its fixed id (`src/extension/`); the Autofill button, its state on the cards and the install steps are in `src/autofill/`.
+- **The extension.** The web app finds it by messaging its id (`src/extension/`): the Chrome Web Store copy's (`VITE_EXTENSION_STORE_ID`, when set) first, then the fixed id of a copy built from source, and talks only to the one that answered. The Autofill button, its state on the cards and the install dialog (an "Add to Chrome" link once `VITE_EXTENSION_STORE_URL` is set, and the build steps) are in `src/autofill/`.
 
 ## The extension (`apps/extension`)
 
 A Chrome extension (Manifest V3) that fills a job's application form in the user's own browser and stops before Submit (ADR 018). It is built for one Jobfily address. How its code is laid out, its rules and how to add a job site: [its README](../apps/extension/README.md).
 
 ```
-Web app: click on Autofill ─► message to the extension's fixed id ─► service worker
+Web app: click on Autofill ─► message to the extension's id ─► service worker
 Service worker ─► GET /api/autofill/jobs/:id (bearer, resource /api/autofill): the plan
                ─► opens the job's form in a new tab and puts content.js in it
 content.js     ─► site adapter: what the form asks ─► answers: what the user saved, or nothing

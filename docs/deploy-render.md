@@ -72,7 +72,7 @@ Keep its client ID and client secret for step 3. Without them, Google sign-in is
    | `GOOGLE_CLIENT_ID`     | from step 2, or leave empty                                                                          |
    | `GOOGLE_CLIENT_SECRET` | from step 2, or leave empty (both or neither)                                                        |
 
-   All five belong to `jobfily-web`. The worker reads none of them.
+   All five belong to `jobfily-web`. The worker reads none of them. Render also asks for `VITE_EXTENSION_STORE_ID` and `VITE_EXTENSION_STORE_URL`: leave both empty until the extension is in the Chrome Web Store ([below](#chrome-web-store)).
 
 5. Click **Apply**. Render creates the database, the environment group and both services, builds the image for each service, runs `jobfily migrate up` before each one starts, and then starts them.
 

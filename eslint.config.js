@@ -205,6 +205,7 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      '**/dist-store/**',
       '**/coverage/**',
       '**/reports/**',
       '**/.stryker-tmp/**',
