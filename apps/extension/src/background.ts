@@ -107,9 +107,11 @@ chrome.storage.local.onChanged.addListener(({ [CONNECTION]: changed }) => {
 });
 chrome.storage.session.onChanged.addListener((changes) => {
   for (const [key, { oldValue, newValue }] of Object.entries(changes)) {
-    const clickedAt = Note.safeParse(newValue).data?.clickedAt ?? null;
-    if (!key.startsWith(NOTE) || clickedAt === null) continue;
-    if (Note.safeParse(oldValue).data?.clickedAt !== clickedAt)
+    if (!key.startsWith(NOTE)) continue;
+    const note = Note.safeParse(newValue).data;
+    if ((note?.unsaved.length ?? 0) > 0) void fills.saveLeft(key.slice(NOTE.length));
+    const clickedAt = note?.clickedAt ?? null;
+    if (clickedAt !== null && Note.safeParse(oldValue).data?.clickedAt !== clickedAt)
       void fills.submitClicked(key.slice(NOTE.length));
   }
 });

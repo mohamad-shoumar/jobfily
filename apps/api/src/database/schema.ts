@@ -417,7 +417,13 @@ export interface WorkHistoriesTable {
 }
 
 /** An answer for any job's form, by questionKey() of packages/shared (migration 0019). */
-export interface SavedAnswersTable {
+export interface SavedAnswersTable extends AnswersTable {
+  /** The job of the form it was saved from, and that job's company; both null when none (0021). */
+  source_job_id: ColumnType<string | null, string | null | undefined, string | null>;
+  source_company: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+interface AnswersTable {
   user_id: string;
   question_key: string;
   question: string;
@@ -426,7 +432,7 @@ export interface SavedAnswersTable {
 }
 
 /** An answer for one job's form only; it goes with the job's card (migration 0019). */
-export interface ApplicationAnswersTable extends SavedAnswersTable {
+export interface ApplicationAnswersTable extends AnswersTable {
   job_id: Id;
 }
 

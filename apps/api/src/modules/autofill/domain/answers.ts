@@ -12,8 +12,23 @@ export interface KeyedAnswer extends Answer {
   key: string;
 }
 
+/** The job of the form an answer for all jobs was saved from, and its company as named then. */
+export interface AnswerSource {
+  jobId: string;
+  company: string;
+}
+
+/** The job an answer kept for one job belongs to. */
+export interface AnswerJob {
+  id: string;
+  title: string;
+  company: string;
+}
+
 export interface StoredAnswer extends KeyedAnswer {
   updatedAt: Date;
+  /** Only for an answer for all jobs: where it came from; null when from no form. */
+  source?: AnswerSource | null;
 }
 
 /**
@@ -62,13 +77,15 @@ export function judgeAnswers(
 /**
  * What saving `answers` at `at` writes, given the ones already kept: new and changed answers only
  * (data rule 3), and no new question past `max`. `saved` is every answer now kept, `full` the new
- * ones left out.
+ * ones left out. An answer changed from `source` comes from there; one changed from nowhere (the
+ * web app) keeps where it came from.
  */
 export function planSave(
   kept: readonly StoredAnswer[],
   answers: readonly KeyedAnswer[],
   max: number,
   at: Date,
+  source?: AnswerSource | null,
 ): { write: StoredAnswer[]; saved: StoredAnswer[]; full: KeyedAnswer[] } {
   const before = new Map(kept.map((a) => [a.key, a]));
   let room = max - before.size;
@@ -86,7 +103,8 @@ export function planSave(
       continue;
     }
     if (!old) room -= 1;
-    const next = { ...answer, updatedAt: at };
+    const from = source ?? old?.source;
+    const next = { ...answer, updatedAt: at, ...(from !== undefined && { source: from }) };
     write.push(next);
     saved.push(next);
   }

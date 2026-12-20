@@ -20,6 +20,7 @@ import {
   type MeResponse,
   SaveAnswers,
   type SaveAnswersResponse,
+  UndoAnswer,
 } from '@jobfily/shared';
 import { unstorableText } from '../../../shared/stored-text.js';
 import { GetAccount } from '../../identity/application/account.js';
@@ -29,7 +30,13 @@ import { readAnswers } from '../../profile/interface/profile-response.js';
 import { problemsOf, refused } from '../../shortlist/interface/refused.js';
 import { MarkApplied } from '../../tracker/application/mark-applied.js';
 import type { SaveAnswersResult } from '../application/answers.js';
-import { GetFillPlan, type NoCard, ReportRun, SaveFormAnswers } from '../application/fill.js';
+import {
+  GetFillPlan,
+  type NoCard,
+  ReportRun,
+  SaveFormAnswers,
+  UndoFormAnswer,
+} from '../application/fill.js';
 import { answerResponse } from './answers.controller.js';
 import { ExtensionGuard, ExtensionUser } from './extension.guard.js';
 
@@ -60,6 +67,7 @@ export class AutofillController {
     @Inject(GetResume) private readonly getResume: GetResume,
     @Inject(ReportRun) private readonly reportRun: ReportRun,
     @Inject(SaveFormAnswers) private readonly saveAnswers: SaveFormAnswers,
+    @Inject(UndoFormAnswer) private readonly undoAnswer: UndoFormAnswer,
     @Inject(MarkApplied) private readonly markApplied: MarkApplied,
   ) {}
 
@@ -129,7 +137,7 @@ export class AutofillController {
     return { ...run, startedAt: startedAt.toISOString(), updatedAt: updatedAt.toISOString() };
   }
 
-  /** Keeps the answers the user typed and agreed to save; says what was kept where. */
+  /** Keeps the answers the user typed on the form; says what was kept where. */
   @Post('jobs/:jobId/answers')
   @HttpCode(200)
   async answers(
@@ -141,8 +149,22 @@ export class AutofillController {
     if (!parsed.success) throw refused(problemsOf(parsed.error.issues));
     const result = await this.saveAnswers.execute(userId, jobId, parsed.data);
     if (result.kind !== 'done') throw refusedCard(result.kind);
-    const { forAllJobs, forThisJob } = result.value;
-    return { forAllJobs: kept(forAllJobs), forThisJob: kept(forThisJob) };
+    const { forAllJobs, forThisJob, profile } = result.value;
+    return { forAllJobs: kept(forAllJobs), forThisJob: kept(forThisJob), profile };
+  }
+
+  /** Takes back one answer saved on the form (UndoAnswer): the user clicked Undo. */
+  @Post('jobs/:jobId/answers/undo')
+  @HttpCode(204)
+  async undo(
+    @ExtensionUser() userId: string,
+    @Param('jobId') jobId: string,
+    @Body() body: unknown,
+  ): Promise<void> {
+    const parsed = UndoAnswer.safeParse(body);
+    if (!parsed.success) throw refused(problemsOf(parsed.error.issues));
+    if ((await this.undoAnswer.execute(userId, jobId, parsed.data)) === 'not_found')
+      throw notFound();
   }
 
   /** The site confirmed the application the user submitted: the card moves to Applied. */

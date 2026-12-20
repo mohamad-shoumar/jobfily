@@ -17,7 +17,7 @@ describe('the bar and the page under it', () => {
 
   it('the page hears no key or click made in the bar', () => {
     const bar = new Bar({} as BarEvents, () => []);
-    const view = { left: [], drafts: false, typed: [], offering: false, said: '', again: false };
+    const view = { left: [], drafts: false, saved: null, said: '', again: false };
     bar.show({ ...view, run: newRun('r1', '1', 0) });
     const inside = document.documentElement.querySelector(':scope > div')!.shadowRoot!;
     const heard = vi.fn();

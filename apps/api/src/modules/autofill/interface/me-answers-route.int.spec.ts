@@ -1,4 +1,4 @@
-import { SavedAnswer, SavedAnswersResponse } from '@jobfily/shared';
+import { JobAnswersResponse, SavedAnswer, SavedAnswersResponse } from '@jobfily/shared';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { signedInApi, type SignedInApi } from '../../../testing/signed-in-api.js';
@@ -132,5 +132,80 @@ describe('/me/answers', { timeout: 120_000 }, () => {
     await api.as(alex.cookie)('put', `/me/applications/${job!.jobId}`).expect(200);
     expect((await api.as(alex.cookie)('get', path).expect(200)).body).toEqual({ answers: [] });
     await api.as(sam.cookie)('get', '/me/applications/abc/answers').expect(404);
+  });
+
+  describe('every answer kept for one job, and moving one between one job and all jobs', () => {
+    let calder: string;
+    let stripe: string;
+    beforeAll(async () => {
+      const at = new Date();
+      [stripe] = (
+        await storeTuneJobs(api.t.db, [
+          { id: 'greenhouse:stripe:8243615', postedAt: at, firstSeen: at },
+        ])
+      ).map((j) => j.jobId) as [string];
+      // Stored by the test above.
+      const { rows } = await sql<{ id: string }>`
+        select j.id from jobs j join companies c on c.id = j.company_id
+        where c.name = 'calder'`.execute(api.t.db);
+      calder = rows[0]!.id;
+    });
+    const jobAnswers = async (cookie: string) =>
+      JobAnswersResponse.parse((await api.as(cookie)('get', '/me/job-answers').expect(200)).body)
+        .answers;
+    const ofJob = (jobId: string) => `/me/applications/${jobId}/answers`;
+    const why = { question: 'Why us?', answer: 'The product.' };
+    const notice = { question: 'Notice period', answer: 'One month' };
+
+    it('GET /me/job-answers lists them with their job, to their user only', async () => {
+      const sam = await api.newUser();
+      const alex = await api.newUser();
+      await api.anyone('get', '/me/job-answers').expect(401);
+      const save = api.app.get(SaveFormAnswers);
+      await save.execute(sam.id, calder, { forAllJobs: [], forThisJob: [why, notice] });
+      await save.execute(sam.id, stripe, { forAllJobs: [], forThisJob: [why] });
+      const mine = await jobAnswers(sam.cookie);
+      expect(mine.map((a) => [a.job.company, a.question])).toEqual([
+        ['calder', 'Notice period'],
+        ['calder', 'Why us?'],
+        ['stripe', 'Why us?'],
+      ]);
+      expect(mine[0]!.job).toMatchObject({ id: calder, title: expect.any(String) });
+      expect(await jobAnswers(alex.cookie)).toEqual([]);
+    });
+
+    it('PUT and DELETE change one job’s answer, only with its card, only the user’s own', async () => {
+      const sam = await api.newUser();
+      const alex = await api.newUser();
+      await api.as(sam.cookie)('put', ofJob(calder)).send(why).expect(404);
+      await api.as(sam.cookie)('put', `/me/applications/${calder}`).expect(200);
+      const saved = await api.as(sam.cookie)('put', ofJob(calder)).send(why).expect(200);
+      expect(SavedAnswer.parse(saved.body)).toMatchObject(why);
+      await api
+        .as(sam.cookie)('put', ofJob(calder))
+        .send({ question: '?', answer: 'x' })
+        .expect(400);
+      // Another user, even with a card of their own, reaches nothing of Sam's.
+      await api.as(alex.cookie)('put', `/me/applications/${calder}`).expect(200);
+      const gone = `${ofJob(calder)}?question=${encodeURIComponent(why.question)}`;
+      await api.as(alex.cookie)('delete', gone).expect(404);
+      expect(await jobAnswers(sam.cookie)).toMatchObject([why]);
+      await api.as(sam.cookie)('delete', gone).expect(204);
+      await api.as(sam.cookie)('delete', gone).expect(404);
+      expect(await jobAnswers(sam.cookie)).toEqual([]);
+    });
+
+    it('PUT /me/answers with fromJob keeps it for all jobs as from that job, unless it names that company', async () => {
+      const sam = await api.newUser();
+      await put(sam.cookie, { ...notice, fromJob: calder }).expect(200);
+      expect(await list(sam.cookie)).toMatchObject([
+        { ...notice, source: { jobId: calder, company: 'calder' } },
+      ]);
+      expect(
+        (await put(sam.cookie, { question: 'Why?', answer: 'Calder', fromJob: calder }).expect(400))
+          .body.problems,
+      ).toEqual(['question: about one company only']);
+      await put(sam.cookie, { ...notice, fromJob: '999999999' }).expect(404);
+    });
   });
 });

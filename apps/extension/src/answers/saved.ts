@@ -129,6 +129,8 @@ export function keptForAll(ask: Ask): Answer | null {
   const key = plainWords(asked);
   const { company } = ask.plan.job;
   if (HEARD.test(key) || isAboutCompany(asked, kept.answer, company)) return null;
+  // Saved at one company and naming it: about that company, whatever the question.
+  if (kept.source && isAboutCompany('', kept.answer, kept.source.company)) return null;
   if (TWO_IN_ONE.test(key) || FOLLOW_UP.test(key) || TO_ONE_COMPANY.test(plainWords(kept.answer)))
     return null;
   if (ask.named.length > 0 || /\b(?:EUROPE|COMPANY)\b/.test(ask.ask)) return null;

@@ -1,8 +1,8 @@
-import { type AutofillPlan, SaveAnswers } from '@jobfily/shared';
+import { type AutofillPlan, type ProfileFact, UndoAnswer } from '@jobfily/shared';
 import { z } from 'zod';
 import type { PageResult } from '../form/types';
 import type { Place } from './place';
-import type { Run } from './stored';
+import { type Run, ToSave } from './stored';
 
 /**
  * Messages to the service worker, from the form's page and from the options page. Each names its run;
@@ -30,10 +30,10 @@ export const ToWorker = z.discriminatedUnion('type', [
   /** The site's success page followed the user's click, or the user says it went through (`said`). Answer: whether Jobfily knows. */
   z.object({ type: z.literal('applied'), ...about, said: z.boolean().optional() }),
   z.object({ type: z.literal('not_applied'), ...about }),
-  /** Answer: how many Jobfily kept and refused; null when it could not be asked. */
-  z.object({ type: z.literal('save'), ...about, answers: SaveAnswers }),
-  /** The offer is dealt with. */
-  z.object({ type: z.literal('settled'), ...about }),
+  /** An answer the user gave, as they left its field. Answer: Kept, null when it was not. */
+  z.object({ type: z.literal('save'), ...about, ...ToSave.shape }),
+  /** The user took a saved answer back. Answer: whether Jobfily did. */
+  z.object({ type: z.literal('undo'), ...about, undo: UndoAnswer }),
 ]);
 export type ToWorker = z.infer<typeof ToWorker>;
 
@@ -43,9 +43,10 @@ export interface Material {
   resume: { fileName: string; base64: string } | null;
 }
 
+/** Where a saved answer was kept: for all jobs too or not, and the profile facts it filled. */
 export interface Kept {
-  saved: number;
-  refused: number;
+  forAllJobs: boolean;
+  profile: ProfileFact[];
 }
 
 export interface Answers {
@@ -59,5 +60,5 @@ export interface Answers {
   applied: boolean;
   not_applied: null;
   save: Kept;
-  settled: null;
+  undo: boolean;
 }

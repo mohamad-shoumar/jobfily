@@ -1,7 +1,7 @@
 import { plainWords, type AutofillPlan } from '@jobfily/shared';
 import type { Answer } from '../form/types';
 import { countryName, currencyOf } from './countries';
-import { bandOf, isText, only, text, yesNo, type Band } from './options';
+import { bandOf, isChoice, isText, only, text, yesNo, type Band } from './options';
 import { mayStart, waitsForVisa } from './permission';
 import { core, isPlace, saysOnly, withoutOffer, wordSet, type Ask } from './wording';
 
@@ -116,6 +116,50 @@ export function pay(ask: Ask): Answer | null {
     const band = bandOf(option, PAY_BAND[period]);
     return band !== null && band.low <= amount && amount <= band.high;
   });
+}
+
+export interface PayWanted {
+  ask: number;
+  currency: string;
+  period: 'year' | 'month' | 'hour';
+}
+
+/** What an answer about pay may say besides one sum. */
+const PAY_SAID = wordSet(`per a an year years annual annually yearly annum pa p month months monthly
+  hour hourly gross brutto base salary pro jahr monat stunde euro euros pound pounds dollar dollars`);
+/** Pay in these is said per year: a bare sum of 20,000 or more is a year's. */
+const SAID_PER_YEAR = ['USD', 'GBP', 'EUR', 'CAD', 'AUD', 'CHF', 'NZD'];
+
+/** The one currency a text names, the job's when it names none; null when that is not clear. */
+function currencyNamed(written: string, plan: AutofillPlan): string | null {
+  const named = new Set((written.match(CODES) ?? []).map((code) => code.toUpperCase()));
+  if (/£|\bpounds?\b/i.test(written)) named.add('GBP');
+  if (/€|\beuros?\b/i.test(written)) named.add('EUR');
+  if (/₹/.test(written)) named.add('INR');
+  // A bare "$" is an American one: only a job in the United States makes it clear.
+  if (/\$|\bdollars?\b/i.test(written)) named.add(jobPaysIn('USD', plan) ? 'USD' : '?');
+  if (named.size > 0) return named.size === 1 && !named.has('?') ? [...named][0]! : null;
+  const theJobs = new Set(plan.job.countries.map(currencyOf));
+  const [only] = theJobs;
+  return theJobs.size === 1 && only ? only : null;
+}
+
+/**
+ * The pay asked for that an answer to "what pay do you expect?" states, as the profile keeps it: one
+ * whole sum, a currency the answer or the job makes clear, and a period it says (a bare large sum is
+ * a year's). Null when any of it is not clear.
+ */
+export function payWanted(ask: Ask, answer: string): PayWanted | null {
+  if (!PAY.test(ask.ask) || !saysOnly(ask.ask, PAY_WORDS)) return null;
+  if (!PAY_WANTED.test(ask.ask) || PAY_NOW.test(ask.ask) || /\brate\b/.test(ask.ask)) return null;
+  const band = bandOf(answer, PAY_SAID);
+  if (!band || band.low !== band.high || !Number.isInteger(band.low) || band.low < 1) return null;
+  const currency = currencyNamed(`${ask.whole} ${answer}`, ask.plan);
+  if (!currency) return null;
+  const stated = periodIn(plainWords(`${ask.ask} ${answer}`));
+  const period =
+    stated ?? (band.low >= 20_000 && SAID_PER_YEAR.includes(currency) ? 'year' : 'other');
+  return period === 'other' ? null : { ask: band.low, currency, period };
 }
 
 // When
@@ -327,6 +371,41 @@ export function start(ask: Ask): Answer | null {
   return text(
     notice === 'now' ? AT_ONCE[language] : `${length[language]} ${AFTER_OFFER[language]}`,
   );
+}
+
+const SPELLED = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, eight: 8, twelve: 12 };
+const NOTICES = Object.keys(NOTICE) as Notice[];
+
+/**
+ * The notice period an answer to "what is your notice period?" states, as the profile keeps it: the
+ * option chosen when only that period leads to it, or a length that falls in one period only. Null
+ * when that is not clear: "5 weeks", "1-2 months", "it depends".
+ */
+export function noticeStated(ask: Ask, answer: string): Notice | null {
+  const asked = withoutOffer(ask.ask).replace(/ (?:with|to|for) your current employer\b/, '');
+  if (!NOTICE_ASKED.test(asked) || !saysOnly(asked, WHEN_WORDS) || YES_OR_NO.test(asked))
+    return null;
+  if (/^when\b|\bnotice (?:period )?(?:start|begin|end)s?\b/.test(asked)) return null;
+  if (isChoice(ask)) {
+    const leadsTo = (notice: Notice) => {
+      const chosen = noticeOption(ask.options, notice);
+      return chosen?.kind === 'options' && chosen.options.join('\n') === answer;
+    };
+    const found = NOTICES.filter(leadsTo);
+    return found.length === 1 ? found[0]! : null;
+  }
+  if (!isText(ask)) return null;
+  const spelled = answer.replace(
+    /\b(one|two|three|four|five|six|eight|twelve)\b/gi,
+    (word) => `${SPELLED[word.toLowerCase() as keyof typeof SPELLED]}`,
+  );
+  const band = daysOf(spelled);
+  if (!band || band.low !== band.high) return null;
+  const found = NOTICES.filter((notice) => {
+    const { low, high } = NOTICE[notice].days;
+    return low <= band.low && band.low <= high;
+  });
+  return found.length === 1 ? found[0]! : null;
 }
 
 // Where

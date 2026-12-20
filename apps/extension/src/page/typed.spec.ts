@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Field, Site } from '../form/types';
+import { AUTOSAVE_PAUSE_MS, AutoSave } from './autosave';
 import { savable } from './savable';
-import { merge, toSave, TypedAnswers } from './typed';
+import { TypedAnswers } from './typed';
 
 // The questions are the ones real forms ask (Greenhouse, Lever and Ashby postings, 2026-12-11).
 
@@ -42,92 +43,113 @@ const boxOf = (site: Site, question: string) =>
 const by = (element: Element, isTrusted: boolean) =>
   ({ isTrusted, composedPath: () => [element, document.body] }) as unknown as Event;
 
-describe('the answers the user types', () => {
+describe('the answers the user gives', () => {
   const NOTICE = 'What is your notice period?';
   const WHY = 'Why do you want to work at Example Labs?';
   let site: Site;
   beforeEach(() => {
     site = form({ 'First Name': 'Sam', [NOTICE]: '', [WHY]: '' });
   });
+  const fieldOf = (question: string) => site.fields().find((f) => f.question === question)!;
   const type = (watcher: TypedAnswers, question: string, text: string, trusted = true) => {
     boxOf(site, question).value = text;
-    watcher.notice(by(boxOf(site, question), trusted));
+    return watcher.notice(by(boxOf(site, question), trusted));
   };
 
-  it('are offered in two groups: for all jobs, and for this company only', () => {
-    const watcher = new TypedAnswers(site, 'Example Labs, Inc.', []);
-    type(watcher, NOTICE, 'One month');
-    type(watcher, WHY, 'I use it every day.');
-    expect(toSave(watcher.now())).toEqual({
-      forAllJobs: [{ question: NOTICE, answer: 'One month' }],
-      forThisJob: [{ question: WHY, answer: 'I use it every day.' }],
-    });
-  });
-
-  it('are only theirs: not what Autofill filled, nor what the page wrote by itself', () => {
-    const watcher = new TypedAnswers(site, 'Example Labs', []);
+  it('are kept as the user typed them, in a field the fill left or one it filled', () => {
+    const watcher = new TypedAnswers(site);
+    expect(type(watcher, NOTICE, ' One month ')?.question).toBe(NOTICE);
+    expect(watcher.toKeep(fieldOf(NOTICE))).toBe('One month');
     type(watcher, 'First Name', 'Samuel');
-    type(watcher, NOTICE, 'written by the page', false);
-    expect(watcher.now()).toEqual([]);
+    expect(watcher.toKeep(fieldOf('First Name'))).toBe('Samuel');
   });
 
-  it('are not offered when they are saved already', () => {
-    const saved = [{ question: 'What is your notice period', answer: 'One month' }];
-    const watcher = new TypedAnswers(site, 'Example Labs', saved);
+  it('are only theirs: not what the fill wrote, nor what the page wrote by itself', () => {
+    const watcher = new TypedAnswers(site);
+    expect(type(watcher, NOTICE, 'written by the page', false)).toBeNull();
+    expect(watcher.toKeep(fieldOf(NOTICE))).toBeNull();
+    // Touched, and as the fill left it.
+    type(watcher, 'First Name', 'Sam');
+    expect(watcher.toKeep(fieldOf('First Name'))).toBeNull();
+  });
+
+  it('are kept once per change: a field left again as it was is not kept again', () => {
+    const watcher = new TypedAnswers(site);
     type(watcher, NOTICE, 'One month');
-    expect(watcher.now()).toEqual([]);
+    watcher.kept(fieldOf(NOTICE), 'One month');
+    expect(watcher.toKeep(fieldOf(NOTICE))).toBeNull();
+    type(watcher, NOTICE, 'Two months');
+    expect(watcher.toKeep(fieldOf(NOTICE))).toBe('Two months');
+    // Emptied: nothing to keep, and nothing is taken away.
+    type(watcher, NOTICE, '');
+    expect(watcher.toKeep(fieldOf(NOTICE))).toBeNull();
   });
 
-  it('are not ticked when they look like a number that says who someone is, also while it is typed', () => {
-    const watcher = new TypedAnswers(site, 'Example Labs', []);
+  it('are never kept when they look like a number that says who someone is', () => {
+    const watcher = new TypedAnswers(site);
     for (const number of ['123-45-67-89', 'DE 12 345 678 9', '85010112345']) {
       type(watcher, NOTICE, number);
-      expect(watcher.now()[0], number).toMatchObject({ save: false });
+      expect(watcher.toKeep(fieldOf(NOTICE)), number).toBeNull();
     }
-    const plain = ['90 days', '60000', '85000 EUR', '120000 EUR', '01.03.2027', '2027-03-01'];
-    for (const answer of [...plain, 'From 2027 on, after 30 days', '10+']) {
+    for (const answer of ['90 days', '60000', '85000 EUR', '01.03.2027', '2027-03-01', '10+']) {
       type(watcher, NOTICE, answer);
-      expect(watcher.now()[0], answer).toMatchObject({ save: true });
+      expect(watcher.toKeep(fieldOf(NOTICE)), answer).toBe(answer);
     }
-    const onPage = new Set(['what is your notice period']);
-    type(watcher, NOTICE, '8501');
-    const begun = watcher.now();
-    type(watcher, NOTICE, '85010112345');
-    const [whole] = merge(begun, watcher.now(), onPage, []);
-    expect(whole).toMatchObject({ save: false });
-    // Ticked by hand, it stays so.
-    expect(merge([{ ...whole!, save: true }], watcher.now(), onPage, [])[0]?.save).toBe(true);
   });
 
-  it('are still theirs after Continue filling', () => {
-    const watcher = new TypedAnswers(site, 'Example Labs', []);
+  it('are never kept for a question only the user may answer, each time', () => {
+    site = form({ 'What is your gender?': '', 'Do you have a criminal record?': '' });
+    const watcher = new TypedAnswers(site);
+    for (const question of ['What is your gender?', 'Do you have a criminal record?']) {
+      type(watcher, question, 'Prefer not to say');
+      expect(watcher.toKeep(fieldOf(question)), question).toBeNull();
+    }
+  });
+
+  it('after Continue filling, what was kept stays kept and what the user touched stays theirs', () => {
+    const watcher = new TypedAnswers(site);
     type(watcher, NOTICE, 'One month');
-    const after = new TypedAnswers(site, 'Example Labs', [], watcher);
-    expect(after.now().map((t) => t.answer)).toEqual(['One month']);
-  });
-
-  it('keep the tick and the group the user chose while they type on, and one about the company never goes to all jobs', () => {
-    const watcher = new TypedAnswers(site, 'Example Labs', []);
-    type(watcher, NOTICE, 'One month');
-    const chosen = watcher.now().map((t) => ({ ...t, save: false, group: 'company' as const }));
-    const onPage = new Set(['what is your notice period']);
-    type(watcher, NOTICE, 'One month, from Example Labs’ offer');
-    const [now] = merge(chosen, watcher.now(), onPage, []);
-    expect(now).toMatchObject({ save: false, group: 'company', aboutCompany: true });
-    expect(toSave([{ ...now!, save: true, group: 'all' }]).forAllJobs).toEqual([]);
-  });
-
-  it('an answer taken back is not offered, one from an earlier page still is', () => {
-    const earlier = { question: 'City', answer: 'Porto', aboutCompany: false } as const;
-    const kept = { ...earlier, group: 'all', save: true } as const;
-    const gone = { ...kept, question: NOTICE, answer: 'One month' };
-    const onPage = new Set(['what is your notice period']);
-    expect(merge([kept, gone], [], onPage, [])).toEqual([kept]);
-    expect(merge([kept, gone], [], onPage, ['city\nPorto'])).toEqual([]);
+    watcher.kept(fieldOf(NOTICE), 'One month');
+    type(watcher, WHY, 'I use it every day.');
+    const after = new TypedAnswers(site, watcher);
+    expect(after.toKeep(fieldOf(NOTICE))).toBeNull();
+    expect(after.toKeep(fieldOf(WHY))).toBe('I use it every day.');
   });
 });
 
-describe('what may be offered for saving', () => {
+describe('the answers are kept as the user leaves each field', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('once per edit: a change and a leave of one field in one pause are one save', () => {
+    const saved: string[] = [];
+    const saves = new AutoSave((id) => saved.push(id));
+    saves.left('notice');
+    saves.left('notice');
+    vi.advanceTimersByTime(100);
+    saves.left('why');
+    expect(saved).toEqual([]);
+    vi.advanceTimersByTime(AUTOSAVE_PAUSE_MS);
+    expect(saved).toEqual(['notice', 'why']);
+    vi.advanceTimersByTime(AUTOSAVE_PAUSE_MS * 10);
+    expect(saved).toEqual(['notice', 'why']);
+  });
+
+  it('at once when the user submits, and never after the page is done', () => {
+    const saved: string[] = [];
+    const saves = new AutoSave((id) => saved.push(id));
+    saves.left('notice');
+    saves.flush();
+    expect(saved).toEqual(['notice']);
+    saves.left('why');
+    saves.stop();
+    vi.advanceTimersByTime(AUTOSAVE_PAUSE_MS * 10);
+    saves.flush();
+    expect(saved).toEqual(['notice']);
+  });
+});
+
+describe('what may be saved from a form', () => {
   it.each([
     'What is your notice period?',
     'Are you willing to relocate to Berlin?',

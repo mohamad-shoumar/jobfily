@@ -1,4 +1,11 @@
-import { AUTOFILL_FAILURES, AUTOFILL_STATES, AutofillPlan, FormQuestion } from '@jobfily/shared';
+import {
+  AnswerInput,
+  AUTOFILL_FAILURES,
+  AUTOFILL_STATES,
+  AutofillPlan,
+  FormQuestion,
+  ProfileFacts,
+} from '@jobfily/shared';
 import { z } from 'zod';
 
 /**
@@ -52,18 +59,16 @@ export const Run = z.object({
 });
 export type Run = z.infer<typeof Run>;
 
-/** One answer the user typed into a field Autofill left empty. */
-export const Typed = z.object({
-  question: z.string(),
-  answer: z.string(),
-  /** About this company (isAboutCompany): never saved for all jobs. */
-  aboutCompany: z.boolean(),
-  /** Where it goes: for all jobs, or for this job only. */
-  group: z.enum(['all', 'company']),
-  /** Ticked. */
-  save: z.boolean(),
+/**
+ * An answer the user gave on the form, to keep for this job, and for all jobs too when `forAllJobs`;
+ * `profile`: facts it gives for the profile's empty fields.
+ */
+export const ToSave = z.object({
+  answer: AnswerInput,
+  forAllJobs: z.boolean(),
+  profile: ProfileFacts.optional(),
 });
-export type Typed = z.infer<typeof Typed>;
+export type ToSave = z.infer<typeof ToSave>;
 
 /**
  * What the form's page writes down itself, beside the run: a message to a sleeping worker is lost
@@ -76,11 +81,7 @@ export const Note = z.object({
   wentAt: z.number().nullable(),
   /** They said that the submit did not go through. The site may still say that it did. */
   denied: z.boolean(),
-  /** Answers to offer to save. */
-  typed: z.array(Typed),
-  /** The user is done typing: offer now. */
-  ready: z.boolean(),
-  /** Answers already saved or turned down here: not offered again. */
-  settled: z.array(z.string()),
+  /** Answers the user left as the page went away: the worker saves them. */
+  unsaved: z.array(ToSave).default([]),
 });
 export type Note = z.infer<typeof Note>;

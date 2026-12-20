@@ -4,6 +4,7 @@ import {
   MeResponse,
   type SaveAnswers,
   SaveAnswersResponse,
+  type UndoAnswer,
 } from '@jobfily/shared';
 
 /** No answer for this long is a failure. */
@@ -55,6 +56,10 @@ export class JobfilyApi {
   async save(jobId: string, answers: SaveAnswers): Promise<SaveAnswersResponse> {
     const answer = await this.call('POST', `jobs/${encodeURIComponent(jobId)}/answers`, answers);
     return SaveAnswersResponse.parse(await answer.json());
+  }
+
+  async undo(jobId: string, undo: UndoAnswer): Promise<void> {
+    await this.call('POST', `jobs/${encodeURIComponent(jobId)}/answers/undo`, undo);
   }
 
   async applied(jobId: string): Promise<void> {

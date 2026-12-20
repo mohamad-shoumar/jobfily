@@ -162,7 +162,7 @@ test('saved answers are listed, changed and deleted; with none, the page says wh
   await signIn(page, `e2e-answers-${Date.now()}@example.com`);
   await page.goto(`${webUrl()}/profile`);
   const answers = page.getByRole('region', { name: 'Saved answers' });
-  await expect(answers).toContainText('No saved answers yet');
+  await expect(answers).toContainText('No answers for all jobs yet');
   await expect(answers).toContainText('browser extension');
 
   await saveAnswer(page, 'What is your notice period?', 'Two weeks');

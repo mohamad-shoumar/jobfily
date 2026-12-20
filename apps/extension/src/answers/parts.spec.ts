@@ -11,7 +11,11 @@ import {
   text,
   yesNo,
   type Changes,
+  planFor,
+  short,
+  TODAY,
 } from './made-up';
+import { answerFor } from './index';
 
 /**
  * An option is chosen only when every part of it is so. Each list below joins a part that is true of
@@ -441,6 +445,22 @@ describe('an answer kept for all jobs is for questions that are the same everywh
     };
     expect(text(question, changes, { section })).toBeNull();
     expect(text(question, changes, { section: 'Application for Employment' })).toBe(answer);
+  });
+
+  it('one whose text names the company it was saved at never fills another company’s form', () => {
+    const question = 'What are you most proud of?';
+    const answer = 'The Zeta Systems plugin I built';
+    const plan = planFor({ company: 'Acme Robotics', saved: { [question]: answer } });
+    const savedAt = (company: string) => ({
+      ...plan,
+      savedAnswers: plan.savedAnswers.map((a) => ({ ...a, source: { jobId: '9', company } })),
+    });
+    const filled = (p: typeof plan) =>
+      short(answerFor(fieldOf(question), [], p, TODAY)?.answer) ?? null;
+    expect(filled(savedAt('Zeta Systems, Inc.'))).toBeNull();
+    // Where it came from is not known, or it names another company: as before.
+    expect(filled(plan)).toBe(answer);
+    expect(filled(savedAt('Example Labs'))).toBe(answer);
   });
 
   it.each([

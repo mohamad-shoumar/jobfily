@@ -36,7 +36,7 @@ It writes `dist-store/extension/` and the file to upload, `dist-store/joblify-ex
 | `form/`                      | one page: ask for the answers, fill, read back (`fill-page.ts`), and what may be pressed (`safety.ts`). `types.ts` is the contract between the parts                                          |
 | `sites/`                     | one adapter per job site, and `general.ts` with `general/` for any other form: finds the questions and sets a value in a way that site accepts. Knows nothing about the user                  |
 | `answers/`                   | decides the answer to a question from the user's saved data, or leaves it. Knows nothing about pages                                                                                          |
-| `page/`                      | what the user sees in the form's tab: the bar, the marks on what is left, the offer to save what they typed, "Did it go through?"                                                             |
+| `page/`                      | what the user sees in the form's tab: the bar, the marks on what is left, saving what they type as they leave each field (Saved · Undo), "Did it go through?"                                 |
 
 The service worker can be stopped by Chrome at any moment, so it keeps nothing in memory that a run needs: that is in `chrome.storage.session`, and an alarm ends a run whose page has gone silent.
 
