@@ -332,6 +332,7 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
           refused: [{ question: 'Why Calder?', reason: 'about_company' }],
         },
         forThisJob: { saved: [why], refused: [{ question: '???', reason: 'no_question' }] },
+        profile: [],
       });
       expect(await cards(sam)).toMatchObject([{ jobId: calder, stage: 'saved', keptAnswers: 1 }]);
       const mine = await api.as(sam.cookie)('get', '/me/answers').expect(200);
@@ -353,6 +354,104 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
       await save(sam, calder, { forAllJobs: [notice] }).expect(400);
       const mine = await api.as(sam.cookie)('get', '/me/answers').expect(200);
       expect(mine.body.answers).toEqual([]);
+    });
+  });
+
+  describe('POST /autofill/jobs/:jobId/answers/undo: takes back an answer saved on the form', () => {
+    const save = (user: User, jobId: string, body: object) =>
+      asExtension(user, 'post', `/autofill/jobs/${jobId}/answers`).send(body).expect(200);
+    const undo = (user: User, jobId: string, body: object) =>
+      asExtension(user, 'post', `/autofill/jobs/${jobId}/answers/undo`).send(body);
+    const notice = { question: 'Notice period', answer: 'One month' };
+    const why = { question: 'Why us?', answer: 'The product.' };
+    const forAll = async (user: User) =>
+      (await api.as(user.cookie)('get', '/me/answers').expect(200)).body.answers as object[];
+    const forJob = async (user: User, jobId: string) =>
+      (await api.as(user.cookie)('get', `/me/applications/${jobId}/answers`).expect(200)).body
+        .answers as object[];
+
+    it('removes what the save kept, here and for all jobs, and puts back what was there before', async () => {
+      await api
+        .as(sam.cookie)('put', '/me/answers')
+        .send({ ...notice, answer: 'Two weeks' });
+      await save(sam, calder, { forAllJobs: [notice], forThisJob: [notice, why] });
+      await undo(sam, calder, {
+        ...notice,
+        before: { forThisJob: null, forAllJobs: { answer: 'Two weeks', sourceJobId: null } },
+      }).expect(204);
+      await undo(sam, calder, { ...why, before: { forThisJob: null } }).expect(204);
+      expect(await forAll(sam)).toMatchObject([{ ...notice, answer: 'Two weeks', source: null }]);
+      expect(await forJob(sam, calder)).toEqual([]);
+    });
+
+    it('leaves an answer changed since, one for all jobs saved from another form, and other users’', async () => {
+      await save(sam, calder, { forAllJobs: [notice], forThisJob: [notice, why] });
+      const before = { forThisJob: null, forAllJobs: null };
+      await undo(alex, calder, { ...notice, before }).expect(204);
+      expect(await forJob(sam, calder)).toHaveLength(2);
+      await save(sam, stripe, {
+        forAllJobs: [{ ...notice, answer: 'Three months' }],
+        forThisJob: [],
+      });
+      await save(sam, calder, { forAllJobs: [], forThisJob: [{ ...why, answer: 'The team.' }] });
+      await undo(sam, calder, { ...notice, before }).expect(204);
+      await undo(sam, calder, { ...why, before }).expect(204);
+      expect(await forJob(sam, calder)).toMatchObject([{ ...why, answer: 'The team.' }]);
+      expect(await forAll(sam)).toMatchObject([
+        { ...notice, answer: 'Three months', source: { jobId: stripe } },
+      ]);
+    });
+
+    it('a job that does not exist is 404; a body that does not fit is 400', async () => {
+      await undo(sam, '999999999', { ...notice, before: { forThisJob: null } }).expect(404);
+      await undo(sam, calder, { ...notice }).expect(400);
+      await undo(sam, calder, { question: '', answer: 'x', before: { forThisJob: null } }).expect(
+        400,
+      );
+    });
+  });
+
+  describe('facts typed on a form fill the profile only where it is empty', () => {
+    const save = (user: User, body: object) =>
+      asExtension(user, 'post', `/autofill/jobs/${calder}/answers`).send(body).expect(200);
+    const profile = async (user: User) =>
+      (await api.as(user.cookie)('get', '/me/profile').expect(200)).body.answers as object;
+    const notice = { question: 'Notice period', answer: 'One month' };
+    const pay = { ask: 85000, currency: 'EUR', period: 'year' };
+
+    it('fills an empty notice period and pay, says which, and writes over nothing', async () => {
+      const first = await save(sam, {
+        forAllJobs: [],
+        forThisJob: [notice],
+        profile: { noticePeriod: 'one_month', pay },
+      });
+      expect(SaveAnswersResponse.parse(first.body).profile).toEqual(['noticePeriod', 'pay']);
+      expect(await profile(sam)).toEqual({ work: { noticePeriod: 'one_month' }, pay });
+      const again = await save(sam, {
+        forAllJobs: [],
+        forThisJob: [notice],
+        profile: { noticePeriod: 'two_weeks', pay: { ...pay, ask: 90000 } },
+      });
+      expect(again.body.profile).toEqual([]);
+      expect(await profile(sam)).toEqual({ work: { noticePeriod: 'one_month' }, pay });
+      // Another user's profile is their own.
+      expect(await profile(alex)).toEqual({});
+    });
+
+    it('Undo takes back what the save filled, while the profile still says it', async () => {
+      await api
+        .as(sam.cookie)('patch', '/me/profile')
+        .send({ answers: { work: { onsite: true } } })
+        .expect(200);
+      await save(sam, {
+        forAllJobs: [],
+        forThisJob: [notice],
+        profile: { noticePeriod: 'one_month' },
+      });
+      await asExtension(sam, 'post', `/autofill/jobs/${calder}/answers/undo`)
+        .send({ ...notice, before: { forThisJob: null }, profile: { noticePeriod: 'one_month' } })
+        .expect(204);
+      expect(await profile(sam)).toEqual({ work: { onsite: true } });
     });
   });
 
