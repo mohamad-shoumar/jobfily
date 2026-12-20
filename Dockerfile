@@ -39,6 +39,10 @@ ARG VITE_HOSTING
 ARG VITE_MAIL_PROVIDER
 ARG VITE_PRIVACY_CONTACT
 ARG VITE_SOURCE_CODE_URL
+# The extension in the Chrome Web Store: its item id (tried before the id of a copy built from source)
+# and its page (the install dialog's "Add to Chrome" button). Unset until it is published there.
+ARG VITE_EXTENSION_STORE_ID
+ARG VITE_EXTENSION_STORE_URL
 RUN pnpm --filter @jobfily/web build
 
 # Production dependencies only, from the store the install above filled: nothing new is downloaded.

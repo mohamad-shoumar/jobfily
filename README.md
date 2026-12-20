@@ -69,7 +69,7 @@ The AI tagger is off by default, so a fresh clone never calls a model. To try it
 
 ## The browser extension
 
-Click **Autofill** on any job in the web app: without the extension, the dialog that opens has the install steps with this Jobfily's own address in them, ready to copy. In short: you build the extension from this repository for that address, load the folder `apps/extension/dist` on `chrome://extensions` (Developer mode, **Load unpacked**), reload the Jobfily page and connect it to your account. The build command, for a Jobfily at `https://jobfily.example`:
+Click **Autofill** on any job in the web app: without the extension, the dialog that opens tells you how to install it. Where the deploy has published it in the Chrome Web Store (`VITE_EXTENSION_STORE_URL`, see [docs/deploy-render.md](docs/deploy-render.md#chrome-web-store)), that is one **Add to Chrome** button, for Chrome, Edge, Brave and Arc; to update it, the browser does that by itself. The steps to build it yourself are under it, and are all the dialog shows until then, with this Jobfily's own address in them, ready to copy. In short: you build the extension from this repository for that address, load the folder `apps/extension/dist` on `chrome://extensions` (Developer mode, **Load unpacked**), reload the Jobfily page and connect it to your account. The build command, for a Jobfily at `https://jobfily.example`:
 
 ```sh
 JOBFILY_ORIGIN=https://jobfily.example pnpm --filter @jobfily/extension build
@@ -80,7 +80,7 @@ JOBFILY_ORIGIN=https://jobfily.example pnpm --filter @jobfily/extension build
 - **Other job sites** are off until you allow them in the extension's options.
 - **To remove it:** **Disconnect** on your account page or in the extension's options, then remove it on `chrome://extensions`.
 
-How the code is laid out, and how to add a job site: [apps/extension/README.md](apps/extension/README.md).
+How the code is laid out, how to add a job site, and how to build the zip for the Chrome Web Store: [apps/extension/README.md](apps/extension/README.md).
 
 ## Self-hosting
 

@@ -81,6 +81,14 @@ services:
         value: Render, Frankfurt (EU)
       - key: VITE_MAIL_PROVIDER
         value: Resend
+      # The extension in the Chrome Web Store, set once it is published there (docs/deploy-render.md,
+      # "Chrome Web Store"); empty until then. The item id: the web app tries it before the id of a
+      # copy built from source, and the api reads it at run time to let that copy in. The item's page:
+      # the install dialog's "Add to Chrome" button. Both are build arguments: redeploy after setting.
+      - key: VITE_EXTENSION_STORE_ID
+        sync: false
+      - key: VITE_EXTENSION_STORE_URL
+        sync: false
 
   - type: worker
     name: jobfily-worker
