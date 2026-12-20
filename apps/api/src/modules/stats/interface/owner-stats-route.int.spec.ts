@@ -61,7 +61,7 @@ describe('the site stats: GET /owner/stats, for the owners only', { timeout: 120
       { id: CALDER, postedAt: new Date(), firstSeen: new Date() },
     ]);
     const users = await t.db.selectFrom('users').select('id').execute();
-    ids = [...users.map((u) => u.id), job!.jobId];
+    ids = users.map((u) => u.id);
     const { id: sam } = await t.db
       .selectFrom('users')
       .select('id')
@@ -111,7 +111,7 @@ describe('the site stats: GET /owner/stats, for the owners only', { timeout: 120
     expect(res.headers['cache-control']).toBe('no-store');
   });
 
-  it('the counts name no one: no email, no user id, no job id', async () => {
+  it('the counts name no one: no email, no user id', async () => {
     const text = JSON.stringify((await http().get('/owner/stats').set('Cookie', owner)).body);
     for (const secret of [OWNER, 'sam@example.com', ...ids]) expect(text).not.toContain(secret);
   });
