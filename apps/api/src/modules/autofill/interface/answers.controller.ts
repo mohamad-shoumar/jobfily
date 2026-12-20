@@ -39,10 +39,16 @@ const PROBLEMS: Record<AnswerRefusal, string> = {
 };
 
 /** A saved answer as the contract sends it. */
-export const answerResponse = ({ question, answer, updatedAt }: AnswerView): SavedAnswer => ({
+export const answerResponse = ({
+  question,
+  answer,
+  updatedAt,
+  source,
+}: AnswerView): SavedAnswer => ({
   question,
   answer,
   updatedAt: updatedAt.toISOString(),
+  ...(source !== undefined && { source }),
 });
 
 /**

@@ -3,6 +3,7 @@ import type { Clock } from '../../../shared/clock.js';
 import { jobIdOf } from '../../shortlist/domain/hidden-jobs.js';
 import {
   type Answer,
+  type AnswerSource,
   judgeAnswers,
   type RefusedAnswer,
   type StoredAnswer,
@@ -17,6 +18,8 @@ import type { JobAnswerStore, SavedAnswerStore, SaveOutcome } from './ports/answ
 
 export interface AnswerView extends Answer {
   updatedAt: Date;
+  /** Only for an answer for all jobs: the form it was saved from; null when none. */
+  source?: AnswerSource | null;
 }
 
 /** What was saved, and each answer that was not, with why. */
@@ -25,10 +28,11 @@ export interface SaveAnswersResult {
   refused: RefusedAnswer[];
 }
 
-const view = ({ question, answer, updatedAt }: StoredAnswer): AnswerView => ({
+const view = ({ question, answer, updatedAt, source }: StoredAnswer): AnswerView => ({
   question,
   answer,
   updatedAt,
+  ...(source !== undefined && { source }),
 });
 
 const result = ({ saved, full }: SaveOutcome, refused: RefusedAnswer[]): SaveAnswersResult => ({
@@ -46,8 +50,9 @@ export class ListSavedAnswers {
 }
 
 /**
- * Keeps answers for every job's form, in one transaction. An answer about one company (its name, or
- * null when it came from no job) is refused, never kept: it would fill another company's form.
+ * Keeps answers for every job's form, in one transaction. An answer about one company (the one of
+ * the form it came from, `source`, null when none) is refused, never kept: it would fill another
+ * company's form. A changed answer comes from `source` from then on; with none it keeps its own.
  */
 export class SaveAnswersForAllJobs {
   constructor(
@@ -58,13 +63,12 @@ export class SaveAnswersForAllJobs {
   async execute(
     userId: string,
     given: readonly Answer[],
-    companyName: string | null,
+    source: AnswerSource | null,
   ): Promise<SaveAnswersResult> {
+    const companyName = source?.company ?? null;
     const { answers, refused } = judgeAnswers(given, { forAllJobs: { companyName } });
-    return result(
-      await this.store.save(userId, answers, this.clock.now(), MAX_SAVED_ANSWERS),
-      refused,
-    );
+    const now = this.clock.now();
+    return result(await this.store.save(userId, answers, now, MAX_SAVED_ANSWERS, source), refused);
   }
 }
 

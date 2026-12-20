@@ -92,7 +92,8 @@ describe('the fill of a form', () => {
       new SaveFormAnswers(
         { company: async (jobId) => (memory.jobs.has(jobId) ? 'Example Labs' : null) },
         {
-          execute: async (_user, given, company) => {
+          execute: async (_user, given, source) => {
+            const company = source?.company;
             kept.push({ owner: 'all', questions: given.map((a) => a.question), company });
             return saved(given);
           },

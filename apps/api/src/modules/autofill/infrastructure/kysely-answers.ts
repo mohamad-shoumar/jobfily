@@ -7,7 +7,12 @@ import type {
   SavedAnswerStore,
   SaveOutcome,
 } from '../application/ports/answers.js';
-import { type KeyedAnswer, planSave, type StoredAnswer } from '../domain/answers.js';
+import {
+  type AnswerSource,
+  type KeyedAnswer,
+  planSave,
+  type StoredAnswer,
+} from '../domain/answers.js';
 
 const COLUMNS = ['question_key', 'question', 'answer', 'updated_at'] as const;
 
@@ -31,6 +36,25 @@ const row = (a: StoredAnswer): Row => ({
   updated_at: a.updatedAt,
 });
 
+const SAVED_COLUMNS = [...COLUMNS, 'source_job_id', 'source_company'] as const;
+
+interface SavedRow extends Row {
+  source_job_id: string | null;
+  source_company: string | null;
+}
+
+const storedWithSource = (r: SavedRow): StoredAnswer => ({
+  ...stored(r),
+  source:
+    r.source_job_id !== null && r.source_company !== null
+      ? { jobId: r.source_job_id, company: r.source_company }
+      : null,
+});
+const sourceRow = (a: StoredAnswer) => ({
+  source_job_id: a.source?.jobId ?? null,
+  source_company: a.source?.company ?? null,
+});
+
 /** A user's answers for all jobs (data rule 7): every query runs through the user-scope guard. */
 export class KyselySavedAnswers implements SavedAnswerStore {
   private readonly db: Database;
@@ -43,21 +67,30 @@ export class KyselySavedAnswers implements SavedAnswerStore {
     return isUuid(userId) ? listSaved(this.db, userId) : [];
   }
 
-  async save(userId: string, answers: KeyedAnswer[], at: Date, max: number): Promise<SaveOutcome> {
+  async save(
+    userId: string,
+    answers: KeyedAnswer[],
+    at: Date,
+    max: number,
+    source?: AnswerSource | null,
+  ): Promise<SaveOutcome> {
     if (!isUuid(userId)) throw new Error('not a user id');
     return this.db.transaction().execute(async (trx) => {
       // The user's row is the lock: a second save waits here, then counts what the first one wrote.
       if (!(await holdUser(trx, userId))) throw new Error('no such user');
-      const { write, saved, full } = planSave(await listSaved(trx, userId), answers, max, at);
+      const kept = await listSaved(trx, userId);
+      const { write, saved, full } = planSave(kept, answers, max, at, source);
       if (write.length > 0)
         await trx
           .insertInto('saved_answers')
-          .values(write.map((a) => ({ user_id: userId, ...row(a) })))
+          .values(write.map((a) => ({ user_id: userId, ...row(a), ...sourceRow(a) })))
           .onConflict((oc) =>
             oc.columns(['user_id', 'question_key']).doUpdateSet((eb) => ({
               question: eb.ref('excluded.question'),
               answer: eb.ref('excluded.answer'),
               updated_at: eb.ref('excluded.updated_at'),
+              source_job_id: eb.ref('excluded.source_job_id'),
+              source_company: eb.ref('excluded.source_company'),
             })),
           )
           .execute();
@@ -80,11 +113,11 @@ export class KyselySavedAnswers implements SavedAnswerStore {
 async function listSaved(db: Database, userId: string): Promise<StoredAnswer[]> {
   const rows = await db
     .selectFrom('saved_answers')
-    .select(COLUMNS)
+    .select(SAVED_COLUMNS)
     .where('user_id', '=', userId)
     .orderBy('question_key')
     .execute();
-  return rows.map(stored);
+  return rows.map(storedWithSource);
 }
 
 /** The answers of one job, kept with its card (data rule 7). Job ids come checked (jobIdOf). */

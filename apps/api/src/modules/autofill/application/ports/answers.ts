@@ -1,4 +1,4 @@
-import type { KeyedAnswer, StoredAnswer } from '../../domain/answers.js';
+import type { AnswerSource, KeyedAnswer, StoredAnswer } from '../../domain/answers.js';
 
 /** What one save did: every answer now kept, and the new questions left out because it was full. */
 export interface SaveOutcome {
@@ -11,9 +11,16 @@ export interface SaveOutcome {
  * A save writes all its answers together, under one lock, so saves at once never pass `max`.
  */
 export interface SavedAnswerStore {
-  /** By question. */
+  /** By question, each with where it came from. */
   list(userId: string): Promise<StoredAnswer[]>;
-  save(userId: string, answers: KeyedAnswer[], at: Date, max: number): Promise<SaveOutcome>;
+  /** `source`: the form they were typed on; none keeps where a changed answer came from. */
+  save(
+    userId: string,
+    answers: KeyedAnswer[],
+    at: Date,
+    max: number,
+    source?: AnswerSource | null,
+  ): Promise<SaveOutcome>;
   /** Whether there was one to delete. */
   delete(userId: string, key: string): Promise<boolean>;
 }

@@ -33,7 +33,14 @@ export const AnswerInput = z.object({
   answer: z.string().trim().min(1).max(5000),
 });
 export type AnswerInput = z.infer<typeof AnswerInput>;
-export const SavedAnswer = AnswerInput.extend({ updatedAt: z.string() });
+/** The job of the form an answer for all jobs was saved from, and its company as named then. */
+export const AnswerSource = z.object({ jobId: z.string(), company: z.string() });
+export type AnswerSource = z.infer<typeof AnswerSource>;
+/** `source`: only on an answer for all jobs; null when it came from no form. */
+export const SavedAnswer = AnswerInput.extend({
+  updatedAt: z.string(),
+  source: AnswerSource.nullable().optional(),
+});
 export type SavedAnswer = z.infer<typeof SavedAnswer>;
 
 export const MAX_SAVED_ANSWERS = 300;
