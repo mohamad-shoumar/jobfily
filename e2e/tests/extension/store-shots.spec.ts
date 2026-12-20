@@ -110,7 +110,8 @@ const PLAIN = `<style>
     font: 15px/1.5 -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
   img, svg { display: none; }
   /* What the sites' scripts show one at a time: a list that is open, the CV upload's messages. */
-  [role=listbox], [class^=resume-upload-]:not(.resume-upload-label) { display: none !important; }
+  [role=listbox], [class^=resume-upload-]:not(.resume-upload-label), [data-state=hidden],
+  .iti__a11y-text, .iti__hide { display: none !important; }
   ul, ol { list-style: none; padding: 0; }
   h1 { font-size: 26px; line-height: 1.25; }
   label { display: block; font-weight: 600; margin-top: 12px; }
