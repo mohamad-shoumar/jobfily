@@ -311,3 +311,21 @@ export function residence(ask: Ask): Answer | null {
   const inTwo = ask.named.length > 1 && /\band\b/.test(where);
   return sure && !inTwo ? yesNo(ask, true, new Set()) : null;
 }
+
+const LIVES_IN =
+  /^(?:(?:please )?(?:select|choose|indicate|confirm|enter) )?(?:(?:what|which) is )?(?:your |the )?(?:current )?(?:country (?:of residence|(?:where|in which) you (?:currently )?(?:live|reside|are (?:currently )?(?:based|located))|you (?:currently )?(?:live|reside) in)|(?:which|what) country do you (?:currently )?(?:live|reside) in|in (?:which|what) country do you (?:currently )?(?:live|reside)|residence country)$/;
+const OTHER =
+  /^(?:others?|other country|another country|(?:country )?not (?:listed|in (?:the|this) list)|(?:my )?country (?:is )?not (?:listed|in (?:the|this) list)|rest of (?:the )?world|none of the above|elsewhere|other please specify)$/;
+
+/** "Which country do you live in?": their country, or the list's one "Other" when it is not there. */
+export function residenceCountry(ask: Ask): Answer | null {
+  const country = ask.plan.answers.home?.country;
+  if (!country || ask.field.kind !== 'choice' || !LIVES_IN.test(ask.ask)) return null;
+  const others = ask.options.filter((option) => OTHER.test(plainWords(option)));
+  const named = ask.options.filter((option) => !others.includes(option));
+  if (named.some((option) => countryOfOption(option) === country))
+    return countryAnswer(ask, country);
+  // An option that is no country may be a region that holds theirs.
+  if (others.length !== 1 || named.some((option) => countryOfOption(option) === null)) return null;
+  return { kind: 'options', options: others };
+}
