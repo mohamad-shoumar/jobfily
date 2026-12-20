@@ -14,9 +14,15 @@ import type { MeResponse, SessionsResponse } from '@jobfily/shared';
 import { DeleteAccount, GetAccount } from '../application/account.js';
 import { ListSessions, RevokeSession, type CurrentUser } from '../application/sessions.js';
 import { clearCookie } from '../domain/cookies.js';
+import { isOwner } from '../domain/owners.js';
 import { addCookies, type HttpResponse } from './http.js';
 import { IDENTITY_SETTINGS, type IdentitySettings } from './identity.tokens.js';
 import { SessionGuard, SignedIn } from './guards.js';
+
+/** Who is signed in; `owner: true` only for a site owner, and no such field for anyone else. */
+export function meResponse(email: string, settings: IdentitySettings): MeResponse {
+  return isOwner(email, settings.owners) ? { email, owner: true } : { email };
+}
 
 /**
  * The signed-in user's own things. Every use case takes the user id from the session, never from the
@@ -37,7 +43,7 @@ export class MeController {
   async me(@SignedIn() user: CurrentUser): Promise<MeResponse> {
     const account = await this.getAccount.execute(user.userId);
     if (!account) throw new UnauthorizedException({ error: 'signed_out' });
-    return { email: account.email };
+    return meResponse(account.email, this.settings);
   }
 
   @Get('sessions')

@@ -23,6 +23,7 @@ import { SESSION_MAX_MS } from '../domain/session-policy.js';
 import { addCookies, type HttpRequest, type HttpResponse } from './http.js';
 import { IDENTITY_SETTINGS, type IdentitySettings } from './identity.tokens.js';
 import { OriginGuard, SessionGuard, SignedIn } from './guards.js';
+import { meResponse } from './me.controller.js';
 
 const field = (body: unknown, name: string): unknown =>
   body !== null && typeof body === 'object' ? (body as Record<string, unknown>)[name] : undefined;
@@ -84,7 +85,7 @@ export class AuthController {
     const result = await this.signIn.execute(field(body, 'token'));
     if (result.kind !== 'signed_in') throw new HttpException({ error: 'invalid_link' }, 400);
     addCookies(res, sessionCookie(this.settings, result.session));
-    return { email: result.user.email };
+    return meResponse(result.user.email, this.settings);
   }
 
   @Post('logout')
