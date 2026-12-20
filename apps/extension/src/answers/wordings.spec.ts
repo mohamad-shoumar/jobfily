@@ -69,6 +69,18 @@ describe('names', () => {
     expect(text('Surname', changes)).toBe('Example');
   });
 
+  it('a first name given in other letters still leaves the rest; one that does not fit leaves it', () => {
+    const given = (first: string) => ({
+      answers: { contact: { fullName: 'Sam James Example' } },
+      saved: { 'First name': first },
+    });
+    expect(text('Last name', given('sam james'))).toBe('Example');
+    expect(text('Last name', given('Sám James'))).toBe('Example');
+    // Not a part of the full name: what is left of it is nobody's guess.
+    expect(text('Last name', given('Samuel James'))).toBeNull();
+    expect(text('First name', given('Samuel James'))).toBe('Samuel James');
+  });
+
   it('a last name saved once is kept, and the first is the rest', () => {
     const changes = {
       answers: { contact: { fullName: 'Sam James Example' } },
