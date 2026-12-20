@@ -13,6 +13,12 @@ import {
 const chromeWith = (sendMessage: (id: string, message: unknown) => Promise<unknown>) =>
   vi.stubGlobal('chrome', { runtime: { sendMessage } });
 
+/** An installed extension: it says hello, and gives `answer` to everything else. */
+const installedWith = (answer: (message: unknown) => unknown) =>
+  chromeWith(async (_id, message) =>
+    (message as { type: string }).type === 'hello' ? { version: '0.1.0' } : answer(message),
+  );
+
 describe('talking to the extension', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -29,12 +35,12 @@ describe('talking to the extension', () => {
   });
 
   it('asks whether it is connected to the account signed in here, and knows when it cannot say', async () => {
-    chromeWith(async (_id, message) => ({
+    installedWith((message) => ({
       connected: (message as { email?: string }).email === 'sam@example.com',
     }));
     expect(await isConnectedTo('sam@example.com')).toBe(true);
     expect(await isConnectedTo('alex@example.com')).toBe(false);
-    chromeWith(async () => ({ error: 'failed' }));
+    installedWith(() => ({ error: 'failed' }));
     expect(await isConnectedTo('sam@example.com')).toBeNull();
   });
 
@@ -63,7 +69,7 @@ describe('talking to the extension', () => {
   });
 
   it('asks it to fill one job for the account signed in here, and gives its answer', async () => {
-    chromeWith(async (_id, message) => {
+    installedWith((message) => {
       const { jobId, email } = message as { jobId?: string; email?: string };
       return {
         result: jobId === '7' && email === 'sam@example.com' ? 'already_filling' : 'failed',
