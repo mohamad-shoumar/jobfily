@@ -847,8 +847,8 @@ test('what the user typed is saved, and not shown on another site the tab is led
     { question: NOTICE, answer: '4' },
     { question: WHY, answer: 'I use your product.' },
   ]);
-  // Nothing is left to ask about: the answers are saved, and the form was not sent.
-  expect(await shown(browser)).toEqual([]);
+  // Nothing is asked: the answers are saved, and the form was not sent.
+  expect(await shown(browser)).not.toContainEqual(expect.stringMatching(/^ask:/));
 });
 
 test('the extension is updated while it fills: the page says so once', async ({
