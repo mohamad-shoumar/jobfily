@@ -91,6 +91,8 @@ Two ways, from the same `Dockerfile` and the same Caddy routes and headers (`dep
 
 What the privacy page and footer show (hosting, mail provider, privacy contact, source code link) is set when the web app is built, from `VITE_HOSTING`, `VITE_MAIL_PROVIDER`, `VITE_PRIVACY_CONTACT` and `VITE_SOURCE_CODE_URL`; unset, the page says so and no source code link is shown.
 
+The site's owners (`OWNER_EMAILS`, sign-in emails separated by commas) see the whole site's counts at `/stats`, linked from their account page: sign-ups (total, last 7 and 30 days, per day), welcome steps finished, connected extensions and assistants, Autofill runs, tracker stages and open jobs, with nothing about any one person. For anyone else the page and `GET /api/owner/stats` answer as a page that does not exist.
+
 Sign-in emails go out through Resend's HTTP API (`MAIL_SENDER=resend`, `RESEND_API_KEY`, `MAIL_FROM`); with `NODE_ENV=production` the api refuses to start without them. Boards are loaded from a CSV list (`ats,slug,company`, optionally `region` for Lever boards hosted in the EU) with `boards import` in the app image, or `pnpm boards-import <file>` in development.
 
 ## How it's built
