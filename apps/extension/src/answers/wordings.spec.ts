@@ -1083,17 +1083,24 @@ describe('answers the user kept', () => {
   });
 
   it('a choice takes a kept answer only when the list has it', () => {
-    const question = 'How did you hear about us?';
-    const heard = (options: string[], answer: string, kind: Field['kind'] = 'choice') =>
+    const question = 'Which languages do you speak?';
+    const spoken = (options: string[], answer: string, kind: Field['kind'] = 'choice') =>
       ask({ saved: { [question]: answer } }, fieldOf(question, kind, options));
-    expect(heard(['LinkedIn', 'Other'], 'Linkedin')).toEqual(['LinkedIn']);
-    expect(heard(['Indeed', 'Other'], 'LinkedIn')).toBeNull();
-    expect(heard(['LinkedIn', 'Indeed', 'Other'], 'LinkedIn\nIndeed', 'multi_choice')).toEqual([
-      'LinkedIn',
-      'Indeed',
+    expect(spoken(['English', 'Other'], 'english')).toEqual(['English']);
+    expect(spoken(['German', 'Other'], 'English')).toBeNull();
+    expect(spoken(['English', 'German', 'Other'], 'English\nGerman', 'multi_choice')).toEqual([
+      'English',
+      'German',
     ]);
-    expect(heard(['LinkedIn', 'Other'], 'LinkedIn\nIndeed', 'multi_choice')).toBeNull();
+    expect(spoken(['English', 'Other'], 'English\nGerman', 'multi_choice')).toBeNull();
     expect(text(question)).toBeNull();
+  });
+
+  it('how they heard of a job is kept for that job only', () => {
+    const question = 'How did you hear about us?';
+    const list = fieldOf(question, 'choice', ['LinkedIn', 'Other']);
+    expect(ask({ job: { [question]: 'LinkedIn' } }, list)).toEqual(['LinkedIn']);
+    expect(ask({ saved: { [question]: 'LinkedIn' } }, list)).toBeNull();
   });
 
   it('an answer for this job that the list does not have is not replaced by a guess', () => {

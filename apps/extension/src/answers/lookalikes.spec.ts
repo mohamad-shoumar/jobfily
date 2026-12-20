@@ -459,6 +459,19 @@ describe('an answer kept for all jobs', () => {
     expect(kept(question, 'Yes', ['Yes', 'No'])).toBeNull();
   });
 
+  it.each([
+    'How did you hear about us?',
+    'How did you hear about this job?',
+    'How did you first learn about this role?',
+    'How did you find out about this opportunity?',
+    'Where did you hear about this position?',
+    'How did you hear about Zeta Systems?',
+  ])('"%s" is never answered from another company', (question) => {
+    expect(kept(question, 'A friend at Example Corp told me')).toBeNull();
+    expect(kept(question, 'LinkedIn')).toBeNull();
+    expect(kept(question, 'LinkedIn', ['LinkedIn', 'Other'])).toBeNull();
+  });
+
   it('a text written to one company goes to no other', () => {
     expect(kept('Introduce yourself', 'Hi Acme team, I build robots')).toBeNull();
     expect(kept('Introduce yourself', 'I like what your company does')).toBeNull();
@@ -470,7 +483,6 @@ describe('an answer kept for all jobs', () => {
     'Which languages do you speak?',
     'Do you have a valid driving licence?',
     'Describe a time you led a team',
-    'How did you hear about us?',
     'Do you have experience with web applications?',
     'What is your favourite programming language?',
   ])('"%s" has the same answer everywhere', (question) => {
