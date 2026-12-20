@@ -1,6 +1,6 @@
 import { bar, openForm, SITE } from './autofill.js';
 import { expect, test } from './fixture.js';
-import { NOTICE, onePage, WHY } from './forms.js';
+import { NOTICE, onePage } from './forms.js';
 
 // What keeps the user's account, and their say, apart from the pages the extension is on.
 
@@ -35,23 +35,30 @@ test('a script in the form’s page cannot read the connection’s tokens, not e
   expect(read).toBe('refused');
 });
 
-test('answers the user turned down are not offered again', async ({
+test('an answer taken back with Undo is not saved again until the user changes it', async ({
   connected: browser,
   account,
   sites,
 }) => {
   sites.serve({ [`${SITE}/one`]: onePage() });
   sites.nextFormsAre(`${SITE}/one`);
-  const form = await openForm(browser, account.newJob());
+  const job = account.newJob();
+  const form = await openForm(browser, job);
   await expect(bar(form)).toContainText('2 need you');
   await form.getByLabel(NOTICE).fill('4');
-  await form.getByLabel(WHY).fill('I use your product.');
-  const offer = bar(form).getByRole('region', { name: 'New answers' });
-  await expect(offer).toContainText('Save 2 new answers to Jobfily?');
-  await offer.getByRole('button', { name: 'Don’t save' }).click();
-  await expect(offer).toHaveCount(0);
-  // A new answer is offered, and the one turned down does not come back with it.
+  await form.getByLabel(NOTICE).press('Tab');
+  await expect.poll(() => account.jobAnswers(job)).toHaveLength(1);
+  await bar(form)
+    .getByRole('button', { name: /^Undo saving/ })
+    .click();
+  await expect.poll(() => account.jobAnswers(job)).toEqual([]);
+  await form.getByLabel(NOTICE).focus();
+  await form.getByLabel(NOTICE).press('Tab');
+  await form.waitForTimeout(1500);
+  expect(await account.jobAnswers(job)).toEqual([]);
   await form.getByLabel(NOTICE).fill('6');
-  await expect(bar(form)).toContainText('Save 1 new answer to Jobfily?');
-  await expect(bar(form)).not.toContainText('I use your product.');
+  await form.getByLabel(NOTICE).press('Tab');
+  await expect
+    .poll(() => account.jobAnswers(job))
+    .toMatchObject([{ question: NOTICE, answer: '6' }]);
 });

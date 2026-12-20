@@ -384,11 +384,12 @@ test('Autofill again goes back to the form still open, and keeps what the user t
   const form = await openForm(browser, job);
   await expect(bar(form)).toContainText('2 need you');
   await form.getByLabel(NOTICE).fill('4');
-  await expect(bar(form).getByRole('button', { name: 'Save answers (1)' })).toBeVisible();
+  await form.getByLabel(NOTICE).press('Tab');
+  await expect(bar(form)).toContainText('Saved · Undo');
   expect(await autofill(browser, job)).toBe('started');
   await expect(bar(form)).toContainText('1 needs you');
   await expect(form.getByLabel(NOTICE)).toHaveValue('4');
-  await expect(bar(form).getByRole('button', { name: 'Save answers (1)' })).toBeVisible();
+  expect(await account.jobAnswers(job)).toMatchObject([{ question: NOTICE, answer: '4' }]);
   expect(await frontTab(browser)).toBe(`https://${SITE}/one`);
   expect(browser.context.pages()).toHaveLength(2);
 });
@@ -418,7 +419,7 @@ test('two jobs at once: each form, its card and its answers stay its own', async
   expect((await account.card(one))?.stage).toBe('saved');
 });
 
-test('typed answers are offered in two groups, and saved only as the user says', async ({
+test('an answer saves itself as the user leaves its field, and Undo takes it back', async ({
   connected: browser,
   account,
   sites,
@@ -429,33 +430,36 @@ test('typed answers are offered in two groups, and saved only as the user says',
   const form = await openForm(browser, job);
   await expect(bar(form)).toContainText('2 need you');
   await form.getByLabel(NOTICE).fill('4');
-  await expect(bar(form).getByRole('button', { name: 'Save answers (1)' })).toBeVisible();
+  await form.getByLabel(NOTICE).press('Tab');
+  await expect
+    .poll(() => account.jobAnswers(job))
+    .toMatchObject([{ question: NOTICE, answer: '4' }]);
+  await expect(bar(form)).toContainText('Saved · Undo');
   await form.getByLabel(WHY).fill('I use your product.');
-  const offer = bar(form).getByRole('region', { name: 'New answers' });
-  await expect(offer).toContainText('Save 2 new answers to Jobfily?');
-  const forAll = offer.getByRole('group', { name: 'Save for all jobs' });
-  const forOne = offer.getByRole('group', { name: /^Keep for .+ only$/ });
-  await expect(forAll.getByRole('checkbox')).toBeChecked();
-  await expect(forAll).toContainText(`${NOTICE}4`);
-  await expect(forOne).toContainText(`${WHY}I use your product.`);
-  // "Why us" can never go to all jobs; the notice period can go to this company alone.
-  await expect(offer.getByRole('button', { name: /^For all jobs/ })).toHaveCount(0);
-  await expect(offer.getByRole('button', { name: /^Only for/ })).toHaveCount(1);
-  expect(await account.jobAnswers(job)).toEqual([]);
+  await form.getByLabel(WHY).press('Tab');
+  await expect.poll(() => account.jobAnswers(job)).toHaveLength(2);
+  // Neither is the same at every company: both are kept for this job only.
+  const mine = (await (await account.api('GET', '/me/answers')).json()) as { answers: unknown[] };
+  expect(mine.answers).toEqual([]);
 
-  await offer.getByRole('button', { name: 'Save 2 answers' }).click();
-  await expect(bar(form)).toContainText('Saved 2 answers to Jobfily.');
-  expect(await account.jobAnswers(job)).toMatchObject([
-    { question: WHY, answer: 'I use your product.' },
-  ]);
-  const mine = (await (await account.api('GET', '/me/answers')).json()) as {
-    answers: { question: string; answer: string }[];
-  };
-  expect(mine.answers).toMatchObject([{ question: NOTICE, answer: '4' }]);
-  await account.api('DELETE', `/me/answers?question=${encodeURIComponent(NOTICE)}`);
+  await bar(form)
+    .getByRole('button', { name: /^Undo saving/ })
+    .click();
+  await expect.poll(() => account.jobAnswers(job)).toMatchObject([{ question: NOTICE }]);
+  await expect(bar(form)).not.toContainText('Saved · Undo');
+  // Left again as it is, it is not saved again; changed, it is.
+  await form.getByLabel(WHY).focus();
+  await form.getByLabel(WHY).press('Tab');
+  await form.waitForTimeout(1500);
+  expect(await account.jobAnswers(job)).toHaveLength(1);
+  await form.getByLabel(WHY).fill('I use it every day.');
+  await form.getByLabel(WHY).press('Tab');
+  await expect
+    .poll(() => account.jobAnswers(job))
+    .toMatchObject([{ question: NOTICE }, { question: WHY, answer: 'I use it every day.' }]);
 });
 
-test('submitted first: applied is marked, and the answers are offered on the next page', async ({
+test('submitted at once: applied is marked, and what the user typed was saved on the way', async ({
   connected: browser,
   account,
   sites,
@@ -477,11 +481,12 @@ test('submitted first: applied is marked, and the answers are offered on the nex
     .poll(() => account.card(job))
     .toMatchObject({ stage: 'applied', appliedHow: 'extension' });
   await expect(bar(form)).toContainText('marked this job as applied');
-  const offer = bar(form).getByRole('region', { name: 'New answers' });
-  await offer.getByRole('checkbox', { name: new RegExp(NOTICE.slice(0, 20)) }).uncheck();
-  await offer.getByRole('button', { name: 'Save 1 answer' }).click();
-  await expect(bar(form)).toContainText('Saved 1 answer to Jobfily.');
-  expect(await account.jobAnswers(job)).toMatchObject([{ question: WHY }]);
+  await expect
+    .poll(() => account.jobAnswers(job))
+    .toMatchObject([
+      { question: NOTICE, answer: '4' },
+      { question: WHY, answer: 'I use your product.' },
+    ]);
 });
 
 test('a submit click with no success page: "Did it go through?", and only the user’s Yes marks it applied', async ({
@@ -521,11 +526,10 @@ test('a submit click with no success page: "Did it go through?", and only the us
   await expect
     .poll(() => account.card(job))
     .toMatchObject({ stage: 'applied', appliedHow: 'extension' });
-  await options.getByRole('button', { name: 'Don’t save' }).click();
   await expect.poll(() => keptRuns(browser)).toEqual([]);
 });
 
-test('a thank-you page where the extension may not go: the options page asks and offers instead', async ({
+test('a thank-you page where the extension may not go: the options page asks instead', async ({
   connected: browser,
   account,
   sites,
@@ -540,16 +544,16 @@ test('a thank-you page where the extension may not go: the options page asks and
   await form.getByLabel(WHY).fill('I use your product.');
   await form.getByRole('button', { name: 'Submit application' }).click();
   await expect(form).toHaveURL(`https://${elsewhere}`);
+  // Saved as they were typed: nothing waits to be saved.
+  await expect
+    .poll(() => account.jobAnswers(job))
+    .toMatchObject([{ question: NOTICE }, { question: WHY }]);
+  await timePasses(browser);
   await expect.poll(() => shown(browser)).toContainEqual(expect.stringMatching(/^ask:/));
   const [ask] = (await shown(browser)).filter((id) => id.startsWith('ask:'));
   const opened = browser.context.waitForEvent('page');
-  await clickNotice(browser, ask!, 0);
+  await clickNotice(browser, ask!);
   const options = (await opened).getByRole('region', { name: / at / });
-  await expect(options).toContainText('Save 2 new answers to Jobfily?');
-  await options.getByRole('button', { name: /^Save/ }).click();
-  await expect.poll(() => account.jobAnswers(job)).toMatchObject([{ question: WHY }]);
-
-  await timePasses(browser);
   await expect(options).toContainText('Did it go through?');
   await options.getByRole('button', { name: 'No' }).click();
   await expect(options).toHaveCount(0);
