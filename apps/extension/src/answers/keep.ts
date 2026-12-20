@@ -1,4 +1,4 @@
-import { type AutofillPlan, plainWords, type ProfileFacts } from '@jobfily/shared';
+import type { AutofillPlan, ProfileFacts } from '@jobfily/shared';
 import type { Field } from '../form/types';
 import { keptForAll } from './saved';
 import { noticeStated, payWanted } from './terms';
@@ -17,20 +17,13 @@ export interface Keeping {
   profile: ProfileFacts | null;
 }
 
-/** Each company is found in its own way. */
-const HEARD = /^how did you (?:first )?(?:hear|find out|learn) about\b/;
-
 export function keeping(field: Field, answer: string, plan: AutofillPlan, today: Date): Keeping {
   const candidate = { question: field.question, answer, updatedAt: today.toISOString() };
   // As if it were kept for all jobs already: would it fill this form?
   const asKept = { ...plan, savedAnswers: [candidate], jobAnswers: [] };
   const [first] = asksOf(field, field.options, asKept, today);
   if (!first) return { forAllJobs: false, profile: null };
-  const forAllJobs =
-    !HEARD.test(plainWords(field.question)) &&
-    !isOfAnEmployer(first) &&
-    !isSigned(first) &&
-    keptForAll(first) !== null;
+  const forAllJobs = !isOfAnEmployer(first) && !isSigned(first) && keptForAll(first) !== null;
   return { forAllJobs, profile: factsOf(first, answer, plan) };
 }
 

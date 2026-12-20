@@ -188,6 +188,10 @@ export function countryName(code: string): string {
   );
 }
 
+/** A citizen's nationality in English: "German". */
+export const nationalityOf = (code: string): string | null =>
+  load().nationalities.get(code)?.[0] ?? null;
+
 /** The country an option stands for: its name in a common language, its code, or its nationality. */
 export function countryOfOption(option: string): string | null {
   const { byName, byNationality, nationalities } = load();

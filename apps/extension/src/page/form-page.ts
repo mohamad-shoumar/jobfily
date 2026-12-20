@@ -13,6 +13,7 @@ import { postingOf } from '../sites/index';
 import { Bar } from './bar';
 import { NOT_SAVED } from '../fill/words';
 import { AutoSave } from './autosave';
+import { isWritten } from './draft';
 import { holdSubmits } from './hold';
 import { TypedAnswers } from './typed';
 
@@ -512,7 +513,7 @@ export class FormPage {
     // On another site only the question whether this is the form: what the user typed is not shown.
     if (this.place !== 'own') {
       if (run.state !== 'filling')
-        this.bar.show({ run, left: [], saved: null, said: '', again: false });
+        this.bar.show({ run, left: [], drafts: false, saved: null, said: '', again: false });
       return;
     }
     const saved = this.saved && { question: this.saved.undo.question };
@@ -521,7 +522,9 @@ export class FormPage {
     // A later page with nothing to say or ask stays as it is.
     if (untouched && !again && !saved && !run.asking) return this.bar.hide();
     const { said } = this;
-    this.bar.show({ run, left: this.stillEmpty(), saved, said, again });
+    const left = this.stillEmpty();
+    const drafts = this.asksForWriting(left);
+    this.bar.show({ run, left, drafts, saved, said, again });
   }
 
   /** Jobfily cannot be reached from this page any more: says so once, and leaves the form alone. */
@@ -541,6 +544,14 @@ export class FormPage {
       const field = fields.get(need.id);
       return field !== undefined && this.parts.site.read(field).length === 0;
     });
+  }
+
+  /** Whether a question left asks for writing, which the user's own Claude could draft. */
+  private asksForWriting(left: PageResult['needsYou']): boolean {
+    const ids = new Set(left.map((need) => need.id));
+    return this.parts.site
+      .fields()
+      .some((field) => ids.has(field.id) && isWritten(field.question, field.kind));
   }
 
   private async send<M extends ToWorker>(message: M): Promise<Answers[M['type']] | null> {

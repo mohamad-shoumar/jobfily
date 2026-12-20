@@ -10,3 +10,4 @@ export * from './questions.js';
 export * from './autofill.js';
 export * from './tracker.js';
 export * from './extension.js';
+export * from './stats.js';

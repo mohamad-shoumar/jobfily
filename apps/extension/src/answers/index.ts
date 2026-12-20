@@ -5,10 +5,11 @@ import { isForTheUser } from './consent';
 import { currentJob, education, experience, rowAnswer } from './history';
 import { isChoice } from './options';
 import { citizenship, permission, permittedCountries } from './permission';
+import { sponsorshipDetails, statusInWords } from './permission';
 import { keptForAll, keptForJob } from './saved';
 import { contractor, onsite, pay, relocate, start, travel } from './terms';
 import { contact, home, isOfAnEmployer, isSigned, isSomebodyElses, link, name } from './who';
-import { phoneCountry, residence } from './who';
+import { phoneCountry, residence, residenceCountry } from './who';
 import { asksOf, core, isConditional, type Ask } from './wording';
 
 export interface Found {
@@ -22,7 +23,7 @@ type Topic = (ask: Ask) => Answer | null;
 /** What employers and schools have as well: "Phone", "City", "Start date". */
 const OF_ANYONE: Topic[] = [name, contact, link, phoneCountry, home, start];
 const PROFILE: Topic[] = [
-  ...[residence, permission, permittedCountries, citizenship],
+  ...[residence, residenceCountry, permission, permittedCountries, citizenship, statusInWords],
   ...[pay, relocate, onsite, travel, contractor],
   ...[voluntary, adult, clearance, adjustments],
 ];
@@ -36,7 +37,12 @@ const PAST = /^(?:have|had|did|were|has|was) (?:you|your)\b/;
 
 /** What the profile or work history says to one asking sentence, when all topics that match agree. */
 function known(ask: Ask): Found | null {
-  if (isConditional(ask.ask) || PAST.test(ask.ask)) return null;
+  if (PAST.test(ask.ask)) return null;
+  // "If you need sponsorship, when?" is answered only when the profile says they do.
+  if (isConditional(ask.ask)) {
+    const answer = isOfAnEmployer(ask) ? null : sponsorshipDetails(ask);
+    return answer && { answer, source: 'profile' };
+  }
   const from = (topics: Topic[], source: AnswerSource): Found[] =>
     topics.flatMap((topic) => {
       const answer = topic(ask);

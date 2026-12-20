@@ -71,12 +71,15 @@ Keep its client ID and client secret for step 3. Without them, Google sign-in is
    | `MAIL_FROM`            | an address on the verified domain, with a name if you like: `Jobfily <sign-in@mail.jobfily.example>` |
    | `GOOGLE_CLIENT_ID`     | from step 2, or leave empty                                                                          |
    | `GOOGLE_CLIENT_SECRET` | from step 2, or leave empty (both or neither)                                                        |
+   | `OWNER_EMAILS`         | the email you sign in with, to see the site stats at `/stats`; several separated by commas; or empty |
 
-   All five belong to `jobfily-web`. The worker reads none of them.
+   All six belong to `jobfily-web`. The worker reads none of them.
 
 5. Click **Apply**. Render creates the database, the environment group and both services, builds the image for each service, runs `jobfily migrate up` before each one starts, and then starts them.
 
 `PUBLIC_BASE_URL` must be the address people will use. Sign-in links, Google's redirect and the OAuth issuer all point there, and the api refuses a change request from any other origin. The service's `onrender.com` address shows the app, but signing in works only at `PUBLIC_BASE_URL`.
+
+`OWNER_EMAILS` says who sees the site stats (`/stats`: sign-ups, connections, Autofill, tracker stages and open jobs, counts only); for anyone else the page and its api route do not exist. On a Blueprint created before this setting, Render does not ask for it: open `jobfily-web`, **Environment**, add `OWNER_EMAILS` with your sign-in email, and **Save and deploy** (the api reads it at start, nothing is rebuilt). Then sign in with that email: the account page links **Site stats**. A value that is not a list of emails stops the api at start, and the log names `OWNER_EMAILS` (never the value).
 
 ## 4. Your domain
 

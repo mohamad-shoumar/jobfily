@@ -99,6 +99,7 @@ const CONTEXTS = [
   'autofill',
   'profile',
   'places',
+  'stats',
   'prepare',
   'mcp',
 ];

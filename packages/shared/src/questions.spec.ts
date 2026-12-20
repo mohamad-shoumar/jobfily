@@ -83,6 +83,12 @@ describe('isAboutCompany', () => {
     expect(about('Cover letter')).toBe(true);
     expect(about('Why are you interested in joining?')).toBe(true);
   });
+  it('"about us" in capitals is the company, and "US" before a word the country', () => {
+    expect(about('HOW DID YOU HEAR ABOUT US? Please select one.')).toBe(true);
+    expect(about('How did you hear about US?')).toBe(true);
+    expect(about('What do you know About Us and our work?')).toBe(true);
+    expect(about('What do you know about US tax law?')).toBe(false);
+  });
   it('an answer that names the company is about one company', () => {
     expect(about('What would you build first?', 'A new app for Example Labs.')).toBe(true);
   });
@@ -90,6 +96,30 @@ describe('isAboutCompany', () => {
     expect(about('What is your notice period?', 'One month')).toBe(false);
     expect(about('Do you have a US work permit?', 'Yes')).toBe(false);
     expect(about('Years of experience with TypeScript', '4')).toBe(false);
+  });
+  it('a possessive, a brand inside the legal name, or the name spaced otherwise names the company', () => {
+    expect(
+      isAboutCompany('Why us?', "ADAPTERA's network automation stood out to me", 'ADAPTERA'),
+    ).toBe(true);
+    expect(
+      about('What would you build first?', 'Something for Monzo’s app', 'Monzo Bank Ltd'),
+    ).toBe(true);
+    expect(about('What would you build first?', 'A budget view in Monzo', 'Monzo Bank Ltd')).toBe(
+      true,
+    );
+    expect(about('What would you build first?', 'Faster payouts at Adyen', 'Adyen N.V.')).toBe(
+      true,
+    );
+    expect(about('What would you build first?', "Wise's transfer tracker", 'Wise plc')).toBe(true);
+    expect(about('What would you build first?', 'A Stripe-like API', 'Stripe, LLC')).toBe(true);
+    expect(about('What would you build first?', 'Voices for ElevenLabs', 'Eleven Labs')).toBe(true);
+    expect(about('What would you build first?', 'Voices for Eleven Labs', 'ElevenLabs')).toBe(true);
+    expect(about('What draws you to ElevenLabs’s work?', 'x', 'Eleven Labs Inc.')).toBe(true);
+  });
+  it('a shortened brand counts only as a name, with its capital', () => {
+    expect(about('What would you build first?', 'For example, a CLI')).toBe(false);
+    expect(about('What would you build first?', 'A bank app', 'Monzo Bank Ltd')).toBe(false);
+    expect(about('What would you build first?', 'Eleven small tools', 'ElevenLabs')).toBe(false);
   });
   it('a company name inside another word does not count', () => {
     expect(isAboutCompany('Are you comfortable on call?', 'Yes, remotely', 'Remote')).toBe(false);

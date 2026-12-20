@@ -3,6 +3,7 @@ import { words } from '../fill/words';
 import { COLORS, DARK_COLORS } from './colors';
 import { button, el, redraw } from './dom';
 import { ASK_STYLES, askView } from './ask';
+import { draftRequest } from './draft';
 import { type Corner, freeCorner } from './place';
 
 /** What the bar shows now. */
@@ -10,6 +11,8 @@ export interface View {
   run: Run;
   /** Questions of this page still empty. */
   left: { id: string; question: string; required: boolean }[];
+  /** Some of them ask for writing, which the user's own Claude could draft. */
+  drafts: boolean;
   /** The answer just saved, for a few seconds: the user may take it back. */
   saved: { question: string } | null;
   /** One line about the last thing done. */
@@ -189,6 +192,7 @@ export class Bar {
             left.length > MAX_LEFT &&
               el('p', { className: 'soft', textContent: `and ${left.length - MAX_LEFT} more` }),
           ),
+        left.length > 0 && view.drafts && askClaude(run.company),
         canGoOn &&
           el(
             'p',
@@ -236,4 +240,26 @@ export class Bar {
     this.box.classList.replace(this.corner, corner);
     this.corner = corner;
   }
+}
+
+/** One line: the request that has the user's own Claude draft the written answers, to copy. */
+function askClaude(company: string): HTMLElement {
+  const request = draftRequest(company);
+  const copy = button('Copy', () => {
+    const copied = navigator.clipboard?.writeText(request) ?? Promise.reject(new Error('none'));
+    void copied.then(
+      () => (copy.textContent = 'Copied'),
+      () => (copy.textContent = 'Copy it from the line above'),
+    );
+  });
+  copy.dataset.key = 'copy-request';
+  const part = el(
+    'div',
+    { className: 'ask-claude' },
+    el('h2', { textContent: 'Ask Claude to draft these' }),
+    el('p', { className: 'soft' }, el('q', { textContent: request })),
+    el('p', {}, copy),
+  );
+  part.setAttribute('aria-label', 'Ask Claude');
+  return part;
 }

@@ -54,7 +54,6 @@ export function keptForJob(ask: Ask): Answer | null | undefined {
 const TOOL =
   '(?!the |these |those |this |our |all |any |such |similar |each |following |required )';
 const SAME_EVERYWHERE = anyOf([
-  'how did you (?:first )?(?:hear|find out|learn) about (?:us|this (?:job|role|position|opportunity))$',
   // What they know and have done.
   `(?:how many )?years (?:of )?(?:\\w+ ){0,3}experience (?:do you have )?(?:with|in|using) ${TOOL}`,
   `do you have (?:(?:any|prior|previous|professional|commercial|hands on|work|working) )*experience (?:working )?(?:with|in|using) ${TOOL}`,
@@ -100,6 +99,10 @@ const PAY_WANTED =
   /^(?:(?:what (?:is|are) )?your |my )?(?:(?:desired|expected|target|minimum|annual|yearly|gross|base|total) )*(?:salary|compensation|remuneration|pay|ctc|gehalt\w*)(?: (?:expectations?|requirements?|desired|expected|per|year|month|hour|annum|gross|gbp|usd|eur|cad|aud|chf|inr))*$/;
 const START =
   /^(?:(?:when|how soon|what date) (?:can|could|are|would) you (?:able to |available to )?(?:start|begin|join)|(?:(?:your|earliest|possible|available|expected) )*(?:start(?:ing)?(?: date)?|availability|date available))$/;
+/** How they heard of the job: a referral is true of one job only. */
+const HEARD =
+  /^(?:how|where) did you (?:first )?(?:hear|find|learn|come across|discover|see)\b|\b(?:hear|heard|find out|found out|learn(?:ed|t)?) (?:about|of) (?:us|this|the|our)\b|^(?:referral |application |candidate )?source$/;
+
 /** "Dear Acme team", "your company". */
 const TO_ONE_COMPANY = /^(?:hi|hello|hey|dear)\b|\byour (?:company|team|product|mission|firm)\b/;
 
@@ -125,8 +128,7 @@ export function keptForAll(ask: Ask): Answer | null {
   const asked = question.replace(/\b(tell|share with) us\b/gi, '$1');
   const key = plainWords(asked);
   const { company } = ask.plan.job;
-  const heard = /^how did you (?:first )?(?:hear|find out|learn) about\b/.test(key);
-  if (isAboutCompany(heard ? '' : asked, kept.answer, company)) return null;
+  if (HEARD.test(key) || isAboutCompany(asked, kept.answer, company)) return null;
   // Saved at one company and naming it: about that company, whatever the question.
   if (kept.source && isAboutCompany('', kept.answer, kept.source.company)) return null;
   if (TWO_IN_ONE.test(key) || FOLLOW_UP.test(key) || TO_ONE_COMPANY.test(plainWords(kept.answer)))
@@ -141,8 +143,7 @@ export function keptForAll(ask: Ask): Answer | null {
     isPay ||
     isStart ||
     SAME_LABEL.test(key) ||
-    (SAME_EVERYWHERE.test(key) &&
-      (heard || !BOUND_TO_JOB.test(key.replace(/\bof these (?=languages)/, ''))));
+    (SAME_EVERYWHERE.test(key) && !BOUND_TO_JOB.test(key.replace(/\bof these (?=languages)/, '')));
   return same ? fit(ask, kept.answer) : null;
 }
 
