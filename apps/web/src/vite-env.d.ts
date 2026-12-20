@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   readonly VITE_MAIL_PROVIDER?: string;
   readonly VITE_PRIVACY_CONTACT?: string;
   readonly VITE_SOURCE_CODE_URL?: string;
+  readonly VITE_EXTENSION_STORE_ID?: string;
+  readonly VITE_EXTENSION_STORE_URL?: string;
 }
 
 interface ImportMeta {

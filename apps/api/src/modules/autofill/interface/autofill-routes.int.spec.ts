@@ -22,6 +22,8 @@ import { GetFormQuestions } from '../application/form-questions.js';
 // The extension's routes through the real NestJS app on real Postgres: real tune postings, made-up
 // users, and tokens from the real OAuth flow.
 const EXTENSION = `chrome-extension://${EXTENSION_ID}`;
+/** The id the Chrome Web Store gave the extension, as a deploy names it (VITE_EXTENSION_STORE_ID). */
+const STORE_ID = 'abcdefghijklmnopabcdefghijklmnop';
 const CALDER = 'ashby:calder:def536e4-8ac4-42c9-be4a-a415af316119';
 const STRIPE = 'greenhouse:stripe:8243615';
 const MASTERBORN = 'lever:masterborn-2:449dab93-d089-4094-ab7e-1cea3e2ad4d1';
@@ -57,7 +59,7 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
   };
 
   beforeAll(async () => {
-    api = await signedInApi();
+    api = await signedInApi({ VITE_EXTENSION_STORE_ID: STORE_ID });
     const stored = await storeTuneJobs(api.t.db, [
       { id: CALDER, postedAt: recent(1), firstSeen: recent(1) },
       {
@@ -460,6 +462,13 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
           all(403),
         );
       expect(await cards(sam)).toEqual([]);
+    });
+
+    it('the store copy, with the id this deploy names, may call as the copy built from source does', async () => {
+      await asExtension(sam, 'put', `/autofill/jobs/${calder}/run`)
+        .set('Origin', `chrome-extension://${STORE_ID}`)
+        .send(FILLING)
+        .expect(200);
     });
 
     it("another user's job, run and answers are never seen or touched: each token has its own", async () => {

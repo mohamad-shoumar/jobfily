@@ -8,6 +8,7 @@ import {
   ExtensionHello,
   type ExtensionRequest,
 } from '@jobfily/shared';
+import { EXTENSION_STORE_ID } from '../site';
 
 /** chrome.runtime as a web page sees it: there only when an installed extension lets this site in. */
 interface PageRuntime {
@@ -27,8 +28,14 @@ const HELLO_WITHIN_MS = 2000;
 /** The extension may ask the api before it answers anything else. */
 const ANSWER_WITHIN_MS = 20_000;
 
-/** The extension's answer; null when it is not installed, is switched off, or says nothing in time. */
-async function ask(message: ExtensionRequest, withinMs: number): Promise<unknown> {
+/** The ids a copy of the extension may have: the store's first, then the one built from source. */
+const IDS = EXTENSION_STORE_ID === null ? [EXTENSION_ID] : [EXTENSION_STORE_ID, EXTENSION_ID];
+
+/** The id of the copy that last answered hello; null before that, or when none did. */
+let found: string | null = null;
+
+/** One copy's answer; null when it is not installed, is switched off, or says nothing in time. */
+async function send(id: string, message: ExtensionRequest, withinMs: number): Promise<unknown> {
   const runtime = pageRuntime();
   if (!runtime?.sendMessage) return null;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -36,8 +43,8 @@ async function ask(message: ExtensionRequest, withinMs: number): Promise<unknown
     timer = setTimeout(() => resolve(null), withinMs);
   });
   try {
-    // Rejects at once when another extension lets this site in but ours is not there.
-    return await Promise.race([runtime.sendMessage(EXTENSION_ID, message), late]);
+    // Rejects at once when another extension lets this site in but this copy is not there.
+    return await Promise.race([runtime.sendMessage(id, message), late]);
   } catch {
     return null;
   } finally {
@@ -45,9 +52,27 @@ async function ask(message: ExtensionRequest, withinMs: number): Promise<unknown
   }
 }
 
+/**
+ * Says hello to every id at once and keeps the first in IDS that answers, so a request goes to one
+ * copy only, even when both are installed.
+ */
+async function locate(): Promise<ExtensionHello | null> {
+  const answers = await Promise.all(IDS.map((id) => send(id, { type: 'hello' }, HELLO_WITHIN_MS)));
+  const hellos = answers.map((answer) => ExtensionHello.safeParse(answer).data ?? null);
+  const at = hellos.findIndex((hello) => hello !== null);
+  found = at === -1 ? null : IDS[at]!;
+  return at === -1 ? null : hellos[at]!;
+}
+
+/** The answer of the copy found; null without one. */
+async function ask(message: ExtensionRequest, withinMs: number): Promise<unknown> {
+  if (found === null) await locate();
+  return found === null ? null : send(found, message, withinMs);
+}
+
 /** The Jobfily extension in this browser; null without one. */
 export async function findExtension(): Promise<ExtensionHello | null> {
-  return ExtensionHello.safeParse(await ask({ type: 'hello' }, HELLO_WITHIN_MS)).data ?? null;
+  return locate();
 }
 
 /**
@@ -90,12 +115,13 @@ let listener = () => {};
 
 /**
  * Calls `heard` each time the api knows more about a fill, until Chrome stops the extension (after
- * some idle time): asked for again at each fill. Only the last one who asked is told.
+ * some idle time): asked for again at each fill. Only the last one who asked is told. Heard from the
+ * copy found, so only after the page has found one.
  */
 export function onExtensionNews(heard: () => void): void {
   listener = heard;
-  if (listening) return;
-  const port = pageRuntime()?.connect?.(EXTENSION_ID, { name: EXTENSION_NEWS });
+  if (listening || found === null) return;
+  const port = pageRuntime()?.connect?.(found, { name: EXTENSION_NEWS });
   if (!port) return;
   listening = true;
   port.onMessage.addListener(() => listener());

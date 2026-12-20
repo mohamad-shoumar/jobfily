@@ -9,6 +9,8 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { APP_CONFIG } from '../../../config/config.module.js';
+import type { AppConfig } from '../../../config/config.js';
 import type { HttpRequest, HttpResponse } from '../../identity/interface/http.js';
 import {
   AuthenticateBearer,
@@ -31,13 +33,14 @@ export class ExtensionGuard implements CanActivate {
   constructor(
     @Inject(AuthenticateBearer) private readonly authenticate: AuthenticateBearer,
     @Inject(CountConnectionRequest) private readonly limit: CountConnectionRequest,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const http = context.switchToHttp();
     const req = http.getRequest<ExtensionRequest>();
     const res = http.getResponse<HttpResponse>();
-    if (!isExtensionOrigin(req.headers.origin))
+    if (!isExtensionOrigin(req.headers.origin, this.config.extensionStoreId))
       throw new ForbiddenException({ error: 'wrong_origin' });
 
     const auth = await this.authenticate.execute(req.headers.authorization);

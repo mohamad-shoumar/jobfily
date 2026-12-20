@@ -8,6 +8,8 @@ describe('the deploy facts the pages show, from build-time values (VITE_*)', () 
       mailProvider: null,
       privacyContact: 'privacy@jobfily.example',
       sourceCodeUrl: null,
+      extensionStoreId: null,
+      extensionStoreUrl: null,
     });
   });
 
@@ -18,6 +20,8 @@ describe('the deploy facts the pages show, from build-time values (VITE_*)', () 
         VITE_MAIL_PROVIDER: '   ',
         VITE_PRIVACY_CONTACT: '',
         VITE_SOURCE_CODE_URL: ' ',
+        VITE_EXTENSION_STORE_ID: '',
+        VITE_EXTENSION_STORE_URL: ' ',
       }),
     ).toEqual(siteFacts({}));
   });
@@ -29,12 +33,17 @@ describe('the deploy facts the pages show, from build-time values (VITE_*)', () 
         VITE_MAIL_PROVIDER: 'Example Mail',
         VITE_PRIVACY_CONTACT: 'help@jobfily.example',
         VITE_SOURCE_CODE_URL: 'https://code.jobfily.example/jobfily',
+        VITE_EXTENSION_STORE_ID: ' abcdefghijklmnopabcdefghijklmnop ',
+        VITE_EXTENSION_STORE_URL:
+          'https://store.jobfily.example/detail/abcdefghijklmnopabcdefghijklmnop',
       }),
     ).toEqual({
       hosting: 'Example Cloud, Frankfurt (EU)',
       mailProvider: 'Example Mail',
       privacyContact: 'help@jobfily.example',
       sourceCodeUrl: 'https://code.jobfily.example/jobfily',
+      extensionStoreId: 'abcdefghijklmnopabcdefghijklmnop',
+      extensionStoreUrl: 'https://store.jobfily.example/detail/abcdefghijklmnopabcdefghijklmnop',
     });
   });
 
@@ -47,5 +56,19 @@ describe('the deploy facts the pages show, from build-time values (VITE_*)', () 
     expect(siteFacts({ VITE_PRIVACY_CONTACT: 'write to us' }).privacyContact).toBe(
       'privacy@jobfily.example',
     );
+  });
+
+  it("takes a store id only in Chrome's shape, 32 letters from a to p: anything else is ignored", () => {
+    for (const bad of [
+      'ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP',
+      'abcdefghijklmnopabcdefghijklmnoz',
+      'abc',
+    ])
+      expect(siteFacts({ VITE_EXTENSION_STORE_ID: bad }).extensionStoreId, bad).toBeNull();
+  });
+
+  it('links the store page only at an https address', () => {
+    for (const bad of ['javascript:alert(1)', 'http://store.jobfily.example', 'not a url'])
+      expect(siteFacts({ VITE_EXTENSION_STORE_URL: bad }).extensionStoreUrl, bad).toBeNull();
   });
 });

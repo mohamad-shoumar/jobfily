@@ -1,6 +1,7 @@
+import { useId } from 'react';
 import { buildCommand, installIn } from '../extension/browser';
 import { CopyButton } from '../pages/McpSteps';
-import { SOURCE_CODE_URL } from '../site';
+import { EXTENSION_STORE_URL, SOURCE_CODE_URL } from '../site';
 import { Modal } from '../ui/Modal';
 
 /** The button where the extension cannot be loaded, and its dialog's heading. */
@@ -26,21 +27,29 @@ const WhatItDoes = () => (
   </p>
 );
 
+const Sites = () => (
+  <p className="small muted">
+    It works on Greenhouse, Lever, Ashby and Workable forms, reads no other site unless you allow
+    one, and tells Jobfily how many questions it filled and which are left for you.
+  </p>
+);
+
 /**
- * How to load the extension, until it is in the Chrome Web Store. This dialog is the one place with
- * the steps: they need this Jobfily's own address.
+ * How to build and load the extension from source. This dialog is the one place with the steps:
+ * they need this Jobfily's own address.
  */
-function Steps() {
+function Steps({ inStore }: { inStore: boolean }) {
   return (
     <>
-      <p className="small muted">
-        It works on Greenhouse, Lever, Ashby and Workable forms, reads no other site unless you
-        allow one, and tells Jobfily how many questions it filled and which are left for you.
-      </p>
-      <p>
-        It is not in the Chrome Web Store yet, so you build it from Jobfily&rsquo;s source code and
-        load it yourself. Edge, Brave and Arc can load it too. You need git, Node 26 and pnpm 9.
-      </p>
+      {inStore ? (
+        <p>Edge, Brave and Arc can load it too. You need git, Node 26 and pnpm 9.</p>
+      ) : (
+        <p>
+          It is not in the Chrome Web Store yet, so you build it from Jobfily&rsquo;s source code
+          and load it yourself. Edge, Brave and Arc can load it too. You need git, Node 26 and pnpm
+          9.
+        </p>
+      )}
       <ol className="steps install-steps">
         <li>
           Get the source code, then open its folder in a terminal.
@@ -68,8 +77,42 @@ function Steps() {
   );
 }
 
-/** Autofill without the extension: what it does, and how to load it, or why this browser cannot. */
-export function InstallDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** The store's page, then the steps to build it, folded away: most people need the button only. */
+function FromStore({ url }: { url: string }) {
+  const yourself = useId();
+  return (
+    <>
+      <p>
+        <a className="button primary" href={url} target="_blank" rel="noopener noreferrer">
+          Add to Chrome
+        </a>
+      </p>
+      <p>
+        Joblify&rsquo;s page in the Chrome Web Store opens in a new tab: add the extension there. It
+        works in Chrome, Edge, Brave and Arc. Then come back here, reload this page, click Autofill
+        again, and connect the extension to your account when asked.
+      </p>
+      <details className="install-yourself" aria-labelledby={yourself}>
+        <summary id={yourself}>Or build it yourself</summary>
+        <Steps inStore />
+      </details>
+    </>
+  );
+}
+
+/**
+ * Autofill without the extension: what it does, and how to install it, or why this browser cannot.
+ * `storeUrl` is the extension's page in the Chrome Web Store, once it is there.
+ */
+export function InstallDialog({
+  open,
+  onClose,
+  storeUrl = EXTENSION_STORE_URL,
+}: {
+  open: boolean;
+  onClose: () => void;
+  storeUrl?: string | null;
+}) {
   const where = installIn(navigator);
   return (
     <Modal
@@ -79,9 +122,10 @@ export function InstallDialog({ open, onClose }: { open: boolean; onClose: () =>
       title={where === 'yes' ? 'Install the extension' : CANNOT[where]}
     >
       <WhatItDoes />
-      {where === 'yes' ? (
-        <Steps />
-      ) : (
+      {where === 'yes' && <Sites />}
+      {where === 'yes' && storeUrl !== null && <FromStore url={storeUrl} />}
+      {where === 'yes' && storeUrl === null && <Steps inStore={false} />}
+      {where !== 'yes' && (
         <p>
           It runs in Chrome, Edge, Brave or Arc on a computer, not{' '}
           {where === 'phone' ? 'on phones and tablets' : 'in this browser'}. Open Jobfily there to
@@ -90,7 +134,12 @@ export function InstallDialog({ open, onClose }: { open: boolean; onClose: () =>
       )}
       <div className="actions">
         {where === 'yes' && (
-          <button type="button" className="primary" onClick={() => window.location.reload()}>
+          <button
+            type="button"
+            // The store's button is the one to press first.
+            className={storeUrl === null ? 'primary' : undefined}
+            onClick={() => window.location.reload()}
+          >
             Reload this page
           </button>
         )}

@@ -1,5 +1,6 @@
 pnpm-lock.yaml
 dist
+dist-store
 coverage
 reports
 *.sql

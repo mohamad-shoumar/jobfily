@@ -26,9 +26,18 @@ export interface BuildSettings {
   /** More match patterns the extension may read without asking, for tests: JOBFILY_EXTRA_HOSTS. */
   extraHosts: string[];
   version: string;
+  /** A build for the Chrome Web Store (JOBFILY_STORE=1): no key, since the store gives its own id. */
+  store: boolean;
 }
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1']);
+
+/** Chrome's version: one to four numbers up to 65535, no leading zero, not all zero. */
+const VERSION = /^(0|[1-9]\d{0,4})(\.(0|[1-9]\d{0,4})){0,3}$/;
+const validVersion = (version: string) =>
+  VERSION.test(version) &&
+  version.split('.').every((part) => Number(part) <= 65535) &&
+  /[1-9]/.test(version);
 
 /** The build settings from the environment; throws on an origin that is not https or this computer. */
 export function buildSettings(
@@ -47,11 +56,19 @@ export function buildSettings(
     .split(',')
     .map((host) => host.trim())
     .filter((host) => host !== '');
-  return { origin: url.origin, extraHosts, version };
+  if (!validVersion(version))
+    throw new Error('the version must be one to four numbers up to 65535, such as 0.1.0');
+  const store = env.JOBFILY_STORE === '1';
+  if (store && url.protocol !== 'https:')
+    throw new Error('JOBFILY_STORE builds for the site users open: JOBFILY_ORIGIN must be https');
+  if (store && extraHosts.length > 0)
+    throw new Error('JOBFILY_STORE builds take no JOBFILY_EXTRA_HOSTS: they are for tests');
+  return { origin: url.origin, extraHosts, version, store };
 }
 
 /**
- * The Manifest V3 for one Jobfily origin. Only that origin's pages may message the extension.
+ * The Manifest V3 for one Jobfily origin. Only that origin's pages may message the extension. The
+ * store build has no `key`: the Chrome Web Store signs the item with its own key and id.
  * - storage: the connection and the state of a fill.
  * - scripting: put the form filler in an application page the user asked for.
  * - notifications: say when a form is ready.
@@ -59,13 +76,13 @@ export function buildSettings(
  * Not asked for: tabs and webNavigation, which Chrome words as "Read your browsing history". The host
  * permissions already show the addresses of the pages the extension works on.
  */
-export function manifest({ origin, extraHosts, version }: BuildSettings) {
+export function manifest({ origin, extraHosts, version, store }: BuildSettings) {
   return {
     manifest_version: 3,
     name: 'Jobfily',
     version,
     description: 'Fills job application forms from your Jobfily profile. You press Submit.',
-    key: PUBLIC_KEY,
+    ...(store ? {} : { key: PUBLIC_KEY }),
     // Alarms of 30 seconds.
     minimum_chrome_version: '120',
     background: { service_worker: 'background.js' },

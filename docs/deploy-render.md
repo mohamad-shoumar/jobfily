@@ -73,7 +73,7 @@ Keep its client ID and client secret for step 3. Without them, Google sign-in is
    | `GOOGLE_CLIENT_SECRET` | from step 2, or leave empty (both or neither)                                                        |
    | `OWNER_EMAILS`         | the email you sign in with, to see the site stats at `/stats`; several separated by commas; or empty |
 
-   All six belong to `jobfily-web`. The worker reads none of them.
+   All six belong to `jobfily-web`. The worker reads none of them. Render also asks for `VITE_EXTENSION_STORE_ID` and `VITE_EXTENSION_STORE_URL`: leave both empty until the extension is in the Chrome Web Store ([below](#chrome-web-store)).
 
 5. Click **Apply**. Render creates the database, the environment group and both services, builds the image for each service, runs `jobfily migrate up` before each one starts, and then starts them.
 
@@ -100,7 +100,7 @@ Add the other two on `jobfily-web`, **Environment**, then **Save, rebuild, and d
 - `VITE_PRIVACY_CONTACT`: the address for privacy and account questions, such as `privacy@jobfily.example`. Until it is set, the page shows that placeholder.
 - `VITE_SOURCE_CODE_URL`: your repository's https address. Until it is set, no "Source code" link is shown.
 
-Render passes a service's environment variables to the Docker build as build arguments. The Dockerfile reads only these four (and none of your secrets).
+Render passes a service's environment variables to the Docker build as build arguments. The Dockerfile reads only these four and the two for the [Chrome Web Store](#chrome-web-store) (and none of your secrets).
 
 ## 6. First checks
 
@@ -254,6 +254,24 @@ pnpm tag-render --limit 300         # read at most 300, newest first
 - **Another database name:** set `RENDER_DATABASE` to its name or ID (`jobfily-db` unless set).
 
 The deployed worker is not involved: the command fetches each board that has waiting postings and tags them itself, so nothing is queued that a worker with the tagger off could take.
+
+## Chrome Web Store
+
+Until the extension is in the Chrome Web Store, the Autofill dialog has the steps to build it from source. To publish it there, unlisted (anyone with the link can install it; it is not in search):
+
+1. Build the zip for your address, from the release you deploy (the version rule is in [apps/extension/README.md](../apps/extension/README.md#the-chrome-web-store-build)):
+
+   ```sh
+   JOBFILY_STORE=1 JOBFILY_ORIGIN=https://jobfily.example pnpm --filter @jobfily/extension build
+   ```
+
+2. In the [Chrome Web Store developer dashboard](https://chrome.google.com/webstore/devconsole), click **New item** and upload `apps/extension/dist-store/joblify-extension-<version>.zip`. Fill in the listing and the **Privacy** tab (its privacy policy link is your `https://jobfily.example/privacy`), choose **Unlisted** under **Distribution**, and submit it for review.
+3. Copy the item's id (32 letters from a to p, shown with the item in the dashboard and as the last part of its store page's address) and the store page's address. On `jobfily-web`, **Environment**, set:
+   - `VITE_EXTENSION_STORE_ID`: the id. The web app talks to that copy first, then to one built from source; the api lets it in.
+   - `VITE_EXTENSION_STORE_URL`: the store page's address, starting `https://chromewebstore.google.com/detail/`. The Autofill dialog then shows **Add to Chrome**, with the build steps folded under it.
+4. **Save, rebuild, and deploy.** Both are built into the web app, so they take effect only with a new build. The worker needs neither.
+
+You can set both before the review ends: the page then links an item that is not yet installable, so set them when it is approved if you prefer. To update the extension, raise its version, build the zip again and click **Upload new package** on the item's **Package** page: the id and the address stay the same, and installed copies update themselves. Copies built from source keep working next to it.
 
 ## How this differs from Docker Compose
 

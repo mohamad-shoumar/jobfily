@@ -6,8 +6,15 @@ import { z } from 'zod';
  * origin send them (externally_connectable in the extension's manifest).
  */
 
-/** Chrome works the id out from the manifest's public key, so it is the same in every browser. */
+/**
+ * The id of a copy built from source: Chrome works it out from the manifest's public key, so it is the
+ * same in every browser. A copy from the Chrome Web Store has the id the store gave it, which a deploy
+ * sets in VITE_EXTENSION_STORE_ID.
+ */
 export const EXTENSION_ID = 'ambbmgaelfflkehmgbgofmabieieogfj';
+
+/** Whether a value has the shape of a Chrome extension id: 32 letters from a to p. */
+export const isExtensionId = (value: string): boolean => /^[a-p]{32}$/.test(value);
 
 /**
  * Where the extension asks for its OAuth code (ADR 014). No page is ever opened there: the consent
