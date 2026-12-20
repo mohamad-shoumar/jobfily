@@ -126,7 +126,10 @@ describe('the site stats: GET /owner/stats, for the owners only', { timeout: 120
 
   it('signed out, or with a session that is no longer live, it is the same 404, and the cookie is left alone', async () => {
     const unknown = await unknownPage();
-    for (const cookie of [undefined, '__Host-jobfily_session=not-a-session', 'other=1']) {
+    // An owner's real session, ended by logging out: SessionGuard would answer 401 and clear it.
+    const ended = await signIn(OWNER);
+    await http().post('/auth/logout').set('Origin', APP).set('Cookie', ended).expect(204);
+    for (const cookie of [undefined, 'jobfily_session=not-a-session', ended, 'other=1']) {
       const req = http().get('/owner/stats');
       const res = await (cookie ? req.set('Cookie', cookie) : req);
       expect(res.status).toBe(404);
