@@ -32,6 +32,7 @@ import { GetFillPlan, ReportRun, SaveFormAnswers, UndoFormAnswer } from '../appl
 import { KyselyJobAnswers, KyselySavedAnswers } from '../infrastructure/kysely-answers.js';
 import { KyselyFillJobs } from '../infrastructure/kysely-fill-jobs.js';
 import { JobSiteQuestions } from '../infrastructure/job-site-questions.js';
+import { KyselyQuestionCategories } from '../infrastructure/kysely-question-categories.js';
 import { KyselyRuns } from '../infrastructure/kysely-runs.js';
 import {
   AllJobAnswersController,
@@ -73,7 +74,15 @@ import { AutofillController } from './autofill.controller.js';
     },
     {
       provide: GetFillPlan,
-      inject: [DATABASE, GetAccount, GetProfile, GetWorkHistory, ListSavedAnswers, ListJobAnswers],
+      inject: [
+        DATABASE,
+        GetAccount,
+        GetProfile,
+        GetWorkHistory,
+        ListSavedAnswers,
+        ListJobAnswers,
+        GetFormQuestions,
+      ],
       useFactory: (
         db: Database,
         account: GetAccount,
@@ -81,6 +90,7 @@ import { AutofillController } from './autofill.controller.js';
         workHistory: GetWorkHistory,
         savedAnswers: ListSavedAnswers,
         jobAnswers: ListJobAnswers,
+        formQuestions: GetFormQuestions,
       ) =>
         new GetFillPlan(
           new KyselyFillJobs(db),
@@ -89,6 +99,8 @@ import { AutofillController } from './autofill.controller.js';
           workHistory,
           savedAnswers,
           jobAnswers,
+          formQuestions,
+          new KyselyQuestionCategories(db),
         ),
     },
     {

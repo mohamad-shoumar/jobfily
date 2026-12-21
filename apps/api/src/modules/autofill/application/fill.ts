@@ -1,5 +1,7 @@
 import {
   type AutofillReport,
+  MAX_PLAN_CATEGORIES,
+  type QuestionCategoryRef,
   questionKey,
   type SaveAnswers,
   type UndoAnswer,
@@ -23,7 +25,9 @@ import type {
   SaveAnswersResult,
   SaveJobAnswers,
 } from './answers.js';
+import type { GetFormQuestions } from './form-questions.js';
 import type { JobAnswerStore, SavedAnswerStore } from './ports/answers.js';
+import type { QuestionCategoryStore } from './ports/question-categories.js';
 import type { FillJob, FillJobs } from './ports/fill-jobs.js';
 import type { RunStore } from './ports/runs.js';
 
@@ -40,6 +44,8 @@ export interface FillPlan {
   workHistory: WorkHistoryView;
   savedAnswers: AnswerView[];
   jobAnswers: AnswerView[];
+  /** The confident category of the form's known questions and of the saved answers' questions. */
+  questionCategories: QuestionCategoryRef[];
 }
 
 export class GetFillPlan {
@@ -50,21 +56,39 @@ export class GetFillPlan {
     private readonly workHistory: Pick<GetWorkHistory, 'execute'>,
     private readonly savedAnswers: Pick<ListSavedAnswers, 'execute'>,
     private readonly jobAnswers: Pick<ListJobAnswers, 'execute'>,
+    private readonly formQuestions: Pick<GetFormQuestions, 'execute'>,
+    private readonly categories: Pick<QuestionCategoryStore, 'categoriesOf'>,
   ) {}
 
   async execute(userId: string, jobIdText: string): Promise<FillPlan | null> {
     const jobId = jobIdOf(jobIdText);
     if (jobId === null) return null;
-    const [job, account, profile, workHistory, savedAnswers, jobAnswers] = await Promise.all([
+    const [job, account, profile, workHistory, savedAnswers, jobAnswers, form] = await Promise.all([
       this.jobs.find(jobId),
       this.account.execute(userId),
       this.profile.execute(userId),
       this.workHistory.execute(userId),
       this.savedAnswers.execute(userId),
       this.jobAnswers.execute(userId, jobId),
+      this.formQuestions.execute(userId, jobIdText),
     ]);
     if (!job || !account) return null;
-    return { job, email: account.email, profile, workHistory, savedAnswers, jobAnswers };
+    const asked = form.kind === 'questions' ? form.questions.map((q) => q.question) : [];
+    const keys = [...asked, ...savedAnswers.map((a) => a.question)].map(questionKey);
+    const known = await this.categories.categoriesOf(keys.filter((key) => key !== ''));
+    const questionCategories = [...known]
+      .filter(([, c]) => c.confident)
+      .slice(0, MAX_PLAN_CATEGORIES)
+      .map(([key, { category, subject }]) => ({ key, category, subject }));
+    return {
+      job,
+      email: account.email,
+      profile,
+      workHistory,
+      savedAnswers,
+      jobAnswers,
+      questionCategories,
+    };
   }
 }
 
