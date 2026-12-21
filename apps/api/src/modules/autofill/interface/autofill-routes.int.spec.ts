@@ -184,21 +184,18 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
       });
     });
 
-    it("carries the confident category of the form's known questions and of the user's saved answers", async () => {
-      const leaving: FormQuestion = {
-        question: 'What is your reason for leaving your current or most recent 3 employers?',
-        kind: 'long_text',
-        required: true,
-        options: [],
-      };
-      const odd: FormQuestion = { ...leaving, question: 'Location Cost Tier', kind: 'text' };
-      await report(sam, calder, { ...FILLING, questions: [leaving, VISA, odd] }).expect(200);
+    it('carries the confident categories that let a saved answer meet other wordings, read with no job site', async () => {
+      // Seen on another form: this user never filled one that asks it.
+      const leaving = 'What is your reason for leaving your current or most recent 3 employers?';
+      const savedAs = 'Why are you looking to leave your current job?';
+      const visa = 'Will you now or in the future require sponsorship for employment?';
       await api
         .as(sam.cookie)('put', '/me/answers')
-        .send({
-          question: 'Why are you looking to leave your current job?',
-          answer: 'A smaller team.',
-        })
+        .send({ question: savedAs, answer: 'A smaller team.' })
+        .expect(200);
+      await api
+        .as(sam.cookie)('put', '/me/answers')
+        .send({ question: visa, answer: 'No' })
         .expect(200);
       const row = (question: string, category: string, confident: boolean) => ({
         question_key: questionKey(question),
@@ -215,22 +212,24 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
       await api.t.db
         .insertInto('question_categories')
         .values([
-          row(leaving.question, 'why_leaving', true),
-          row('Why are you looking to leave your current job?', 'why_leaving', true),
-          row(VISA.question, 'visa_sponsorship', true),
-          row(odd.question, 'home_location', false),
+          row(leaving, 'why_leaving', true),
+          row(savedAs, 'why_leaving', true),
+          row('Why did you leave your last job?', 'why_leaving', false),
+          row(visa, 'visa_sponsorship', true),
+          row('Do you need a visa?', 'visa_sponsorship', true),
         ])
         .onConflict((oc) => oc.column('question_key').doNothing())
         .execute();
 
-      const categories = (await plan(sam, calder)).questionCategories ?? [];
+      // The wordings of a reuse category the user saved an answer for, the confident ones only;
+      // nothing of a profile category, which the profile answers.
+      const categories = (await plan(sam, stripe)).questionCategories ?? [];
       expect(Object.fromEntries(categories.map((c) => [c.key, c.category]))).toEqual({
-        [questionKey(leaving.question)]: 'why_leaving',
-        [questionKey('Why are you looking to leave your current job?')]: 'why_leaving',
-        [questionKey(VISA.question)]: 'visa_sponsorship',
+        [questionKey(leaving)]: 'why_leaving',
+        [questionKey(savedAs)]: 'why_leaving',
       });
-      // Another user's form and answers say nothing of theirs.
-      expect((await plan(alex, calder)).questionCategories ?? []).toEqual([]);
+      // Another user's answers say nothing of theirs.
+      expect((await plan(alex, stripe)).questionCategories ?? []).toEqual([]);
     });
 
     it('names the open posting the job shows, or, once the job is closed, the one closed last', async () => {

@@ -103,6 +103,26 @@ describe('a saved answer meets another wording of its question by their category
     expect(answer(p, asked, 'text')).toBeNull();
   });
 
+  it('a category whose wordings want different answers is never filled: a project is not any project', () => {
+    const asked = 'Describe one frontend project you handled end-to-end.';
+    const savedAs = 'Briefly describe one AI system you built or owned in production.';
+    const p = plan({ [savedAs]: 'A retrieval service for support tickets.' }, [
+      ref(asked, 'project_story'),
+      ref(savedAs, 'project_story'),
+    ]);
+    expect(answer(p, asked)).toBeNull();
+  });
+
+  it('a Yes saved for "do you have experience" never fills a box that asks to describe it', () => {
+    const asked = 'Describe your experience with low level/system programming on Linux.';
+    const savedAs = 'Do you have experience with Linux systems programming?';
+    const p = plan({ [savedAs]: 'Yes' }, [
+      ref(asked, 'tool_experience', 'linux systems programming'),
+      ref(savedAs, 'tool_experience', 'linux systems programming'),
+    ]);
+    expect(answer(p, asked)).toBeNull();
+  });
+
   it('a profile category is left to the profile rules', () => {
     const p = plan({ 'Your mobile': '+44 20 7946 0000' }, [
       ref('Your mobile', 'phone'),

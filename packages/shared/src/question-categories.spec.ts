@@ -59,6 +59,16 @@ describe('the question categories', () => {
       expect(category.reuse).toBe('reuse');
   });
 
+  it('only where any answer to one wording answers every other may a saved answer fill a form unseen', () => {
+    for (const category of QUESTION_CATEGORIES.filter((c) => c.sameAnswer))
+      expect(category.reuse).toBe('reuse');
+    expect(categoryOf('why_leaving')?.sameAnswer).toBe(true);
+    expect(categoryOf('years_experience')?.sameAnswer).toBe(true);
+    // "One frontend project" and "an AI system you built" are one category and two answers.
+    expect(categoryOf('project_story')?.sameAnswer).toBeFalsy();
+    expect(categoryOf('ai_use')?.sameAnswer).toBeFalsy();
+  });
+
   it('an id that is not on the list, or was taken off it, is no category', () => {
     expect(categoryOf('unknown')).toBeNull();
     expect(categoryOf('a_category_since_removed')).toBeNull();
