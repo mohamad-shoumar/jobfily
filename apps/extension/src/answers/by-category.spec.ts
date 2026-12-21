@@ -138,4 +138,31 @@ describe('a saved answer meets another wording of its question by their category
     );
     expect(answer(p, LEAVING)).toBeNull();
   });
+
+  // Stripe's form (Greenhouse, board stripe, posting 8289422): the user answered it there, and the
+  // answer was kept for all jobs. "industry" keeps it from the rules for any question, but its
+  // category's rules hold for its own words too, expiry and all.
+  const YEARS =
+    'How many years of experience full time, industry do you have as a software engineer? (not counting internships or school work)';
+  const YEARS_OPTIONS = [
+    'None - I am a new grad.',
+    '0 - 1.5 years of experience as a software engineer',
+    '1.5 - 5 years of experience as a software engineer',
+    '5 - 10 years of experience as a software engineer',
+    '10+ years of experience as a software engineer',
+  ];
+  const chosen = (p: AutofillPlan) =>
+    short(answerFor(fieldOf(YEARS, 'choice', YEARS_OPTIONS), YEARS_OPTIONS, p, TODAY)?.answer);
+
+  it('the very wording an answer was saved for gets it, by its category, while it is young enough', () => {
+    const years = [ref(YEARS, 'years_experience', 'software engineering')];
+    const saved = (updatedAt: string) =>
+      plan({}, years, {
+        savedAnswers: [{ question: YEARS, answer: YEARS_OPTIONS[2]!, updatedAt }],
+      });
+    expect(chosen(saved('2026-12-01T00:00:00.000Z'))).toEqual([YEARS_OPTIONS[2]]);
+    expect(chosen(saved('2026-05-01T00:00:00.000Z'))).toBeNull();
+    // Without a category it stays with the rules for any question, which leave it.
+    expect(chosen(plan({ [YEARS]: YEARS_OPTIONS[2]! }, []))).toBeNull();
+  });
 });
