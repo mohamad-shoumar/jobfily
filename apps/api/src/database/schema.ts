@@ -1,3 +1,4 @@
+import type { FormQuestion } from '@jobfily/shared';
 import type { ColumnType, Generated } from 'kysely';
 import type {
   Arrangement,
@@ -61,6 +62,7 @@ export interface DB {
   saved_answers: SavedAnswersTable;
   application_answers: ApplicationAnswersTable;
   autofill_runs: AutofillRunsTable;
+  question_categories: QuestionCategoriesTable;
 }
 
 /** `bigint` ids: pg returns them as strings; a number or string may be sent. */
@@ -442,4 +444,21 @@ export interface AutofillRunsTable {
   questions: JsonList;
   started_at: Timestamp;
   updated_at: Timestamp;
+}
+
+/**
+ * A question of real application forms and its category, shared by all users (migration 0022).
+ * category, confident, set_by and categorized_at are set together, or none of them.
+ */
+export interface QuestionCategoriesTable {
+  question_key: string;
+  question: string;
+  kind: FormQuestion['kind'];
+  options: JsonList;
+  first_seen_at: Timestamp;
+  category: string | null;
+  subject: string | null;
+  confident: boolean | null;
+  set_by: string | null;
+  categorized_at: Timestamp | null;
 }

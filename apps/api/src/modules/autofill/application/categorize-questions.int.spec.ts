@@ -21,6 +21,8 @@ const NOW = new Date('2026-12-20T10:00:00Z');
 const clock: Clock = { now: () => NOW };
 const questions = recorded.questions as SeenQuestion[];
 const REAL: ModelReply = recorded.reply;
+/** The reported cost as the ledger keeps it: in millionths of a dollar. */
+const STORED_COST = REAL.usage.costUsd!.toFixed(6);
 
 function model(...answers: (ModelReply | Error)[]): TagModel & { calls: number } {
   const fake = {
@@ -83,7 +85,7 @@ describe('categorize-questions on real Postgres', { timeout: 60_000 }, () => {
       .selectFrom('catalog_ai_spend')
       .select(['posting_id', 'cost_usd', 'calls'])
       .execute();
-    expect(spend).toEqual([{ posting_id: null, cost_usd: String(REAL.usage.costUsd), calls: 1 }]);
+    expect(spend).toEqual([{ posting_id: null, cost_usd: STORED_COST, calls: 1 }]);
     expect(await store.countToCategorise()).toBe(0);
   });
 
@@ -114,7 +116,7 @@ describe('categorize-questions on real Postgres', { timeout: 60_000 }, () => {
     expect(report).toMatchObject({ categorised: 0, failedBatches: 1 });
     expect(await store.countToCategorise()).toBe(8);
     const spend = await t.db.selectFrom('catalog_ai_spend').select('cost_usd').execute();
-    expect(spend).toEqual([{ cost_usd: String(REAL.usage.costUsd) }]);
+    expect(spend).toEqual([{ cost_usd: STORED_COST }]);
   });
 
   it('a model nobody can use stops the run, and its reservation is taken back', async () => {

@@ -45,7 +45,7 @@ export class KyselySpendLedger implements SpendLedger {
 
   reserve(request: {
     day: string;
-    postingId: string;
+    postingId: string | null;
     amountUsd: number;
     capUsd: number;
     at: Date;
