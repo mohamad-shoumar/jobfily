@@ -15,7 +15,7 @@
     "test:smoke": "pnpm --filter @jobfily/e2e test:smoke",
     "test:render-smoke": "pnpm --filter @jobfily/e2e test:render-smoke",
     "test": "pnpm test:unit && pnpm test:integration",
-    "eval": "cd apps/api && node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/evals/eval.cli.ts",
+    "eval": "cd apps/api && node --conditions=development --disable-warning=DEP0205 --import @swc-node/register/esm-register src/evals/eval.cli.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "ai-backfill": "pnpm --filter @jobfily/api ai-backfill",
