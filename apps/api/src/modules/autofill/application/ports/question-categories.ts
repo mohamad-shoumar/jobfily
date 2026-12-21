@@ -17,5 +17,13 @@ export interface QuestionCategoryStore {
   save(results: readonly CategorisedQuestion[], setBy: string, at: Date): Promise<void>;
   /** The category of each key that has one, read against today's list (storedCategory). */
   categoriesOf(keys: readonly string[]): Promise<Map<string, KnownCategory>>;
+  /**
+   * Up to `limit` questions confidently of one of these categories, with the same subject (null
+   * matches no subject): the other wordings a saved answer may meet. Read against today's list.
+   */
+  sameCategories(
+    pairs: readonly { category: string; subject: string | null }[],
+    limit: number,
+  ): Promise<Map<string, KnownCategory>>;
   counts(): Promise<{ seen: number; categorised: number; confident: number; unknown: number }>;
 }

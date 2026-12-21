@@ -33,6 +33,13 @@ export interface QuestionCategory {
   subject?: string;
   /** An answer older than this many months is not reused: it has changed since. */
   expiresAfterMonths?: number;
+  /**
+   * Any answer to one of its wordings answers every other (with the same subject), so autofill may
+   * put a saved answer in a wording it has not seen. Without it a saved answer is only offered to the
+   * user's assistant as a draft: "describe one frontend project" and "describe an AI system you
+   * built" are one category, and two answers.
+   */
+  sameAnswer?: true;
 }
 
 /** What the classifier says when a question fits no category, or it cannot tell. */
@@ -288,6 +295,7 @@ export const QUESTION_CATEGORIES: readonly QuestionCategory[] = [
   {
     id: 'why_leaving',
     reuse: 'reuse',
+    sameAnswer: true,
     description:
       'Why the applicant is leaving, or left, their current or last job, or is looking for a new one.',
     examples: [
@@ -299,6 +307,7 @@ export const QUESTION_CATEGORIES: readonly QuestionCategory[] = [
   {
     id: 'about_yourself',
     reuse: 'reuse',
+    sameAnswer: true,
     description: 'The applicant introduces themselves: a short bio, a summary of their background.',
     examples: [
       'Tell us a bit about yourself',
@@ -362,6 +371,7 @@ export const QUESTION_CATEGORIES: readonly QuestionCategory[] = [
   {
     id: 'tool_experience',
     reuse: 'reuse',
+    sameAnswer: true,
     description:
       'Whether, or how, the applicant has worked with one named technology, tool, programming language, method or domain (not how many years).',
     examples: [
@@ -374,6 +384,7 @@ export const QUESTION_CATEGORIES: readonly QuestionCategory[] = [
   {
     id: 'years_experience',
     reuse: 'reuse',
+    sameAnswer: true,
     description:
       'How many years of experience the applicant has, in their work overall or in one named area or tool.',
     examples: [
@@ -388,6 +399,7 @@ export const QUESTION_CATEGORIES: readonly QuestionCategory[] = [
   {
     id: 'language_level',
     reuse: 'reuse',
+    sameAnswer: true,
     description: 'How well the applicant speaks, reads or writes a human language.',
     examples: [
       'What is your level of English?',
@@ -421,6 +433,7 @@ export const QUESTION_CATEGORIES: readonly QuestionCategory[] = [
   {
     id: 'hobbies',
     reuse: 'reuse',
+    sameAnswer: true,
     description: 'What the applicant does outside work: hobbies, interests, a fun fact.',
     examples: [
       'What are your hobbies?',

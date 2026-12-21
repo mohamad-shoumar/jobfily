@@ -172,6 +172,7 @@ const datePassed = ({ today }: Ask, answer: string) =>
     : mayHavePassed(answer, today);
 
 const MONTH_MS = 30.44 * 24 * 60 * 60 * 1000;
+const YES_OR_NO = /^(?:yes|no|y|n|oui|non|ja|nein|si|sí)$/;
 
 /**
  * For a question no answer was saved for in these words: the answer saved for another wording of the
@@ -185,7 +186,7 @@ export function keptByCategory(ask: Ask): Answer | null {
   if (known.size === 0 || find(plan.savedAnswers, field.question)) return null;
   const asked = known.get(questionKey(field.question));
   const category = asked && categoryOf(asked.category);
-  if (!asked || category?.reuse !== 'reuse') return null;
+  if (!asked || category?.reuse !== 'reuse' || !category.sameAnswer) return null;
   const oldest = category.expiresAfterMonths
     ? today.getTime() - category.expiresAfterMonths * MONTH_MS
     : -Infinity;
@@ -199,5 +200,7 @@ export function keptByCategory(ask: Ask): Answer | null {
   });
   const texts = new Set(kept.map((answer) => answer.answer.trim()));
   if (texts.size !== 1 || !mayReuse(ask, kept[0]!)) return null;
+  // A Yes saved for "do you have experience with X?" says nothing in "describe your experience".
+  if (isText(ask) && YES_OR_NO.test(plainWords(kept[0]!.answer))) return null;
   return fit(ask, kept[0]!.answer);
 }

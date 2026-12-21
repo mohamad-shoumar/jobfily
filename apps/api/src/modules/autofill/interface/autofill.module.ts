@@ -75,15 +75,7 @@ import { AutofillController } from './autofill.controller.js';
     },
     {
       provide: GetFillPlan,
-      inject: [
-        DATABASE,
-        GetAccount,
-        GetProfile,
-        GetWorkHistory,
-        ListSavedAnswers,
-        ListJobAnswers,
-        GetFormQuestions,
-      ],
+      inject: [DATABASE, GetAccount, GetProfile, GetWorkHistory, ListSavedAnswers, ListJobAnswers],
       useFactory: (
         db: Database,
         account: GetAccount,
@@ -91,7 +83,6 @@ import { AutofillController } from './autofill.controller.js';
         workHistory: GetWorkHistory,
         savedAnswers: ListSavedAnswers,
         jobAnswers: ListJobAnswers,
-        formQuestions: GetFormQuestions,
       ) =>
         new GetFillPlan(
           new KyselyFillJobs(db),
@@ -100,7 +91,6 @@ import { AutofillController } from './autofill.controller.js';
           workHistory,
           savedAnswers,
           jobAnswers,
-          formQuestions,
           new KyselyQuestionCategories(db),
         ),
     },

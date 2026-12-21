@@ -97,6 +97,36 @@ export class KyselyQuestionCategories implements QuestionCategoryStore {
     return known;
   }
 
+  async sameCategories(
+    pairs: readonly { category: string; subject: string | null }[],
+    limit: number,
+  ): Promise<Map<string, KnownCategory>> {
+    const known = new Map<string, KnownCategory>();
+    if (pairs.length === 0 || limit <= 0) return known;
+    const rows = await this.db
+      .selectFrom('question_categories')
+      .select(['question_key', 'category', 'subject', 'confident'])
+      .where('confident', '=', true)
+      .where((eb) =>
+        eb.or(
+          pairs.map(({ category, subject }) =>
+            eb.and([
+              eb('category', '=', category),
+              subject === null ? eb('subject', 'is', null) : eb('subject', '=', subject),
+            ]),
+          ),
+        ),
+      )
+      .orderBy('question_key')
+      .limit(limit)
+      .execute();
+    for (const row of rows) {
+      const category = storedCategory(row);
+      if (category?.confident) known.set(row.question_key, category);
+    }
+    return known;
+  }
+
   async counts() {
     const row = await this.db
       .selectFrom('question_categories')

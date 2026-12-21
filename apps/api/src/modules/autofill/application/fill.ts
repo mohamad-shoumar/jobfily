@@ -1,5 +1,6 @@
 import {
   type AutofillReport,
+  categoryOf,
   MAX_PLAN_CATEGORIES,
   type QuestionCategoryRef,
   questionKey,
@@ -25,7 +26,6 @@ import type {
   SaveAnswersResult,
   SaveJobAnswers,
 } from './answers.js';
-import type { GetFormQuestions } from './form-questions.js';
 import type { JobAnswerStore, SavedAnswerStore } from './ports/answers.js';
 import type { QuestionCategoryStore } from './ports/question-categories.js';
 import type { FillJob, FillJobs } from './ports/fill-jobs.js';
@@ -44,7 +44,10 @@ export interface FillPlan {
   workHistory: WorkHistoryView;
   savedAnswers: AnswerView[];
   jobAnswers: AnswerView[];
-  /** The confident category of the form's known questions and of the saved answers' questions. */
+  /**
+   * The confident wordings of each reuse category (and subject) the user saved an answer for, theirs
+   * included: what lets a saved answer meet a wording it was not saved under. From the table alone.
+   */
   questionCategories: QuestionCategoryRef[];
 }
 
@@ -56,30 +59,32 @@ export class GetFillPlan {
     private readonly workHistory: Pick<GetWorkHistory, 'execute'>,
     private readonly savedAnswers: Pick<ListSavedAnswers, 'execute'>,
     private readonly jobAnswers: Pick<ListJobAnswers, 'execute'>,
-    private readonly formQuestions: Pick<GetFormQuestions, 'execute'>,
-    private readonly categories: Pick<QuestionCategoryStore, 'categoriesOf'>,
+    private readonly categories: Pick<QuestionCategoryStore, 'categoriesOf' | 'sameCategories'>,
   ) {}
 
   async execute(userId: string, jobIdText: string): Promise<FillPlan | null> {
     const jobId = jobIdOf(jobIdText);
     if (jobId === null) return null;
-    const [job, account, profile, workHistory, savedAnswers, jobAnswers, form] = await Promise.all([
+    const [job, account, profile, workHistory, savedAnswers, jobAnswers] = await Promise.all([
       this.jobs.find(jobId),
       this.account.execute(userId),
       this.profile.execute(userId),
       this.workHistory.execute(userId),
       this.savedAnswers.execute(userId),
       this.jobAnswers.execute(userId, jobId),
-      this.formQuestions.execute(userId, jobIdText),
     ]);
     if (!job || !account) return null;
-    const asked = form.kind === 'questions' ? form.questions.map((q) => q.question) : [];
-    const keys = [...asked, ...savedAnswers.map((a) => a.question)].map(questionKey);
-    const known = await this.categories.categoriesOf(keys.filter((key) => key !== ''));
-    const questionCategories = [...known]
-      .filter(([, c]) => c.confident)
-      .slice(0, MAX_PLAN_CATEGORIES)
-      .map(([key, { category, subject }]) => ({ key, category, subject }));
+    const keys = savedAnswers.map((a) => questionKey(a.question)).filter((key) => key !== '');
+    const saved = [...(await this.categories.categoriesOf(keys)).values()].filter(
+      (c) => c.confident && categoryOf(c.category)?.reuse === 'reuse',
+    );
+    const pairs = new Map(saved.map((c) => [`${c.category} ${c.subject ?? ''}`, c]));
+    const known = await this.categories.sameCategories([...pairs.values()], MAX_PLAN_CATEGORIES);
+    const questionCategories = [...known].map(([key, { category, subject }]) => ({
+      key,
+      category,
+      subject,
+    }));
     return {
       job,
       email: account.email,
