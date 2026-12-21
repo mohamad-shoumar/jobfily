@@ -1,8 +1,9 @@
-import type { Run, Typed } from '../fill/stored';
+import type { Run } from '../fill/stored';
 import { words } from '../fill/words';
 import { COLORS, DARK_COLORS } from './colors';
 import { button, el, redraw } from './dom';
-import { askView, OFFER_STYLES, offerView } from './offer';
+import { ASK_STYLES, askView } from './ask';
+import { draftRequest } from './draft';
 import { type Corner, freeCorner } from './place';
 
 /** What the bar shows now. */
@@ -10,11 +11,11 @@ export interface View {
   run: Run;
   /** Questions of this page still empty. */
   left: { id: string; question: string; required: boolean }[];
-  /** New answers typed so far. */
-  typed: Typed[];
-  /** The offer to save them is open. */
-  offering: boolean;
-  /** One line about the last thing done: "Saved 2 answers." */
+  /** Some of them ask for writing, which the user's own Claude could draft. */
+  drafts: boolean;
+  /** The answer just saved, for a few seconds: the user may take it back. */
+  saved: { question: string } | null;
+  /** One line about the last thing done. */
   said: string;
   /** The page was loaded again since it was filled. */
   again: boolean;
@@ -23,10 +24,8 @@ export interface View {
 export interface BarEvents {
   goTo(id: string): void;
   continueFilling(): void;
-  openOffer(): void;
-  changeOffer(typed: Typed[]): void;
-  save(): void;
-  dismissOffer(): void;
+  /** Takes back the answer just saved. */
+  undo(): void;
   wentThrough(yes: boolean): void;
 }
 
@@ -60,7 +59,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); out
 button.link { display: block; width: 100%; padding: 4px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; text-align: left; overflow-wrap: anywhere; }
 button.link:hover { text-decoration: underline; }
 button.close { border: 0; padding: 2px 6px; }
-${OFFER_STYLES}`;
+${ASK_STYLES}
+.saved { margin: 8px 0 0; color: var(--soft); font-size: 13px; }
+.saved button { padding: 0; border: 0; color: var(--link); text-decoration: underline; font-size: inherit; }`;
 
 /**
  * Jobfily's small box on the form's page. It lives in a shadow root, so the page's styles and the
@@ -191,34 +192,35 @@ export class Bar {
             left.length > MAX_LEFT &&
               el('p', { className: 'soft', textContent: `and ${left.length - MAX_LEFT} more` }),
           ),
-        (canGoOn || (view.typed.length > 0 && !view.offering)) &&
+        left.length > 0 && view.drafts && askClaude(run.company),
+        canGoOn &&
           el(
             'p',
             { className: 'buttons' },
-            canGoOn && button('Continue filling', this.on.continueFilling, 'main'),
-            view.typed.length > 0 &&
-              !view.offering &&
-              button(`Save answers (${view.typed.length})`, this.on.openOffer),
+            button('Continue filling', this.on.continueFilling, 'main'),
           ),
+        view.saved && this.savedNote(view.saved.question),
         run.asking &&
           askView({
             yes: () => this.on.wentThrough(true),
             no: () => this.on.wentThrough(false),
           }),
-        view.offering &&
-          view.typed.length > 0 &&
-          offerView(view.typed, run.company, {
-            change: this.on.changeOffer,
-            save: this.on.save,
-            dismiss: this.on.dismissOffer,
-          }),
-      ].filter((part) => part !== false),
+      ].filter((part) => part !== false && part !== null),
     );
     this.box.replaceChildren(
       el('header', {}, el('span', { textContent: 'Jobfily' }), fold),
       this.status,
       this.rest,
     );
+  }
+
+  /** "Saved · Undo": small, and gone in a few seconds. */
+  private savedNote(question: string): HTMLElement {
+    const undo = button('Undo', this.on.undo);
+    undo.setAttribute('aria-label', `Undo saving your answer to “${question}”`);
+    const note = el('p', { className: 'saved' }, 'Saved · ', undo);
+    note.setAttribute('role', 'status');
+    return note;
   }
 
   private corner: Corner = 'top-right';
@@ -238,4 +240,26 @@ export class Bar {
     this.box.classList.replace(this.corner, corner);
     this.corner = corner;
   }
+}
+
+/** One line: the request that has the user's own Claude draft the written answers, to copy. */
+function askClaude(company: string): HTMLElement {
+  const request = draftRequest(company);
+  const copy = button('Copy', () => {
+    const copied = navigator.clipboard?.writeText(request) ?? Promise.reject(new Error('none'));
+    void copied.then(
+      () => (copy.textContent = 'Copied'),
+      () => (copy.textContent = 'Copy it from the line above'),
+    );
+  });
+  copy.dataset.key = 'copy-request';
+  const part = el(
+    'div',
+    { className: 'ask-claude' },
+    el('h2', { textContent: 'Ask Claude to draft these' }),
+    el('p', { className: 'soft' }, el('q', { textContent: request })),
+    el('p', {}, copy),
+  );
+  part.setAttribute('aria-label', 'Ask Claude');
+  return part;
 }

@@ -11,25 +11,33 @@ import {
 import { AuthenticateBearer, CountConnectionRequest } from '../../mcp/application/oauth.js';
 import { mcpEndpoints } from '../../mcp/domain/resource.js';
 import { KyselyAuthorizationStore } from '../../mcp/infrastructure/kysely-authorization-store.js';
+import { FillEmptyProfileFacts, TakeBackProfileFacts } from '../../profile/application/facts.js';
 import { GetProfile } from '../../profile/application/profile.js';
 import { GetWorkHistory } from '../../profile/application/work-history.js';
 import { ProfileModule } from '../../profile/interface/profile.module.js';
 import { SaveApplication } from '../../tracker/application/applications.js';
 import { TrackerModule } from '../../tracker/interface/tracker.module.js';
 import {
+  DeleteJobAnswer,
   DeleteSavedAnswer,
+  FindAnswerSource,
+  ListAllJobAnswers,
   ListJobAnswers,
   ListSavedAnswers,
   SaveAnswersForAllJobs,
   SaveJobAnswers,
 } from '../application/answers.js';
 import { GetFormQuestions } from '../application/form-questions.js';
-import { GetFillPlan, ReportRun, SaveFormAnswers } from '../application/fill.js';
+import { GetFillPlan, ReportRun, SaveFormAnswers, UndoFormAnswer } from '../application/fill.js';
 import { KyselyJobAnswers, KyselySavedAnswers } from '../infrastructure/kysely-answers.js';
 import { KyselyFillJobs } from '../infrastructure/kysely-fill-jobs.js';
 import { JobSiteQuestions } from '../infrastructure/job-site-questions.js';
 import { KyselyRuns } from '../infrastructure/kysely-runs.js';
-import { AnswersController, JobAnswersController } from './answers.controller.js';
+import {
+  AllJobAnswersController,
+  AnswersController,
+  JobAnswersController,
+} from './answers.controller.js';
 import { AutofillController } from './autofill.controller.js';
 
 /**
@@ -39,7 +47,12 @@ import { AutofillController } from './autofill.controller.js';
  */
 @Module({
   imports: [ProfileModule, TrackerModule],
-  controllers: [AnswersController, JobAnswersController, AutofillController],
+  controllers: [
+    AnswersController,
+    AllJobAnswersController,
+    JobAnswersController,
+    AutofillController,
+  ],
   providers: [
     {
       // For ExtensionGuard: the same tokens as the MCP server's, but only those issued for Autofill.
@@ -86,13 +99,32 @@ import { AutofillController } from './autofill.controller.js';
     },
     {
       provide: SaveFormAnswers,
-      inject: [DATABASE, SaveAnswersForAllJobs, SaveJobAnswers, SaveApplication],
+      inject: [
+        DATABASE,
+        SaveAnswersForAllJobs,
+        SaveJobAnswers,
+        SaveApplication,
+        FillEmptyProfileFacts,
+      ],
       useFactory: (
         db: Database,
         forAllJobs: SaveAnswersForAllJobs,
         forThisJob: SaveJobAnswers,
         cards: SaveApplication,
-      ) => new SaveFormAnswers(new KyselyFillJobs(db), forAllJobs, forThisJob, cards),
+        facts: FillEmptyProfileFacts,
+      ) => new SaveFormAnswers(new KyselyFillJobs(db), forAllJobs, forThisJob, cards, facts),
+    },
+    {
+      provide: UndoFormAnswer,
+      inject: [DATABASE, TakeBackProfileFacts],
+      useFactory: (db: Database, facts: TakeBackProfileFacts) =>
+        new UndoFormAnswer(
+          new KyselyFillJobs(db),
+          new KyselySavedAnswers(db),
+          new KyselyJobAnswers(db),
+          facts,
+          systemClock,
+        ),
     },
     {
       provide: GetFormQuestions,
@@ -124,6 +156,21 @@ import { AutofillController } from './autofill.controller.js';
       provide: DeleteSavedAnswer,
       inject: [DATABASE],
       useFactory: (db: Database) => new DeleteSavedAnswer(new KyselySavedAnswers(db)),
+    },
+    {
+      provide: FindAnswerSource,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new FindAnswerSource(new KyselyFillJobs(db)),
+    },
+    {
+      provide: ListAllJobAnswers,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new ListAllJobAnswers(new KyselyJobAnswers(db)),
+    },
+    {
+      provide: DeleteJobAnswer,
+      inject: [DATABASE],
+      useFactory: (db: Database) => new DeleteJobAnswer(new KyselyJobAnswers(db)),
     },
     {
       provide: ListJobAnswers,

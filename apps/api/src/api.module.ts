@@ -14,6 +14,7 @@ import { PlacesModule } from './modules/places/interface/places.module.js';
 import { PlatformModule } from './modules/platform/interface/platform.module.js';
 import { ProfileModule } from './modules/profile/interface/profile.module.js';
 import { ShortlistModule } from './modules/shortlist/interface/shortlist.module.js';
+import { StatsModule } from './modules/stats/interface/stats.module.js';
 import { TrackerModule } from './modules/tracker/interface/tracker.module.js';
 
 /** The HTTP process. */
@@ -38,6 +39,8 @@ export class ApiModule {
         ProfileModule,
         AutofillModule,
         PlacesModule,
+        // The site owner's counts (OWNER_EMAILS): GET /owner/stats.
+        StatsModule,
         // The MCP server and its authorization server: the api process only, never the worker.
         McpModule.forRoot(identity.appOrigin, mcpOverrides),
       ],

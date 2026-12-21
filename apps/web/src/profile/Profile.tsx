@@ -38,8 +38,8 @@ export function Profile() {
       <section className="card stack" aria-labelledby="saved-answers">
         <h2 id="saved-answers">Saved answers</h2>
         <p className="muted">
-          Answers you agreed to reuse for every job. Those about one company are kept with that job
-          only.
+          What you typed into application forms. An answer that fits every job is filled into every
+          form; the rest are kept with their job only.
         </p>
         <SavedAnswers />
       </section>

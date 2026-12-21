@@ -4,7 +4,7 @@ import { EXTENSION_ID } from '@jobfily/shared';
 import { describe, expect, it } from 'vitest';
 import { buildSettings, manifest, originOf, PUBLIC_KEY } from './manifest';
 
-const built = (env: Record<string, string>) => manifest(buildSettings(env, '1.2.3'));
+const built = (env: Record<string, string | undefined>) => manifest(buildSettings(env, '1.2.3'));
 
 describe('the manifest', () => {
   it('has the key whose id the web app sends its messages to', () => {
@@ -47,6 +47,51 @@ describe('the manifest', () => {
       expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([Number(size), Number(size)]);
     }
   });
+
+  describe('the Chrome Web Store build (JOBFILY_STORE=1)', () => {
+    const store = { JOBFILY_STORE: '1', JOBFILY_ORIGIN: 'https://jobfily.example' };
+
+    it('leaves out the key: the store gives the item its own id', () => {
+      expect(built(store)).not.toHaveProperty('key');
+      expect(built({ JOBFILY_ORIGIN: 'https://jobfily.example' })).toHaveProperty(
+        'key',
+        PUBLIC_KEY,
+      );
+    });
+
+    it('is otherwise the same manifest as the unpacked build', () => {
+      const { key: _key, ...unpacked } = built({ JOBFILY_ORIGIN: 'https://jobfily.example' });
+      expect(built(store)).toEqual(unpacked);
+    });
+
+    it.each([{ JOBFILY_ORIGIN: 'http://localhost:5173' }, { JOBFILY_ORIGIN: undefined }])(
+      'refuses an origin on this computer: users install it for a real site (%o)',
+      (origin) => {
+        expect(() => built({ ...store, ...origin })).toThrow(/JOBFILY_STORE.*https/);
+      },
+    );
+
+    it('refuses test hosts, so they never reach users', () => {
+      expect(() => built({ ...store, JOBFILY_EXTRA_HOSTS: 'http://127.0.0.1/*' })).toThrow(
+        /JOBFILY_EXTRA_HOSTS/,
+      );
+    });
+
+    it('keeps the description within the 132 characters the store allows', () => {
+      expect(built(store).description.length).toBeLessThanOrEqual(132);
+    });
+  });
+
+  it.each(['1.2.3', '0.1', '7', '1.0.0.65535'])('accepts the version %s', (version) => {
+    expect(manifest(buildSettings({}, version)).version).toBe(version);
+  });
+
+  it.each(['1.2.3-beta', '01.2', '1.2.3.4.5', '0.0.0', '1.65536'])(
+    'refuses the version %s: Chrome takes one to four plain numbers, not all zero',
+    (version) => {
+      expect(() => buildSettings({}, version)).toThrow(/version/);
+    },
+  );
 
   it('adds test hosts only when the build names them', () => {
     const m = built({ JOBFILY_EXTRA_HOSTS: 'http://127.0.0.1/*, http://localhost/*' });

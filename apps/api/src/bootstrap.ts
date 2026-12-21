@@ -52,8 +52,10 @@ function secureHeaders(app: INestApplication): void {
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('X-Frame-Options', 'DENY');
       res.setHeader('Referrer-Policy', 'no-referrer');
-      // A person's own answers: without this the browser's cache still holds them after signing out.
-      if (/^\/(?:me|autofill)(?:[/?]|$)/i.test(req.url)) res.setHeader('Cache-Control', 'no-store');
+      // A person's own answers, and the owner's site counts: without this the browser's cache still
+      // holds them after signing out.
+      if (/^\/(?:me|autofill|owner)(?:[/?]|$)/i.test(req.url))
+        res.setHeader('Cache-Control', 'no-store');
       next();
     },
   );

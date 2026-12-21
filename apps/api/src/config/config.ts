@@ -1,3 +1,4 @@
+import { isExtensionId } from '@jobfily/shared';
 import { z } from 'zod';
 
 const Schema = z.object({
@@ -11,6 +12,13 @@ const Schema = z.object({
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   // The one address the api listens on; unset, every interface.
   LISTEN_HOST: z.union([z.ipv4(), z.ipv6()]).optional(),
+  // The extension's id in the Chrome Web Store: the same setting the web app is built with, so one
+  // value serves both. Blank until the extension is published there.
+  VITE_EXTENSION_STORE_ID: z
+    .string()
+    .transform((v) => v.trim())
+    .refine((v) => v === '' || isExtensionId(v), 'must be a Chrome extension id')
+    .optional(),
 });
 
 export interface AppConfig {
@@ -29,6 +37,11 @@ export interface AppConfig {
    * proxy, whose X-Forwarded-For the api believes.
    */
   listenHost: string | undefined;
+  /**
+   * The id the Chrome Web Store gave the extension, or null. Its copy may call the extension's routes,
+   * as the copy built from source (EXTENSION_ID) always may.
+   */
+  extensionStoreId: string | null;
 }
 
 /** Thrown at start when the environment is wrong. Holds variable names only, never their values. */
@@ -52,5 +65,6 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     nodeEnv: parsed.data.NODE_ENV,
     trustProxyHops: parsed.data.TRUST_PROXY_HOPS,
     listenHost: parsed.data.LISTEN_HOST,
+    extensionStoreId: parsed.data.VITE_EXTENSION_STORE_ID || null,
   };
 }

@@ -19,9 +19,9 @@ test('with the keyboard, a question chosen in the bar is where the user goes on'
   expect(sites.attempts).toEqual([]);
   await bar(form).getByRole('button', { name: NOTICE }).focus();
   await form.keyboard.press('Enter');
-  await expect(form.getByLabel(NOTICE)).toBeFocused();
+  await expect(form.getByLabel(NOTICE, { exact: true })).toBeFocused();
   await form.keyboard.press('Tab');
-  await expect(form.getByLabel(WHY)).toBeFocused();
+  await expect(form.getByLabel(WHY, { exact: true })).toBeFocused();
   expect(sites.posts).toEqual([]);
 });
 
@@ -42,7 +42,7 @@ test('on a form in a modal dialog the bar can be used', async ({
   const form = await openForm(browser, account.newJob());
   await expect(bar(form)).toContainText('2 need you');
   await bar(form).getByRole('button', { name: NOTICE }).click({ timeout: 5000 });
-  await expect(form.getByLabel(NOTICE)).toBeFocused();
+  await expect(form.getByLabel(NOTICE, { exact: true })).toBeFocused();
   await bar(form).getByRole('button', { name: 'Hide Jobfily' }).click({ timeout: 5000 });
   await expect(bar(form)).not.toContainText('Left for you');
 });

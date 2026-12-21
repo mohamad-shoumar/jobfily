@@ -9,6 +9,20 @@ pnpm --filter @jobfily/extension test:unit  # needs no browser, Docker or networ
 
 The build is one file per script, not minified, so what is loaded can be read. Its browser tests are in `e2e/tests/extension/` ([docs/testing.md](../../docs/testing.md#the-extension)).
 
+## The Chrome Web Store build
+
+```sh
+JOBFILY_STORE=1 JOBFILY_ORIGIN=https://jobfily.example pnpm --filter @jobfily/extension build
+```
+
+It writes `dist-store/extension/` and the file to upload, `dist-store/joblify-extension-<version>.zip`, with `manifest.json` at the zip's root (it needs the `zip` program). It differs from the unpacked build in three ways:
+
+- **No `key` in the manifest.** The key gives a copy built from source its fixed id (`EXTENSION_ID` in `packages/shared`); the store does not take a manifest with one, and gives the item an id of its own. That id goes in `VITE_EXTENSION_STORE_ID` ([docs/deploy-render.md](../../docs/deploy-render.md#chrome-web-store)): the web app tries it before `EXTENSION_ID`, and the api lets that copy in.
+- **An https origin only,** never the localhost default: users install it for the real site.
+- **No `JOBFILY_EXTRA_HOSTS`:** test hosts never reach users.
+
+**The version.** Each upload must have a higher version than the one before, or the store refuses it. The version is `version` in `apps/extension/package.json` (one to four numbers up to 65535; the build checks). Before each new upload, raise it in a commit of its own: the last number for fixes (0.1.0 to 0.1.1), the middle one for a new job site or feature (0.1.1 to 0.2.0). A version never goes back, and a zip that was uploaded is never rebuilt under the same number with other code. The zip's name carries the version, so you can see which one the store has.
+
 ## Where things are
 
 | In `src/`                    | What it does                                                                                                                                                                                  |
@@ -22,7 +36,7 @@ The build is one file per script, not minified, so what is loaded can be read. I
 | `form/`                      | one page: ask for the answers, fill, read back (`fill-page.ts`), and what may be pressed (`safety.ts`). `types.ts` is the contract between the parts                                          |
 | `sites/`                     | one adapter per job site, and `general.ts` with `general/` for any other form: finds the questions and sets a value in a way that site accepts. Knows nothing about the user                  |
 | `answers/`                   | decides the answer to a question from the user's saved data, or leaves it. Knows nothing about pages                                                                                          |
-| `page/`                      | what the user sees in the form's tab: the bar, the marks on what is left, the offer to save what they typed, "Did it go through?"                                                             |
+| `page/`                      | what the user sees in the form's tab: the bar, the marks on what is left, saving what they type as they leave each field (Saved · Undo), "Did it go through?"                                 |
 
 The service worker can be stopped by Chrome at any moment, so it keeps nothing in memory that a run needs: that is in `chrome.storage.session`, and an alarm ends a run whose page has gone silent.
 

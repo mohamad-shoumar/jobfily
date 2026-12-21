@@ -2,16 +2,14 @@ import { JobfilyApi } from './api';
 import { ORIGIN, openConnection } from './chrome';
 import { chromeBrowser } from './fill/browser';
 import type { ToWorker } from './fill/messages';
-import { hasOffer } from './fill/run';
 import { Runs } from './fill/runs';
-import type { Note, Run } from './fill/stored';
+import type { Run } from './fill/stored';
 import { jobName } from './fill/words';
 import { OTHER_SITES } from './manifest';
 import { COLORS, DARK_COLORS } from './page/colors';
 import { el, redraw } from './page/dom';
-import { askView, OFFER_STYLES, offerView } from './page/offer';
+import { ASK_STYLES, askView } from './page/ask';
 import { sessionStore } from './page/store';
-import { answerKey, toSave } from './page/typed';
 
 const sheet = new CSSStyleSheet();
 sheet.replaceSync(`
@@ -28,7 +26,7 @@ button { font: inherit; cursor: pointer; padding: .5rem 1rem; border-radius: 12p
 button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-${OFFER_STYLES}`);
+${ASK_STYLES}`);
 document.adoptedStyleSheets = [sheet];
 
 const element = (id: string) => document.getElementById(id)!;
@@ -99,8 +97,9 @@ function otherSites(): void {
 }
 
 /**
- * What a form left open: whether the application went through, and answers to save. For a form whose
- * tab is closed, or on a page where the extension may not show its bar (it has no address for us).
+ * What a form left open: whether the application went through. For a form whose tab is closed, or on
+ * a page where the extension may not show its bar (it has no address for us). Its answers were saved
+ * as they were typed.
  */
 function waiting(): void {
   const runs = new Runs(sessionStore);
@@ -108,21 +107,9 @@ function waiting(): void {
   const tell = (message: ToWorker) =>
     chrome.runtime.sendMessage<ToWorker, unknown>(message).catch(() => null);
 
-  const settle = async (run: Run, note: Note) => {
-    const settled = [...note.settled, ...note.typed.map(answerKey)];
-    await runs.keepNote(run.id, { ...note, typed: [], ready: false, settled });
-    await tell({ type: 'settled', run: run.id });
-  };
   const went = async (run: Run, yes: boolean) => {
     const done = await tell({ type: yes ? 'applied' : 'not_applied', run: run.id });
     if (yes && !done) failed.add(run.id);
-    await show();
-  };
-  const save = async (run: Run, note: Note) => {
-    if (await tell({ type: 'save', run: run.id, answers: toSave(note.typed) })) {
-      failed.delete(run.id);
-      await settle(run, note);
-    } else failed.add(run.id);
     await show();
   };
 
@@ -134,20 +121,13 @@ function waiting(): void {
       const barShows =
         run.tabId !== null && !run.away && (await chromeBrowser.addressOf(run.tabId)) !== '';
       if (barShows) continue;
-      const note = await runs.note(run.id);
-      if (!run.asking && !hasOffer(note)) continue;
+      if (!run.asking) continue;
       const about = el(
         'section',
         { className: 'waiting' },
         el('h2', { textContent: jobName(run) }),
         failed.has(run.id) && el('p', { role: 'alert', textContent: UNREACHABLE }),
-        run.asking && askView({ yes: () => void went(run, true), no: () => void went(run, false) }),
-        hasOffer(note) &&
-          offerView(note.typed, run.company, {
-            change: (typed) => void runs.keepNote(run.id, { ...note, typed }),
-            save: () => void save(run, note),
-            dismiss: () => void settle(run, note),
-          }),
+        askView({ yes: () => void went(run, true), no: () => void went(run, false) }),
       );
       about.setAttribute('aria-label', jobName(run));
       open.push(about);

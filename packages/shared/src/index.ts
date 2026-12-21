@@ -11,3 +11,4 @@ export * from './question-categories.js';
 export * from './autofill.js';
 export * from './tracker.js';
 export * from './extension.js';
+export * from './stats.js';

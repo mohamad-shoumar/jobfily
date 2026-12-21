@@ -348,6 +348,20 @@ export function ContactFields({
         onChange={(fullName) => set({ ...contact, fullName })}
       />
       <TextField
+        label="First name"
+        value={contact.firstName}
+        autoComplete="given-name"
+        hint="Only if forms should not take the first word of your full name."
+        onChange={(firstName) => set({ ...contact, firstName })}
+      />
+      <TextField
+        label="Last name"
+        value={contact.lastName}
+        autoComplete="family-name"
+        hint="Only if forms should not take the rest of your full name."
+        onChange={(lastName) => set({ ...contact, lastName })}
+      />
+      <TextField
         label="Phone"
         type="tel"
         inputMode="tel"

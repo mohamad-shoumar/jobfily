@@ -57,10 +57,13 @@ export const withoutExamples = (text: string) =>
       ' ',
     );
 
+/** "How did you hear about US?" ends with the company, in any case. */
+const ABOUT_US = /\b(about) us\b(?=\s*(?:[?.!,;:)]|$|(?:and|or)\b))/gi;
 /** "US" the country, not "us" the company; only capitals can tell, unless everything is capitals. */
 function spellOut(text: string): string {
   const shouted = text === text.toUpperCase();
   return text
+    .replace(ABOUT_US, '$1 us')
     .replace(/\bU\.\s?S\b\.?(?:\s?A\b\.?)?|\bUSA\b/g, 'United States')
     .replace(/\b(the|in|THE) (?:us|US)\b(?=[\s?.,)]|$)/g, '$1 United States')
     .replace(/\bUS\b/g, shouted ? 'usorus' : 'United States')

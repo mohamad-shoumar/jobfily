@@ -12,7 +12,7 @@ Jobfily is an AI-native job-search app for software developers. It reads the pub
 - **A tracker for what comes next.** Save a job from the shortlist and follow it from saved to applied, interviewing and an offer. An Applied card on which nothing changed for 30 days moves to Closed, and you can move it back.
 - **Works inside your own assistant.** Add Jobfily to Claude or ChatGPT as an MCP connector and sign in once: your assistant can search your shortlist, read a job's ad, change your filters, hide jobs, keep your tracker, fill in your work history from your CV, and draft answers for a job's form, which Autofill fills in and you check before you submit. It runs on the plan you already pay for: no API keys ([ADR 006](docs/adr/006-no-user-api-keys.md), [ADR 014](docs/adr/014-mcp-server-and-oauth.md)).
 - **Nothing invented** _(planned)_. Whatever model writes your CV and answers, the server checks every number, skill, employer and quote against your profile, sends failing lines back, and asks you for what is missing ([ADR 010](docs/adr/010-prepare-agent.md)).
-- **Autofill.** Click **Autofill** on a job, and the Jobfily extension for Chrome, Edge, Brave and Arc opens its application form and fills it from your profile, work history, saved answers and CV, with no AI and no guesses. What it does not know it leaves to you, marked on the form, and it offers to save what you type there for next time ([ADR 018](docs/adr/018-extension-fills-the-user-submits.md), [how to install it](#the-browser-extension)).
+- **Autofill.** Click **Autofill** on a job, and the Jobfily extension for Chrome, Edge, Brave and Arc opens its application form and fills it from your profile, work history, saved answers and CV, with no AI and no guesses. What it does not know it leaves to you, marked on the form, and saves what you type there as you go, with Undo, for that job and, when the question is the same everywhere, for the next ones ([ADR 018](docs/adr/018-extension-fills-the-user-submits.md), [how to install it](#the-browser-extension)).
 - **You press Submit.** Jobfily never submits for you and never gets past bot checks ([ADR 007](docs/adr/007-user-presses-submit.md)).
 
 ## Quick start
@@ -69,7 +69,7 @@ The AI tagger is off by default, so a fresh clone never calls a model. To try it
 
 ## The browser extension
 
-Click **Autofill** on any job in the web app: without the extension, the dialog that opens has the install steps with this Jobfily's own address in them, ready to copy. In short: you build the extension from this repository for that address, load the folder `apps/extension/dist` on `chrome://extensions` (Developer mode, **Load unpacked**), reload the Jobfily page and connect it to your account. The build command, for a Jobfily at `https://jobfily.example`:
+Click **Autofill** on any job in the web app: without the extension, the dialog that opens tells you how to install it. Where the deploy has published it in the Chrome Web Store (`VITE_EXTENSION_STORE_URL`, see [docs/deploy-render.md](docs/deploy-render.md#chrome-web-store)), that is one **Add to Chrome** button, for Chrome, Edge, Brave and Arc; to update it, the browser does that by itself. The steps to build it yourself are under it, and are all the dialog shows until then, with this Jobfily's own address in them, ready to copy. In short: you build the extension from this repository for that address, load the folder `apps/extension/dist` on `chrome://extensions` (Developer mode, **Load unpacked**), reload the Jobfily page and connect it to your account. The build command, for a Jobfily at `https://jobfily.example`:
 
 ```sh
 JOBFILY_ORIGIN=https://jobfily.example pnpm --filter @jobfily/extension build
@@ -80,7 +80,7 @@ JOBFILY_ORIGIN=https://jobfily.example pnpm --filter @jobfily/extension build
 - **Other job sites** are off until you allow them in the extension's options.
 - **To remove it:** **Disconnect** on your account page or in the extension's options, then remove it on `chrome://extensions`.
 
-How the code is laid out, and how to add a job site: [apps/extension/README.md](apps/extension/README.md).
+How the code is laid out, how to add a job site, and how to build the zip for the Chrome Web Store: [apps/extension/README.md](apps/extension/README.md).
 
 ## Self-hosting
 
@@ -90,6 +90,8 @@ Two ways, from the same `Dockerfile` and the same Caddy routes and headers (`dep
 - **Render, from the Blueprint `render.yaml`:** a web service running Caddy and the api in one container, a background worker, and Render Postgres 16 on the private network, in Frankfurt; migrations run before each deploy ([ADR 017](docs/adr/017-render.md)). [docs/deploy-render.md](docs/deploy-render.md) walks through creating the Blueprint, the values it asks for, the domain, loading the boards, first checks, rollbacks and backups. `pnpm test:render-smoke` runs the Render image locally the way the Blueprint does.
 
 What the privacy page and footer show (hosting, mail provider, privacy contact, source code link) is set when the web app is built, from `VITE_HOSTING`, `VITE_MAIL_PROVIDER`, `VITE_PRIVACY_CONTACT` and `VITE_SOURCE_CODE_URL`; unset, the page says so and no source code link is shown.
+
+The site's owners (`OWNER_EMAILS`, sign-in emails separated by commas) see the whole site's counts at `/stats`, linked from their account page: sign-ups (total, last 7 and 30 days, per day), welcome steps finished, connected extensions and assistants, Autofill runs, tracker stages and open jobs, with nothing about any one person. For anyone else the page and `GET /api/owner/stats` answer as a page that does not exist.
 
 Sign-in emails go out through Resend's HTTP API (`MAIL_SENDER=resend`, `RESEND_API_KEY`, `MAIL_FROM`); with `NODE_ENV=production` the api refuses to start without them. Boards are loaded from a CSV list (`ats,slug,company`, optionally `region` for Lever boards hosted in the EU) with `boards import` in the app image, or `pnpm boards-import <file>` in development.
 

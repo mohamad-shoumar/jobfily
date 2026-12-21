@@ -1,7 +1,12 @@
 import { MAX_JOB_ANSWERS, MAX_SAVED_ANSWERS } from '@jobfily/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fixedClock } from '../../../shared/clock.js';
-import { type KeyedAnswer, planSave, type StoredAnswer } from '../domain/answers.js';
+import {
+  type AnswerSource,
+  type KeyedAnswer,
+  planSave,
+  type StoredAnswer,
+} from '../domain/answers.js';
 import {
   DeleteSavedAnswer,
   ListJobAnswers,
@@ -18,9 +23,15 @@ const ALEX = 'alex';
 /** Both stores over maps, with the rules the real ones use (domain/answers.ts). */
 class MemoryAnswers {
   rows = new Map<string, StoredAnswer[]>();
-  protected keep(owner: string, answers: KeyedAnswer[], at: Date, max: number) {
+  protected keep(
+    owner: string,
+    answers: KeyedAnswer[],
+    at: Date,
+    max: number,
+    source?: AnswerSource | null,
+  ) {
     const before = this.rows.get(owner) ?? [];
-    const plan = planSave(before, answers, max, at);
+    const plan = planSave(before, answers, max, at, source);
     const written = new Set(plan.write.map((a) => a.key));
     this.rows.set(owner, [...before.filter((a) => !written.has(a.key)), ...plan.write]);
     return { saved: plan.saved, full: plan.full };
@@ -30,9 +41,16 @@ class MemorySavedAnswers extends MemoryAnswers implements SavedAnswerStore {
   async list(userId: string) {
     return this.rows.get(userId) ?? [];
   }
-  async save(userId: string, answers: KeyedAnswer[], at: Date, max: number) {
-    return this.keep(userId, answers, at, max);
+  async save(
+    userId: string,
+    answers: KeyedAnswer[],
+    at: Date,
+    max: number,
+    source?: AnswerSource | null,
+  ) {
+    return this.keep(userId, answers, at, max, source);
   }
+  async takeBack() {}
   async delete(userId: string, key: string) {
     const before = this.rows.get(userId) ?? [];
     this.rows.set(
@@ -51,6 +69,13 @@ class MemoryJobAnswers extends MemoryAnswers implements JobAnswerStore {
     const owner = `${userId}/${jobId}`;
     return this.cards.has(owner) ? this.keep(owner, answers, at, max) : null;
   }
+  async takeBack() {}
+  async listAll() {
+    return [];
+  }
+  async delete() {
+    return false;
+  }
 }
 const many = (n: number, from = 0) =>
   Array.from({ length: n }, (_, i) => ({ question: `Question ${i + from}`, answer: 'Yes' }));
@@ -64,7 +89,12 @@ describe('answers for all jobs', () => {
     userId: string,
     answers: { question: string; answer: string }[],
     company?: string,
-  ) => new SaveAnswersForAllJobs(store, fixedClock(T1)).execute(userId, answers, company ?? null);
+  ) =>
+    new SaveAnswersForAllJobs(store, fixedClock(T1)).execute(
+      userId,
+      answers,
+      company === undefined ? null : { jobId: '7', company },
+    );
 
   it('saves the good ones and says which were refused, and why; none is dropped in silence', async () => {
     const result = await save(
@@ -77,7 +107,14 @@ describe('answers for all jobs', () => {
       'Example Labs',
     );
     expect(result).toEqual({
-      saved: [{ question: 'Notice period', answer: 'One month', updatedAt: T1 }],
+      saved: [
+        {
+          question: 'Notice period',
+          answer: 'One month',
+          updatedAt: T1,
+          source: { jobId: '7', company: 'Example Labs' },
+        },
+      ],
       refused: [
         { question: 'Why Example Labs?', reason: 'about_company' },
         { question: '...', reason: 'no_question' },

@@ -8,6 +8,7 @@ import './styles/components.css';
 import './styles/tracker.css';
 import './styles/autofill.css';
 import './styles/profile.css';
+import './styles/stats.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

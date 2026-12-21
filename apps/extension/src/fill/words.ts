@@ -75,11 +75,9 @@ export function words(run: Run): Words {
 export const jobName = (run: Run) =>
   run.title === '' ? 'Your application' : `${run.title} at ${run.company}`;
 
-export const offerTitle = (n: number) =>
-  `Save ${n} new ${n === 1 ? 'answer' : 'answers'} to Jobfily?`;
 export const WENT_THROUGH = 'Did it go through?';
-
-export function keptText({ saved, refused }: { saved: number; refused: number }): string {
-  const done = `Saved ${saved} ${saved === 1 ? 'answer' : 'answers'} to Jobfily.`;
-  return refused === 0 ? done : `${done} ${refused} could not be saved.`;
-}
+/** An answer the user typed could not be kept: it stays in the form all the same. */
+export const NOT_SAVED = 'Could not save your answer to Joblify. It stays in the form.';
+/** Undo could not reach Joblify: the answer is still saved, and Undo is offered again. */
+export const NOT_TAKEN_BACK =
+  'Could not reach Joblify, so your answer is still saved. Try Undo again.';

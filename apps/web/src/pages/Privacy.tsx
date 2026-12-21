@@ -211,20 +211,25 @@ export function Privacy() {
           <dd>
             How the fill goes, how many questions were filled, which are left, and the form&rsquo;s
             questions; never what is written in the form. Two things come after that, and only from
-            you: the answers you typed yourself, if you click Save when it offers to keep them, and
-            that you applied, when you press Submit and the site says thank you, or when you say so.
-            It does not offer to save what it recognizes as a voluntary answer, a consent, a
-            password, a code or an identity number, and an answer that looks like such a number is
-            not ticked: look through the list before you click Save.
+            you: the answers you type yourself, and that you applied, when you press Submit and the
+            site says thank you, or when you say so. Joblify saves an answer you typed as you leave
+            its field, and says so with an Undo button for a few seconds. It is kept for that job,
+            and for every job only when the question is the same everywhere and the answer does not
+            name the company. If it gives your notice period or the pay you ask for and that part of
+            your profile is empty, it fills it in; it never changes one you filled. It never saves a
+            voluntary answer (gender, pronouns, sexual orientation, race or ethnicity, disability or
+            health, veteran status), a criminal record, your age or date of birth, a consent, a
+            password, a code or an identity number. You can see, move, change and delete every saved
+            answer on your profile page.
           </dd>
 
           <dt>What it keeps in your browser</dt>
           <dd>
             The tokens of its connection to your account, until you disconnect it. For each form, in
             memory only: the job&rsquo;s title and company, how the fill went, the form&rsquo;s
-            questions, and answers you typed and have not yet saved or turned down. These go when
-            you disconnect it, and when you close Chrome at the latest. Your profile and CV are not
-            stored.
+            questions, and an answer you typed as you left the page, until it is saved. These go
+            when you disconnect it, and when you close Chrome at the latest. Your profile and CV are
+            not stored.
           </dd>
 
           <dt>What it may do in Chrome, and why</dt>

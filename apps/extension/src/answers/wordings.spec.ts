@@ -2,6 +2,7 @@ import type { ProfileAnswers } from '@jobfily/shared';
 import { describe, expect, it } from 'vitest';
 import type { Field, Meaning } from '../form/types';
 import { answerFor, needsOptions, rowCounts } from './index';
+import { asksOf } from './wording';
 import {
   ON_A_VISA,
   SAM,
@@ -42,9 +43,13 @@ describe('names', () => {
     ['Ana de la Example', 'Ana', 'de la Example'],
     // One word: it is the first name, and there is no last one.
     ['Sam', 'Sam', null],
-    // Where the first name ends is anybody's guess.
-    ['Sam James Example', null, null],
-    ['Maria del Carmen Example', null, null],
+    // The first word is the first name, and the rest the last: a father's name goes with the family's.
+    ['Sam James Example', 'Sam', 'James Example'],
+    ['Rami Fadi Example', 'Rami', 'Fadi Example'],
+    ['Maria del Carmen Example', 'Maria', 'del Carmen Example'],
+    ['Example, Sam James', 'Sam James', 'Example'],
+    // "Abdul" is half a first name.
+    ['Abdul Karim Example', 'Abdul Karim', 'Example'],
     ['Abdul Example', null, null],
     ['山田 太郎', null, null],
   ])('"%s" is %s and %s', (fullName, first, last) => {
@@ -62,6 +67,43 @@ describe('names', () => {
     expect(text('Legal First Name', changes)).toBe('Sam James');
     expect(text('Prénom', changes, { meaning: 'first_name' })).toBe('Sam James');
     expect(text('Surname', changes)).toBe('Example');
+  });
+
+  it('a first name given in other letters still leaves the rest; one that does not fit leaves it', () => {
+    const given = (first: string) => ({
+      answers: { contact: { fullName: 'Sam James Example' } },
+      saved: { 'First name': first },
+    });
+    expect(text('Last name', given('sam james'))).toBe('Example');
+    expect(text('Last name', given('Sám James'))).toBe('Example');
+    // Not a part of the full name: what is left of it is nobody's guess.
+    expect(text('Last name', given('Samuel James'))).toBeNull();
+    expect(text('First name', given('Samuel James'))).toBe('Samuel James');
+  });
+
+  it('a last name saved once is kept, and the first is the rest', () => {
+    const changes = {
+      answers: { contact: { fullName: 'Sam James Example' } },
+      saved: { 'Last name': 'Example' },
+    };
+    expect(text('First name', changes)).toBe('Sam James');
+    expect(text('Last name', changes)).toBe('Example');
+  });
+
+  it('a first and last name in the profile come before a saved answer and the split', () => {
+    const contact = { fullName: 'Rami Fadi Example', firstName: 'Rami Fadi', lastName: 'Example' };
+    const changes = { answers: { contact }, saved: { 'First name': 'Rami' } };
+    expect(text('First name', changes)).toBe('Rami Fadi');
+    expect(text('Last name', changes, { meaning: 'last_name' })).toBe('Example');
+    expect(text('Full name', changes)).toBe('Rami Fadi Example');
+    const lastOnly = {
+      answers: { contact: { fullName: 'Rami Fadi Example', lastName: 'Example' } },
+    };
+    expect(text('First name', lastOnly)).toBe('Rami Fadi');
+    const noFull = { answers: { contact: { firstName: 'Rami', lastName: 'Example' } } };
+    expect(text('First name', noFull)).toBe('Rami');
+    expect(text('Surname', noFull)).toBe('Example');
+    expect(text('Full name', noFull)).toBeNull();
   });
 
   it.each([
@@ -220,6 +262,40 @@ describe('countries in the form’s own list', () => {
     expect(pick('Country', ['United States', 'Other'])).toBeNull();
   });
 
+  it('a list without the country they live in takes its one "other", where it asks where they live', () => {
+    const inLebanon = home({ country: 'LB', city: 'Beirut', region: null });
+    // Stripe, on Greenhouse (cut).
+    const stripe = 'Please select the country where you currently reside.';
+    const stripeList = ['Canada', 'Germany', 'The Netherlands', 'UAE', 'UK', 'US', 'Other'];
+    expect(pick(stripe, stripeList, inLebanon)).toBe('Other');
+    expect(pick(stripe, stripeList)).toBe('UK');
+    const live = 'Which country do you live in?';
+    expect(pick(live, ['Germany', 'France', 'Other'], inLebanon)).toBe('Other');
+    expect(pick(live, ['United States', 'Rest of the World'], inLebanon)).toBe('Rest of the World');
+    expect(pick('Country of residence', ['Spain', 'Country not listed'], inLebanon)).toBe(
+      'Country not listed',
+    );
+    expect(pick(live, ['Germany', 'France', 'Other'])).toBe('Other');
+    // Their country is there, under any name.
+    expect(pick(live, ['Liban', 'Other'], inLebanon)).toBe('Liban');
+    expect(pick(live, ['LB', 'Other'], inLebanon)).toBe('LB');
+    // Two that may be meant, or a region that may hold their country.
+    expect(pick(live, ['Germany', 'Other', 'Not listed'], inLebanon)).toBeNull();
+    expect(pick(live, ['Europe', 'Middle East', 'Other'], inLebanon)).toBeNull();
+    expect(pick(live, ['Germany', 'France'], inLebanon)).toBeNull();
+    // Where they would work, their passport, or a country that is no more than a field.
+    expect(pick('Which country would you work from?', ['Germany', 'Other'], inLebanon)).toBeNull();
+    expect(pick('Country of citizenship', ['Germany', 'Other'], inLebanon)).toBeNull();
+    expect(
+      pick(
+        'Please select the country or countries you anticipate working in for the role.',
+        ['Germany', 'Other'],
+        inLebanon,
+      ),
+    ).toBeNull();
+    expect(pick('Country', ['Germany', 'Other'], inLebanon)).toBeNull();
+  });
+
   it.each([
     ['KR', ['Korea, Democratic People’s Republic of', 'Korea, Republic of'], 1],
     ['CD', ['Congo, Republic of the', 'Congo, Democratic Republic of the'], 1],
@@ -359,8 +435,36 @@ describe('may the user work there, and do they need a visa', () => {
     expect(text('Do you require visa sponsorship, and if so which type?', US)).toBeNull();
     expect(text('Do you have the right to work in the UK? Specify your citizenship.')).toBeNull();
     expect(text('What type of visa do you hold?')).toBeNull();
-    expect(text('Work authorization status')).toBeNull();
-    expect(text('What is your current visa status or legal right to work in the UK?')).toBeNull();
+    // A status asked in words is said in words: permission.spec.ts.
+    expect(text('Work authorization status')).toBe('UK citizen.');
+    expect(text('What is your current visa status or legal right to work in the UK?')).toBe(
+      'UK citizen.',
+    );
+  });
+
+  it('the locations chosen in the answer before are not known to the rules: both questions are left, unless an answer was kept for this job', () => {
+    // Stripe, on Greenhouse (Frontend Engineer, Payments & Risk, 8289422): the question before is
+    // "Please select the country or countries you anticipate working in ...", a list of boxes.
+    const authorized =
+      'Are you authorized to work in the location(s) you selected in your previous response?';
+    const sponsor =
+      'Will you require Stripe to sponsor you for a work permit now or in the future for the location(s) you selected in in your previous response?';
+    const inLebanon: Changes = {
+      answers: {
+        home: { country: 'LB', city: 'Beirut', region: null },
+        citizenships: ['LB'],
+        workCountries: [{ country: 'GB', authorized: false, needsSponsorship: true }],
+      },
+    };
+    const people: Changes[] = [{}, US, DE, ON_A_VISA, US_CITIZEN, US_RESIDENT, inLebanon];
+    for (const person of people)
+      for (const question of [authorized, sponsor])
+        expect(pick(question, ['Yes', 'No'], { ...person, company: 'Stripe' })).toBeNull();
+    const kept = { company: 'Stripe', job: { [sponsor]: 'Yes' } };
+    expect(pick(sponsor, ['Yes', 'No'], kept)).toBe('Yes');
+    expect(pick(authorized, ['Yes', 'No'], kept)).toBeNull();
+    const keptNo = { company: 'Stripe', job: { [authorized]: 'No' } };
+    expect(pick(authorized, ['Yes', 'No'], keptNo)).toBe('No');
   });
 
   describe('options say more than yes and no', () => {
@@ -701,6 +805,40 @@ describe('notice period and start date', () => {
     expect(text(question, changes)).toBe(answer);
   });
 
+  it('notice and start in one text, where a visa must come first: the notice, then that it must', () => {
+    const DE: Changes = { countries: ['DE'] };
+    const inDE = (noticePeriod: NonNullable<ProfileAnswers['work']>['noticePeriod']) => ({
+      ...DE,
+      ...work({ ...SAM.work, noticePeriod }),
+    });
+    const visa = 'I would also need visa sponsorship before starting.';
+    // iwoca, on Ashby.
+    const iwoca = 'What is your notice period/availability to start a new role?';
+    expect(text(iwoca, inDE('two_weeks'))).toBe(`2 weeks' notice. ${visa}`);
+    expect(text(iwoca, inDE('one_week'))).toBe(`1 week's notice. ${visa}`);
+    expect(text(iwoca, DE)).toBe(`1 month's notice. ${visa}`);
+    expect(text(iwoca, inDE('three_months_or_more'))).toBe(`3 months' notice or more. ${visa}`);
+    expect(text(iwoca, inDE('now'))).toBe(`No notice period. ${visa}`);
+    expect(ask(DE, fieldOf(iwoca, 'long_text'))).toBe(`1 month's notice. ${visa}`);
+    expect(text('Kündigungsfrist / frühestmöglicher Eintrittstermin', DE)).toBe(
+      'Kündigungsfrist: 1 Monat. Vor dem Start bräuchte ich außerdem ein Visum mit Sponsoring.',
+    );
+    // Free to start there: the notice alone, as before.
+    expect(text(iwoca)).toBe('1 month');
+    // Allowed now, a visa later: "before starting" would not be so.
+    expect(text(iwoca, ON_A_VISA)).toBeNull();
+    // Nothing said about the country, no country, or two that differ.
+    expect(text(iwoca, { countries: ['FR'] })).toBeNull();
+    expect(text(iwoca, { countries: [] })).toBeNull();
+    expect(text(iwoca, { countries: ['GB', 'DE'] })).toBeNull();
+    // Only the start: no notice to tell.
+    expect(text('When can you start?', DE)).toBeNull();
+    // A day, a list or a count would say when, which nobody knows.
+    expect(ask(DE, fieldOf(iwoca, 'date'))).toBeNull();
+    expect(pick(iwoca, ['Immediately', '2 weeks', '1 month', 'More than 1 month'], DE)).toBeNull();
+    expect(text('In how many weeks can you join (notice period)?', DE)).toBeNull();
+  });
+
   it('as a date, the first working day after the notice', () => {
     const date = (changes: Changes) => ask(changes, fieldOf('Earliest start date', 'date'));
     expect(date({})).toEqual({ date: '2027-01-11' });
@@ -1004,6 +1142,55 @@ describe('jobs and schools', () => {
     expect(text('Current job title', two)).toBeNull();
     expect(text('Why are you leaving your current company?')).toBeNull();
   });
+
+  it('"current or previous" is the one current job, or else the last one ended; several current jobs, or one with no end, are left', () => {
+    // Stripe, on Greenhouse (Frontend Engineer, Payments & Risk, 8289422).
+    const employer = 'Who is your current or previous employer?';
+    const title = 'What is your current or previous job title?';
+    const now = planFor({}).workHistory.work[0]!;
+    const former = planFor({}).workHistory.work[1]!;
+    expect(text(employer)).toBe('Example Software Ltd');
+    expect(text(title)).toBe('Software Engineer');
+    expect(text(employer, { work: [former] })).toBe('Sample Systems');
+    expect(text(title, { work: [former] })).toBe('Junior Developer');
+    // Which of two they would name, or whether a job with no end is still theirs, is for them to say.
+    const twoNow = { work: [now, { ...former, end: null, current: true }] };
+    const noEnd = { work: [{ ...now, current: false }, former] };
+    for (const changes of [twoNow, noEnd]) {
+      expect(text(employer, changes)).toBeNull();
+      expect(text(title, changes)).toBeNull();
+    }
+    // About another company, or another time: Stripe, Quantinuum (Lever), Plane and 1Password (Ashby).
+    const stripe = { company: 'Stripe' };
+    const before = 'Have you ever been employed by Stripe or a Stripe affiliate?';
+    expect(pick(before, ['Yes', 'No'], stripe)).toBeNull();
+    expect(
+      text('What is your reason for leaving your current or most recent 3 employers?'),
+    ).toBeNull();
+    expect(
+      text(
+        'If available immediately, what was your last working day in the previous organisation?',
+      ),
+    ).toBeNull();
+    expect(
+      pick('Size of company you have worked for most recently', ['>100', '101-999', '5000+']),
+    ).toBeNull();
+  });
+});
+
+describe('"us" the company and "US" the country', () => {
+  it.each<[string, string[]]>([
+    ['HOW DID YOU HEAR ABOUT US? Please select one.', []],
+    ['How did you hear about US?', []],
+    ['Tell us About Us, in your words', []],
+    ['HOW DID YOU HEAR ABOUT US?', []],
+    ['What do you know about US tax law?', ['US']],
+    ['Are you authorized to work in the US?', ['US']],
+    ['Do you have a US work permit?', ['US']],
+  ])('"%s" names %j', (question, countries) => {
+    const [first] = asksOf(fieldOf(question), [], planFor({}), TODAY);
+    expect(first?.named.map(({ code }) => code)).toEqual(countries);
+  });
 });
 
 describe('answers the user kept', () => {
@@ -1017,17 +1204,24 @@ describe('answers the user kept', () => {
   });
 
   it('a choice takes a kept answer only when the list has it', () => {
-    const question = 'How did you hear about us?';
-    const heard = (options: string[], answer: string, kind: Field['kind'] = 'choice') =>
+    const question = 'Which languages do you speak?';
+    const spoken = (options: string[], answer: string, kind: Field['kind'] = 'choice') =>
       ask({ saved: { [question]: answer } }, fieldOf(question, kind, options));
-    expect(heard(['LinkedIn', 'Other'], 'Linkedin')).toEqual(['LinkedIn']);
-    expect(heard(['Indeed', 'Other'], 'LinkedIn')).toBeNull();
-    expect(heard(['LinkedIn', 'Indeed', 'Other'], 'LinkedIn\nIndeed', 'multi_choice')).toEqual([
-      'LinkedIn',
-      'Indeed',
+    expect(spoken(['English', 'Other'], 'english')).toEqual(['English']);
+    expect(spoken(['German', 'Other'], 'English')).toBeNull();
+    expect(spoken(['English', 'German', 'Other'], 'English\nGerman', 'multi_choice')).toEqual([
+      'English',
+      'German',
     ]);
-    expect(heard(['LinkedIn', 'Other'], 'LinkedIn\nIndeed', 'multi_choice')).toBeNull();
+    expect(spoken(['English', 'Other'], 'English\nGerman', 'multi_choice')).toBeNull();
     expect(text(question)).toBeNull();
+  });
+
+  it('how they heard of a job is kept for that job only', () => {
+    const question = 'How did you hear about us?';
+    const list = fieldOf(question, 'choice', ['LinkedIn', 'Other']);
+    expect(ask({ job: { [question]: 'LinkedIn' } }, list)).toEqual(['LinkedIn']);
+    expect(ask({ saved: { [question]: 'LinkedIn' } }, list)).toBeNull();
   });
 
   it('an answer for this job that the list does not have is not replaced by a guess', () => {

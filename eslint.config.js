@@ -99,6 +99,7 @@ const CONTEXTS = [
   'autofill',
   'profile',
   'places',
+  'stats',
   'prepare',
   'mcp',
 ];
@@ -205,6 +206,7 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      '**/dist-store/**',
       '**/coverage/**',
       '**/reports/**',
       '**/.stryker-tmp/**',

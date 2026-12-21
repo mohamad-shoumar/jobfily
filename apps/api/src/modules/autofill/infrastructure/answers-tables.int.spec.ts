@@ -77,8 +77,14 @@ describe('saved_answers and application_answers (migration 0019) on real Postgre
       );
       expect(second.saved.map((a) => a.updatedAt)).toEqual([T2, T1]);
       expect(await store.list(sam)).toEqual([
-        { key: 'gpa', question: 'GPA', answer: '3.9', updatedAt: T1 },
-        { key: 'notice period', question: 'NOTICE PERIOD', answer: 'One month', updatedAt: T2 },
+        { key: 'gpa', question: 'GPA', answer: '3.9', updatedAt: T1, source: null },
+        {
+          key: 'notice period',
+          question: 'NOTICE PERIOD',
+          answer: 'One month',
+          updatedAt: T2,
+          source: null,
+        },
       ]);
       expect(await store.list(alex)).toEqual([]);
       expect(await store.delete(alex, 'gpa')).toBe(false);
@@ -103,6 +109,44 @@ describe('saved_answers and application_answers (migration 0019) on real Postgre
       expect(await store.list(sam)).toHaveLength(5);
       expect(results.flatMap((r) => r.saved)).toHaveLength(5);
       expect(results.flatMap((r) => r.full)).toHaveLength(11);
+    });
+  });
+
+  describe('where an answer for all jobs came from (migration 0021)', () => {
+    it('keeps the job and company of the form it was saved from, and a change made elsewhere keeps them', async () => {
+      const store = new KyselySavedAnswers(t.db);
+      const [one, two] = jobs as [string, string];
+      await store.save(sam, [answer('gpa', '3.9')], T1, 10, { jobId: one, company: 'Example' });
+      await store.save(sam, [answer('notice period', 'One month')], T1, 10);
+      // Changed on the web app, which names no form: it still came from the first one.
+      await store.save(sam, [answer('gpa', '4.0')], T2, 10);
+      expect(await store.list(sam)).toMatchObject([
+        { key: 'gpa', answer: '4.0', source: { jobId: one, company: 'Example' } },
+        { key: 'notice period', source: null },
+      ]);
+      // Typed again on another form: that one is where it now comes from.
+      await store.save(sam, [answer('gpa', '3.8')], T2, 10, { jobId: two, company: 'Other' });
+      expect((await store.list(sam))[0]).toMatchObject({
+        source: { jobId: two, company: 'Other' },
+      });
+    });
+
+    it('the database refuses a job without its company, a company without its job, and a job that does not exist', async () => {
+      const insert = (jobId: string | null, company: string | null) =>
+        sql`insert into saved_answers
+          (user_id, question_key, question, answer, updated_at, source_job_id, source_company)
+          values (${sam}, 'q', 'Q', 'A', ${T1}, ${jobId}, ${company})`
+          .execute(t.db)
+          .then(
+            () => 'accepted',
+            (e: { code?: string }) => e.code,
+          );
+      const CHECK = '23514';
+      expect(await insert(jobs[0]!, null)).toBe(CHECK);
+      expect(await insert(null, 'Example')).toBe(CHECK);
+      expect(await insert(jobs[0]!, '')).toBe(CHECK);
+      expect(await insert('999999', 'Example')).toBe('23503');
+      expect(await insert(jobs[0]!, 'Example')).toBe('accepted');
     });
   });
 

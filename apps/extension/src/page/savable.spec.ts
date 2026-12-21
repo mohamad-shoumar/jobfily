@@ -22,6 +22,27 @@ describe('what only the user may say each time is never offered for saving', () 
   ])('%s', (question) => expect(offered(question)).toBe(false));
 });
 
+describe('a sensitive answer is never saved from a form: it comes only from the profile page', () => {
+  it.each([
+    'What is your gender?',
+    'Gender identity',
+    'Pronouns',
+    'What is your sexual orientation?',
+    'Do you identify as transgender?',
+    'Race/Ethnicity',
+    'Are you Hispanic or Latino?',
+    'Do you have a disability?',
+    'Do you have any health conditions we should know about?',
+    'Veteran status',
+    'Do you have a criminal record?',
+    'Have you ever been convicted of a criminal offence?',
+    'Do you have any unspent convictions?',
+    'Have you ever been convicted of a felony?',
+    'Date of birth',
+    'What is your age?',
+  ])('%s', (question) => expect(offered(question)).toBe(false));
+});
+
 it('most questions of real forms that are the user’s own words may be offered', () => {
   const asked = readFileSync(
     join(import.meta.dirname, '../answers/__fixtures__/questions.jsonl'),

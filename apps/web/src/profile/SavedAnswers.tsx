@@ -1,11 +1,19 @@
-import { AnswerInput, type SavedAnswer } from '@jobfily/shared';
-import { type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
+import { AnswerInput, type JobAnswer, questionKey, type SavedAnswer } from '@jobfily/shared';
+import { type ReactNode, type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
+import { isFailure } from '../http';
 import { useLeaveWarning } from '../navigation';
 import { useEndOn401 } from '../session';
 import { Loading, Problem } from '../ui/states';
 import { useLoad } from '../ui/use-load';
 import { useOnReturn } from '../ui/use-on-return';
-import { deleteAnswer, getSavedAnswers, saveAnswer } from './api';
+import {
+  deleteAnswer,
+  deleteJobAnswer,
+  getJobAnswers,
+  getSavedAnswers,
+  saveAnswer,
+  saveJobAnswer,
+} from './api';
 import { FieldError } from './fields';
 
 const MAX_ANSWER = 5000;
@@ -20,10 +28,12 @@ function answerProblem(answer: string): string | null {
 /** One answer being changed. `saved` may change meanwhile: what is typed stays. */
 function EditAnswer({
   saved,
+  save: keep,
   onSaved,
   onCancel,
 }: {
   saved: SavedAnswer;
+  save: (answer: AnswerInput) => Promise<SavedAnswer>;
   onSaved: (answer: SavedAnswer) => void;
   onCancel: () => void;
 }) {
@@ -50,7 +60,7 @@ function EditAnswer({
     }
     setBusy(true);
     try {
-      onSaved(await saveAnswer({ question: saved.question, answer }));
+      onSaved(await keep({ question: saved.question, answer }));
     } catch (error) {
       setFailed(error);
       setBusy(false);
@@ -101,11 +111,37 @@ const withAnswer = (list: SavedAnswer[], answer: SavedAnswer, at = list.length) 
     ? list.map((a) => (a.question === answer.question ? answer : a))
     : list.toSpliced(at, 0, answer);
 
+/** Re-reads when an answer moved between all jobs and one: the other list changed too. */
+function useOnMoved(moved: number, readAgain: () => Promise<void>) {
+  const seen = useRef(moved);
+  useEffect(() => {
+    if (seen.current === moved) return;
+    seen.current = moved;
+    void readAgain();
+  }, [moved, readAgain]);
+}
+
 /**
- * The answers the extension may fill into every job's form: change one, or delete it, with Undo. New
- * ones come from the forms you fill in, so there is no Add here.
+ * The answers Joblify keeps: for every job's form, and for one job's only. New ones come from the
+ * forms you fill in, so there is no Add here.
  */
 export function SavedAnswers() {
+  const [moved, setMoved] = useState(0);
+  const onMoved = () => setMoved((n) => n + 1);
+  return (
+    <>
+      <ForAllJobs moved={moved} onMoved={onMoved} />
+      <ForOneJob moved={moved} onMoved={onMoved} />
+    </>
+  );
+}
+
+/**
+ * The answers the extension may fill into every job's form: change one, delete it with Undo, or keep
+ * it for the job it came from only.
+ */
+function ForAllJobs({ moved, onMoved }: { moved: number; onMoved: () => void }) {
+  const heading = useId();
   const endOn401 = useEndOn401();
   const { data: answers, error, loading, reload, update } = useLoad(getSavedAnswers);
   /** The questions of the answers being changed. */
@@ -149,6 +185,7 @@ export function SavedAnswers() {
     );
   });
   useOnReturn(readAgain);
+  useOnMoved(moved, readAgain);
 
   if (error) return <Problem error={error} onRetry={reload} />;
   if (loading || answers === undefined) return <Loading>Loading your saved answers…</Loading>;
@@ -181,20 +218,38 @@ export function SavedAnswers() {
       setDeleted({ answer, at: answers.indexOf(answer) });
     });
 
+  /** Kept for the job it was saved at, and no longer for every job. */
+  const toItsJob = (answer: SavedAnswer, jobId: string) =>
+    act(async () => {
+      await saveJobAnswer(jobId, { question: answer.question, answer: answer.answer });
+      await deleteAnswer(answer.question);
+      update((now) => now.filter((a) => a.question !== answer.question));
+      setDeleted(null);
+      onMoved();
+    });
+
   const putBack = ({ answer, at }: { answer: SavedAnswer; at: number }) =>
     act(async () => {
-      const back = await saveAnswer({ question: answer.question, answer: answer.answer });
+      const fromJob = answer.source?.jobId;
+      const { question } = answer;
+      const back = await saveAnswer({
+        question,
+        answer: answer.answer,
+        ...(fromJob && { fromJob }),
+      });
       update((now) => withAnswer(now, back, at));
       setDeleted(null);
       setReturnTo(answer.question);
     });
 
   return (
-    <div className="stack">
+    <section className="stack" aria-labelledby={heading}>
+      <h3 id={heading}>For all jobs</h3>
       {answers.length === 0 && !deleted && (
         <p className="state-empty">
-          No saved answers yet. When you fill in a form with Jobfily&rsquo;s browser extension, it
-          offers to save what you type, so the next form can be filled for you.
+          No answers for all jobs yet. When you fill in a form with Joblify&rsquo;s browser
+          extension, what you type is saved as you leave each field: for that job, and for all jobs
+          when the question is the same everywhere.
         </p>
       )}
       {answers.length > 0 && (
@@ -204,6 +259,7 @@ export function SavedAnswers() {
               {editing.has(answer.question) ? (
                 <EditAnswer
                   saved={answer}
+                  save={saveAnswer}
                   onCancel={() => stopEditing(answer.question)}
                   onSaved={(next) => {
                     changes.current += 1;
@@ -216,6 +272,7 @@ export function SavedAnswers() {
                   <div className="answer-text">
                     <p className="field-label">{answer.question}</p>
                     <p className="excerpt">{answer.answer}</p>
+                    {answer.source && <p className="hint">Saved at {answer.source.company}</p>}
                   </div>
                   <div className="answer-buttons">
                     <button
@@ -241,6 +298,17 @@ export function SavedAnswers() {
                     >
                       Delete<span className="visually-hidden"> {answer.question}</span>
                     </button>
+                    {answer.source && (
+                      <button
+                        type="button"
+                        className="quiet"
+                        disabled={busy}
+                        onClick={() => void toItsJob(answer, answer.source!.jobId)}
+                      >
+                        Use for {answer.source.company} only
+                        <span className="visually-hidden"> {answer.question}</span>
+                      </button>
+                    )}
                   </div>
                 </>
               )}
@@ -263,6 +331,166 @@ export function SavedAnswers() {
         </div>
       )}
       {failed !== null && <Problem error={failed} />}
-    </div>
+    </section>
+  );
+}
+
+/** The job answers to show: one kept for all jobs from the same job is shown there only. */
+async function getOneJobAnswers(): Promise<JobAnswer[]> {
+  const [forJobs, forAll] = await Promise.all([getJobAnswers(), getSavedAnswers()]);
+  const alsoForAll = (a: JobAnswer) =>
+    forAll.some(
+      (all) =>
+        all.source?.jobId === a.job.id &&
+        questionKey(all.question) === questionKey(a.question) &&
+        all.answer === a.answer,
+    );
+  return forJobs.filter((a) => !alsoForAll(a));
+}
+
+const keyOf = (a: JobAnswer) => `${a.job.id} ${a.question}`;
+
+/** The job answers, each job's together, in the order Joblify gives them (by company). */
+function byJob(answers: JobAnswer[]): { job: JobAnswer['job']; answers: JobAnswer[] }[] {
+  const jobs = new Map<string, { job: JobAnswer['job']; answers: JobAnswer[] }>();
+  for (const a of answers) {
+    const group = jobs.get(a.job.id) ?? { job: a.job, answers: [] };
+    group.answers.push(a);
+    jobs.set(a.job.id, group);
+  }
+  return [...jobs.values()];
+}
+
+/**
+ * The answers kept for one job only: what the user typed into its form. Change one, delete it, or
+ * keep it for every job, unless it is about the company.
+ */
+function ForOneJob({ moved, onMoved }: { moved: number; onMoved: () => void }) {
+  const endOn401 = useEndOn401();
+  const { data: answers, error, reload, set } = useLoad(getOneJobAnswers);
+  const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<{ error: unknown; company: string } | null>(null);
+  const [readAgain] = useState(() => async () => {
+    const latest = await getOneJobAnswers().catch(() => null);
+    if (latest !== null) set(latest);
+  });
+  useOnReturn(readAgain);
+  useOnMoved(moved, readAgain);
+
+  if (error) return <Problem error={error} onRetry={reload} />;
+  // The list for all jobs says it is loading.
+  if (answers === undefined || answers.length === 0) return null;
+
+  async function act(answer: JobAnswer, action: () => Promise<void>) {
+    setBusy(true);
+    setFailed(null);
+    try {
+      await action();
+    } catch (e) {
+      endOn401(e);
+      setFailed({ error: e, company: answer.job.company });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const stopEditing = (answer: JobAnswer) =>
+    setEditing((now) => new Set([...now].filter((k) => k !== keyOf(answer))));
+
+  const remove = (answer: JobAnswer) =>
+    act(answer, async () => {
+      await deleteJobAnswer(answer.job.id, answer.question);
+      set(answers.filter((a) => keyOf(a) !== keyOf(answer)));
+    });
+
+  const forAllJobs = (answer: JobAnswer) =>
+    act(answer, async () => {
+      const { question } = answer;
+      await saveAnswer({ question, answer: answer.answer, fromJob: answer.job.id });
+      onMoved();
+    });
+
+  const aboutCompany =
+    failed !== null &&
+    isFailure(failed.error, 'refused') &&
+    failed.error.problems.some((p) => p.includes('about one company'));
+
+  return (
+    <>
+      {byJob(answers).map(({ job, answers: theirs }) => (
+        <JobGroup key={job.id} job={job}>
+          <ul className="plain-list answer-list">
+            {theirs.map((answer) => (
+              <li key={keyOf(answer)} className="answer">
+                {editing.has(keyOf(answer)) ? (
+                  <EditAnswer
+                    saved={answer}
+                    save={(input) => saveJobAnswer(job.id, input)}
+                    onCancel={() => stopEditing(answer)}
+                    onSaved={(next) => {
+                      set(answers.map((a) => (keyOf(a) === keyOf(answer) ? { ...a, ...next } : a)));
+                      stopEditing(answer);
+                    }}
+                  />
+                ) : (
+                  <>
+                    <div className="answer-text">
+                      <p className="field-label">{answer.question}</p>
+                      <p className="excerpt">{answer.answer}</p>
+                    </div>
+                    <div className="answer-buttons">
+                      <button
+                        type="button"
+                        className="quiet"
+                        disabled={busy}
+                        onClick={() => setEditing((now) => new Set(now).add(keyOf(answer)))}
+                      >
+                        Edit<span className="visually-hidden"> {answer.question}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="quiet"
+                        disabled={busy}
+                        onClick={() => void remove(answer)}
+                      >
+                        Delete<span className="visually-hidden"> {answer.question}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="quiet"
+                        disabled={busy}
+                        onClick={() => void forAllJobs(answer)}
+                      >
+                        Use for all jobs<span className="visually-hidden"> {answer.question}</span>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </JobGroup>
+      ))}
+      {failed !== null &&
+        (aboutCompany ? (
+          <p role="alert" className="notice notice-warning">
+            This answer is about {failed.company}, so it stays with that job only.
+          </p>
+        ) : (
+          <Problem error={failed.error} />
+        ))}
+    </>
+  );
+}
+
+function JobGroup({ job, children }: { job: JobAnswer['job']; children: ReactNode }) {
+  const heading = useId();
+  return (
+    <section className="stack" aria-labelledby={heading}>
+      <h3 id={heading}>
+        Only for {job.title} at {job.company}
+      </h3>
+      {children}
+    </section>
   );
 }

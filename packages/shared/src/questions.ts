@@ -66,11 +66,36 @@ export function questionKey(question: string): string {
   return key.length <= MAX_KEY ? key : `${key.slice(0, MAX_KEY - 12)} ${digest(key)}`;
 }
 
+const LEGAL_FORM =
+  /(?: (?:inc|llc|ltd|limited|gmbh|ag|bv|b v|nv|n v|sa|sas|srl|plc|corp|corporation|co|company|oy|ab|as))+$/;
+
 /** A company's name without its legal form: "Example Labs, Inc." → "example labs". */
-function companyKey(name: string): string {
-  return plainWords(name).replace(
-    /(?: (?:inc|llc|ltd|limited|gmbh|ag|bv|b v|sa|sas|srl|plc|corp|corporation|co|company|oy|ab|as))+$/,
-    '',
+const withoutLegalForm = (name: string) => plainWords(name).replace(LEGAL_FORM, '');
+
+/** Words a brand often carries in its full name: "Monzo Bank" is "Monzo" too. */
+const GENERIC =
+  / (?:bank|banking|labs?|technolog(?:y|ies)|tech|software|group|holdings?|systems?|solutions|ai|hq|apps?|digital|global|international|services|studios?|health|games|financial|finance|capital|ventures|io|robotics|data|cloud|security|energy|media|networks?|payments?)$/;
+
+const escaped = (words: string) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Whether a text names the company: its whole name, spaced or not, or its brand with a capital. */
+function namesCompany(text: string, company: string): boolean {
+  // "ElevenLabs" is also written "Eleven Labs".
+  const key = withoutLegalForm(company.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2'));
+  if (key === '') return false;
+  // "Monzo's" is Monzo.
+  const said = withoutInvisible(text).replace(/(?<=[\p{L}\d])['’]s(?![\p{L}\d])/gu, '');
+  const whole = key.split(' ').map(escaped).join(' ?');
+  if (new RegExp(`(?:^| )${whole}(?: |$)`).test(plainWords(said))) return true;
+  // Only a word of its own: "ElevenLabs" is no "Eleven".
+  const full = withoutLegalForm(company);
+  let brand = full;
+  while (GENERIC.test(brand)) brand = brand.replace(GENERIC, '');
+  if (brand === full || brand.length < 3) return false;
+  const found = said.normalize('NFKD').replace(/\p{M}/gu, '');
+  const pattern = brand.split(' ').map(escaped).join('\\s?');
+  return [...found.matchAll(new RegExp(`(?<![\\p{L}\\d])${pattern}(?![\\p{L}\\d])`, 'giu'))].some(
+    ([name]) => /^\p{Lu}/u.test(name),
   );
 }
 
@@ -83,6 +108,8 @@ const ABOUT_COMPANY = [
 ];
 /** "us" the company, not "US" the country: read before the case is dropped. */
 const US_THE_COMPANY = /\b[Uu]s\b/;
+/** "HOW DID YOU HEAR ABOUT US?" ends with the company, in any case. */
+const ABOUT_US = /\babout us\b(?=\s*(?:[?.!,;:)]|$|(?:and|or)\b))/i;
 
 /**
  * Whether an answer belongs to one company only and must never fill another company's form: the
@@ -93,10 +120,9 @@ export function isAboutCompany(question: string, answer: string, company: string
   const asked = plainWords(question);
   if (
     US_THE_COMPANY.test(withoutInvisible(question)) ||
+    ABOUT_US.test(withoutInvisible(question)) ||
     ABOUT_COMPANY.some((pattern) => pattern.test(asked))
   )
     return true;
-  const name = companyKey(company);
-  if (name === '') return false;
-  return ` ${asked} `.includes(` ${name} `) || ` ${plainWords(answer)} `.includes(` ${name} `);
+  return namesCompany(question, company) || namesCompany(answer, company);
 }

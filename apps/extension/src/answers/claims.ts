@@ -73,7 +73,7 @@ const SIGNS = (
     ['(?:present|current) employer(?: only)?', 'ONE_EMPLOYER'],
     ['(?:at any (?:time|point) )?(?:in (?:the )?)?future|later|ever', 'FUTURE'],
     [
-      'right now|now|currently|current|presently|present|at present|today|to start(?: the job)?',
+      'right now|now|currently|current|presently|present|at present|today|to (?:start|begin)(?: the job| work(?:ing)?)?',
       'NOW',
     ],
     ['(?:lawful |legal )?permanent residen(?:t|cy|ce)(?: status)?|green card', 'RESIDENT'],

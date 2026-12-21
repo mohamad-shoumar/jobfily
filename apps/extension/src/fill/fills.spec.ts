@@ -1,4 +1,10 @@
-import type { AnswerInput, AutofillPlan, AutofillReport, SaveAnswers } from '@jobfily/shared';
+import type {
+  AnswerInput,
+  AutofillPlan,
+  AutofillReport,
+  SaveAnswers,
+  UndoAnswer,
+} from '@jobfily/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { JobfilyApi } from '../api';
 import type { PageResult } from '../form/types';
@@ -6,7 +12,7 @@ import type { Browser, Notice } from './browser';
 import { Fills } from './fills';
 import type { SessionStore } from './keys';
 import type { Answers } from './messages';
-import { hasOffer, NO_NOTE } from './run';
+import { NO_NOTE } from './run';
 import { Runs } from './runs';
 import type { Note } from './stored';
 
@@ -109,6 +115,7 @@ describe('running an Autofill', () => {
   let reports: { jobId: string; report: AutofillReport }[];
   let applied: string[];
   let asked: string[];
+  let sent: { path: string; body: unknown }[];
   let down: boolean;
 
   beforeEach(() => {
@@ -123,6 +130,7 @@ describe('running an Autofill', () => {
     reports = [];
     applied = [];
     asked = [];
+    sent = [];
     down = false;
     chrome.knows = () => (applied.length > 0 ? 'applied' : (reports.at(-1)?.report.state ?? ''));
     newWorker();
@@ -133,17 +141,23 @@ describe('running an Autofill', () => {
     const path = String(url).replace('https://jobfily.example/api/autofill/', '');
     asked.push(path);
     if (path === 'resume') return new Response(Uint8Array.of(1, 2, 3));
-    const [, jobId, what] = path.split('/') as [string, string, string?];
+    const [, jobId, what, more] = path.split('/') as [string, string, string?, string?];
     if (what && !jobs.has(jobId)) return new Response(null, { status: 404 });
     if (what === 'run') reports.push({ jobId, report: JSON.parse(String(init!.body)) });
     if (what === 'applied') applied.push(jobId);
-    if (what === 'answers') {
-      const { forAllJobs, forThisJob } = JSON.parse(String(init!.body)) as SaveAnswers;
+    if (what === 'answers') sent.push({ path, body: JSON.parse(String(init!.body)) });
+    if (what === 'answers' && !more) {
+      const { forAllJobs, forThisJob, profile } = JSON.parse(String(init!.body)) as SaveAnswers;
       const keep = (saved: AnswerInput[]) => ({
         saved: saved.map((a) => ({ ...a, updatedAt: '2026-12-11T09:00:00Z' })),
         refused: [],
       });
-      return Response.json({ forAllJobs: keep(forAllJobs), forThisJob: keep(forThisJob) });
+      const facts = profile?.noticePeriod ? ['noticePeriod'] : [];
+      return Response.json({
+        forAllJobs: keep(forAllJobs),
+        forThisJob: keep(forThisJob),
+        profile: facts,
+      });
     }
     if (what) return new Response(null, { status: 204 });
     const found = jobs.get(jobId);
@@ -199,7 +213,6 @@ describe('running an Autofill', () => {
   const last = (jobId = '1') => reports.findLast((r) => r.jobId === jobId)!.report;
   const note = async (over: Partial<Note>, jobId = '1') =>
     runs.keepNote((await run(jobId)).id, { ...NO_NOTE, ...over });
-  const typed = { question: 'Why?', answer: 'Yes', aboutCompany: false, group: 'all', save: true };
 
   it('opens the form, gives its page the plan and the CV, and ends filled in front', async () => {
     expect(await start()).toBe('started');
@@ -461,13 +474,11 @@ describe('running an Autofill', () => {
     await hello();
     await page({ filled: 1, total: 3 });
     const { id } = await run();
-    await note({ typed: [typed as Note['typed'][0]], ready: true });
     chrome.active = 7;
     expect(await start()).toBe('started');
     expect(chrome.tabs).toHaveLength(1);
     expect(chrome.active).toBe(tab());
     expect(await run()).toMatchObject({ id, state: 'filling', attempt: 2 });
-    expect((await runs.note(id)).typed).toHaveLength(1);
   });
 
   it('Autofill again after an unsettled submit asks about that one first', async () => {
@@ -549,7 +560,7 @@ describe('running an Autofill', () => {
   it('forgets every run, what was typed and what was asked, when the account is disconnected', async () => {
     await Promise.all([start('1'), start('2')]);
     await page({}, '1');
-    await note({ typed: [typed as Note['typed'][0]], clickedAt: now });
+    await note({ clickedAt: now });
     await fills.submitClicked((await run()).id);
     await fills.forgetAll();
     expect(session.kept.size).toBe(0);
@@ -623,13 +634,12 @@ describe('running an Autofill', () => {
       expect(session.kept.size).toBe(0);
     });
 
-    it('a No leaves the answers typed on the closed form waiting to be saved', async () => {
-      await note({ clickedAt: now, typed: [typed as Note['typed'][0]] });
+    it('a No for a closed form leaves nothing waiting: its answers were saved as they were typed', async () => {
+      await note({ clickedAt: now });
       await fills.tabClosed(tab());
       await say('not_applied', null);
-      const { id, asking } = await run();
-      expect(asking).toBe(false);
-      expect(hasOffer(await runs.note(id))).toBe(true);
+      expect(session.kept.size).toBe(0);
+      expect(chrome.notices.size).toBe(0);
     });
 
     it('is asked again when Jobfily could not be told', async () => {
@@ -642,22 +652,97 @@ describe('running an Autofill', () => {
     });
   });
 
-  it('answers typed before the tab was closed wait on the options page', async () => {
-    await start();
-    await page();
-    await note({ typed: [typed as Note['typed'][0]], ready: true });
-    const { id } = await run();
-    await fills.tabClosed(tab());
-    expect(chrome.notices.get(`ask:${id}`)?.title).toBe('Save 1 new answer to Jobfily?');
-    await fills.noticeClicked(`ask:${id}`, 0);
-    expect(chrome.optionsOpened).toBe(1);
-    const answers = { forAllJobs: [{ question: 'Why?', answer: 'Yes' }], forThisJob: [] };
-    expect(await fills.message({ type: 'save', run: id, answers }, { tabId: null })).toEqual({
-      saved: 1,
-      refused: 0,
+  describe('answers the page saves as the user leaves each field', () => {
+    const notice = { question: 'Notice period', answer: '1 month' };
+    const save = async (forAllJobs: boolean, tabId: number | null = tab()) =>
+      fills.message(
+        {
+          type: 'save',
+          run: (await run()).id,
+          answer: notice,
+          forAllJobs,
+          profile: { noticePeriod: 'one_month' },
+        },
+        { tabId },
+      );
+
+    it('are kept for this job, for all jobs only when the page says so, and say which profile facts filled', async () => {
+      await start();
+      await page();
+      expect(await save(false)).toEqual({ forAllJobs: false, profile: ['noticePeriod'] });
+      expect(await save(true)).toEqual({ forAllJobs: true, profile: ['noticePeriod'] });
+      expect(sent.map((one) => one.body)).toEqual([
+        { forAllJobs: [], forThisJob: [notice], profile: { noticePeriod: 'one_month' } },
+        { forAllJobs: [notice], forThisJob: [notice], profile: { noticePeriod: 'one_month' } },
+      ]);
     });
-    await runs.keepNote(id, NO_NOTE);
-    await fills.message({ type: 'settled', run: id }, { tabId: null });
-    expect(session.kept.size).toBe(0);
+
+    it('Undo takes one back at Jobfily, and says whether it could', async () => {
+      await start();
+      await page();
+      const undo: UndoAnswer = { ...notice, before: { forThisJob: null } };
+      const id = (await run()).id;
+      expect(await fills.message({ type: 'undo', run: id, undo }, { tabId: tab() })).toBe(true);
+      expect(sent).toEqual([{ path: 'jobs/1/answers/undo', body: undo }]);
+      down = true;
+      expect(await fills.message({ type: 'undo', run: id, undo }, { tabId: tab() })).toBe(false);
+    });
+
+    it('one Jobfily could not keep is said to be not saved, and only the form’s own tab may save', async () => {
+      await start();
+      await page();
+      expect(await save(false, 999)).toBeNull();
+      down = true;
+      expect(await save(false)).toBeNull();
+    });
+
+    it('ones the page left in its note as it went away (a submit, a closed page) are saved by the worker', async () => {
+      await start();
+      await page();
+      const why = { question: 'Why us?', answer: 'I use your product.' };
+      const left = [
+        { answer: notice, forAllJobs: false, profile: { noticePeriod: 'one_month' as const } },
+        { answer: why, forAllJobs: false },
+      ];
+      await note({ clickedAt: now, unsaved: left });
+      const id = (await run()).id;
+      await fills.saveLeft(id);
+      expect(sent.map((one) => one.body)).toEqual([
+        { forAllJobs: [], forThisJob: [notice], profile: { noticePeriod: 'one_month' } },
+        { forAllJobs: [], forThisJob: [why] },
+      ]);
+      expect(await runs.note(id)).toMatchObject({ clickedAt: now, unsaved: [] });
+      // Saved once: a second call finds nothing left.
+      await fills.saveLeft(id);
+      expect(sent).toHaveLength(2);
+    });
+
+    it('ones Jobfily could not take stay in the note for the next try', async () => {
+      await start();
+      await page();
+      const left = [{ answer: notice, forAllJobs: true }];
+      await note({ unsaved: left });
+      down = true;
+      const id = (await run()).id;
+      await fills.saveLeft(id);
+      expect((await runs.note(id)).unsaved).toEqual(left);
+    });
+
+    it('ones the page left as its tab was closed are saved before the run is forgotten', async () => {
+      await start();
+      await page();
+      await note({ unsaved: [{ answer: notice, forAllJobs: false }] });
+      await fills.tabClosed(tab());
+      expect(sent.map((one) => one.body)).toEqual([{ forAllJobs: [], forThisJob: [notice] }]);
+      expect(session.kept.size).toBe(0);
+    });
+
+    it('a closed tab leaves nothing to save: the run is forgotten', async () => {
+      await start();
+      await page();
+      await fills.tabClosed(tab());
+      expect(chrome.notices.size).toBe(0);
+      expect(session.kept.size).toBe(0);
+    });
   });
 });

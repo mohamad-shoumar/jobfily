@@ -26,7 +26,7 @@ Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/eval
 | `interface/`      | NestJS controllers, queue handlers, `*.module.ts` wiring                                  | everything                             |
 
 - **No Nest in use cases.** A use case is a plain class taking its ports in the constructor. The module wires it with `useFactory`; copy `modules/platform/`.
-- **Contexts:** `platform` (health, queue), `catalog` (boards, postings, jobs, tagger), `identity`, `shortlist`, `tracker`, `profile`, `autofill` (saved answers, the extension's routes), `places` (city search), `mcp`; planned: `prepare`.
+- **Contexts:** `platform` (health, queue), `catalog` (boards, postings, jobs, tagger), `identity`, `shortlist`, `tracker`, `profile`, `autofill` (saved answers, the extension's routes), `places` (city search), `mcp`, `stats` (the owner's site counts); planned: `prepare`.
 - **Time comes from a `Clock`** (`src/shared/clock.ts`), never `new Date()` in a rule.
 - **Every per-user query goes through a repository method that takes `userId`** first, on `userScoped(db)` (`src/database/user-scope.ts`), which refuses a query on a per-user table that does not filter on its user (data rule 7). A new per-user table goes in `USER_SCOPED_TABLES`.
 
