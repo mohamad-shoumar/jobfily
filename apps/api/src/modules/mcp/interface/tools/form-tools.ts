@@ -2,6 +2,10 @@ import { AnswerInput, MAX_JOB_ANSWERS, type FormQuestion, questionKey } from '@j
 import { z } from 'zod';
 import type { AnswerView, ListJobAnswers } from '../../../autofill/application/answers.js';
 import type { SaveFormAnswers } from '../../../autofill/application/fill.js';
+import type {
+  GetFormCategories,
+  QuestionCategoryView,
+} from '../../../autofill/application/form-categories.js';
 import type { GetFormQuestions } from '../../../autofill/application/form-questions.js';
 import type { AnswerRefusal } from '../../../autofill/domain/answers.js';
 import { asksAboutPerson } from '../../../autofill/domain/personal-question.js';
@@ -12,6 +16,7 @@ export interface FormServices {
   getFormQuestions: GetFormQuestions;
   listJobAnswers: ListJobAnswers;
   saveFormAnswers: SaveFormAnswers;
+  getFormCategories: GetFormCategories;
 }
 
 /** Answers of the longest kind (AnswerInput) fit together in one request in any script (json-body.ts). */
@@ -29,7 +34,11 @@ function fitting<T>(items: T[], max: number): T[] {
 const draft = ({ answer }: AnswerView) => untrusted(answer, TEXT_LIMITS.answer).text;
 
 /** One question, saying only what is not usual about it. */
-function questionRow({ question, kind, required, options }: FormQuestion, kept?: AnswerView) {
+function questionRow(
+  { question, kind, required, options }: FormQuestion,
+  kept?: AnswerView,
+  known?: QuestionCategoryView,
+) {
   const shown = fitting(
     options.map((option) => untrusted(option, TEXT_LIMITS.option).text),
     TEXT_LIMITS.options,
@@ -43,6 +52,10 @@ function questionRow({ question, kind, required, options }: FormQuestion, kept?:
     ...(shown.length > 0 ? { options: shown } : {}),
     ...(leave ? { leaveToUser: leave } : {}),
     ...(kept ? { answer: draft(kept) } : {}),
+    ...(known ? { category: known.category } : {}),
+    ...(known?.savedAnswer
+      ? { savedAnswer: untrusted(known.savedAnswer, TEXT_LIMITS.answer).text }
+      : {}),
   };
 }
 
@@ -59,7 +72,7 @@ export function registerFormTools({ server, user, logged }: Tools, services: For
     'get_form_questions',
     {
       title: "Read the questions of a job's application form",
-      description: `What a job's application form asks, from the user's last Autofill or the job site, with the answer kept for each so far. Autofill itself fills name, contact lines, location, links, work history, the CV file, work permits and pay from the user's profile: leave those out, and look for the questions that need writing or a fact about the user's work. leaveToUser marks what you must not answer: "personal" (gender, ethnicity, disability, age and the like) and "long_list" (too many options to send). When the questions are not known, hint says what to do. ${FORM_TEXT}`,
+      description: `What a job's application form asks, from the user's last Autofill or the job site, with the answer kept for each so far. Autofill itself fills name, contact lines, location, links, work history, the CV file, work permits and pay from the user's profile: leave those out, and look for the questions that need writing or a fact about the user's work. leaveToUser marks what you must not answer: "personal" (gender, ethnicity, disability, age and the like) and "long_list" (too many options to send). category, where Joblify knows it, says what a question asks whatever its words (why_leaving, years_experience, why_company, ...); savedAnswer is the answer the user saved for another wording of the same question, given only where such an answer may be reused at another company: use it as the draft (adapt it to the wording, keep its facts) and save it with save_job_answers. A question with no category or no savedAnswer is drafted from the user's facts, or asked. When the questions are not known, hint says what to do. ${FORM_TEXT}`,
       inputSchema: { jobId: JOB_ID },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -73,8 +86,16 @@ export function registerFormTools({ server, user, logged }: Tools, services: For
         ]),
       );
       const questions = form.kind === 'questions' ? form.questions : [];
+      const known = await services.getFormCategories.execute(
+        user,
+        jobId,
+        questions.map((q) => q.question),
+      );
       const rows = fitting(
-        questions.map((q) => questionRow(q, answers.get(questionKey(q.question)))),
+        questions.map((q) => {
+          const key = questionKey(q.question);
+          return questionRow(q, answers.get(key), known.get(key));
+        }),
         TEXT_LIMITS.form,
       );
       for (const { question } of questions) answers.delete(questionKey(question));

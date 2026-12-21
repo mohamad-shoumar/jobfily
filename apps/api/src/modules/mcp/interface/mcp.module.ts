@@ -4,6 +4,7 @@ import type { Database } from '../../../database/database.js';
 import { systemClock } from '../../../shared/clock.js';
 import { ListJobAnswers } from '../../autofill/application/answers.js';
 import { SaveFormAnswers } from '../../autofill/application/fill.js';
+import { GetFormCategories } from '../../autofill/application/form-categories.js';
 import { GetFormQuestions } from '../../autofill/application/form-questions.js';
 import { AutofillModule } from '../../autofill/interface/autofill.module.js';
 import { GetResumeText } from '../../profile/application/resume-text.js';
@@ -172,6 +173,7 @@ export class McpModule {
             GetFormQuestions,
             ListJobAnswers,
             SaveFormAnswers,
+            GetFormCategories,
           ],
           useFactory: (
             getMyShortlist: GetMyShortlist,
@@ -190,6 +192,7 @@ export class McpModule {
             getFormQuestions: GetFormQuestions,
             listJobAnswers: ListJobAnswers,
             saveFormAnswers: SaveFormAnswers,
+            getFormCategories: GetFormCategories,
           ): ToolServices => ({
             getMyShortlist,
             getJob,
@@ -207,6 +210,7 @@ export class McpModule {
             getFormQuestions,
             listJobAnswers,
             saveFormAnswers,
+            getFormCategories,
           }),
         },
       ],

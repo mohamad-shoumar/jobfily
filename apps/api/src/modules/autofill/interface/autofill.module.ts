@@ -27,6 +27,7 @@ import {
   SaveAnswersForAllJobs,
   SaveJobAnswers,
 } from '../application/answers.js';
+import { GetFormCategories } from '../application/form-categories.js';
 import { GetFormQuestions } from '../application/form-questions.js';
 import { GetFillPlan, ReportRun, SaveFormAnswers, UndoFormAnswer } from '../application/fill.js';
 import { KyselyJobAnswers, KyselySavedAnswers } from '../infrastructure/kysely-answers.js';
@@ -139,6 +140,17 @@ import { AutofillController } from './autofill.controller.js';
         ),
     },
     {
+      provide: GetFormCategories,
+      inject: [DATABASE, ListSavedAnswers],
+      useFactory: (db: Database, savedAnswers: ListSavedAnswers) =>
+        new GetFormCategories(
+          new KyselyQuestionCategories(db),
+          savedAnswers,
+          new KyselyFillJobs(db),
+          systemClock,
+        ),
+    },
+    {
       provide: GetFormQuestions,
       inject: [DATABASE],
       useFactory: (db: Database) =>
@@ -202,6 +214,7 @@ import { AutofillController } from './autofill.controller.js';
     SaveJobAnswers,
     SaveFormAnswers,
     GetFormQuestions,
+    GetFormCategories,
   ],
 })
 export class AutofillModule {}
