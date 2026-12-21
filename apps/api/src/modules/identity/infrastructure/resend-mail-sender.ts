@@ -9,7 +9,7 @@ export const RESEND_EMAILS_URL = 'https://api.resend.com/emails';
 export interface ResendOptions {
   /** RESEND_API_KEY: sent as a bearer token, never logged. */
   apiKey: string;
-  /** MAIL_FROM, e.g. "Jobfily <sign-in@jobfily.example>", on a domain verified in Resend. */
+  /** MAIL_FROM, e.g. "Joblify <sign-in@jobfily.example>", on a domain verified in Resend. */
   from: string;
   /** How long a link works, said in the email. */
   validMinutes: number;

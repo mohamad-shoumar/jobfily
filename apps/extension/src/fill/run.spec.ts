@@ -89,7 +89,7 @@ describe('a run after each page', () => {
 });
 
 describe('the report of a run', () => {
-  it('keeps within what Jobfily accepts, however long the form', () => {
+  it('keeps within what Joblify accepts, however long the form', () => {
     const questions = Array.from({ length: 300 }, (_, i) => ({
       ...ask(`Question ${i} ${'é'.repeat(200)}`),
       options: ['', ' ', ...Array.from({ length: 250 }, (_, n) => `${n} ${'y'.repeat(900)}`)],

@@ -17,7 +17,7 @@ export interface SiteEnv {
 }
 
 export interface SiteFacts {
-  /** Where Jobfily's servers and database run: the hosting provider and region. */
+  /** Where Joblify's servers and database run: the hosting provider and region. */
   hosting: string | null;
   /** Who sends the sign-in emails. */
   mailProvider: string | null;

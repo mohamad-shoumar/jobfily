@@ -21,7 +21,7 @@ export class WellKnownController {
       authorization_servers: [this.endpoints.issuer],
       scopes_supported: [...ASSISTANT_SCOPES],
       bearer_methods_supported: ['header'],
-      resource_name: 'Jobfily',
+      resource_name: 'Joblify',
     };
   }
 

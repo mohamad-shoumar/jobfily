@@ -1,7 +1,7 @@
 import type { Field, Site } from '../form/types';
 import { looksLikeId, savable } from './savable';
 
-/** The longest question and answer Jobfily keeps whole. */
+/** The longest question and answer Joblify keeps whole. */
 const MAX_QUESTION = 1000;
 const MAX_ANSWER = 5000;
 
@@ -58,7 +58,7 @@ export class TypedAnswers {
     this.last.set(field.id, answer);
   }
 
-  /** Jobfily did not keep it: leaving the field again tries again. */
+  /** Joblify did not keep it: leaving the field again tries again. */
   notKept(field: Field): void {
     this.last.delete(field.id);
   }

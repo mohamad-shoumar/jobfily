@@ -125,7 +125,7 @@ export class HttpsMetadataFetcher implements ClientMetadataFetcher {
         target,
         {
           method: 'GET',
-          headers: { accept: 'application/json', 'user-agent': 'Jobfily-MCP/1 (client metadata)' },
+          headers: { accept: 'application/json', 'user-agent': 'Joblify-MCP/1 (client metadata)' },
           lookup: publicLookup as never,
         },
         (res) => {

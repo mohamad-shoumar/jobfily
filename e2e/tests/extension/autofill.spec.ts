@@ -124,9 +124,9 @@ test('a click on a question left scrolls to it, and the bar keeps off the submit
   const box = (await bar(other).boundingBox())!;
   const submit = (await other.getByRole('button', { name: 'Submit application' }).boundingBox())!;
   expect(box.x + box.width < submit.x || box.y > submit.y + submit.height).toBe(true);
-  await bar(other).getByRole('button', { name: 'Hide Jobfily' }).click();
+  await bar(other).getByRole('button', { name: 'Hide Joblify' }).click();
   // Folded, it still says how much is left.
-  await expect(bar(other)).toHaveText('Jobfily: 2 need you');
+  await expect(bar(other)).toHaveText('Joblify: 2 need you');
 });
 
 test('in a window of 1280 the bar lies beside a form as wide as the job sites make it', async ({
@@ -863,5 +863,5 @@ test('the extension is updated while it fills: the page says so once', async ({
   await expect.poll(() => attached(form)).toBe(1);
   await expect(bar(form)).toContainText('Filling the form');
   await browser.worker.evaluate(() => chrome.runtime.reload()).catch(() => undefined);
-  await expect(bar(form)).toContainText('The Jobfily extension was updated', { timeout: 50_000 });
+  await expect(bar(form)).toContainText('The Joblify extension was updated', { timeout: 50_000 });
 });

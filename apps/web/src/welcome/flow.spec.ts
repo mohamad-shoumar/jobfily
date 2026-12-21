@@ -145,7 +145,7 @@ describe('a field with no jobs yet: the coming-soon dialog', () => {
     const offer = soonText('finance', 'ada@jobfily.example', 'offer');
     expect(offer.heading).toBe('Finance is coming soon');
     expect(offer.text).toBe(
-      'Jobfily only has software jobs for now. Want an email when Finance jobs open?',
+      'Joblify only has software jobs for now. Want an email when Finance jobs open?',
     );
     expect(soonText('arts_media', 'ada@jobfily.example', 'done').text).toBe(
       "Done. We'll email ada@jobfily.example when Arts & media jobs open.",

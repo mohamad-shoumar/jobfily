@@ -3,14 +3,14 @@ import { Link } from '../navigation';
 import { PATHS } from '../routes';
 import { McpSteps } from './McpSteps';
 
-/** The public home page: what Jobfily does, sign-in, the public shortlist, and the MCP steps. */
+/** The public home page: what Joblify does, sign-in, the public shortlist, and the MCP steps. */
 export function Home() {
   return (
     <div className="stack-lg">
       <section className="hero">
         <h1>Developer jobs, with the reasons each one fits</h1>
         <p className="lead">
-          Jobfily reads the public job boards of thousands of companies every day and tags each
+          Joblify reads the public job boards of thousands of companies every day and tags each
           opening once: role, level, years, place, arrangement and skills, every tag quoting the
           posting. Your shortlist is one search over those tags.
         </p>
@@ -40,7 +40,7 @@ export function Home() {
               back.
             </li>
             <li>
-              <strong>Inside your own assistant.</strong> Add Jobfily to Claude or ChatGPT to search
+              <strong>Inside your own assistant.</strong> Add Joblify to Claude or ChatGPT to search
               your shortlist, keep your tracker, fill in your work history from your CV and draft
               answers for a job&rsquo;s form. You check them and submit.
             </li>
@@ -52,7 +52,7 @@ export function Home() {
       </div>
 
       <section aria-labelledby="mcp-heading" className="card stack">
-        <h2 id="mcp-heading">Add Jobfily to Claude or ChatGPT</h2>
+        <h2 id="mcp-heading">Add Joblify to Claude or ChatGPT</h2>
         <McpSteps />
       </section>
     </div>

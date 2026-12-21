@@ -1,7 +1,7 @@
 /**
  * The public half of the key the extension's id comes from (EXTENSION_ID in packages/shared), so an
  * unpacked copy has the same id on every computer. The private half was thrown away: it is only
- * needed to sign a .crx file, which Jobfily does not make.
+ * needed to sign a .crx file, which Joblify does not make.
  */
 export const PUBLIC_KEY =
   'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAspKoGzA3hm0gSkuwJR6lbzlW5aBcArSTlCUPqlfi5CnJDYM2Qd38BOjPVxBynnRZwwLVr+5Hnx6Y6rAIRZKDutvhxKrvOWjvkQiEZciiNRklgMFHqbCUXQhZ2tpeREvCrtRzif8X3vxCuLUIo8DOKbLL8AyBQdabVzbyuBgqEHJoHBQEtAFuCRyuripXNSBQa5i0d9tnBulJO1J7bdNSoBSf2USXH6kfE4giJyzPaCCu27VZ+LcN9tEu4D9xLYIN363eIageJYcrvCbm71bfUH1WE5nwyLSulph4OT5TUEuX/ClPcyHBjcxeGUgKwHIg3EeZOZ1uFPxg5ljGu8W8sQIDAQAB';
@@ -21,7 +21,7 @@ const JOB_SITES = [
 ];
 
 export interface BuildSettings {
-  /** The Jobfily web app's origin: JOBFILY_ORIGIN. */
+  /** The Joblify web app's origin: JOBFILY_ORIGIN. */
   origin: string;
   /** More match patterns the extension may read without asking, for tests: JOBFILY_EXTRA_HOSTS. */
   extraHosts: string[];
@@ -67,7 +67,7 @@ export function buildSettings(
 }
 
 /**
- * The Manifest V3 for one Jobfily origin. Only that origin's pages may message the extension. The
+ * The Manifest V3 for one Joblify origin. Only that origin's pages may message the extension. The
  * store build has no `key`: the Chrome Web Store signs the item with its own key and id.
  * - storage: the connection and the state of a fill.
  * - scripting: put the form filler in an application page the user asked for.
@@ -79,16 +79,16 @@ export function buildSettings(
 export function manifest({ origin, extraHosts, version, store }: BuildSettings) {
   return {
     manifest_version: 3,
-    name: 'Jobfily',
+    name: 'Joblify',
     version,
-    description: 'Fills job application forms from your Jobfily profile. You press Submit.',
+    description: 'Fills job application forms from your Joblify profile. You press Submit.',
     ...(store ? {} : { key: PUBLIC_KEY }),
     // Alarms of 30 seconds.
     minimum_chrome_version: '120',
     background: { service_worker: 'background.js' },
     options_ui: { page: 'options.html', open_in_tab: true },
     icons: ICONS,
-    action: { default_title: 'Jobfily', default_icon: ICONS },
+    action: { default_title: 'Joblify', default_icon: ICONS },
     permissions: ['storage', 'scripting', 'notifications', 'alarms'],
     host_permissions: [`${origin}/*`, ...JOB_SITES, ...extraHosts],
     optional_host_permissions: [OTHER_SITES],
@@ -96,9 +96,9 @@ export function manifest({ origin, extraHosts, version, store }: BuildSettings) 
   } satisfies chrome.runtime.ManifestV3;
 }
 
-/** The Jobfily origin a built extension belongs to, read back from its manifest. */
+/** The Joblify origin a built extension belongs to, read back from its manifest. */
 export function originOf(built: { externally_connectable?: { matches?: string[] } }): string {
   const match = built.externally_connectable?.matches?.[0];
-  if (!match) throw new Error('the manifest names no Jobfily origin');
+  if (!match) throw new Error('the manifest names no Joblify origin');
   return new URL(match.slice(0, -'/*'.length)).origin;
 }

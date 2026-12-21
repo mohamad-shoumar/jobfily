@@ -5,7 +5,7 @@ import { SavedAnswers } from './SavedAnswers';
 import { WorkHistoryEditor } from './WorkHistoryEditor';
 
 const ASK =
-  'Read my CV on Jobfily and fill in my work history and education. Show me what you will save first.';
+  'Read my CV on Joblify and fill in my work history and education. Show me what you will save first.';
 
 /** Your profile: the jobs, schools and answers application forms ask for again and again. */
 export function Profile() {
@@ -24,7 +24,7 @@ export function Profile() {
         <div className="ask-assistant">
           <p>
             Your own Claude or ChatGPT can fill this in. Once it is{' '}
-            <Link to={PATHS.account}>connected to Jobfily</Link>, ask it:
+            <Link to={PATHS.account}>connected to Joblify</Link>, ask it:
           </p>
           <div className="copy-row">
             <q>{ASK}</q>

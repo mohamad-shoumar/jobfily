@@ -9,13 +9,13 @@ describe('the sign-in email', () => {
   const email = signInEmail({ link: LINK, expiresAt: EXPIRES, validMinutes: 15 });
 
   it('has a plain subject', () => {
-    expect(email.subject).toBe('Your Jobfily sign-in link');
+    expect(email.subject).toBe('Your Joblify sign-in link');
   });
 
   it('the text body: the link on its own line, how long it works, and to ignore it if not asked for', () => {
     expect(email.text).toBe(
       [
-        'Sign in to Jobfily with this link:',
+        'Sign in to Joblify with this link:',
         '',
         LINK,
         '',
@@ -32,8 +32,8 @@ describe('the sign-in email', () => {
       [
         '<!doctype html>',
         '<html><body>',
-        '<p>Sign in to Jobfily with this link:</p>',
-        `<p><a href="${LINK}">Sign in to Jobfily</a></p>`,
+        '<p>Sign in to Joblify with this link:</p>',
+        `<p><a href="${LINK}">Sign in to Joblify</a></p>`,
         `<p>${LINK}</p>`,
         '<p>It works once, for 15 minutes (until 2026-12-05 14:05 UTC).</p>',
         '<p>If you didn&#39;t ask for this, ignore this email. No one can sign in without the link.</p>',

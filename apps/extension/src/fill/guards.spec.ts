@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { JobfilyApi } from '../api';
+import { JoblifyApi } from '../api';
 import type { Browser } from './browser';
 import { Fills } from './fills';
 import type { SessionStore } from './keys';
@@ -24,7 +24,7 @@ it('a form’s page speaks for the run of its own tab only', async () => {
     return Response.json({});
   };
   const quiet = { alarm: async () => undefined } as Partial<Browser> as Browser;
-  const api = new JobfilyApi(
+  const api = new JoblifyApi(
     'https://jobfily.example',
     async () => 'jfa_1',
     server as typeof fetch,
@@ -53,13 +53,13 @@ it('a form’s page speaks for the run of its own tab only', async () => {
   expect(asked.filter((url) => url.includes('/jobs/2/'))).toEqual([]);
 });
 
-it('Jobfily is asked with the connection’s token, never with the user’s cookies', async () => {
+it('Joblify is asked with the connection’s token, never with the user’s cookies', async () => {
   let sent: RequestInit | undefined;
   const server = async (_url: unknown, init?: RequestInit) => {
     sent = init;
     return new Response(null, { status: 204 });
   };
-  const api = new JobfilyApi(
+  const api = new JoblifyApi(
     'https://jobfily.example',
     async () => 'jfa_1',
     server as typeof fetch,

@@ -9,7 +9,7 @@
 export interface McpEndpoints {
   issuer: string;
   resource: string;
-  /** The other resource: the routes the Jobfily extension calls (ADR 018). */
+  /** The other resource: the routes the Joblify extension calls (ADR 018). */
   autofillResource: string;
   resourceMetadata: string;
   authorizationServerMetadata: string;

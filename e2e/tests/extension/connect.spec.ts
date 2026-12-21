@@ -41,20 +41,20 @@ test('the account page finds the extension, also while Chrome has it asleep, con
   await expect(card(page)).toContainText('not connected to your account');
 
   await card(page).getByRole('button', { name: 'Connect the extension' }).click();
-  await expect(page.getByRole('heading', { name: 'Connect the Jobfily extension?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connect the Joblify extension?' })).toBeVisible();
   // Chrome stops the extension while the user reads the page; the sign-in goes on all the same.
   await extension.stopWorker();
   await page.getByRole('button', { name: 'Allow' }).click();
-  await expect(page.getByRole('status')).toContainText('The Jobfily extension is connected');
+  await expect(page.getByRole('status')).toContainText('The Joblify extension is connected');
   expect(await statusWith((await held(extension.worker))!.accessToken)).toBe(404);
 
   await page.getByRole('link', { name: 'Your account' }).click();
   await expect(card(page)).toContainText('connected to your account');
   await expect(page.getByRole('region', { name: 'Connected assistants' })).toContainText(
-    'Jobfily extension',
+    'Joblify extension',
   );
 
-  // Disconnected at Jobfily: the hour its token still has is worth nothing.
+  // Disconnected at Joblify: the hour its token still has is worth nothing.
   const ended = { connection: await held(extension.worker) };
   await page.getByRole('button', { name: 'Disconnect the extension' }).click();
   await expect(card(page)).toContainText('not connected to your account');
@@ -92,13 +92,13 @@ test('connected to one account, with another signed in to the web app: nothing i
   await expect(options.getByRole('status')).toContainText(account.email);
 });
 
-test('signed out, the user connects from the extension, signs in by the email link in another tab, and the connection refreshes until Jobfily ends it', async ({
+test('signed out, the user connects from the extension, signs in by the email link in another tab, and the connection refreshes until Joblify ends it', async ({
   extension,
 }) => {
   const options = await extension.open('options.html');
   await expect(options.getByRole('status')).toContainText('Not connected');
   const opened = extension.context.waitForEvent('page');
-  await options.getByRole('button', { name: 'Connect to Jobfily' }).click();
+  await options.getByRole('button', { name: 'Connect to Joblify' }).click();
   const asking = await opened;
   const email = `e2e-ext-out-${Date.now()}@example.com`;
   await asking.getByLabel('Email').fill(email);
@@ -109,8 +109,8 @@ test('signed out, the user connects from the extension, signs in by the email li
   const fromEmail = await extension.context.newPage();
   await fromEmail.goto(await linkFromApiLog(email));
   await fromEmail.getByRole('button', { name: 'Allow' }).click();
-  await expect(fromEmail.getByRole('status')).toContainText('The Jobfily extension is connected');
-  await expect(options.getByRole('status')).toContainText('Connected to your Jobfily account');
+  await expect(fromEmail.getByRole('status')).toContainText('The Joblify extension is connected');
+  await expect(options.getByRole('status')).toContainText('Connected to your Joblify account');
 
   // An hour on: the next use trades the refresh token for new tokens.
   const before = (await held(extension.worker))!;

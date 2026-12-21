@@ -1,4 +1,4 @@
-# Deploying Jobfily
+# Deploying Joblify
 
 One Hetzner server runs Caddy, the api and the worker with Docker Compose; the database is Neon in Frankfurt (ADR 002). Why it is built this way is [ADR 015](adr/015-images-caddy-compose.md). To deploy on Render from the Blueprint instead, see [deploy-render.md](deploy-render.md). Everything below uses the placeholder domain `jobfily.example`.
 
@@ -62,9 +62,9 @@ Sign-in links are emailed through Resend's HTTP API (ADR 009). With `NODE_ENV=pr
 
 1. In Resend, add your domain, or a subdomain kept for mail (for example `mail.jobfily.example`).
 2. Add the DNS records Resend lists for it at your DNS provider, and wait until Resend shows the domain as verified. It sends from a domain only once it is verified.
-3. Keep **click tracking and open tracking off** for the domain. Click tracking rewrites every link to pass through Resend, and a sign-in link must go straight to the app; open tracking adds an image. The email Jobfily sends has no images or tracking of its own.
+3. Keep **click tracking and open tracking off** for the domain. Click tracking rewrites every link to pass through Resend, and a sign-in link must go straight to the app; open tracking adds an image. The email Joblify sends has no images or tracking of its own.
 4. Create an API key that can only send email (from that domain, if Resend lets you limit it). Copy it once; it goes into `RESEND_API_KEY` in step 5.
-5. `MAIL_FROM` is an address on the verified domain, with a name if you like: `Jobfily <sign-in@mail.jobfily.example>`.
+5. `MAIL_FROM` is an address on the verified domain, with a name if you like: `Joblify <sign-in@mail.jobfily.example>`.
 
 The api logs each send as `sign-in email sent to a mailbox at <domain>, resend id <id>`, never the link, the key or the full address; look the id up in Resend's dashboard. A send Resend refuses or does not answer in 10 seconds is logged with its status and the user sees "Could not send the link".
 
@@ -168,7 +168,7 @@ It adds migrations 0017 to 0020 and needs no new setting on the server. The step
 
 What users notice:
 
-- **Assistants connected before keep working, with the shortlist tools only.** Their permission was given for those. For the tracker, CV, work history and form tools, disconnect the assistant on the account page and add Jobfily to it again; the account page says so next to each old connection.
+- **Assistants connected before keep working, with the shortlist tools only.** Their permission was given for those. For the tracker, CV, work history and form tools, disconnect the assistant on the account page and add Joblify to it again; the account page says so next to each old connection.
 - **Everything new starts empty.** The migrations add tables and allow the new permissions; they change no existing row.
 
 ## 8. Rolling back

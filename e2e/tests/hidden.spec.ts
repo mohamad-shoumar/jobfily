@@ -12,7 +12,7 @@ test('a job marked "not for me" is listed from the account page with when it was
   await header(page).getByRole('link', { name: 'Account' }).click();
   await page.getByRole('link', { name: 'Jobs you hid' }).click();
   await expect(page).toHaveURL(`${webUrl()}/hidden`);
-  await expect(page).toHaveTitle('Jobs you hid · Jobfily');
+  await expect(page).toHaveTitle('Jobs you hid · Joblify');
   const list = page.getByRole('list', { name: 'Hidden jobs' });
   const row = list.getByRole('article', { name: hidden.title });
   await expect(row).toContainText(/Hidden \d{1,2} [A-Z][a-z]{2} \d{4}/);

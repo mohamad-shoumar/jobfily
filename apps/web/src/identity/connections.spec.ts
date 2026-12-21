@@ -21,10 +21,10 @@ const connection = (over: Partial<Connection>): Connection => ({
 describe('the connections on the account page', () => {
   it('the extension is known by what it may do, never by the name a client gave', () => {
     const extension = connection({ clientName: 'anything', scopes: ['autofill'] });
-    expect(connectionName(extension)).toBe('Jobfily extension (fills application forms)');
+    expect(connectionName(extension)).toBe('Joblify extension (fills application forms)');
     expect(isAssistant(extension)).toBe(false);
-    const posing = connection({ clientName: 'Jobfily extension' });
-    expect(connectionName(posing)).toBe('Jobfily extension');
+    const posing = connection({ clientName: 'Joblify extension' });
+    expect(connectionName(posing)).toBe('Joblify extension');
     expect(isAssistant(posing)).toBe(true);
   });
 
@@ -46,13 +46,13 @@ describe('the connections on the account page', () => {
     });
     expect(accessLine(all)).toBeNull();
     const older = connection({ scopes: ['shortlist:read', 'shortlist:write'] });
-    expect(accessLine(older)).toMatch(/cannot use.*tracker.*work history.*add Jobfily.*again/i);
+    expect(accessLine(older)).toMatch(/cannot use.*tracker.*work history.*add Joblify.*again/i);
     expect(accessLine(connection({ scopes: ['autofill'] }))).toBeNull();
     expect(accessLine({ ...older, expired: true })).toBeNull();
   });
 
   it('an expired one says where to connect again: in the assistant, or the extension', () => {
-    expect(expiredLine(connection({}))).toMatch(/add Jobfily in the assistant again/);
+    expect(expiredLine(connection({}))).toMatch(/add Joblify in the assistant again/);
     expect(expiredLine(connection({ scopes: ['autofill'] }))).toMatch(/connect the extension/i);
   });
 });

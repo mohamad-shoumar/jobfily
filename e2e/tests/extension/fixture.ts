@@ -31,7 +31,7 @@ const { Client } = createRequire(new URL('../../../apps/api/package.json', impor
 
 const extensionDir = fileURLToPath(new URL('../../../apps/extension', import.meta.url));
 
-/** A browser with the Jobfily extension in it. */
+/** A browser with the Joblify extension in it. */
 export interface ExtensionBrowser {
   context: BrowserContext;
   /** The extension's service worker. It still answers after stopWorker, as the worker Chrome starts next. */
@@ -54,7 +54,7 @@ interface Fixtures {
   connected: ExtensionBrowser;
 }
 interface WorkerFixtures {
-  /** Every site but Jobfily, on this computer. */
+  /** Every site but Joblify, on this computer. */
   sites: JobSites;
   account: Account;
   /** The folder of the extension built for this run's web app (its port is new each run). */
@@ -101,7 +101,7 @@ export class Account {
     const card = page.getByRole('region', { name: 'Browser extension' });
     await card.getByRole('button', { name: 'Connect the extension' }).click();
     await page.getByRole('button', { name: 'Allow' }).click();
-    await expect(page.getByRole('status')).toContainText('The Jobfily extension is connected');
+    await expect(page.getByRole('status')).toContainText('The Joblify extension is connected');
     const connection = await extension.worker.evaluate(() =>
       chrome.storage.local.get('connection'),
     );

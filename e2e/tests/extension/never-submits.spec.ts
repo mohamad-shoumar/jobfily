@@ -77,7 +77,7 @@ test('THE EXTENSION NEVER SUBMITS: a form of two pages, whose Next the user pres
   expect(sites.attempts).toEqual([]);
 });
 
-test('the copies below are of every site Jobfily fills', () => {
+test('the copies below are of every site Joblify fills', () => {
   const sites = new Set(realForms().map(({ name }) => name.split('/')[0]));
   expect([...sites].sort()).toEqual(['ashby', 'general', 'greenhouse', 'lever', 'workable']);
 });

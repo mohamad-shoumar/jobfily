@@ -7,7 +7,7 @@ import {
   type ExtensionHello,
   ExtensionRequest,
 } from '@jobfily/shared';
-import { JobfilyApi } from './api';
+import { JoblifyApi } from './api';
 import { ORIGIN, openConnection } from './chrome';
 import { CONNECTION } from './connection';
 import { chromeBrowser, listens } from './fill/browser';
@@ -25,7 +25,7 @@ const sessionOpen = chrome.storage.session.setAccessLevel({
   accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS',
 });
 
-const api = new JobfilyApi(
+const api = new JoblifyApi(
   ORIGIN,
   async (refused) => (await connection).accessToken(refused),
   fetch,
@@ -62,7 +62,7 @@ async function answer(
 // Chrome stops this worker whenever it is idle and starts it again for the next event, so every
 // listener is added here, at once, and none of them counts on what an earlier one remembered.
 
-// Messages from Jobfily's own pages. The manifest lets no other site send one; the origin is checked
+// Messages from Joblify's own pages. The manifest lets no other site send one; the origin is checked
 // again because a match pattern with no port allows every port.
 chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
   const request = ExtensionRequest.safeParse(message);

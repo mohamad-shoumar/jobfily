@@ -1,6 +1,8 @@
-# Jobfily: notes for agents
+# Joblify: notes for agents
 
-Jobfily is an AI-native job-search app for developers. A shared job catalog is tagged once per job (by code rules; also by Claude Haiku where it is switched on, run through the Claude Code CLI behind the `TagModel` port, every tag quoting the posting and checked by code), and a shortlist is one query over those tags. Users work in the web app and through their own Claude or ChatGPT via Jobfily's MCP server: the shortlist, the tracker, the work history, draft answers for a job's form. A Chrome extension fills application forms from what the user saved, with no model (ADR 018). Planned: their assistant writes a tailored CV, and the server's fact check keeps only lines backed by the user's profile (ADR 010). The user presses Submit. No API keys (ADRs 006, 007, 010, 012). How a thing is proven (tests, evals) matters as much as the thing.
+Joblify is an AI-native job-search app for developers. A shared job catalog is tagged once per job (by code rules; also by Claude Haiku where it is switched on, run through the Claude Code CLI behind the `TagModel` port, every tag quoting the posting and checked by code), and a shortlist is one query over those tags. Users work in the web app and through their own Claude or ChatGPT via Joblify's MCP server: the shortlist, the tracker, the work history, draft answers for a job's form. A Chrome extension fills application forms from what the user saved, with no model (ADR 018). Planned: their assistant writes a tailored CV, and the server's fact check keeps only lines backed by the user's profile (ADR 010). The user presses Submit. No API keys (ADRs 006, 007, 010, 012). How a thing is proven (tests, evals) matters as much as the thing.
+
+The name people see is Joblify. Code names keep the older spelling `jobfily`: the `@jobfily/*` packages, `JOBFILY_*` settings, cookie names, the Render services and the database. Don't rename those.
 
 Docs: `docs/architecture.md`, `docs/data-model.md` (data rules 1-10), `docs/evals.md` (evals 1-14), `docs/testing.md`, and decision records in `docs/adr/`.
 

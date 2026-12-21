@@ -10,7 +10,7 @@ export type Access =
  * What a token may be for (ADR 018). There are two resources (RFC 8707), and a token is for one:
  * - the MCP server, for assistants: any of their scopes, all of them when none is named; also when the
  *   request names no resource;
- * - Autofill, for the Jobfily extension only: the one scope `autofill`, which must be asked for, sent
+ * - Autofill, for the Joblify extension only: the one scope `autofill`, which must be asked for, sent
  *   to the extension's own redirect URI, which no other program can receive.
  */
 export function judgeAccess(
@@ -22,7 +22,7 @@ export function judgeAccess(
 
   if (asked.resource !== undefined && sameResource(asked.resource, endpoints.autofillResource)) {
     if (asked.redirectUri !== EXTENSION_REDIRECT_URI)
-      return refuse('invalid_target', 'only the Jobfily extension may ask for this resource');
+      return refuse('invalid_target', 'only the Joblify extension may ask for this resource');
     const scopes = new Set(words(asked.scope));
     if (scopes.size !== 1 || !scopes.has(EXTENSION_SCOPE))
       return refuse('invalid_scope', `this resource has one scope: ${EXTENSION_SCOPE}`);

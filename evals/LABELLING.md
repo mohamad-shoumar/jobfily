@@ -1,4 +1,4 @@
-# How to label (Jobfily evals)
+# How to label (Joblify evals)
 
 You are the labeller. Read each posting and record what it **states**, never what you'd guess. These labels become the yardstick for the tagger, so a wrong label is worse than a missing one.
 

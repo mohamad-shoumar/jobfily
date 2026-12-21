@@ -1,4 +1,4 @@
-/** On the page's <html> while Jobfily fills it. */
+/** On the page's <html> while Joblify fills it. */
 export const FILLING = 'data-jobfily-filling';
 
 /** Stops every submit while a form is filled: a page may send its form by itself once it is complete. */

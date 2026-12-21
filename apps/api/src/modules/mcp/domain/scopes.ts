@@ -11,7 +11,7 @@ export const ASSISTANT_SCOPES = [
   'profile:write',
 ] as const;
 
-/** The Jobfily extension's one scope, which no assistant can have (domain/access.ts, ADR 018). */
+/** The Joblify extension's one scope, which no assistant can have (domain/access.ts, ADR 018). */
 export const EXTENSION_SCOPE = 'autofill';
 
 /** Every scope a connection can have: the CHECK lists of migration 0020. */

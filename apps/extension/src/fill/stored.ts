@@ -34,7 +34,7 @@ export const Run = z.object({
   company: z.string(),
   /** Null until the form's tab is open, and once it is closed. */
   tabId: z.number().nullable(),
-  /** Which posting it is, on which job site; null until Jobfily has said. */
+  /** Which posting it is, on which job site; null until Joblify has said. */
   posting: AutofillPlan.shape.job.pick({ ats: true, externalId: true }).nullable(),
   /** The address of the last page in the tab that was the run's own (place.ts). */
   form: z.string().nullable(),

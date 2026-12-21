@@ -138,7 +138,7 @@ function DeleteAccount() {
       await deleteAccount();
       signedOut({
         label: 'Account deleted',
-        text: 'Your account and everything Jobfily kept about it are deleted.',
+        text: 'Your account and everything Joblify kept about it are deleted.',
       });
     } catch (e) {
       endOn401(e);
@@ -234,7 +234,7 @@ export function Account({ me }: { me: MeResponse }) {
       <ExtensionCard key={removed} email={me.email} />
 
       <section className="card stack">
-        <h2>Add Jobfily to Claude or ChatGPT</h2>
+        <h2>Add Joblify to Claude or ChatGPT</h2>
         <McpSteps />
       </section>
 

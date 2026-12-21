@@ -68,7 +68,7 @@ const TITLES: Record<Route, string | null> = {
 /** The browser tab's title: the page, then the app's name. */
 export function titleFor(route: Route): string {
   const title = TITLES[route];
-  return title === null ? 'Jobfily' : `${title} · Jobfily`;
+  return title === null ? 'Joblify' : `${title} · Joblify`;
 }
 
 /**

@@ -41,7 +41,7 @@ test('the api down: the shortlist says so plainly, with no error text, and Try a
   );
   await page.getByRole('button', { name: 'Search' }).click();
   const alert = page.getByRole('alert');
-  await expect(alert).toHaveText(/Jobfily is not answering right now/);
+  await expect(alert).toHaveText(/Joblify is not answering right now/);
   await expect(alert).not.toContainText('502');
 
   await page.unroute('**/api/shortlist?**');
@@ -54,7 +54,7 @@ test('the api unreachable on a signed-in page: a plain message and Try again', a
   await signIn(page, `e2e-down-hidden-${Date.now()}@example.com`);
   await page.route('**/api/me/jobs/hidden', (route) => route.abort('connectionrefused'));
   await page.goto(`${webUrl()}/hidden`);
-  await expect(page.getByRole('alert')).toHaveText(/Jobfily is not answering right now/);
+  await expect(page.getByRole('alert')).toHaveText(/Joblify is not answering right now/);
   await page.unroute('**/api/me/jobs/hidden');
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('You have not hidden any jobs.')).toBeVisible();

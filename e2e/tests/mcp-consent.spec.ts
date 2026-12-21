@@ -74,9 +74,9 @@ test('an assistant asks, the user signs in on the consent page and allows it, th
 
   await expect(page).toHaveURL(/\/oauth\/consent\?request=jfq_/);
   await expect(
-    page.getByRole('heading', { name: 'Connect E2E Assistant to Jobfily?' }),
+    page.getByRole('heading', { name: 'Connect E2E Assistant to Joblify?' }),
   ).toBeVisible();
-  await expect(consent).toContainText('a name the app gave itself; Jobfily has not checked it');
+  await expect(consent).toContainText('a name the app gave itself; Joblify has not checked it');
   await expect(consent).toContainText('you go back to 127.0.0.1');
   await expect(consent.getByRole('note')).toContainText('runs on your own computer');
   await expect(
@@ -139,7 +139,7 @@ test('an assistant asks, the user signs in on the consent page and allows it, th
   });
   await page.reload();
   await expect(connected.getByRole('listitem')).toContainText(
-    'Expired: add Jobfily in the assistant again to use it',
+    'Expired: add Joblify in the assistant again to use it',
   );
   await connected.getByRole('button', { name: 'Disconnect E2E Assistant' }).click();
   await expect(connected).toHaveCount(0);

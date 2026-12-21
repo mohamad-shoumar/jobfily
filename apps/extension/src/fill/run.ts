@@ -106,17 +106,17 @@ export function counts(run: Run): { filled: number; total: number } {
   return { filled: Math.min(sum('filled'), total), total };
 }
 
-/** Jobfily takes no report longer than 100 KB; the rest is room for the headers of the JSON. */
+/** Joblify takes no report longer than 100 KB; the rest is room for the headers of the JSON. */
 const MAX_REPORT_BYTES = 90_000;
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 
-/** Text Jobfily can store, cut to a length: no NUL, no half of a character. */
+/** Text Joblify can store, cut to a length: no NUL, no half of a character. */
 const text = (value: string, max: number) =>
   value.replaceAll('\0', '').trim().slice(0, max).toWellFormed().trim();
 
 const NEXT_PAGE = 'The next page of the form';
 
-/** What Jobfily is told, within the limits it accepts. */
+/** What Joblify is told, within the limits it accepts. */
 export function toReport(run: Run): AutofillReport {
   const left = needsYou(run).map((need) => text(need.question, 300));
   // Else the job's card would call the form ready to submit.
@@ -138,7 +138,7 @@ export function toReport(run: Run): AutofillReport {
   return report;
 }
 
-/** A page's questions as Jobfily accepts them: too long ones cut, empty ones left out. */
+/** A page's questions as Joblify accepts them: too long ones cut, empty ones left out. */
 export const cleanQuestions = (questions: PageResult['questions']): FormQuestion[] =>
   questions
     .map(({ question, kind, required, options }) => ({

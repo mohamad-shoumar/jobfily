@@ -6,7 +6,7 @@ import type {
   UndoAnswer,
 } from '@jobfily/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { JobfilyApi } from '../api';
+import { JoblifyApi } from '../api';
 import type { PageResult } from '../form/types';
 import type { Browser, Notice } from './browser';
 import { Fills } from './fills';
@@ -18,7 +18,7 @@ import type { Note } from './stored';
 
 // The real extension, browser and api are in e2e/tests/extension/. Here Chrome and the server are
 // small stand-ins that keep what they were told, so a test can stop the worker or close a tab at any
-// moment and look at what the user and Jobfily would see.
+// moment and look at what the user and Joblify would see.
 
 class Session implements SessionStore {
   readonly kept = new Map<string, unknown>();
@@ -41,7 +41,7 @@ class Chrome implements Browser {
   notices = new Map<string, Notice>();
   alarms = new Map<string, number>();
   optionsOpened = 0;
-  /** What Jobfily knew each time its pages were told to look. */
+  /** What Joblify knew each time its pages were told to look. */
   told: string[] = [];
   knows = () => '';
   tellPages() {
@@ -177,7 +177,7 @@ describe('running an Autofill', () => {
   /** Chrome stopped the worker and started it again: only the session storage is left. */
   function newWorker() {
     runs = new Runs(session);
-    const api = new JobfilyApi(
+    const api = new JoblifyApi(
       'https://jobfily.example',
       async () => token,
       server as typeof fetch,
@@ -508,7 +508,7 @@ describe('running an Autofill', () => {
     expect((await run()).state).toBe('filling');
   });
 
-  it('Jobfily out of reach: the click says so, and nothing is begun', async () => {
+  it('Joblify out of reach: the click says so, and nothing is begun', async () => {
     down = true;
     expect(await start()).toBe('failed');
     expect(chrome.tabs).toEqual([]);
@@ -516,7 +516,7 @@ describe('running an Autofill', () => {
     expect(chrome.alarms.size).toBe(0);
   });
 
-  it('tells Jobfily’s pages to look each time Jobfily knows more, and not before', async () => {
+  it('tells Joblify’s pages to look each time Joblify knows more, and not before', async () => {
     await start();
     await hello();
     await page();
@@ -526,14 +526,14 @@ describe('running an Autofill', () => {
     expect(chrome.told).toEqual(['filling', 'filled', 'applied']);
   });
 
-  it('has nothing to tell them while Jobfily cannot be reached', async () => {
+  it('has nothing to tell them while Joblify cannot be reached', async () => {
     await start();
     down = true;
     await page();
     expect(chrome.told).toEqual(['filling']);
   });
 
-  it('tells Jobfily how a fill ended once it can be reached again', async () => {
+  it('tells Joblify how a fill ended once it can be reached again', async () => {
     await start();
     const { id } = await run();
     down = true;
@@ -550,7 +550,7 @@ describe('running an Autofill', () => {
     expect(chrome.alarms.size).toBe(0);
   });
 
-  it('does not repeat a report Jobfily refused', async () => {
+  it('does not repeat a report Joblify refused', async () => {
     await start();
     jobs.delete('1');
     await page();
@@ -642,7 +642,7 @@ describe('running an Autofill', () => {
       expect(chrome.notices.size).toBe(0);
     });
 
-    it('is asked again when Jobfily could not be told', async () => {
+    it('is asked again when Joblify could not be told', async () => {
       await note({ clickedAt: now });
       down = true;
       expect(await say('applied')).toBe(false);
@@ -677,7 +677,7 @@ describe('running an Autofill', () => {
       ]);
     });
 
-    it('Undo takes one back at Jobfily, and says whether it could', async () => {
+    it('Undo takes one back at Joblify, and says whether it could', async () => {
       await start();
       await page();
       const undo: UndoAnswer = { ...notice, before: { forThisJob: null } };
@@ -688,7 +688,7 @@ describe('running an Autofill', () => {
       expect(await fills.message({ type: 'undo', run: id, undo }, { tabId: tab() })).toBe(false);
     });
 
-    it('one Jobfily could not keep is said to be not saved, and only the form’s own tab may save', async () => {
+    it('one Joblify could not keep is said to be not saved, and only the form’s own tab may save', async () => {
       await start();
       await page();
       expect(await save(false, 999)).toBeNull();
@@ -717,7 +717,7 @@ describe('running an Autofill', () => {
       expect(sent).toHaveLength(2);
     });
 
-    it('ones Jobfily could not take stay in the note for the next try', async () => {
+    it('ones Joblify could not take stay in the note for the next try', async () => {
       await start();
       await page();
       const left = [{ answer: notice, forAllJobs: true }];

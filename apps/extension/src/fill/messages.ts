@@ -12,7 +12,7 @@ const about = { run: z.string() };
 export const ToWorker = z.discriminatedUnion('type', [
   /** A page opened in a run's tab, led to by the page `from`: whose is it? Null: not the run's. */
   z.object({ type: z.literal('hello'), from: z.string() }),
-  /** What to fill with. Answer: Material, or null when Jobfily did not give it. */
+  /** What to fill with. Answer: Material, or null when Joblify did not give it. */
   z.object({ type: z.literal('material'), ...about }),
   /** Still at work. */
   z.object({ type: z.literal('progress'), ...about }),
@@ -27,12 +27,12 @@ export const ToWorker = z.discriminatedUnion('type', [
   /** The filler broke. */
   z.object({ type: z.literal('broken'), ...about }),
   z.object({ type: z.literal('continue'), ...about }),
-  /** The site's success page followed the user's click, or the user says it went through (`said`). Answer: whether Jobfily knows. */
+  /** The site's success page followed the user's click, or the user says it went through (`said`). Answer: whether Joblify knows. */
   z.object({ type: z.literal('applied'), ...about, said: z.boolean().optional() }),
   z.object({ type: z.literal('not_applied'), ...about }),
   /** An answer the user gave, as they left its field. Answer: Kept, null when it was not. */
   z.object({ type: z.literal('save'), ...about, ...ToSave.shape }),
-  /** The user took a saved answer back. Answer: whether Jobfily did. */
+  /** The user took a saved answer back. Answer: whether Joblify did. */
   z.object({ type: z.literal('undo'), ...about, undo: UndoAnswer }),
 ]);
 export type ToWorker = z.infer<typeof ToWorker>;

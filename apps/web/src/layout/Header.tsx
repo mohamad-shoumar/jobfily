@@ -11,7 +11,7 @@ export function Header({ me }: { me: Me }) {
     <header className={signedIn ? 'site-header signed-in' : 'site-header'}>
       <div className="brand-row">
         <Link to={PATHS.home} className="brand">
-          Jobfily
+          Joblify
         </Link>
         <nav aria-label="Main">
           <ul className="tabs">

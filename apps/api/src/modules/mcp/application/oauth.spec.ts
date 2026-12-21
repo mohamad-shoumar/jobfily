@@ -451,7 +451,7 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
     });
   });
 
-  describe('the Jobfily extension: a token for Autofill only', () => {
+  describe('the Joblify extension: a token for Autofill only', () => {
     const EXTENSION = 'jfm_0123456789abcdefghijkl';
     const asExtension = {
       redirect_uri: EXTENSION_REDIRECT_URI,
@@ -464,7 +464,7 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
       db.clients.set(EXTENSION, {
         id: EXTENSION,
         kind: 'registered',
-        name: 'Jobfily extension',
+        name: 'Joblify extension',
         uri: null,
         redirectUris: [EXTENSION_REDIRECT_URI],
         refreshAfter: null,

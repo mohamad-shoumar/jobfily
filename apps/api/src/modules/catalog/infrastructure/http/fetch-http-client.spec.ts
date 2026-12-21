@@ -167,7 +167,7 @@ describe('FetchHttpClient: polite pace per host', () => {
 });
 
 describe('FetchHttpClient: an honest request', () => {
-  it('sends the Jobfily user agent and returns the parsed JSON', async () => {
+  it('sends the Joblify user agent and returns the parsed JSON', async () => {
     const time = fakeTime();
     const board = await serve(time, (_req, res) => json(res, 200, { jobs: [{ id: 1 }] }));
     const client = new FetchHttpClient({
@@ -177,7 +177,7 @@ describe('FetchHttpClient: an honest request', () => {
     });
 
     expect(await client.getJson(board.url)).toEqual({ jobs: [{ id: 1 }] });
-    expect(DEFAULT_USER_AGENT).toBe('Jobfily/0.1 (+https://jobfily.com)');
+    expect(DEFAULT_USER_AGENT).toBe('Joblify/0.1');
     expect(board.arrivals[0]!.userAgent).toBe(DEFAULT_USER_AGENT);
   });
 

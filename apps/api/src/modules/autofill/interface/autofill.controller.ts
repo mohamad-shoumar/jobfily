@@ -51,7 +51,7 @@ const kept = ({ saved, refused }: SaveAnswersResult) => ({
 });
 
 /**
- * What the Jobfily extension asks while it fills a job's form (ADR 018): a bearer token of its own
+ * What the Joblify extension asks while it fills a job's form (ADR 018): a bearer token of its own
  * connection, never the session cookie (ExtensionGuard). The user is the token's, so another user's
  * card or answers are never reached (data rule 7). Bodies are JSON of at most 100 KB (Nest's limit;
  * a real form's report is a few KB). Answers and questions are never logged.

@@ -5,7 +5,7 @@ import { MailSendError } from '../application/ports/mail-sender.js';
 import { RESEND_EMAILS_URL, ResendMailSender } from './resend-mail-sender.js';
 
 const KEY = 're_test_key';
-const FROM = 'Jobfily <sign-in@jobfily.example>';
+const FROM = 'Joblify <sign-in@jobfily.example>';
 const TO = 'ada.lovelace@example.com';
 const LINK =
   'https://jobfily.example/sign-in/email#token=AbCdEfGhIjKlMnOpQrStUv.0123456789abcdefghijklmnopqrstuvwxyzABCDEFG';
@@ -81,7 +81,7 @@ describe("ResendMailSender: sign-in links through Resend's HTTP API", () => {
     expect(Object.keys(body).sort()).toEqual(['from', 'html', 'subject', 'text', 'to']);
     expect(body.from).toBe(FROM);
     expect(body.to).toEqual([TO]);
-    expect(body.subject).toBe('Your Jobfily sign-in link');
+    expect(body.subject).toBe('Your Joblify sign-in link');
     expect(body.text).toContain(`\n${LINK}\n`);
     expect(body.text).toContain('for 15 minutes (until 2026-12-05 14:05 UTC)');
     expect(body.text).toContain("If you didn't ask for this, ignore this email.");

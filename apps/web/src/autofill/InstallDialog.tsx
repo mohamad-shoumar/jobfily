@@ -22,7 +22,7 @@ function Command({ children }: { children: string }) {
 
 const WhatItDoes = () => (
   <p>
-    The Jobfily extension opens a job&rsquo;s application form in a new tab and fills it from your
+    The Joblify extension opens a job&rsquo;s application form in a new tab and fills it from your
     answers and your CV. It never submits: you read the form and press Submit yourself.
   </p>
 );
@@ -30,13 +30,13 @@ const WhatItDoes = () => (
 const Sites = () => (
   <p className="small muted">
     It works on Greenhouse, Lever, Ashby and Workable forms, reads no other site unless you allow
-    one, and tells Jobfily how many questions it filled and which are left for you.
+    one, and tells Joblify how many questions it filled and which are left for you.
   </p>
 );
 
 /**
  * How to build and load the extension from source. This dialog is the one place with the steps:
- * they need this Jobfily's own address.
+ * they need this Joblify's own address.
  */
 function Steps({ inStore }: { inStore: boolean }) {
   return (
@@ -45,7 +45,7 @@ function Steps({ inStore }: { inStore: boolean }) {
         <p>Edge, Brave and Arc can load it too. You need git, Node 26 and pnpm 9.</p>
       ) : (
         <p>
-          It is not in the Chrome Web Store yet, so you build it from Jobfily&rsquo;s source code
+          It is not in the Chrome Web Store yet, so you build it from Joblify&rsquo;s source code
           and load it yourself. Edge, Brave and Arc can load it too. You need git, Node 26 and pnpm
           9.
         </p>
@@ -128,7 +128,7 @@ export function InstallDialog({
       {where !== 'yes' && (
         <p>
           It runs in Chrome, Edge, Brave or Arc on a computer, not{' '}
-          {where === 'phone' ? 'on phones and tablets' : 'in this browser'}. Open Jobfily there to
+          {where === 'phone' ? 'on phones and tablets' : 'in this browser'}. Open Joblify there to
           use it; how each fill went shows here too.
         </p>
       )}

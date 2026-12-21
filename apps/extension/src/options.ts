@@ -1,4 +1,4 @@
-import { JobfilyApi } from './api';
+import { JoblifyApi } from './api';
 import { ORIGIN, openConnection } from './chrome';
 import { chromeBrowser } from './fill/browser';
 import type { ToWorker } from './fill/messages';
@@ -30,28 +30,28 @@ ${ASK_STYLES}`);
 document.adoptedStyleSheets = [sheet];
 
 const element = (id: string) => document.getElementById(id)!;
-const UNREACHABLE = 'Could not reach Jobfily. Check your internet connection and try again.';
+const UNREACHABLE = 'Could not reach Joblify. Check your internet connection and try again.';
 
 function account(): void {
   const status = element('status');
   const connect = element('connect');
   const disconnect = element('disconnect');
   const connection = openConnection();
-  const api = new JobfilyApi(
+  const api = new JoblifyApi(
     ORIGIN,
     async (refused) => (await connection).accessToken(refused),
     fetch,
   );
 
-  /** Asks Jobfily, so a connection it has ended shows as not connected. */
+  /** Asks Joblify, so a connection it has ended shows as not connected. */
   async function show(): Promise<void> {
     let connected: boolean;
     try {
       const email = await api.account();
       connected = email !== null;
       status.textContent = connected
-        ? `Connected to your Jobfily account, ${email}.`
-        : 'Not connected to a Jobfily account.';
+        ? `Connected to your Joblify account, ${email}.`
+        : 'Not connected to a Joblify account.';
     } catch {
       connected = true;
       status.textContent = UNREACHABLE;

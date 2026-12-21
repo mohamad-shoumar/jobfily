@@ -200,7 +200,7 @@ export function registerShortlistTools(
     {
       title: "Save the user's filters",
       description:
-        "Saves the user's shortlist filters, replacing what was saved: search_jobs and the Jobfily web app use them from then on. Roles are required. Confirm with the user before changing what they saved.",
+        "Saves the user's shortlist filters, replacing what was saved: search_jobs and the Joblify web app use them from then on. Roles are required. Confirm with the user before changing what they saved.",
       inputSchema: {
         roles: filterShape.roles,
         levels: filterShape.levels.optional(),

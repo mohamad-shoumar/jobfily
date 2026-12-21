@@ -38,7 +38,7 @@ export function placeOf(
 ): Place | null {
   if (!URL.canParse(url)) return null;
   const at = new URL(url);
-  // The address Jobfily opened leads on by itself: the first page, or one that page's script opened.
+  // The address Joblify opened leads on by itself: the first page, or one that page's script opened.
   const first =
     run.state === 'filling' &&
     !run.begun &&

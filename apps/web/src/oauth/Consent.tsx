@@ -15,7 +15,7 @@ import { clientLine, consentError, extensionFinished, framed, isExtension } from
 export const CONSENT_PATH = PATHS.consent;
 
 /**
- * An assistant, or the Jobfily extension, asks to use the account (ADR 014). Signed out: sign in
+ * An assistant, or the Joblify extension, asks to use the account (ADR 014). Signed out: sign in
  * first, then come back here. Signed in: who asks, where the browser goes next, what it may do, and Allow or Deny.
  */
 export function Consent({ me }: { me: Me }) {
@@ -62,7 +62,7 @@ export function Consent({ me }: { me: Me }) {
   if (framed(window))
     return (
       <section aria-label="Connect an assistant" className="narrow">
-        <p role="alert">This page cannot be used inside another site. Open Jobfily directly.</p>
+        <p role="alert">This page cannot be used inside another site. Open Joblify directly.</p>
       </section>
     );
   if (error !== null)
@@ -78,7 +78,7 @@ export function Consent({ me }: { me: Me }) {
     return (
       <section aria-label="Connect an assistant" className="stack narrow">
         <p className="notice">
-          An app asks to use your Jobfily account. Sign in first; you will come back here.
+          An app asks to use your Joblify account. Sign in first; you will come back here.
         </p>
         <SignIn />
       </section>
@@ -108,7 +108,7 @@ export function Consent({ me }: { me: Me }) {
   if (finished !== null)
     return (
       <section aria-label="Connect an assistant" className="stack narrow">
-        <h1>Jobfily extension</h1>
+        <h1>Joblify extension</h1>
         <p role="status">{finished}</p>
         <p>
           <Link to={PATHS.account}>Your account</Link>
@@ -121,12 +121,12 @@ export function Consent({ me }: { me: Me }) {
     <section aria-label="Connect an assistant" className="stack narrow card">
       <h1>
         {extension
-          ? 'Connect the Jobfily extension?'
-          : `Connect ${view.client.name ?? 'an app'} to Jobfily?`}
+          ? 'Connect the Joblify extension?'
+          : `Connect ${view.client.name ?? 'an app'} to Joblify?`}
       </h1>
       <p className="break">
-        <strong>{extension ? 'The Jobfily extension in this browser' : clientLine(view)}</strong>{' '}
-        asks to use your Jobfily account ({me.email}).
+        <strong>{extension ? 'The Joblify extension in this browser' : clientLine(view)}</strong>{' '}
+        asks to use your Joblify account ({me.email}).
       </p>
       <p>It will be able to:</p>
       <ul aria-label="What it can do">

@@ -5,7 +5,7 @@ import { acrossAllUsers } from '../../../database/user-scope.js';
 import type { SiteCountsReader } from '../application/ports/site-counts.js';
 import { countWindows, type SiteCounts } from '../domain/site-stats.js';
 
-/** The Jobfily extension's one scope: its connections are counted apart from the assistants'. */
+/** The Joblify extension's one scope: its connections are counted apart from the assistants'. */
 const EXTENSION_SCOPE = 'autofill';
 
 type Grants = ExpressionBuilder<DB & { g: DB['mcp_grants'] }, 'g'>;

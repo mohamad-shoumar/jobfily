@@ -72,10 +72,10 @@ async function connectClient(
   };
 }
 
-/** The Jobfily extension, connected to the user's account (ADR 018). */
+/** The Joblify extension, connected to the user's account (ADR 018). */
 export const connectExtension = (api: SignedInApi, cookie: string): Promise<Connected> =>
   connectClient(api, cookie, {
-    name: 'Jobfily extension',
+    name: 'Joblify extension',
     redirectUri: EXTENSION_REDIRECT_URI,
     scope: 'autofill',
     resource: `${APP}/api/autofill`,

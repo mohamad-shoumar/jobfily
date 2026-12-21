@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { JobfilyApi, NotConnected } from './api';
+import { JoblifyApi, NotConnected } from './api';
 
-// Jobfily's real answers are in e2e/tests/extension/. Here it refuses the tokens a test names.
-describe('asking Jobfily with a token it refuses', () => {
+// Joblify's real answers are in e2e/tests/extension/. Here it refuses the tokens a test names.
+describe('asking Joblify with a token it refuses', () => {
   /** An api whose connection gives `tokens` one after another, null once it has ended. */
   const apiWith = (tokens: string[], refused: string[]) => {
     const sent: string[] = [];
@@ -13,7 +13,7 @@ describe('asking Jobfily with a token it refuses', () => {
         ? Response.json({ error: 'not_connected' }, { status: 401 })
         : Response.json({ email: 'sam@example.com' });
     };
-    const api = new JobfilyApi(
+    const api = new JoblifyApi(
       'https://jobfily.example',
       async (bad) => tokens[bad === undefined ? 0 : tokens.indexOf(bad) + 1] ?? null,
       server as typeof fetch,

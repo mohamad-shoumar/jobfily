@@ -27,11 +27,11 @@ export interface Browser {
   notice(id: string, notice: Notice): Promise<void>;
   clearNotice(id: string): void;
   openOptions(): Promise<void>;
-  /** Jobfily's own pages that listen: Jobfily knows more about a fill. */
+  /** Joblify's own pages that listen: Joblify knows more about a fill. */
   tellPages(): void;
 }
 
-/** The Jobfily pages that wait for news. Chrome forgets them with this worker, and tells them so. */
+/** The Joblify pages that wait for news. Chrome forgets them with this worker, and tells them so. */
 const pages = new Set<chrome.runtime.Port>();
 export function listens(page: chrome.runtime.Port): void {
   pages.add(page);
