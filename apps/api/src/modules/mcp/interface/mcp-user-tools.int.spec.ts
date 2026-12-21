@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { Logger } from '@nestjs/common';
-import type { Application, FormQuestion } from '@jobfily/shared';
+import { type Application, type FormQuestion, questionKey } from '@jobfily/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -464,6 +464,56 @@ describe('the tools on the tracker, the CV and the forms (ADR 014)', { timeout: 
       });
       expect(JSON.stringify(theirs)).not.toMatch(/Why us|Berlin|Calder/);
       expect(await refused(sam, 'get_form_questions', { jobId: NOBODYS_JOB })).toMatch(/No job/);
+    });
+
+    it("names each question's category, with the user's saved answer for a category that may be reused", async () => {
+      const chrome = await extension(sam);
+      const leaving = 'What is your reason for leaving your current or most recent 3 employers?';
+      const visa = 'Will you now or in the future require sponsorship for employment?';
+      await chrome.fill(calder, [
+        ask({ question: leaving }),
+        ask({ question: visa, kind: 'yes_no', options: ['Yes', 'No'] }),
+        ask({ question: 'Location Cost Tier', kind: 'text' }),
+      ]);
+      const savedAs = 'Why are you looking to leave your current job?';
+      await api
+        .as(sam.cookie)('put', '/me/answers')
+        .send({ question: savedAs, answer: 'A smaller team.' })
+        .expect(200);
+      const row = (question: string, category: string, confident: boolean) => ({
+        question_key: questionKey(question),
+        question,
+        kind: 'text' as const,
+        options: '[]',
+        first_seen_at: new Date(),
+        category,
+        subject: null,
+        confident,
+        set_by: 'questions-v1',
+        categorized_at: new Date(),
+      });
+      await api.t.db
+        .insertInto('question_categories')
+        .values([
+          row(leaving, 'why_leaving', true),
+          row(savedAs, 'why_leaving', true),
+          row(visa, 'visa_sponsorship', true),
+          row('Location Cost Tier', 'home_location', false),
+        ])
+        .onConflict((oc) => oc.column('question_key').doNothing())
+        .execute();
+      const { questions } = (await data(sam, 'get_form_questions', {
+        jobId: calder,
+      })) as unknown as {
+        questions: { question: string; category?: string; savedAnswer?: string }[];
+      };
+      expect(
+        questions.map(({ question, category, savedAnswer }) => [question, category, savedAnswer]),
+      ).toEqual([
+        [leaving, 'why_leaving', 'A smaller team.'],
+        [visa, 'visa_sponsorship', undefined],
+        ['Location Cost Tier', undefined, undefined],
+      ]);
     });
 
     it('a list of options too long to send is left to the user, and the whole answer has a limit', async () => {
