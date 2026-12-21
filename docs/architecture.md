@@ -117,6 +117,8 @@ Service worker ─► POST /api/autofill/jobs/:id/applied
 
 Nothing is asked of a model, and nothing but the site's own page sends anything to the job site.
 
+Application forms ask the same questions in many words. A shared table (`question_categories`, migration 0022) maps each question seen on a real form to one of the categories in `packages/shared/src/question-categories.ts`, each with its reuse rule: `profile` (answered from the profile), `reuse` (a saved answer may fill another wording of it, when it names no company) or `never`. `pnpm question-inventory` adds questions and `pnpm categorize-questions` categorises them offline, with the Claude Code CLI under the catalog's daily cap; eval 8 measures it. At fill time no model is asked: the plan carries the confident categories of the form's known questions and of the saved answers, and the extension uses a saved `reuse` answer for another wording only when both are confidently of one category and subject. `get_form_questions` gives the user's assistant the same categories and saved answers.
+
 ## The MCP server (`mcp`)
 
 Users add Jobfily to Claude or ChatGPT as a remote MCP server; Jobfily is also the OAuth authorization server, on the same accounts (ADR 014). Everything is in the api process; the worker never loads it.
