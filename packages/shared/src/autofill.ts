@@ -99,6 +99,16 @@ export const AutofillRun = z.object({
 });
 export type AutofillRun = z.infer<typeof AutofillRun>;
 
+/** A question, by its key (questionKey), and the category it asks. */
+export const QuestionCategoryRef = z.object({
+  key: z.string().min(1).max(500),
+  category: z.string().min(1).max(60),
+  subject: z.string().min(1).max(100).nullable(),
+});
+export type QuestionCategoryRef = z.infer<typeof QuestionCategoryRef>;
+/** The form's questions (at most 200) and the saved answers' (at most 300 and 100), with room. */
+export const MAX_PLAN_CATEGORIES = 1000;
+
 /** GET /autofill/jobs/:jobId: all the extension needs to fill one form. The CV: GET /autofill/resume. */
 export const AutofillPlan = z.object({
   job: z.object({
@@ -121,6 +131,12 @@ export const AutofillPlan = z.object({
   savedAnswers: z.array(SavedAnswer),
   jobAnswers: z.array(SavedAnswer),
   resume: z.object({ fileName: z.string(), sizeBytes: z.number().int() }).nullable(),
+  /**
+   * The category of each question of this job's form that is known, and of each saved answer's
+   * question, where the categories table is confident of it (question-categories.ts). A saved answer
+   * of a `reuse` category may fill another wording of it; nothing else is decided by it.
+   */
+  questionCategories: z.array(QuestionCategoryRef).max(MAX_PLAN_CATEGORIES).optional(),
 });
 export type AutofillPlan = z.infer<typeof AutofillPlan>;
 
