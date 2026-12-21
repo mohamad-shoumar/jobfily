@@ -175,22 +175,23 @@ const MONTH_MS = 30.44 * 24 * 60 * 60 * 1000;
 const YES_OR_NO = /^(?:yes|no|y|n|oui|non|ja|nein|si|sí)$/;
 
 /**
- * For a question no answer was saved for in these words: the answer saved for another wording of the
- * same question, when the categories table is confident of both (plan.questionCategories) and their
+ * The answer saved for these words, or else for another wording of the same question, when the categories table is confident of both (plan.questionCategories) and their
  * category may be reused (`reuse`), with the same subject. Only one answer text, younger than the
  * category's expiry, and only under the same locks as any answer kept for all jobs.
  */
 export function keptByCategory(ask: Ask): Answer | null {
   const { plan, field, today } = ask;
   const known = new Map((plan.questionCategories ?? []).map((ref) => [ref.key, ref]));
-  if (known.size === 0 || find(plan.savedAnswers, field.question)) return null;
+  if (known.size === 0) return null;
   const asked = known.get(questionKey(field.question));
   const category = asked && categoryOf(asked.category);
   if (!asked || category?.reuse !== 'reuse' || !category.sameAnswer) return null;
   const oldest = category.expiresAfterMonths
     ? today.getTime() - category.expiresAfterMonths * MONTH_MS
     : -Infinity;
-  const kept = plan.savedAnswers.filter((answer) => {
+  // An answer saved for these very words is the only one looked at: never one of another wording.
+  const exact = find(plan.savedAnswers, field.question);
+  const kept = (exact ? [exact] : plan.savedAnswers).filter((answer) => {
     const ref = known.get(questionKey(answer.question));
     return (
       ref?.category === asked.category &&
