@@ -6,7 +6,7 @@ import { currentJob, education, experience, rowAnswer } from './history';
 import { isChoice } from './options';
 import { citizenship, permission, permittedCountries } from './permission';
 import { sponsorshipDetails, statusInWords } from './permission';
-import { keptForAll, keptForJob } from './saved';
+import { keptByCategory, keptForAll, keptForJob } from './saved';
 import { contractor, onsite, pay, relocate, start, travel } from './terms';
 import { contact, home, isOfAnEmployer, isSigned, isSomebodyElses, link, name } from './who';
 import { phoneCountry, residence, residenceCountry } from './who';
@@ -95,7 +95,7 @@ export function answerFor(
   const found = isOne ? agreed(asks.map(known)) : null;
   if (found) return found;
   if (isOfAnEmployer(first) || isSigned(first)) return null;
-  const saved = keptForAll(first);
+  const saved = keptForAll(first) ?? keptByCategory(first);
   return saved && { answer: saved, source: 'saved' };
 }
 

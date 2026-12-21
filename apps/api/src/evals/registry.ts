@@ -8,8 +8,14 @@ import {
   ClaudeCliTagModel,
 } from '../modules/catalog/infrastructure/ai/claude-cli-tag-model.js';
 import { RecordedTagModel } from '../modules/catalog/infrastructure/ai/recorded-tag-model.js';
+import { questionKey } from '@jobfily/shared';
+import { QuestionCategorizer } from '../modules/autofill/application/question-categorizer/categorizer.js';
+import { BATCH_SIZE } from '../modules/autofill/application/question-categorizer/prompt.js';
 import type {
   AiTargetOptions,
+  CategorizerOptions,
+  CategorizerTarget,
+  CategoryAnswer,
   PostingInput,
   SameOpeningFn,
   Tagger,
@@ -26,6 +32,8 @@ export interface EvalRegistry {
   aiTagger?: (options: AiTargetOptions) => TaggerTarget;
   /** The pair rule attach runs (domain/dedup/same-opening.ts). */
   sameOpening?: SameOpeningFn;
+  /** Eval 8: the form-question categorizer, over recorded replies. */
+  categorizer?: (options: CategorizerOptions) => CategorizerTarget;
 }
 
 /** The recorded replies of the current prompts: one file per prompt version and model. */
@@ -118,10 +126,67 @@ const evalPrint = (p: PostingInput) =>
     descriptionText: p.descriptionText,
   });
 
+/**
+ * The question categorizer as `pnpm categorize-questions` runs it: batches of BATCH_SIZE, in the
+ * labels' order, so the same labels make the same prompts and replay their recorded replies.
+ */
+function categorizer(options: CategorizerOptions): CategorizerTarget {
+  const live = options.record ? new ClaudeCliTagModel() : undefined;
+  const probe = new QuestionCategorizer({
+    name: CLAUDE_TAG_MODEL,
+    complete: () => Promise.reject(),
+  });
+  const file = join(options.repliesDir, `${probe.version}.jsonl`);
+  const model = new RecordedTagModel({
+    file,
+    model: CLAUDE_TAG_MODEL,
+    live,
+    maxUsd: options.maxUsd,
+  });
+  const categorize = new QuestionCategorizer(model);
+  let failed = 0;
+  return {
+    title: `question categorizer ${categorize.version}`,
+    categorize: async (questions) => {
+      const answers: (CategoryAnswer | undefined)[] = [];
+      for (let i = 0; i < questions.length; i += BATCH_SIZE) {
+        const batch = questions.slice(i, i + BATCH_SIZE).map((q) => ({
+          key: questionKey(q.question),
+          question: q.question.trim(),
+          kind: q.kind,
+          options: q.options,
+        }));
+        const { results, failure } = await categorize.categorize(batch);
+        if (results === null && !failure?.startsWith('MissingReplyError')) failed += 1;
+        answers.push(...(results ?? batch.map(() => undefined)));
+      }
+      return answers;
+    },
+    finish: () => {
+      const { missing, recorded, spentUsd } = model.stats;
+      const notes = options.record
+        ? [`recorded ${recorded} new replies to ${file}, $${spentUsd.toFixed(4)} at API list price`]
+        : [];
+      if (missing > 0)
+        return {
+          cannotRun:
+            `${missing} recorded ${missing === 1 ? 'reply is' : 'replies are'} missing from ${file}: ` +
+            'record them with --record (runs the Claude Code CLI)',
+          notes,
+        };
+      return {
+        cannotRun: failed > 0 ? `${failed} batches failed: their replies did not read` : null,
+        notes,
+      };
+    },
+  };
+}
+
 export const registry: EvalRegistry = {
   tagger: (p) => tagPosting(taggerInput(p)),
   aiTagger,
   // Each posting's print as attach stores it, compared by the same rule. Eval postings carry the
   // board slug, not a display name: the slug stands in for the company, and ats/slug names the board.
   sameOpening: (a, b) => sameOpening(evalPrint(a), evalPrint(b)),
+  categorizer,
 };

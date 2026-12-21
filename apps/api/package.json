@@ -16,6 +16,8 @@
     "attach-backlog": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/catalog/interface/attach-backlog.cli.ts",
     "boards-import": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/catalog/interface/boards.cli.ts import",
     "build-places": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/places/interface/build-places.cli.ts",
+    "question-inventory": "node --conditions=development --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/autofill/interface/question-inventory.cli.ts",
+    "categorize-questions": "node --conditions=development --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/autofill/interface/categorize-questions.cli.ts",
     "title-weights": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/shortlist/interface/title-weights.cli.ts",
     "seed-catalog": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/testing/seed-catalog.cli.ts",
     "bench-shortlist": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/testing/bench-shortlist.cli.ts",

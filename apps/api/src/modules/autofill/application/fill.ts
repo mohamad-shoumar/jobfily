@@ -1,5 +1,8 @@
 import {
   type AutofillReport,
+  categoryOf,
+  MAX_PLAN_CATEGORIES,
+  type QuestionCategoryRef,
   questionKey,
   type SaveAnswers,
   type UndoAnswer,
@@ -24,6 +27,7 @@ import type {
   SaveJobAnswers,
 } from './answers.js';
 import type { JobAnswerStore, SavedAnswerStore } from './ports/answers.js';
+import type { QuestionCategoryStore } from './ports/question-categories.js';
 import type { FillJob, FillJobs } from './ports/fill-jobs.js';
 import type { RunStore } from './ports/runs.js';
 
@@ -40,6 +44,11 @@ export interface FillPlan {
   workHistory: WorkHistoryView;
   savedAnswers: AnswerView[];
   jobAnswers: AnswerView[];
+  /**
+   * The confident wordings of each reuse category (and subject) the user saved an answer for, theirs
+   * included: what lets a saved answer meet a wording it was not saved under. From the table alone.
+   */
+  questionCategories: QuestionCategoryRef[];
 }
 
 export class GetFillPlan {
@@ -50,6 +59,7 @@ export class GetFillPlan {
     private readonly workHistory: Pick<GetWorkHistory, 'execute'>,
     private readonly savedAnswers: Pick<ListSavedAnswers, 'execute'>,
     private readonly jobAnswers: Pick<ListJobAnswers, 'execute'>,
+    private readonly categories: Pick<QuestionCategoryStore, 'categoriesOf' | 'sameCategories'>,
   ) {}
 
   async execute(userId: string, jobIdText: string): Promise<FillPlan | null> {
@@ -64,7 +74,26 @@ export class GetFillPlan {
       this.jobAnswers.execute(userId, jobId),
     ]);
     if (!job || !account) return null;
-    return { job, email: account.email, profile, workHistory, savedAnswers, jobAnswers };
+    const keys = savedAnswers.map((a) => questionKey(a.question)).filter((key) => key !== '');
+    const saved = [...(await this.categories.categoriesOf(keys)).values()].filter(
+      (c) => c.confident && categoryOf(c.category)?.reuse === 'reuse',
+    );
+    const pairs = new Map(saved.map((c) => [`${c.category} ${c.subject ?? ''}`, c]));
+    const known = await this.categories.sameCategories([...pairs.values()], MAX_PLAN_CATEGORIES);
+    const questionCategories = [...known].map(([key, { category, subject }]) => ({
+      key,
+      category,
+      subject,
+    }));
+    return {
+      job,
+      email: account.email,
+      profile,
+      workHistory,
+      savedAnswers,
+      jobAnswers,
+      questionCategories,
+    };
   }
 }
 

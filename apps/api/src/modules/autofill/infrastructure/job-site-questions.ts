@@ -149,6 +149,11 @@ const SITES: Partial<
   },
 };
 
+/** The questions in a reply of Greenhouse's or Workable's form address, as `read` gives them. */
+export function readSiteReply(site: 'greenhouse' | 'workable', reply: unknown): FormQuestion[] {
+  return SITES[site]!.read(reply).filter((q) => q !== null);
+}
+
 /**
  * Asks the job site, politely (the HttpClient keeps its pace); whatever goes wrong is "not said". One
  * request at a time per user, and what a site said is kept for a while, in memory only, so a form

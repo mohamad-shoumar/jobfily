@@ -27,11 +27,13 @@ import {
   SaveAnswersForAllJobs,
   SaveJobAnswers,
 } from '../application/answers.js';
+import { GetFormCategories } from '../application/form-categories.js';
 import { GetFormQuestions } from '../application/form-questions.js';
 import { GetFillPlan, ReportRun, SaveFormAnswers, UndoFormAnswer } from '../application/fill.js';
 import { KyselyJobAnswers, KyselySavedAnswers } from '../infrastructure/kysely-answers.js';
 import { KyselyFillJobs } from '../infrastructure/kysely-fill-jobs.js';
 import { JobSiteQuestions } from '../infrastructure/job-site-questions.js';
+import { KyselyQuestionCategories } from '../infrastructure/kysely-question-categories.js';
 import { KyselyRuns } from '../infrastructure/kysely-runs.js';
 import {
   AllJobAnswersController,
@@ -89,6 +91,7 @@ import { AutofillController } from './autofill.controller.js';
           workHistory,
           savedAnswers,
           jobAnswers,
+          new KyselyQuestionCategories(db),
         ),
     },
     {
@@ -123,6 +126,17 @@ import { AutofillController } from './autofill.controller.js';
           new KyselySavedAnswers(db),
           new KyselyJobAnswers(db),
           facts,
+          systemClock,
+        ),
+    },
+    {
+      provide: GetFormCategories,
+      inject: [DATABASE, ListSavedAnswers],
+      useFactory: (db: Database, savedAnswers: ListSavedAnswers) =>
+        new GetFormCategories(
+          new KyselyQuestionCategories(db),
+          savedAnswers,
+          new KyselyFillJobs(db),
           systemClock,
         ),
     },
@@ -190,6 +204,7 @@ import { AutofillController } from './autofill.controller.js';
     SaveJobAnswers,
     SaveFormAnswers,
     GetFormQuestions,
+    GetFormCategories,
   ],
 })
 export class AutofillModule {}

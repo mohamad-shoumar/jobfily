@@ -97,6 +97,7 @@ export class AutofillController {
       savedAnswers: plan.savedAnswers.map(answerResponse),
       jobAnswers: plan.jobAnswers.map(answerResponse),
       resume: resume && { fileName: resume.fileName, sizeBytes: resume.sizeBytes },
+      questionCategories: plan.questionCategories,
     };
   }
 

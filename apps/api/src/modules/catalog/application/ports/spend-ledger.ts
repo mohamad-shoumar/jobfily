@@ -31,11 +31,12 @@ export interface DaySpend {
 export interface SpendLedger {
   /**
    * Reserves `amountUsd` of `day` for one posting, unless the day's total plus it would pass `capUsd`:
-   * then nothing is written and the answer is null.
+   * then nothing is written and the answer is null. `postingId` is null for a batch of form
+   * questions (autofill's categorize-questions), which shares the cap.
    */
   reserve(request: {
     day: string;
-    postingId: string;
+    postingId: string | null;
     amountUsd: number;
     capUsd: number;
     at: Date;

@@ -3,9 +3,10 @@ import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import type { Clock } from '../shared/clock.js';
 import { EvalSetupError, type AiTargetOptions } from './contracts.js';
-import { DedupLabelFile, TaggerLabelFile, type TaggerLabel } from './labels.js';
+import { CategoryLabelFile, DedupLabelFile, TaggerLabelFile, type TaggerLabel } from './labels.js';
 import type { EvalRegistry } from './registry.js';
 import { renderTable } from './report.js';
+import { rightCategory, scoreCategories } from './score-categories.js';
 import { scoreDedup, type DedupCase } from './score-dedup.js';
 import { failed, type Metric } from './score-metric.js';
 import { costLines, droppedDevelopers, keptOut, scoreRouting } from './score-routing.js';
@@ -39,11 +40,11 @@ export interface RunDeps {
   write: (text: string) => void;
 }
 
-const EVALS = ['tagger', 'dedup'] as const;
+const EVALS = ['tagger', 'dedup', 'categories'] as const;
 type EvalName = (typeof EVALS)[number];
 
 export const USAGE =
-  'usage: pnpm eval tagger|dedup [--hidden|--check] [--json <file>] [--tagger code|ai|ai-only] [--record] [--max-usd <n>] [--sample <n>]';
+  'usage: pnpm eval tagger|dedup|categories [--hidden|--check] [--json <file>] [--tagger code|ai|ai-only] [--record] [--max-usd <n>] [--sample <n>]';
 const HIDDEN_ENV = 'JOBFILY_HIDDEN_EVALS_DIR';
 
 /** tune is in the repo; check and hidden are read from $JOBFILY_HIDDEN_EVALS_DIR and logged. */
@@ -326,6 +327,46 @@ function scoreDedupFile(file: string, args: Args, deps: RunDeps): Scored {
   };
 }
 
+/** Eval 8: every labelled question through the registered categorizer (recorded replies). */
+async function scoreCategoryFile(file: string, args: Args, deps: RunDeps): Promise<Scored> {
+  const factory = deps.registry.categorizer;
+  if (!factory)
+    throw new CannotRun('no categorizer registered yet: add it to apps/api/src/evals/registry.ts');
+  const labels = spread(loadLabels(file, CategoryLabelFile), args.sample);
+  const target = factory({
+    repliesDir: join(evalDir(args, deps), 'replies'),
+    record: args.record,
+    maxUsd: args.maxUsd,
+  });
+  let threw = 0;
+  const answers = await target
+    .categorize(labels.map(({ question, kind, options }) => ({ question, kind, options })))
+    .catch(() => {
+      threw = labels.length;
+      return [];
+    });
+  const finish = target.finish();
+  for (const note of finish.notes ?? []) deps.write(`${note}\n`);
+  if (finish.cannotRun !== null) throw new CannotRun(finish.cannotRun);
+  const cases = labels.map((label, i) => ({ label, answer: answers[i] }));
+  const wrong = cases.filter(
+    (c) => !c.label.unsure && c.answer?.confident && !rightCategory(c.label, c.answer),
+  );
+  return {
+    tagger: null,
+    title: target.title,
+    items: labels.length,
+    noun: 'questions',
+    threw,
+    metrics: scoreCategories(cases),
+    labelNotes: wrong.map(
+      (c) =>
+        `wrong and confident: ${c.label.id} labelled ${c.label.category}, said ${c.answer!.category}`,
+    ),
+    notes: [],
+  };
+}
+
 /**
  * The folder of this eval's files: evals/<name> in the repo for tune, $JOBFILY_HIDDEN_EVALS_DIR/<name>
  * for check and hidden (their recorded replies too).
@@ -366,7 +407,9 @@ export async function runEval(argv: string[], deps: RunDeps): Promise<number> {
     runs =
       args.name === 'tagger'
         ? taggerRuns(file, args, deps)
-        : [() => Promise.resolve(scoreDedupFile(file, args, deps))];
+        : args.name === 'categories'
+          ? [() => scoreCategoryFile(file, args, deps)]
+          : [() => Promise.resolve(scoreDedupFile(file, args, deps))];
   } catch (error) {
     if (!(error instanceof CannotRun)) throw error;
     say(error.message);

@@ -1,4 +1,11 @@
-import { isAboutCompany, plainWords, questionKey, type SavedAnswer } from '@jobfily/shared';
+import {
+  categoryOf,
+  isAboutCompany,
+  plainWords,
+  questionKey,
+  sameSubject,
+  type SavedAnswer,
+} from '@jobfily/shared';
 import type { Answer } from '../form/types';
 import { mayBeConsent } from './consent';
 import { isText, only } from './options';
@@ -118,12 +125,14 @@ function mayHavePassed(answer: string, today: Date): boolean {
   return FROM_THAT_DAY.test(answer) || !years.some((year) => year > today.getFullYear());
 }
 
-/** An answer kept for all jobs, when it holds for this one too. */
-export function keptForAll(ask: Ask): Answer | null {
+/**
+ * Whether an answer kept for all jobs may be put in this question at all: not in a cover letter, a
+ * consent, how they heard of the job, a follow-up or two questions in one, and never an answer that
+ * names this company or the one it was written for. Returns the question's words, or null.
+ */
+function mayReuse(ask: Ask, kept: SavedAnswer): string | null {
   const { question } = ask.field;
-  const kept = find(ask.plan.savedAnswers, question);
-  if (!kept || ask.field.meaning === 'cover_letter' || mayBeConsent(ask.field, ask.options))
-    return null;
+  if (ask.field.meaning === 'cover_letter' || mayBeConsent(ask.field, ask.options)) return null;
   // In "tell us about yourself" the company only asks.
   const asked = question.replace(/\b(tell|share with) us\b/gi, '$1');
   const key = plainWords(asked);
@@ -134,6 +143,15 @@ export function keptForAll(ask: Ask): Answer | null {
   if (TWO_IN_ONE.test(key) || FOLLOW_UP.test(key) || TO_ONE_COMPANY.test(plainWords(kept.answer)))
     return null;
   if (ask.named.length > 0 || /\b(?:EUROPE|COMPANY)\b/.test(ask.ask)) return null;
+  return key;
+}
+
+/** An answer kept for all jobs, when it holds for this one too. */
+export function keptForAll(ask: Ask): Answer | null {
+  const { question } = ask.field;
+  const kept = find(ask.plan.savedAnswers, question);
+  const key = kept && mayReuse(ask, kept);
+  if (!kept || !key) return null;
 
   const isPay = PAY.test(key);
   const isStart = START.test(key);
@@ -152,3 +170,37 @@ const datePassed = ({ today }: Ask, answer: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(answer.trim())
     ? new Date(`${answer.trim()}T23:59:59`) < today
     : mayHavePassed(answer, today);
+
+const MONTH_MS = 30.44 * 24 * 60 * 60 * 1000;
+const YES_OR_NO = /^(?:yes|no|y|n|oui|non|ja|nein|si|sí)$/;
+
+/**
+ * For a question no answer was saved for in these words: the answer saved for another wording of the
+ * same question, when the categories table is confident of both (plan.questionCategories) and their
+ * category may be reused (`reuse`), with the same subject. Only one answer text, younger than the
+ * category's expiry, and only under the same locks as any answer kept for all jobs.
+ */
+export function keptByCategory(ask: Ask): Answer | null {
+  const { plan, field, today } = ask;
+  const known = new Map((plan.questionCategories ?? []).map((ref) => [ref.key, ref]));
+  if (known.size === 0 || find(plan.savedAnswers, field.question)) return null;
+  const asked = known.get(questionKey(field.question));
+  const category = asked && categoryOf(asked.category);
+  if (!asked || category?.reuse !== 'reuse' || !category.sameAnswer) return null;
+  const oldest = category.expiresAfterMonths
+    ? today.getTime() - category.expiresAfterMonths * MONTH_MS
+    : -Infinity;
+  const kept = plan.savedAnswers.filter((answer) => {
+    const ref = known.get(questionKey(answer.question));
+    return (
+      ref?.category === asked.category &&
+      sameSubject(ref.subject, asked.subject) &&
+      Date.parse(answer.updatedAt) >= oldest
+    );
+  });
+  const texts = new Set(kept.map((answer) => answer.answer.trim()));
+  if (texts.size !== 1 || !mayReuse(ask, kept[0]!)) return null;
+  // A Yes saved for "do you have experience with X?" says nothing in "describe your experience".
+  if (isText(ask) && YES_OR_NO.test(plainWords(kept[0]!.answer))) return null;
+  return fit(ask, kept[0]!.answer);
+}

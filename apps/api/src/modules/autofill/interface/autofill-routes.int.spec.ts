@@ -4,6 +4,7 @@ import {
   AutofillRun,
   EXTENSION_ID,
   type FormQuestion,
+  questionKey,
   SaveAnswersResponse,
 } from '@jobfily/shared';
 import request from 'supertest';
@@ -181,6 +182,54 @@ describe('what the extension may ask the api: /autofill', { timeout: 120_000 }, 
         jobAnswers: [],
         resume: null,
       });
+    });
+
+    it('carries the confident categories that let a saved answer meet other wordings, read with no job site', async () => {
+      // Seen on another form: this user never filled one that asks it.
+      const leaving = 'What is your reason for leaving your current or most recent 3 employers?';
+      const savedAs = 'Why are you looking to leave your current job?';
+      const visa = 'Will you now or in the future require sponsorship for employment?';
+      await api
+        .as(sam.cookie)('put', '/me/answers')
+        .send({ question: savedAs, answer: 'A smaller team.' })
+        .expect(200);
+      await api
+        .as(sam.cookie)('put', '/me/answers')
+        .send({ question: visa, answer: 'No' })
+        .expect(200);
+      const row = (question: string, category: string, confident: boolean) => ({
+        question_key: questionKey(question),
+        question,
+        kind: 'text' as const,
+        options: '[]',
+        first_seen_at: recent(1),
+        category,
+        subject: null,
+        confident,
+        set_by: 'questions-v1',
+        categorized_at: recent(1),
+      });
+      await api.t.db
+        .insertInto('question_categories')
+        .values([
+          row(leaving, 'why_leaving', true),
+          row(savedAs, 'why_leaving', true),
+          row('Why did you leave your last job?', 'why_leaving', false),
+          row(visa, 'visa_sponsorship', true),
+          row('Do you need a visa?', 'visa_sponsorship', true),
+        ])
+        .onConflict((oc) => oc.column('question_key').doNothing())
+        .execute();
+
+      // The wordings of a reuse category the user saved an answer for, the confident ones only;
+      // nothing of a profile category, which the profile answers.
+      const categories = (await plan(sam, stripe)).questionCategories ?? [];
+      expect(Object.fromEntries(categories.map((c) => [c.key, c.category]))).toEqual({
+        [questionKey(leaving)]: 'why_leaving',
+        [questionKey(savedAs)]: 'why_leaving',
+      });
+      // Another user's answers say nothing of theirs.
+      expect((await plan(alex, stripe)).questionCategories ?? []).toEqual([]);
     });
 
     it('names the open posting the job shows, or, once the job is closed, the one closed last', async () => {
