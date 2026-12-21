@@ -34,13 +34,16 @@ describe('where the inventory of form questions comes from, on real Postgres 16'
       t.db,
     );
     const asked = (question: string) => ({ question, kind: 'text', required: false, options: [] });
-    for (const [i, user] of rows.entries())
+    for (const [i, user] of rows.entries()) {
+      await sql`insert into applications (user_id, job_id, stage, saved_at, stage_changed_at)
+        values (${user.id}, ${jobs[0]}, 'saved', ${DAY}, ${DAY})`.execute(t.db);
       await sql`insert into autofill_runs (user_id, job_id, state, filled, total, needs_you,
           questions, started_at, updated_at)
         values (${user.id}, ${jobs[0]}, 'filled', 1, 2, '[]',
           ${JSON.stringify([asked(`Question ${i}`), { not: 'a question' }])}::jsonb, ${DAY}, ${DAY})`.execute(
         t.db,
       );
+    }
     const questions = await runQuestions(t.db);
     expect(questions.map((q) => q.question).sort()).toEqual(['Question 0', 'Question 1']);
     expect(JSON.stringify(questions)).not.toContain('example.com');
