@@ -3,15 +3,15 @@ import { PATHS } from '../routes';
 import type { Me } from '../session';
 
 /**
- * The app's name, the shortlist as one big word, and Account or Sign in.
+ * The app's name, the pages as big words (the tracker once signed in), and Account or Sign in.
  */
 export function Header({ me }: { me: Me }) {
   const signedIn = typeof me === 'object' && me !== null;
   return (
-    <header className="site-header">
+    <header className={signedIn ? 'site-header signed-in' : 'site-header'}>
       <div className="brand-row">
         <Link to={PATHS.home} className="brand">
-          Jobfily
+          Joblify
         </Link>
         <nav aria-label="Main">
           <ul className="tabs">
@@ -20,6 +20,13 @@ export function Header({ me }: { me: Me }) {
                 Shortlist
               </Link>
             </li>
+            {signedIn && (
+              <li>
+                <Link to={PATHS.tracker} className="tab">
+                  Tracker
+                </Link>
+              </li>
+            )}
           </ul>
         </nav>
       </div>

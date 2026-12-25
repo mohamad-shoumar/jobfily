@@ -407,7 +407,7 @@ describe('--check', () => {
     ]) {
       out = [];
       expect(await runEval(argv, deps({ tagger: taggerFor(labels) }))).toBe(2);
-      expect(output()).toContain('usage: pnpm eval tagger|dedup [--hidden|--check]');
+      expect(output()).toContain('usage: pnpm eval tagger|dedup|categories [--hidden|--check]');
     }
     expect(existsSync(log())).toBe(false);
   });
@@ -438,7 +438,9 @@ describe('--json', () => {
 
   it('needs a file name', async () => {
     expect(await runEval(['tagger', '--json'], deps({}))).toBe(2);
-    expect(output()).toContain('usage: pnpm eval tagger|dedup [--hidden|--check] [--json <file>]');
+    expect(output()).toContain(
+      'usage: pnpm eval tagger|dedup|categories [--hidden|--check] [--json <file>]',
+    );
   });
 });
 
@@ -448,7 +450,7 @@ describe('arguments', () => {
       out = [];
       expect(await runEval(argv, deps({}))).toBe(2);
       expect(output()).toContain(
-        'usage: pnpm eval tagger|dedup [--hidden|--check] [--json <file>]',
+        'usage: pnpm eval tagger|dedup|categories [--hidden|--check] [--json <file>]',
       );
     }
   });
@@ -463,7 +465,13 @@ describe('the real CLI process', { timeout: 60_000 }, () => {
     delete env.JOBFILY_HIDDEN_EVALS_DIR;
     return spawnSync(
       process.execPath,
-      ['--import', '@swc-node/register/esm-register', 'src/evals/eval.cli.ts', ...args],
+      [
+        '--conditions=development',
+        '--import',
+        '@swc-node/register/esm-register',
+        'src/evals/eval.cli.ts',
+        ...args,
+      ],
       { cwd: api, env, encoding: 'utf8', timeout: 60_000 },
     );
   }
@@ -471,7 +479,7 @@ describe('the real CLI process', { timeout: 60_000 }, () => {
   it('exits 2 with the usage line when no eval is named', () => {
     const run = cli([]);
     expect(run.status).toBe(2);
-    expect(run.stdout).toContain('usage: pnpm eval tagger|dedup');
+    expect(run.stdout).toContain('usage: pnpm eval tagger|dedup|categories');
   });
 
   it('exits 2 on --check without JOBFILY_HIDDEN_EVALS_DIR', () => {

@@ -32,6 +32,7 @@ import {
   UnhideJob,
 } from '../application/my-shortlist.js';
 import type { StoredFilters } from '../application/ports/saved-filters.js';
+import { StandingOfJobs } from '../../tracker/application/applications.js';
 import { problemsOf, refused } from './refused.js';
 import { toResponse } from './shortlist.controller.js';
 
@@ -66,6 +67,7 @@ export class MyShortlistController {
     @Inject(HideJob) private readonly hideJob: HideJob,
     @Inject(UnhideJob) private readonly unhideJob: UnhideJob,
     @Inject(ListHiddenJobs) private readonly listHiddenJobs: ListHiddenJobs,
+    @Inject(StandingOfJobs) private readonly standingOfJobs: StandingOfJobs,
   ) {}
 
   /** The saved filters; 404 when none are saved yet (the web app then shows onboarding). */
@@ -88,7 +90,8 @@ export class MyShortlistController {
 
   /**
    * The user's shortlist: the saved filters, each replaced for this request by a filter the query
-   * names (the same parameters as GET /shortlist), and never a job they hid.
+   * names (the same parameters as GET /shortlist), and never a job they hid. A job with a card on
+   * their tracker says its stage, and how many answers the card holds.
    */
   @Get('shortlist')
   async shortlist(
@@ -105,13 +108,24 @@ export class MyShortlistController {
         limit: limit ?? DEFAULT_PAGE_SIZE,
       }),
     );
-    return { ...toResponse(mine.page), filters: mine.filters, retiredSkills: mine.retiredSkills };
+    const page = toResponse(mine.page);
+    const standing = await this.standingOfJobs.execute(
+      user.userId,
+      page.jobs.map((job) => job.id),
+    );
+    return {
+      ...page,
+      jobs: page.jobs.map((job) => ({ ...job, ...standing.get(job.id) })),
+      filters: mine.filters,
+      retiredSkills: mine.retiredSkills,
+    };
   }
 
   /**
    * "Not for me": the job never shows on this user's shortlist again, until they undo it. It takes
    * no fields (the web app sends `{}`); the body is not read, so a field an older client still sends
-   * (a reason, a note) is ignored. Hiding a job already hidden keeps when it was first hidden.
+   * (a reason, a note) is ignored. Hiding a job already hidden keeps when it was first hidden. Its
+   * card on the tracker goes too while it is only saved; one past saved stays.
    */
   @Post('jobs/:id/hide')
   @HttpCode(204)

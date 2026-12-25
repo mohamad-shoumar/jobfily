@@ -90,7 +90,7 @@ test('every welcome step saves its answers, and the account page leads back to t
   const soon = page.getByRole('dialog', { name: 'Finance is coming soon' });
   await expect(soon).toBeVisible();
   await expect(soon).toContainText(
-    'Jobfily only has software jobs for now. Want an email when Finance jobs open?',
+    'Joblify only has software jobs for now. Want an email when Finance jobs open?',
   );
   await expect(soon).toContainText(email);
   await expect(soon.getByRole('button', { name: 'Email me when it opens' })).toBeFocused();

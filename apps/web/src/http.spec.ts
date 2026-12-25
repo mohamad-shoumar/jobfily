@@ -38,6 +38,15 @@ describe('what kind of failure an api answer is', () => {
 });
 
 describe('what the page says about a failure: its own words, never the api text', () => {
+  it('a refused CV says why: not a PDF inside, or too big', () => {
+    expect(messageFor(failureOf(415, { error: 'pdf_only' }, null))).toBe(
+      'That file is not a PDF. Save your CV as a PDF and add it again.',
+    );
+    expect(messageFor(failureOf(413, { error: 'too_large' }, null))).toBe(
+      'That file is over 5 MB. Please send a smaller PDF.',
+    );
+  });
+
   it('a refused filter is told in plain words, by its field', () => {
     expect(problemMessage('roles: pick at least one role (data rule 8)')).toBe(
       'Pick at least one role.',
@@ -46,13 +55,20 @@ describe('what the page says about a failure: its own words, never the api text'
       'Countries are two-letter codes, like DE or GB.',
     );
     expect(problemMessage('skills: not in the skill registry: Cobol, Fortran')).toBe(
-      'Jobfily does not know these skills: Cobol, Fortran. Check the spelling, or leave them out.',
+      'Joblify does not know these skills: Cobol, Fortran. Check the spelling, or leave them out.',
     );
+  });
+
+  it('a save or a removal the tracker refuses says why; an unknown code gets the fixed sentence', () => {
+    const refused = (code: string) => messageFor(failureOf(409, { error: code }, null));
+    expect(refused('hidden')).toContain('You marked this job "not for me"');
+    expect(refused('moved')).toContain('This job has moved on your tracker since');
+    expect(refused('constructor')).toBe('Something went wrong. Please try again.');
   });
 
   it('asking to be emailed about a field that has jobs is told in plain words', () => {
     expect(problemMessage('notifyWhenFieldOpens: only for a field with no jobs yet')).toBe(
-      'Emails are only for a field Jobfily has no jobs in yet. Pick your field and try again.',
+      'Emails are only for a field Joblify has no jobs in yet. Pick your field and try again.',
     );
   });
 
@@ -75,7 +91,7 @@ describe('what the page says about a failure: its own words, never the api text'
   it('an api that is down says so plainly and can be tried again', () => {
     const down = failureOf(502, null, null);
     expect(messageFor(down)).toBe(
-      'Jobfily is not answering right now. Please try again in a moment.',
+      'Joblify is not answering right now. Please try again in a moment.',
     );
     expect(canRetry(down)).toBe(true);
     expect(canRetry(failureOf(400, null, null))).toBe(false);

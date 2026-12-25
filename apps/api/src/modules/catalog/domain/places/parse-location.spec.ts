@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { countriesOf, MAX_LOCATION_CHARS, parseLocation } from './parse-location.js';
+import { cpuMs } from '../../../../testing/cpu-ms.js';
 
 /**
  * Wall-clock guards hold in unit runs and CI. Under Stryker every statement is instrumented (a
@@ -10,16 +11,6 @@ const timed = it.skipIf(process.env.STRYKER_MUTATOR_WORKER !== undefined);
 // Every location string here is real: from evals/tagger/tune.json inputs or from the 2026-11-28 bulk
 // crawl (not in the repo), as the board adapters print it. The board and
 // count after a string say where it came from and how often it was seen.
-/** Fastest of three runs, in ms: backtracking is slow every time, a garbage-collection pause once. */
-function fastest(run: () => void): number {
-  let best = Infinity;
-  for (let i = 0; i < 3; i++) {
-    const started = performance.now();
-    run();
-    best = Math.min(best, performance.now() - started);
-  }
-  return best;
-}
 const countries = (text: string | null) => countriesOf(parseLocation(text));
 
 describe('parseLocation: the four boards as they write places', () => {
@@ -389,7 +380,7 @@ describe('parseLocation: quoting and size', () => {
     for (const unit of ['London, UK / Remote - US; ', 'remote ', 'a, ', 'x/', ' ', '(']) {
       const text = unit.repeat(Math.ceil(200_000 / unit.length));
       expect(
-        fastest(() => parseLocation(text)),
+        cpuMs(() => parseLocation(text)),
         JSON.stringify(unit),
       ).toBeLessThan(100);
     }

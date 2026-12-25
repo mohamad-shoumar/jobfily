@@ -88,7 +88,7 @@ test.describe('the Render web service: Caddy on PORT in front of the api, one co
     });
     expect(res.status()).toBe(401);
     expect(res.headers()['www-authenticate']).toBe(
-      `Bearer resource_metadata="${publicOrigin}/.well-known/oauth-protected-resource/api/mcp", scope="shortlist:read shortlist:write"`,
+      `Bearer resource_metadata="${publicOrigin}/.well-known/oauth-protected-resource/api/mcp", scope="shortlist:read shortlist:write applications:read applications:write profile:read profile:write"`,
     );
     expectSecurityHeaders(res);
   });

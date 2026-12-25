@@ -2,26 +2,32 @@
 export type Route =
   | 'home'
   | 'shortlist'
+  | 'tracker'
   | 'hidden'
   | 'account'
+  | 'profile'
   | 'welcome'
   | 'privacy'
   | 'sign_in'
   | 'email_landing'
   | 'consent'
+  | 'stats'
   | 'not_found';
 
 /** Each page's path. The email link's page is EMAIL_LINK_PATH in the api; the consent page's, ADR 014. */
 export const PATHS = {
   home: '/',
   shortlist: '/shortlist',
+  tracker: '/tracker',
   hidden: '/hidden',
   account: '/account',
+  profile: '/profile',
   welcome: '/welcome',
   privacy: '/privacy',
   sign_in: '/sign-in',
   email_landing: '/sign-in/email',
   consent: '/oauth/consent',
+  stats: '/stats',
 } as const satisfies Record<Exclude<Route, 'not_found'>, string>;
 
 const BY_PATH = new Map<string, Route>(
@@ -35,25 +41,34 @@ export function routeFor(pathname: string): Route {
 }
 
 /** Pages that need a session: signed out, they send you to sign in and bring you back. */
-export const SIGNED_IN_ONLY: ReadonlySet<Route> = new Set<Route>(['hidden', 'account', 'welcome']);
+export const SIGNED_IN_ONLY: ReadonlySet<Route> = new Set<Route>([
+  'tracker',
+  'hidden',
+  'account',
+  'profile',
+  'welcome',
+]);
 
 const TITLES: Record<Route, string | null> = {
   home: null,
   shortlist: 'Shortlist',
+  tracker: 'Tracker',
   hidden: 'Jobs you hid',
   account: 'Account',
+  profile: 'Your profile',
   welcome: 'Welcome',
   privacy: 'Privacy',
   sign_in: 'Sign in',
   email_landing: 'Signing in',
   consent: 'Connect an assistant',
+  stats: 'Site stats',
   not_found: 'Page not found',
 };
 
 /** The browser tab's title: the page, then the app's name. */
 export function titleFor(route: Route): string {
   const title = TITLES[route];
-  return title === null ? 'Jobfily' : `${title} · Jobfily`;
+  return title === null ? 'Joblify' : `${title} · Joblify`;
 }
 
 /**

@@ -6,7 +6,7 @@ import type {
   Role,
   Tagged,
 } from '../modules/catalog/domain/taxonomy.js';
-import type { PostingInput as PostingInputSchema } from './labels.js';
+import type { CategoryLabel, PostingInput as PostingInputSchema } from './labels.js';
 
 /**
  * What the code under test must implement for the evals in docs/evals.md.
@@ -80,3 +80,27 @@ export class EvalSetupError extends Error {}
  * Any other answer, or a throw, is never right (see score-dedup.ts).
  */
 export type SameOpeningFn = (a: PostingInput, b: PostingInput) => boolean;
+
+/** Eval 8: what the categorizer says of one question (a category id or "unknown"). */
+export interface CategoryAnswer {
+  category: string;
+  subject: string | null;
+  confident: boolean;
+}
+
+/** What the runner needs to start the question categorizer (`pnpm eval categories`). */
+export interface CategorizerOptions {
+  /** Folder of the recorded replies: evals/categories/replies, or the outside folder's. */
+  repliesDir: string;
+  record: boolean;
+  maxUsd: number;
+}
+
+/** The categorizer the runner scores: every item at once, in batches as production asks them. */
+export interface CategorizerTarget {
+  title: string;
+  categorize: (
+    questions: { question: string; kind: CategoryLabel['kind']; options: string[] }[],
+  ) => Promise<(CategoryAnswer | undefined)[]>;
+  finish: () => TaggerTargetFinish;
+}

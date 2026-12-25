@@ -16,6 +16,8 @@ export interface ShortlistCursor {
 
 const VERSION = 1;
 const MAX_SKILLS = 320;
+/** The score is an integer in the query; a larger one would fail there. */
+const MAX_TITLE_WORDS = 2147483647;
 const MICROSECONDS = /^-?\d{1,18}$/;
 const BIGINT_ID = /^[1-9]\d{0,18}$/;
 
@@ -38,7 +40,7 @@ export function decodeCursor(text: string): ShortlistCursor | null {
   if (!Array.isArray(parts) || parts.length !== 5) return null;
   const [version, skills, titleWords, listedUs, id] = parts as unknown[];
   if (version !== VERSION) return null;
-  if (!count(skills, MAX_SKILLS) || !count(titleWords, Number.MAX_SAFE_INTEGER)) return null;
+  if (!count(skills, MAX_SKILLS) || !count(titleWords, MAX_TITLE_WORDS)) return null;
   if (typeof listedUs !== 'string' || !MICROSECONDS.test(listedUs)) return null;
   if (typeof id !== 'string' || !BIGINT_ID.test(id) || BigInt(id) > 9223372036854775807n) {
     return null;

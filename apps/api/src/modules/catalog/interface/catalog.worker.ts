@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { AiTagPosting, type AiTagOutcome } from '../application/ai-tag-posting.js';
 import { AI_TAG_QUEUE, type AiTagJob } from '../application/ports/ai-tag-queue.js';
+import { ModelUnavailableError } from '../application/ports/tag-model.js';
 import type { CatalogConfig } from './catalog.config.js';
 import type { JobQueue } from '../../platform/application/job-queue.js';
 import { JOB_QUEUE } from '../../platform/interface/job-queue.module.js';
@@ -47,11 +48,28 @@ export class AiTagLog {
   private day: string | null = null;
   private deferred = 0;
 
+  private saidUnavailable = false;
+
   constructor(private readonly capUsd: number) {}
 
+  /** The model can't be reached at all: said once, until a posting is read again. */
+  unavailable(reason: string): string[] {
+    if (this.saidUnavailable) return [];
+    this.saidUnavailable = true;
+    return [
+      `AI tagging: ${reason}; postings keep their code tags, and \`pnpm ai-backfill\` reads them later`,
+    ];
+  }
+
   lines(outcome: AiTagOutcome): string[] {
-    if (outcome.outcome === 'tagged' && outcome.fallback === 'model_error') {
-      return ['AI tagging: a model call failed; the posting keeps its code tags'];
+    if (outcome.outcome === 'tagged') {
+      this.saidUnavailable = false;
+      return outcome.fallback === 'model_error'
+        ? [
+            `AI tagging: a model call failed (${outcome.fallbackDetail}); ` +
+              'the posting keeps its code tags',
+          ]
+        : [];
     }
     if (outcome.outcome !== 'deferred') return [];
     const { day } = outcome;
@@ -92,11 +110,7 @@ export class CatalogWorker implements OnApplicationBootstrap {
     await this.queue.work<FetchBoardJob>(
       FETCH_BOARD_QUEUE,
       async (job) => {
-        const since = job.data.aiBackfillSince;
-        const result = await this.fetchBoard.execute(
-          job.data.boardId,
-          since ? { aiBackfillSince: new Date(since) } : {},
-        );
+        const result = await this.fetchBoard.execute(job.data.boardId);
         // A failed fetch is an answer, not a crash: the job completes, the board keeps its old
         // last_fetched_at, and tomorrow's fetch tries again.
         if (result.outcome === 'fetched') this.logger.log(describeFetch(result));
@@ -123,7 +137,14 @@ export class CatalogWorker implements OnApplicationBootstrap {
     await this.queue.work<AiTagJob>(
       AI_TAG_QUEUE,
       async (job) => {
-        for (const line of log.lines(await use.execute(job.data))) this.aiLogger.warn(line);
+        try {
+          for (const line of log.lines(await use.execute(job.data))) this.aiLogger.warn(line);
+        } catch (error) {
+          if (error instanceof ModelUnavailableError) {
+            for (const line of log.unavailable(error.message)) this.aiLogger.warn(line);
+          }
+          throw error; // back to the queue, which tries the job twice more
+        }
       },
       { keyed: true, concurrency: ai.concurrency },
     );

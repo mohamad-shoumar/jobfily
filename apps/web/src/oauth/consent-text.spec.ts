@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ConsentResponse } from '@jobfily/shared';
-import { clientLine, consentError, framed } from './consent-text';
+import { type ConsentResponse, EXTENSION_REDIRECT_URI } from '@jobfily/shared';
+import { clientLine, consentError, framed, isExtension } from './consent-text';
 
 const claude: ConsentResponse = {
   client: {
@@ -27,7 +27,7 @@ describe('the consent page text', () => {
         ...claude,
         client: { id: 'jfm_x', kind: 'registered', name: 'Some Tool', uri: null, domain: null },
       }),
-    ).toBe('"Some Tool" (a name the app gave itself; Jobfily has not checked it)');
+    ).toBe('"Some Tool" (a name the app gave itself; Joblify has not checked it)');
     expect(
       clientLine({
         ...claude,
@@ -36,10 +36,19 @@ describe('the consent page text', () => {
     ).toBe('An app that gave no name');
   });
 
+  it('the Joblify extension is known by where its answer goes, never by the name a client gives', () => {
+    expect(isExtension({ ...claude, redirectUri: EXTENSION_REDIRECT_URI })).toBe(true);
+    expect(isExtension({ ...claude, redirectUri: `${EXTENSION_REDIRECT_URI}/x` })).toBe(false);
+    expect(
+      isExtension({ ...claude, client: { ...claude.client, name: 'Joblify extension' } }),
+    ).toBe(false);
+  });
+
   it('a request the server would not send on says why, from a fixed list only', () => {
     expect(consentError('client')).toMatch(/app asking is unknown/);
     expect(consentError('redirect_uri')).toMatch(/address it did not register/);
-    expect(consentError('<script>alert(1)</script>')).toBe(consentError('anything else'));
+    for (const other of ['<script>alert(1)</script>', 'constructor', '__proto__'])
+      expect(consentError(other)).toBe(consentError('anything else'));
   });
 
   it('the page knows when another site shows it in a frame, so it never offers Allow there (clickjacking)', () => {

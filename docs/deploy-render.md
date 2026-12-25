@@ -1,6 +1,6 @@
-# Deploying Jobfily on Render
+# Deploying Joblify on Render
 
-This guide puts Jobfily on [Render](https://render.com) from the Blueprint in the repo, `render.yaml`. Why it is built this way is [ADR 017](adr/017-render.md). To run Jobfily on your own server with Docker Compose instead, see [deploy.md](deploy.md). Everything below uses the placeholder domain `jobfily.example`.
+This guide puts Joblify on [Render](https://render.com) from the Blueprint in the repo, `render.yaml`. Why it is built this way is [ADR 017](adr/017-render.md). To run Joblify on your own server with Docker Compose instead, see [deploy.md](deploy.md). Everything below uses the placeholder domain `jobfily.example`.
 
 ```
 Visitor ─► Cloudflare ─► Render's load balancer (HTTPS ends here)
@@ -29,14 +29,14 @@ All three are on paid plans: the pre-deploy command, SSH and backups need them.
 
 ## Before you start
 
-- A Render account, and your copy (fork) of the Jobfily repository on GitHub.
+- A Render account, and your copy (fork) of the Joblify repository on GitHub.
 - A domain whose DNS you control.
 - A [Resend](https://resend.com) account, for the sign-in emails.
 - Optional: a Google OAuth client, for "Continue with Google".
 - Your list of job boards, as a CSV file (step 7).
 - Docker on your computer, for loading the boards list (step 7).
 
-Not set up by this guide: the catalog AI tagger. It needs the Claude Code CLI signed in where the worker runs, and the image does not include it, so `CATALOG_AI_TAGGER` stays `off`.
+The servers never call a model: the catalog AI tagger needs the Claude Code CLI signed in, which the image does not include, so `CATALOG_AI_TAGGER` stays `off`. New postings get the code rules' tags, and you can have the model read them from your own computer (step 12).
 
 ## 1. Resend (sign-in emails)
 
@@ -59,7 +59,7 @@ Keep its client ID and client secret for step 3. Without them, Google sign-in is
 
 ## 3. Create the Blueprint
 
-1. In the Render Dashboard, connect your GitHub account and give Render access to your Jobfily repository.
+1. In the Render Dashboard, connect your GitHub account and give Render access to your Joblify repository.
 2. Click **New > Blueprint** and **Connect** next to the repository.
 3. Give the Blueprint a name, pick the branch to deploy, and leave **Blueprint Path** empty (Render then reads `render.yaml` at the root).
 4. Render asks for the values the file leaves out (`sync: false`). It asks only now, when the services are created; later you change them on the service's **Environment** page.
@@ -68,15 +68,18 @@ Keep its client ID and client secret for step 3. Without them, Google sign-in is
    | ---------------------- | ---------------------------------------------------------------------------------------------------- |
    | `PUBLIC_BASE_URL`      | `https://jobfily.example`: your domain, https, no path or trailing slash                             |
    | `RESEND_API_KEY`       | the key from step 1                                                                                  |
-   | `MAIL_FROM`            | an address on the verified domain, with a name if you like: `Jobfily <sign-in@mail.jobfily.example>` |
+   | `MAIL_FROM`            | an address on the verified domain, with a name if you like: `Joblify <sign-in@mail.jobfily.example>` |
    | `GOOGLE_CLIENT_ID`     | from step 2, or leave empty                                                                          |
    | `GOOGLE_CLIENT_SECRET` | from step 2, or leave empty (both or neither)                                                        |
+   | `OWNER_EMAILS`         | the email you sign in with, to see the site stats at `/stats`; several separated by commas; or empty |
 
-   All five belong to `jobfily-web`. The worker reads none of them.
+   All six belong to `jobfily-web`. The worker reads none of them. Render also asks for `VITE_EXTENSION_STORE_ID` and `VITE_EXTENSION_STORE_URL`: leave both empty until the extension is in the Chrome Web Store ([below](#chrome-web-store)).
 
 5. Click **Apply**. Render creates the database, the environment group and both services, builds the image for each service, runs `jobfily migrate up` before each one starts, and then starts them.
 
 `PUBLIC_BASE_URL` must be the address people will use. Sign-in links, Google's redirect and the OAuth issuer all point there, and the api refuses a change request from any other origin. The service's `onrender.com` address shows the app, but signing in works only at `PUBLIC_BASE_URL`.
+
+`OWNER_EMAILS` says who sees the site stats (`/stats`: sign-ups, connections, Autofill, tracker stages and open jobs, counts only); for anyone else the page and its api route do not exist. On a Blueprint created before this setting, Render does not ask for it: open `jobfily-web`, **Environment**, add `OWNER_EMAILS` with your sign-in email, and **Save and deploy** (the api reads it at start, nothing is rebuilt). Then sign in with that email: the account page links **Site stats**. A value that is not a list of emails stops the api at start, and the log names `OWNER_EMAILS` (never the value).
 
 ## 4. Your domain
 
@@ -97,7 +100,7 @@ Add the other two on `jobfily-web`, **Environment**, then **Save, rebuild, and d
 - `VITE_PRIVACY_CONTACT`: the address for privacy and account questions, such as `privacy@jobfily.example`. Until it is set, the page shows that placeholder.
 - `VITE_SOURCE_CODE_URL`: your repository's https address. Until it is set, no "Source code" link is shown.
 
-Render passes a service's environment variables to the Docker build as build arguments. The Dockerfile reads only these four (and none of your secrets).
+Render passes a service's environment variables to the Docker build as build arguments. The Dockerfile reads only these four and the two for the [Chrome Web Store](#chrome-web-store) (and none of your secrets).
 
 ## 6. First checks
 
@@ -172,11 +175,42 @@ The two services deploy on their own, and both run the migration; whichever runs
 
 A change to `render.yaml` is applied to the services and the database on the next Blueprint sync; values you set by hand that the file also sets are overwritten then.
 
+### To the release with the tracker, work history and Autofill
+
+It adds migrations 0017 to 0022 and needs no new setting on either service.
+
+1. **Recovery**, **Create export** on `jobfily-db`, and download it: the way back to today's data (step 10).
+2. Check that `VITE_SOURCE_CODE_URL` is set on `jobfily-web` (step 5): the Autofill dialog then shows the `git clone` line of its install steps.
+3. Push. Both services must deploy: the worker closes Applied cards with no reply at 05:00 UTC.
+4. Check the deploy's log for `migrate up: done`, then sign in, save a job and open the Tracker.
+5. Build the extension for your address, load it, connect it, and fill one form without submitting it: the steps are in the web app, under **Autofill** on any job ([README](../README.md#the-browser-extension)). It is built on each user's computer, not by Render, and only for the address it was built with.
+
+Assistants connected before keep working, with the shortlist tools only; for the new tools, users disconnect the assistant on the account page and add Joblify to it again. The migrations change no existing row.
+
 ## 9. Rolling back
 
 - **No new migrations in the bad release:** open the service, **Deploys**, and click **Rollback** on the last good deploy. Do it for both services. A rollback from the dashboard turns off automatic deploys for that service; turn them back on in **Settings** once the fix is pushed.
-- **The bad release added migrations:** undo them first, while the new build is still running (only it has their `down` files). In `jobfily-worker`, **Shell**, run `jobfily migrate down` once per migration the release added; then roll back both services as above.
+- **The bad release added migrations:** leave the database as it is, and deploy the previous commit without the pre-deploy command, as below. Migrations only add (step 8), so the previous build runs on the newer schema. Do not use **Rollback** here: it runs the old deploy's own `jobfily migrate up`, which refuses a database with migrations it does not know. `jobfily migrate down` deletes the new tables with all that users saved in them: it is the last choice, never the first. The steps are below.
 - **Data went wrong:** restore the database (next step).
+
+### Back from the release with the tracker, work history and Autofill
+
+Best is a fix pushed on top. When that cannot wait, there are two ways.
+
+**Keep the data (the safe way).** The previous api and worker run on the new tables and do not use them, so users' trackers, work histories and saved answers wait in the database for the next release:
+
+1. On both services, clear **Pre-Deploy Command** in **Settings**, and change nothing in the database.
+2. On both services, use **Manual Deploy**, **Deploy a specific commit** with the previous release's commit. This also turns off automatic deploys for the service. Do not use **Rollback**: [Render runs the pre-deploy command of the deploy you go back to](https://render.com/docs/rollbacks), whatever **Settings** says now, and the previous build's `jobfily migrate up` stops at `previously executed migration 0017_applications is missing`. If that happened, nothing is lost and the running build keeps serving: go on from step 1.
+3. Before the next release, put the command back (`jobfily migrate up`, as in `render.yaml`) and turn automatic deploys on again.
+
+Meanwhile the previous account page cannot show the list of connections of a user who connected the extension, or an assistant with the new permissions; **Log out everywhere** still ends them. A profile with a pay figure over 100 million shows its pay step blank; the figures stay stored unless the user saves that step again.
+
+**Undo the migrations (deletes data).** This deletes every user's tracker, work history, saved answers and fills, the extension's connections and the categories of form questions; assistants keep the shortlist permissions and lose the new ones for good, also after you upgrade again. Only when the new tables themselves are the problem:
+
+1. Create an export of `jobfily-db` and download it.
+2. Turn off automatic deploys for both services (**Settings**), or the next push migrates up again.
+3. In `jobfily-worker`, **Shell**, while the new build still runs (only it has the `down` files), run `jobfily migrate down` exactly six times (0022, 0021, 0020, 0019, 0018, 0017). Each prints `migrate down: done`; a seventh would undo one of the previous release's. Until step 4 is done, the shortlist, the tracker, the profile's work history and Autofill answer signed-in users with errors.
+4. **Rollback** both services to their last deploy before the release.
 
 ## 10. Backups
 
@@ -190,11 +224,54 @@ The values you typed in step 3 live only in Render; keep a copy in a password ma
 
 Each service's **Logs** page shows its output:
 
-- `jobfily-web`: the api's lines and Caddy's JSON lines, side by side. The api logs MCP tool calls without their arguments, and each sign-in email as `sign-in email sent to a mailbox at <domain>, resend id <id>`.
+- `jobfily-web`: the api's lines and Caddy's JSON lines, side by side. The api logs each Autofill report as ids, state and counts, never a question or an answer, and MCP tool calls without their arguments, and each sign-in email as `sign-in email sent to a mailbox at <domain>, resend id <id>`.
 - `jobfily-worker`: one line per board fetch, and once a day (04:30 UTC) `expired rows deleted: ...`.
 - The deploy's log shows the build and the pre-deploy `migrate up: done`.
 
 Caddy writes no access log; add `log` to the site block in `deploy/Caddyfile.render` if you want one.
+
+## 12. Tag the catalog from your computer (optional)
+
+The daily fetch tags new postings with code rules. `pnpm tag-render` has Claude Haiku read the ones it has not read yet, through the Claude Code CLI on your computer, and stores its checked tags in the deployed database. It opens the database to your address, works, and closes it again.
+
+You need the repository checked out at the deployed commit with `pnpm install` done, the Claude Code CLI signed in (`claude`), and a Render API key (**Account Settings**, **API Keys**) in a file only you can read.
+
+```sh
+export RENDER_API_KEY_FILE=/path/to/render-api-key   # or RENDER_API_KEY
+export CATALOG_AI_DAILY_USD=1                        # the most a UTC day may cost, API list price
+
+pnpm tag-render status              # the allow list as it is; changes nothing
+pnpm tag-render --dry-run           # how many postings wait, and what reading them would cost
+pnpm tag-render --limit 300         # read at most 300, newest first
+```
+
+- **Days and speed:** `--days N` looks back N days instead of 30. `CATALOG_AI_CONCURRENCY` (2) is how many postings are read at once; with 4, 40 postings took about a minute.
+- **The daily cap** is counted in the deployed database, so two runs on one day share it. Costs are what the CLI reports at API list price, even when your plan covers the calls.
+- **Stopping:** Ctrl-C finishes the postings being read, then closes the database. Run the command again to go on: only postings the model has not read are picked.
+- **What it opens:** it adds `<your address>/32`, described as `jobfily tag-render, temporary`, next to what is on the allow list, and takes only that entry out again, also when the tagging fails. `--dry-run` opens the database too, since it has to count.
+- **If it was killed** (`kill -9`, a power cut), the entry stays. The next run refuses to start and says so; run `pnpm tag-render close`, from any computer, or remove the entry under **Info**, **Networking**. The postings being read at that moment stay charged their reserved $0.005 each.
+- **What it never prints:** the API key, and the database's address or password. They are not in any command's arguments either.
+- **Another database name:** set `RENDER_DATABASE` to its name or ID (`jobfily-db` unless set).
+
+The deployed worker is not involved: the command fetches each board that has waiting postings and tags them itself, so nothing is queued that a worker with the tagger off could take.
+
+## Chrome Web Store
+
+Until the extension is in the Chrome Web Store, the Autofill dialog has the steps to build it from source. To publish it there, unlisted (anyone with the link can install it; it is not in search):
+
+1. Build the zip for your address, from the release you deploy (the version rule is in [apps/extension/README.md](../apps/extension/README.md#the-chrome-web-store-build)):
+
+   ```sh
+   JOBFILY_STORE=1 JOBFILY_ORIGIN=https://jobfily.example pnpm --filter @jobfily/extension build
+   ```
+
+2. In the [Chrome Web Store developer dashboard](https://chrome.google.com/webstore/devconsole), click **New item** and upload `apps/extension/dist-store/joblify-extension-<version>.zip`. Fill in the listing and the **Privacy** tab (its privacy policy link is your `https://jobfily.example/privacy`), choose **Unlisted** under **Distribution**, and submit it for review.
+3. Copy the item's id (32 letters from a to p, shown with the item in the dashboard and as the last part of its store page's address) and the store page's address. On `jobfily-web`, **Environment**, set:
+   - `VITE_EXTENSION_STORE_ID`: the id. The web app talks to that copy first, then to one built from source; the api lets it in.
+   - `VITE_EXTENSION_STORE_URL`: the store page's address, starting `https://chromewebstore.google.com/detail/`. The Autofill dialog then shows **Add to Chrome**, with the build steps folded under it.
+4. **Save, rebuild, and deploy.** Both are built into the web app, so they take effect only with a new build. The worker needs neither.
+
+You can set both before the review ends: the page then links an item that is not yet installable, so set them when it is approved if you prefer. To update the extension, raise its version, build the zip again and click **Upload new package** on the item's **Package** page: the id and the address stay the same, and installed copies update themselves. Copies built from source keep working next to it.
 
 ## How this differs from Docker Compose
 

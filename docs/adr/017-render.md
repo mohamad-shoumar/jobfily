@@ -2,7 +2,7 @@
 
 **Status:** accepted, 2026-12-10
 
-**Context:** ADR 015 deploys Jobfily to one server with Docker Compose: Caddy at the edge, the api and the worker from one image, Neon Postgres (ADR 002). Running a server means patching it, hardening SSH and owning its firewall. A managed platform that builds the repo's Dockerfile and runs it removes that work, if it can keep what Caddy does today: `/api/*` to the api without its prefix and never buffered on `/api/mcp`, the two `/.well-known/oauth-*` paths to the api unchanged (ADR 014), the built web app with `index.html` for client routes, the CSP and the other security headers on every response, and the cache rules. Self-hosting with Compose must keep working.
+**Context:** ADR 015 deploys Joblify to one server with Docker Compose: Caddy at the edge, the api and the worker from one image, Neon Postgres (ADR 002). Running a server means patching it, hardening SSH and owning its firewall. A managed platform that builds the repo's Dockerfile and runs it removes that work, if it can keep what Caddy does today: `/api/*` to the api without its prefix and never buffered on `/api/mcp`, the two `/.well-known/oauth-*` paths to the api unchanged (ADR 014), the built web app with `index.html` for client routes, the CSP and the other security headers on every response, and the cache rules. Self-hosting with Compose must keep working.
 
 **Options:**
 

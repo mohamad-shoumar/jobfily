@@ -1,7 +1,12 @@
 import type { Clock } from '../../../shared/clock.js';
 import { contentHash } from '../domain/content-hash.js';
 import type { ParsedPosting } from '../domain/posting.js';
-import { aiPassDone, codeTags, type StoredTags } from '../domain/tagger/stored-tags.js';
+import {
+  aiPassDone,
+  codeTags,
+  fromOlderCodeRules,
+  type StoredTags,
+} from '../domain/tagger/stored-tags.js';
 import type { TaggerInput } from '../domain/tagger/types.js';
 import { verdictFor } from '../domain/verdict.js';
 import { attachToJobs, type PostingInHand } from './attach-jobs.js';
@@ -15,12 +20,13 @@ export const FETCH_BOARD_QUEUE = 'catalog.fetch-board';
 
 export interface FetchBoardJob {
   boardId: string;
-  /** ISO time: also queue the AI tagger for unchanged postings first seen since then (the backfill). */
-  aiBackfillSince?: string;
 }
 
 export interface FetchBoardOptions {
-  /** Also queue the AI tagger for unchanged open postings first seen since then that it has not read. */
+  /**
+   * Also queue the AI tagger for unchanged open postings first seen since then that it has not read
+   * (the backfill, ai-backfill.ts).
+   */
   aiBackfillSince?: Date;
 }
 
@@ -149,18 +155,22 @@ export class FetchBoard {
        * attached below, as the text is in hand.
        */
       const waiting: StoredPosting[] = [];
+      /** Of those to save: the text is the same, only the code rules changed since it was tagged. */
+      const unchangedText = new Set<string>();
       const touched = new Set<string>();
       let added = 0;
       let changed = 0;
       for (const [externalId, { posting, hash }] of listed) {
         const stored = open.get(externalId);
-        if (stored?.contentHash === hash) {
+        const same = stored?.contentHash === hash;
+        if (same && !fromOlderCodeRules(stored.taggerVersion)) {
           if (stored.verdict === 'developer' && (stored.jobId === null || !stored.printed)) {
             waiting.push(stored);
           }
           continue;
         }
-        if (stored) changed++;
+        if (same) unchangedText.add(externalId);
+        else if (stored) changed++;
         else added++;
         const tags = codeTags(hash, posting);
         const verdict = verdictFor(tags.tags.role);
@@ -202,7 +212,8 @@ export class FetchBoard {
         ],
         fetchedAt,
       );
-      const aiJobs: AiTagJob[] = toTag.map((t) => ({
+      const newText = toTag.filter((t) => !unchangedText.has(t.externalId));
+      const aiJobs: AiTagJob[] = newText.map((t) => ({
         postingId: idOf(t.externalId),
         contentHash: t.tags.contentHash,
         input: taggerInput(t.posting),

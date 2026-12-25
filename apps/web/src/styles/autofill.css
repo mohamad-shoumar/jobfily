@@ -1,0 +1,82 @@
+/* A job's Autofill: on the shortlist's rows, in the job drawer and on the tracker's cards. */
+
+.autofill {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.autofill-row {
+  margin-top: var(--space-1);
+}
+
+.autofill-status {
+  font-weight: 600;
+}
+
+.autofill-problem {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.autofill-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.autofill-row button,
+.autofill-row .button,
+.autofill-card button,
+.autofill-card .button {
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+/* The drawer's first line: Autofill takes the room the posting's link leaves. */
+.autofill-drawer {
+  flex: 1 0 100%;
+  font-size: var(--text-md);
+}
+
+.autofill-drawer .autofill-buttons > button.primary:first-child {
+  flex: 1 1 8rem;
+}
+
+.autofill ul {
+  padding-top: var(--space-2);
+}
+
+/* The drawer's second line: what else to do with the job, and the next one at its end. */
+.drawer-foot .next-job {
+  margin-left: auto;
+}
+
+@media (max-width: 40rem) {
+  .drawer-foot button,
+  .drawer-foot .button {
+    padding-inline: var(--space-3);
+  }
+}
+
+/* The install dialog: room for its commands. */
+.modal.wide {
+  width: min(36rem, calc(100vw - 2 * var(--space-4)));
+}
+
+.install-steps .copy-row {
+  margin-top: var(--space-2);
+}
+
+/* The build steps, folded under the store's button. */
+.install-yourself {
+  margin-top: var(--space-3);
+}
+
+.install-yourself summary {
+  cursor: pointer;
+  font-weight: 600;
+}

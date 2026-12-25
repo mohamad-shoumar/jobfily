@@ -1,5 +1,5 @@
 #!/bin/bash
-# Jobfily's Render web service (ADR 017): Caddy and the api in one container.
+# Joblify's Render web service (ADR 017): Caddy and the api in one container.
 #   Caddy  listens on Render's PORT (plain http; Render terminates HTTPS) with deploy/Caddyfile.render.
 #   api    listens on 127.0.0.1:3000 only, so nothing reaches it except through Caddy.
 # Render runs no init, so this script is the container's first process. If either process ends, the

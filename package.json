@@ -15,13 +15,16 @@
     "test:smoke": "pnpm --filter @jobfily/e2e test:smoke",
     "test:render-smoke": "pnpm --filter @jobfily/e2e test:render-smoke",
     "test": "pnpm test:unit && pnpm test:integration",
-    "eval": "cd apps/api && node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/evals/eval.cli.ts",
+    "eval": "cd apps/api && node --conditions=development --disable-warning=DEP0205 --import @swc-node/register/esm-register src/evals/eval.cli.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "ai-backfill": "pnpm --filter @jobfily/api ai-backfill",
+    "tag-render": "pnpm --filter @jobfily/api tag-render",
     "attach-backlog": "pnpm --filter @jobfily/api attach-backlog",
     "boards-import": "pnpm --filter @jobfily/api boards-import",
-    "title-weights": "pnpm --filter @jobfily/api title-weights"
+    "title-weights": "pnpm --filter @jobfily/api title-weights",
+    "question-inventory": "pnpm --filter @jobfily/api question-inventory",
+    "categorize-questions": "pnpm --filter @jobfily/api categorize-questions"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

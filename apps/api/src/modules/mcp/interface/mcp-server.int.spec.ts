@@ -21,6 +21,7 @@ import {
 import { createTestDatabase, type TestDatabase } from '../../../testing/test-database.js';
 import { storeTuneJobs, tunePosting } from '../../../testing/tune-catalog.js';
 import { sha256 } from '../domain/hash.js';
+import { ASSISTANT_SCOPES, TOOL_SCOPES } from '../domain/scopes.js';
 
 // The MCP server and its authorization server through the real NestJS api on real Postgres, behind
 // the app origin's routing (/api, /.well-known), with the SDK's own client over Streamable HTTP. The
@@ -157,7 +158,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       const res = await post(toolsList);
       expect(res.status).toBe(401);
       expect(res.headers.get('www-authenticate')).toBe(
-        `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/api/mcp", scope="shortlist:read shortlist:write"`,
+        `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/api/mcp", scope="${ASSISTANT_SCOPES.join(' ')}"`,
       );
     });
 
@@ -168,7 +169,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       expect(body).toMatchObject({
         resource: `${origin}/api/mcp`,
         authorization_servers: [origin],
-        scopes_supported: ['shortlist:read', 'shortlist:write'],
+        scopes_supported: [...ASSISTANT_SCOPES],
         bearer_methods_supported: ['header'],
       });
     });
@@ -186,7 +187,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
         grant_types_supported: ['authorization_code', 'refresh_token'],
         code_challenge_methods_supported: ['S256'],
         token_endpoint_auth_methods_supported: ['none'],
-        scopes_supported: ['shortlist:read', 'shortlist:write'],
+        scopes_supported: [...ASSISTANT_SCOPES],
       });
       expect(body).toMatchObject({
         client_id_metadata_document_supported: true,
@@ -199,19 +200,12 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
     it('registration, consent with a session, code with state and issuer, token: the tools are listed', async () => {
       expect(adaProvider.approval).toMatchObject({ iss: origin });
       expect(adaProvider.approval!.consent).toMatchObject({
-        client: { kind: 'registered', name: 'Jobfily test client', domain: null },
+        client: { kind: 'registered', name: 'Joblify test client', domain: null },
         redirectHost: '127.0.0.1',
         loopbackOnly: true,
       });
       const { tools } = await ada.listTools();
-      expect(tools.map((tool) => tool.name).sort()).toEqual([
-        'get_filters',
-        'get_job',
-        'hide_job',
-        'search_jobs',
-        'set_filters',
-        'unhide_job',
-      ]);
+      expect(tools.map((tool) => tool.name).sort()).toEqual(Object.keys(TOOL_SCOPES).sort());
       for (const tool of tools) expect(tool.description!.length).toBeGreaterThan(40);
     });
 
@@ -228,7 +222,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
         redirectHost: 'claude.ai',
         loopbackOnly: false,
       });
-      expect((await claude.listTools()).tools).toHaveLength(6);
+      expect((await claude.listTools()).tools).toHaveLength(13);
       await claude.close();
     });
 
@@ -259,6 +253,9 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       expect(jobs.map((j) => j.id).sort()).toEqual([calder, surfshark].sort());
       for (const job of jobs) expect(job.reasons.length).toBeGreaterThan(0);
       expect(found.notice).toMatch(/employer/i);
+      // "UK", as people write it, is GB, the code jobs carry.
+      const british = data(await call(ada, 'search_jobs', { countries: ['uk', 'DE'] }));
+      expect(british.filters).toMatchObject({ countries: ['GB', 'DE'] });
     });
 
     it("get_job gives the tags with the posting's words and the posting's text in a field marked as the employer's", async () => {
@@ -417,7 +414,7 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       const newest = before.connections[0]!;
       expect(newest).toMatchObject({
         clientName: 'Raw client',
-        scopes: ['shortlist:read', 'shortlist:write'],
+        scopes: [...ASSISTANT_SCOPES],
       });
       // Another user disconnecting it is "not found", like a connection that does not exist.
       const theirs = await fetch(`${origin}/api/me/connections/${newest.id}`, {
@@ -490,7 +487,79 @@ describe('the MCP server with OAuth (ADR 014, eval 13)', () => {
       );
       expect(write.status).toBe(403);
       expect(write.headers.get('www-authenticate')).toBe(
-        `Bearer error="insufficient_scope", error_description="hide_job needs shortlist:write", resource_metadata="${origin}/.well-known/oauth-protected-resource/api/mcp", scope="shortlist:read shortlist:write"`,
+        `Bearer error="insufficient_scope", error_description="hide_job needs shortlist:write", resource_metadata="${origin}/.well-known/oauth-protected-resource/api/mcp", scope="${ASSISTANT_SCOPES.join(' ')}"`,
+      );
+    });
+
+    it('a body the scope check could not read never runs a tool: a read-only token with an odd Content-Type changes nothing', async () => {
+      const { access_token } = await connectRaw(graceCookie, 'shortlist:read');
+      const before = data(await call(grace, 'get_filters'));
+      const save = {
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: { name: 'set_filters', arguments: { roles: ['embedded'] } },
+      };
+      // A no-break space beside the media type: the api's JSON parser passes the body over, and the
+      // MCP transport, which trims it, would read and run the body itself.
+      for (const type of ['application/json\u00a0', 'application/json\u00a0;', 'text/plain']) {
+        const res = await post(save, { ...bearer(access_token), 'content-type': type });
+        expect([400, 415], JSON.stringify(type)).toContain(res.status);
+      }
+      expect(data(await call(grace, 'get_filters'))).toEqual(before);
+    });
+
+    it('a list far over its limit is refused in a short answer, not one line per item', async () => {
+      const wrong = Array.from({ length: 20_000 }, () => 1);
+      const res = await post(
+        {
+          jsonrpc: '2.0',
+          id: 5,
+          method: 'tools/call',
+          params: { name: 'set_filters', arguments: { roles: wrong, countries: wrong } },
+        },
+        bearer((await connectRaw(graceCookie)).access_token),
+      );
+      const answer = await res.text();
+      expect(answer).toContain('"isError":true');
+      expect(answer.length).toBeLessThan(5_000);
+    });
+
+    it('each message of a batch counts against the 120 a minute, so a batch is no way around the limit', async () => {
+      const { access_token } = await connectRaw(graceCookie);
+      const second = new Date().getUTCSeconds();
+      if (second > 50) await new Promise((r) => setTimeout(r, (61 - second) * 1000));
+      const batch = (n: number) =>
+        Array.from({ length: n }, (_, id) => ({
+          jsonrpc: '2.0',
+          id,
+          method: 'tools/call',
+          params: { name: 'get_filters', arguments: {} },
+        }));
+      for (let sent = 0; sent < 120; sent += 10) {
+        const answered = await post(batch(10), bearer(access_token));
+        expect(answered.status).toBe(200);
+        expect((await answered.json()) as unknown[]).toHaveLength(10);
+      }
+      const over = await post(batch(2), bearer(access_token));
+      expect(over.status).toBe(429);
+      expect(Number(over.headers.get('retry-after'))).toBeGreaterThan(0);
+    }, 30_000);
+
+    it('a batch of more than 10 messages is refused whole, saying how many to send', async () => {
+      const { access_token } = await connectRaw(graceCookie);
+      const res = await post(
+        Array.from({ length: 11 }, (_, id) => ({
+          jsonrpc: '2.0',
+          id,
+          method: 'tools/call',
+          params: { name: 'get_filters', arguments: {} },
+        })),
+        bearer(access_token),
+      );
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: { message: string } }).error.message).toContain(
+        'at most 10',
       );
     });
 

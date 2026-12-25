@@ -5,7 +5,16 @@ import { z } from 'zod';
  * connected assistants.
  */
 
-export const McpScope = z.enum(['shortlist:read', 'shortlist:write']);
+/** What a connection may do. `autofill` is the Joblify extension's alone, the others assistants'. */
+export const McpScope = z.enum([
+  'shortlist:read',
+  'shortlist:write',
+  'applications:read',
+  'applications:write',
+  'profile:read',
+  'profile:write',
+  'autofill',
+]);
 export type McpScope = z.infer<typeof McpScope>;
 
 /** GET /oauth/requests/:id: what an assistant asks for, for the consent page. */
@@ -33,7 +42,7 @@ export const ConsentAnswer = z.object({ redirectTo: z.string() });
 export type ConsentAnswer = z.infer<typeof ConsentAnswer>;
 
 /**
- * GET /me/connections: the assistants the user connected, newest first. An expired one can no longer
+ * GET /me/connections: the assistants and the extension the user connected, newest first. An expired one can no longer
  * be used (its sign-in ran out) and stays listed until the user disconnects it.
  */
 export const ConnectionsResponse = z.object({

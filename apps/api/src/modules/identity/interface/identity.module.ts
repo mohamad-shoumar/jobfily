@@ -32,7 +32,7 @@ import {
 } from '../infrastructure/google-oidc-provider.js';
 import { AuthController } from './auth.controller.js';
 import { GoogleController } from './google.controller.js';
-import { OriginGuard, SessionGuard } from './guards.js';
+import { OriginGuard, OwnerGuard, SessionGuard } from './guards.js';
 import type { IdentityConfig } from './identity.config.js';
 import {
   IDENTITY_SETTINGS,
@@ -60,6 +60,7 @@ export class IdentityModule {
       secureCookies: config.secureCookies,
       sessionCookie: sessionCookieName(config.secureCookies),
       googleEnabled: config.google !== null,
+      owners: config.owners,
     };
     const providers: Provider[] = [
       { provide: IDENTITY_SETTINGS, useValue: settings },
@@ -135,6 +136,7 @@ export class IdentityModule {
       },
       OriginGuard,
       SessionGuard,
+      OwnerGuard,
     ];
     const controllers: Type<unknown>[] = [AuthController, MeController];
     const google = config.google;
@@ -173,7 +175,7 @@ export class IdentityModule {
       global: true,
       controllers,
       providers,
-      exports: [SessionGuard, ResolveSession, IDENTITY_SETTINGS],
+      exports: [SessionGuard, OwnerGuard, ResolveSession, GetAccount, IDENTITY_SETTINGS],
     };
   }
 }

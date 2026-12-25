@@ -1,4 +1,4 @@
-# Caddy inside Jobfily's Render web service (ADR 017): the same site as deploy/Caddyfile (the routes
+# Caddy inside Joblify's Render web service (ADR 017): the same site as deploy/Caddyfile (the routes
 # and headers are jobfily.caddy), but behind Render's proxy, which terminates HTTPS. Caddy listens on
 # plain http at Render's PORT; the api listens on 127.0.0.1:3000 in the same container
 # (deploy/render-start.sh starts both).

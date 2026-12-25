@@ -5,11 +5,14 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { GetAccount } from '../application/account.js';
 import { ResolveSession, type CurrentUser } from '../application/sessions.js';
 import { clearCookie, cookieIn } from '../domain/cookies.js';
 import { changesState, sameOrigin } from '../domain/origin.js';
+import { isOwner } from '../domain/owners.js';
 import { addCookies, type HttpRequest, type HttpResponse } from './http.js';
 import { IDENTITY_SETTINGS, type IdentitySettings } from './identity.tokens.js';
 
@@ -62,6 +65,35 @@ export class SessionGuard implements CanActivate {
         );
       throw new UnauthorizedException({ error: 'signed_out' });
     }
+    req.user = user;
+    return true;
+  }
+}
+
+/**
+ * For the site owner's routes (OWNER_EMAILS). Anyone else, signed in or not, gets the 404 the api
+ * gives for a path it does not have, word for word, and no cookie is cleared: nothing tells them the
+ * route exists. Reads only: it does no Origin check, so it is for GET routes.
+ */
+@Injectable()
+export class OwnerGuard implements CanActivate {
+  constructor(
+    @Inject(ResolveSession) private readonly resolve: ResolveSession,
+    @Inject(GetAccount) private readonly accounts: GetAccount,
+    @Inject(IDENTITY_SETTINGS) private readonly settings: IdentitySettings,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const req = context.switchToHttp().getRequest<HttpRequest>();
+    // Nest's own answer for an unknown route (its RouterExplorer's not-found handler).
+    const notFound = new NotFoundException(`Cannot ${req.method} ${req.originalUrl ?? req.url}`);
+    if (changesState(req.method) || this.settings.owners.length === 0) throw notFound;
+    const header = req.headers.cookie;
+    const user = await this.resolve.execute(
+      cookieIn(typeof header === 'string' ? header : undefined, this.settings.sessionCookie),
+    );
+    const account = user ? await this.accounts.execute(user.userId) : null;
+    if (!user || !account || !isOwner(account.email, this.settings.owners)) throw notFound;
     req.user = user;
     return true;
   }

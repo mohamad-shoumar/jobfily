@@ -1,7 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { spawnProcess, type ProcessRequest } from './process-runner.js';
 
 // The runner under test starts real child processes; the child is Node itself running a short
@@ -18,6 +18,7 @@ const node = (script: string, overrides: Partial<ProcessRequest> = {}): ProcessR
   args: ['-e', script],
   cwd,
   stdin: '',
+  env: process.env,
   timeoutMs: 10_000,
   maxOutputBytes: 1_000_000,
   ...overrides,
@@ -60,6 +61,42 @@ describe('spawnProcess', () => {
     expect(result.timedOut).toBe(true);
     expect(result.exitCode).toBeNull();
     expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it('stops what the child started too, so a wrapper script leaves nothing running', async () => {
+    const started = Date.now();
+    const result = await spawnProcess(
+      node(
+        'const c=require("node:child_process").spawn(process.execPath,["-e","setTimeout(()=>{},30000)"],{stdio:"inherit"});process.stdout.write(String(c.pid));setInterval(()=>{},1000)',
+        { timeoutMs: 2_000 },
+      ),
+    );
+    expect(result.timedOut).toBe(true);
+    // The grandchild holds the same stdout: waiting for it would take its 30 seconds.
+    expect(Date.now() - started).toBeLessThan(10_000);
+    // A stopped process keeps its number for a moment, until the system clears it.
+    const grandchild = Number(result.stdout);
+    expect(grandchild).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(() => process.kill(grandchild, 0)).toThrow(/ESRCH/), 2_000);
+  });
+
+  it('runs the child in a process group of its own, so Ctrl-C in the terminal does not cut a call short', async () => {
+    const result = await spawnProcess(
+      node(
+        'process.stdout.write(require("node:child_process").execFileSync("ps",["-o","pgid=","-p",String(process.pid)]).toString().trim()+" "+process.pid)',
+      ),
+    );
+    const [group, pid] = result.stdout.split(' ');
+    expect(group).toBe(pid);
+  });
+
+  it('gives the child the environment it was handed, and nothing else', async () => {
+    const result = await spawnProcess(
+      node('process.stdout.write([process.env.GIVEN, process.env.HOME].join())', {
+        env: { GIVEN: 'yes' },
+      }),
+    );
+    expect(result.stdout).toBe('yes,');
   });
 
   it('stops a child whose output grows past the cap, and keeps no more than the cap', async () => {

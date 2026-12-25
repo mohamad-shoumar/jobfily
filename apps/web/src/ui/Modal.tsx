@@ -12,6 +12,7 @@ export function Modal({
   title,
   onClose,
   returnFocus,
+  wide = false,
   children,
 }: {
   open: boolean;
@@ -19,6 +20,8 @@ export function Modal({
   title: ReactNode;
   onClose: () => void;
   returnFocus?: RefObject<HTMLElement | null>;
+  /** For more than a few lines. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -41,7 +44,7 @@ export function Modal({
   return (
     <dialog
       ref={dialog}
-      className="modal"
+      className={wide ? 'modal wide' : 'modal'}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

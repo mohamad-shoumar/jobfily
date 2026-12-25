@@ -1,3 +1,4 @@
+import { addressToCount } from '../../../shared/client-address.js';
 import type { Clock } from '../../../shared/clock.js';
 import { normalizeEmail } from '../domain/email.js';
 import type { RateLimitScope } from '../domain/providers.js';
@@ -40,7 +41,7 @@ export class RequestEmailLink {
     const now = this.clock.now();
 
     const keys: [RateLimitScope, string][] = [
-      ['ip', request.ip],
+      ['ip', addressToCount(request.ip)],
       ['email', email],
     ];
     for (const [scope, value] of keys) {

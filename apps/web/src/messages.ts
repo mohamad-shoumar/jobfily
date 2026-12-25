@@ -7,7 +7,16 @@ import { ApiFailure } from './http';
 
 const UNKNOWN_FILTER = 'These filters could not be used. Please check them and try again.';
 const SOMETHING_WRONG = 'Something went wrong. Please try again.';
-const UNAVAILABLE = 'Jobfily is not answering right now. Please try again in a moment.';
+const UNAVAILABLE = 'Joblify is not answering right now. Please try again in a moment.';
+
+/** Refusals the api names by a code. */
+const CODES: Record<string, string> = {
+  hidden: 'You marked this job "not for me". Show it again from your account page first.',
+  changed: 'This was saved somewhere else since you opened it. Reload the page to see it.',
+  too_many:
+    'Your tracker is full: it holds 2,000 jobs. Remove some you are done with, then try again.',
+  moved: 'This job has moved on your tracker since. Reload the page to see where it is.',
+};
 
 /** A refused answer of the profile in plain words, chosen by its path ("answers.contact.phone"). */
 function answerMessage(path: string): string {
@@ -24,20 +33,35 @@ function answerMessage(path: string): string {
   return 'Some answers could not be saved. Please check them and try again.';
 }
 
+/** A refused work history or saved answer in plain words; null for any other path. */
+function profilePageMessage(problem: string, path: string): string | null {
+  if (problem === 'question: about one company only')
+    return 'This answer is about one company, so it cannot be saved for every job.';
+  if (path === 'question' || path === 'answer')
+    return 'This answer could not be saved. Please check it and try again.';
+  if (problem === 'work: too much text')
+    return 'Your jobs have more text than Joblify can keep. Please shorten the descriptions.';
+  if (/^(work|education)(\.|$)/.test(path))
+    return 'Some of your work history could not be saved. Please check it and try again.';
+  return null;
+}
+
 /** A refused filter or answer in plain words, chosen by the field the problem names ("roles: ..."). */
 export function problemMessage(problem: string): string {
   const path = problem.split(':', 1)[0]!.trim();
   if (path.startsWith('answers.') || path === 'answers') return answerMessage(path);
   if (path === 'field') return 'Pick a field from the list.';
   if (path === 'notifyWhenFieldOpens')
-    return 'Emails are only for a field Jobfily has no jobs in yet. Pick your field and try again.';
+    return 'Emails are only for a field Joblify has no jobs in yet. Pick your field and try again.';
+  const profilePage = profilePageMessage(problem, path);
+  if (profilePage) return profilePage;
   const field = path.split('.', 1)[0]!;
   if (field === 'roles') return 'Pick at least one role.';
   if (field === 'countries') return 'Countries are two-letter codes, like DE or GB.';
   if (field === 'skills') {
     const unknown = /^skills: not in the skill registry: ([^<>]{1,600})$/.exec(problem)?.[1];
     return unknown
-      ? `Jobfily does not know these skills: ${unknown}. Check the spelling, or leave them out.`
+      ? `Joblify does not know these skills: ${unknown}. Check the spelling, or leave them out.`
       : 'Some of your skills could not be used. Check the spelling, or leave them out.';
   }
   return UNKNOWN_FILTER;
@@ -49,9 +73,16 @@ function waitMessage(seconds: number | null): string {
   return `Too many tries. Please wait ${minutes} minute${minutes === 1 ? '' : 's'} and try again.`;
 }
 
+/** Why the api refused a CV, by its error code. */
+const CV_REFUSED: Record<string, string> = {
+  pdf_only: 'That file is not a PDF. Save your CV as a PDF and add it again.',
+  too_large: 'That file is over 5 MB. Please send a smaller PDF.',
+};
+
 /** One message for any failure. */
 export function messageFor(error: unknown): string {
   if (!(error instanceof ApiFailure)) return SOMETHING_WRONG;
+  if (error.code !== null && Object.hasOwn(CV_REFUSED, error.code)) return CV_REFUSED[error.code]!;
   switch (error.kind) {
     case 'unavailable':
       return UNAVAILABLE;
@@ -66,7 +97,9 @@ export function messageFor(error: unknown): string {
         ? UNKNOWN_FILTER
         : [...new Set(error.problems.map(problemMessage))].join(' ');
     default:
-      return SOMETHING_WRONG;
+      return error.code !== null && Object.hasOwn(CODES, error.code)
+        ? CODES[error.code]!
+        : SOMETHING_WRONG;
   }
 }
 

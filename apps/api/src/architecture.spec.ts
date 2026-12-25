@@ -392,3 +392,10 @@ describe('clean-architecture layer rules', { timeout: 30_000 }, () => {
     ).toEqual([]);
   });
 });
+
+describe('the extension clicks a button only through press()', { timeout: 30_000 }, () => {
+  it.each(['button.click();', 'find()?.click();', "fire(button, 'click');"])('%s', async (code) => {
+    const errors = await errorsFor('apps/extension/src/sites/x.ts', `${code}\n`);
+    expect(errors).toEqual([expect.stringContaining('press()')]);
+  });
+});

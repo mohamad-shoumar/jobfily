@@ -8,6 +8,7 @@ describe('the MCP server and authorization server URLs (RFC 8707, RFC 9728, RFC 
     expect(mcpEndpoints(app)).toEqual({
       issuer: 'https://jobs.example.com',
       resource: 'https://jobs.example.com/api/mcp',
+      autofillResource: 'https://jobs.example.com/api/autofill',
       resourceMetadata: 'https://jobs.example.com/.well-known/oauth-protected-resource/api/mcp',
       authorizationServerMetadata:
         'https://jobs.example.com/.well-known/oauth-authorization-server',

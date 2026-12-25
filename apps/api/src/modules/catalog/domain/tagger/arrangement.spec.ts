@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { tagArrangement } from './arrangement.js';
 import type { TaggerInput } from './types.js';
+import { cpuMs } from '../../../../testing/cpu-ms.js';
 
 /**
  * Wall-clock guards hold in unit runs and CI. Under Stryker every statement is instrumented (a
@@ -13,16 +14,6 @@ const timed = it.skipIf(process.env.STRYKER_MUTATOR_WORKER !== undefined);
 const posting = (locationText: string | null, descriptionText = '', title = 'Engineer') =>
   ({ title, locationText, descriptionText }) satisfies TaggerInput;
 
-/** Fastest of three runs, in ms: backtracking is slow every time, a garbage-collection pause once. */
-function fastest(run: () => void): number {
-  let best = Infinity;
-  for (let i = 0; i < 3; i++) {
-    const started = performance.now();
-    run();
-    best = Math.min(best, performance.now() - started);
-  }
-  return best;
-}
 const tag = (locationText: string | null, descriptionText = '') =>
   tagArrangement(posting(locationText, descriptionText));
 
@@ -324,7 +315,7 @@ describe('tagArrangement: quoting and size', () => {
     units.push('\n', 'a\n', 'remote\n');
     for (const unit of units) {
       const descriptionText = unit.repeat(Math.ceil(200_000 / unit.length));
-      const ms = fastest(() => tagArrangement(posting('London', descriptionText)));
+      const ms = cpuMs(() => tagArrangement(posting('London', descriptionText)));
       expect(ms, JSON.stringify(unit)).toBeLessThan(100);
     }
   });

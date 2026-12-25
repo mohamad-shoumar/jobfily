@@ -12,9 +12,12 @@
     "test:integration": "vitest run --project integration",
     "test:mutation": "stryker run",
     "ai-backfill": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/catalog/interface/ai-backfill.cli.ts",
+    "tag-render": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/deploy/tag-render.cli.ts",
     "attach-backlog": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/catalog/interface/attach-backlog.cli.ts",
     "boards-import": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/catalog/interface/boards.cli.ts import",
     "build-places": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/places/interface/build-places.cli.ts",
+    "question-inventory": "node --conditions=development --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/autofill/interface/question-inventory.cli.ts",
+    "categorize-questions": "node --conditions=development --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/autofill/interface/categorize-questions.cli.ts",
     "title-weights": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/modules/shortlist/interface/title-weights.cli.ts",
     "seed-catalog": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/testing/seed-catalog.cli.ts",
     "bench-shortlist": "node --disable-warning=DEP0205 --import @swc-node/register/esm-register src/testing/bench-shortlist.cli.ts",
@@ -46,6 +49,7 @@
     "pg-boss": "^12.40.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "unpdf": "2.2.3",
     "zod": "^4.6.7"
   }
 }

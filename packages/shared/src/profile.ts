@@ -112,7 +112,8 @@ export const TRAVEL = ['none', 'some', 'often'] as const;
 export const PAY_PERIODS = ['year', 'month', 'hour'] as const;
 export const ADJUSTMENTS = YES_NO_PREFER;
 
-const money = z.number().int().min(0).max(100_000_000).nullable().optional();
+/** Ten billion: a year's pay in a currency of small units, such as the Vietnamese dong, fits. */
+const money = z.number().int().min(0).max(10_000_000_000).nullable().optional();
 
 /** Where you live, as application forms ask it. */
 export const HomeAnswers = z.object({
@@ -134,6 +135,9 @@ export const HomeAnswers = z.object({
 
 export const ContactAnswers = z.object({
   fullName: text(120),
+  /** For forms that ask them apart; without them the full name is split after its first word. */
+  firstName: text(60),
+  lastName: text(60),
   /** With the country code; digits, spaces and + ( ) - only. */
   phone: z
     .string()
@@ -250,7 +254,7 @@ export type ProfileAnswersInput = z.input<typeof ProfileAnswers>;
  * it does not know is dropped.
  *
  * `notifyWhenFieldOpens: true` asks for one email when your field gets jobs; `false` takes that
- * back. It is only for a field Jobfily has no jobs in yet: asking while the field is software or
+ * back. It is only for a field Joblify has no jobs in yet: asking while the field is software or
  * none is refused. Changing the field takes the request back, unless the same patch asks again.
  */
 export const ProfilePatch = z.object({

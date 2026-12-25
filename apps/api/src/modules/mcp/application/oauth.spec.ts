@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
+import { EXTENSION_REDIRECT_URI } from '@jobfily/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MemoryMcp, RecordedMetadataFetcher } from '../../../testing/mcp-memory-ports.js';
 import { sha256 } from '../domain/hash.js';
 import { mcpEndpoints } from '../domain/resource.js';
+import { ASSISTANT_SCOPES } from '../domain/scopes.js';
 import { RegisterClient, ResolveClient } from './clients.js';
 import { DisconnectConnection, ListConnections } from './connections.js';
 import {
@@ -54,7 +56,7 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
     start = new StartAuthorization(resolve, db, ENDPOINTS, clock);
     consent = new GetConsent(db, db, clock);
     answer = new AnswerConsent(db, ENDPOINTS.issuer, clock);
-    tokens = new IssueTokens(db, ENDPOINTS, clock);
+    tokens = new IssueTokens(db, clock);
     bearer = new AuthenticateBearer(db, ENDPOINTS.resource, clock);
   });
 
@@ -298,7 +300,7 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
           refresh_token: expect.stringMatching(/^jfr_[A-Za-z0-9_-]{43}$/),
           token_type: 'Bearer',
           expires_in: 3600,
-          scope: 'shortlist:read shortlist:write',
+          scope: ASSISTANT_SCOPES.join(' '),
         },
       });
       const body = (traded as { body: { access_token: string } }).body;
@@ -418,7 +420,7 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
           userId: ADA,
           clientId: CLAUDE,
           connectionId: db.grants[0]!.id,
-          scopes: ['shortlist:read', 'shortlist:write'],
+          scopes: [...ASSISTANT_SCOPES],
         },
       });
     });
@@ -449,6 +451,92 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
     });
   });
 
+  describe('the Joblify extension: a token for Autofill only', () => {
+    const EXTENSION = 'jfm_0123456789abcdefghijkl';
+    const asExtension = {
+      redirect_uri: EXTENSION_REDIRECT_URI,
+      resource: ENDPOINTS.autofillResource,
+      scope: 'autofill',
+    };
+    const callback = { redirect_uri: EXTENSION_REDIRECT_URI, client_id: EXTENSION };
+
+    beforeEach(() => {
+      db.clients.set(EXTENSION, {
+        id: EXTENSION,
+        kind: 'registered',
+        name: 'Joblify extension',
+        uri: null,
+        redirectUris: [EXTENSION_REDIRECT_URI],
+        refreshAfter: null,
+        createdAt: clock.now(),
+        writes: 1,
+      });
+    });
+
+    it('it works at the autofill resource, after a refresh too, and an assistant’s never does; nor does it work at /mcp', async () => {
+      const autofill = new AuthenticateBearer(db, ENDPOINTS.autofillResource, clock);
+      const code = await codeFor(ADA, { ...asExtension, client_id: EXTENSION });
+      // The extension names no resource when it trades the code.
+      const traded = await trade(code, { ...callback, resource: undefined });
+      if (!traded.ok) throw new Error(JSON.stringify(traded));
+      expect(traded.body.scope).toBe('autofill');
+      const refreshed = await refresh(traded.body.refresh_token, {
+        client_id: EXTENSION,
+        scope: 'autofill',
+        resource: ENDPOINTS.autofillResource,
+      });
+      if (!refreshed.ok) throw new Error(JSON.stringify(refreshed));
+      for (const token of [traded.body.access_token, refreshed.body.access_token]) {
+        expect(await autofill.execute(`Bearer ${token}`)).toMatchObject({
+          ok: true,
+          principal: { userId: ADA, scopes: ['autofill'] },
+        });
+        expect(await bearer.execute(`Bearer ${token}`)).toEqual({
+          ok: false,
+          reason: 'wrong_resource',
+        });
+      }
+      const assistant = await connect();
+      expect(await autofill.execute(`Bearer ${assistant.access_token}`)).toEqual({
+        ok: false,
+        reason: 'wrong_resource',
+      });
+    });
+
+    it("a token cannot change sides when it is traded or refreshed: the other resource or the other's scope is refused", async () => {
+      const code = await codeFor(ADA, { ...asExtension, client_id: EXTENSION });
+      expect(await trade(code, { ...callback, resource: ENDPOINTS.resource })).toMatchObject({
+        error: 'invalid_target',
+        description: `resource must be this server: ${ENDPOINTS.autofillResource}`,
+      });
+      const pair = await connect();
+      expect(await refresh(pair.refresh_token, { scope: 'autofill' })).toMatchObject({
+        error: 'invalid_scope',
+      });
+      expect(
+        await refresh(pair.refresh_token, { resource: ENDPOINTS.autofillResource }),
+      ).toMatchObject({ error: 'invalid_target' });
+    });
+
+    it('an assistant that asks for autofill, or for its resource, gets an error and no consent page', async () => {
+      const errorOf = async (over: Record<string, unknown>) =>
+        new URL(((await authorize(over)) as { url: string }).url).searchParams.get('error');
+      expect(await errorOf({ scope: 'autofill' })).toBe('invalid_scope');
+      expect(await errorOf({ scope: 'autofill', resource: ENDPOINTS.autofillResource })).toBe(
+        'invalid_target',
+      );
+      expect(db.requests.size).toBe(0);
+    });
+
+    it('the consent page says what filling forms takes: reading the answers and the CV, saving answers, the tracker', async () => {
+      const started = await authorize({ ...asExtension, client_id: EXTENSION });
+      const view = await consent.execute(requestOf((started as { url: string }).url));
+      expect(view!.scopes.map((s) => s.scope)).toEqual(['autofill']);
+      for (const word of ['profile', 'work history', 'saved answers', 'CV', 'tracker'])
+        expect(view!.scopes[0]!.description).toContain(word);
+    });
+  });
+
   describe("revoking (RFC 7009) and the user's connections", () => {
     it("revoking a token disconnects its connection; another client's revocation does nothing", async () => {
       const pair = await connect();
@@ -473,7 +561,7 @@ describe('the authorization server (OAuth 2.1 with PKCE, MCP authorization 2026-
           clientId: CLAUDE,
           clientKind: 'metadata_document',
           clientName: 'Claude',
-          scopes: ['shortlist:read', 'shortlist:write'],
+          scopes: [...ASSISTANT_SCOPES],
           connectedAt: clock.now(),
           expired: false,
         },

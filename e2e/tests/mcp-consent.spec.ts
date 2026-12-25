@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { openConsent, signIn } from './app.js';
 import { linkFromApiLog, webUrl } from './mail.js';
 
 // An assistant connects to a made-up user's account (ADR 014): it registers, sends the browser to the
@@ -73,14 +74,21 @@ test('an assistant asks, the user signs in on the consent page and allows it, th
 
   await expect(page).toHaveURL(/\/oauth\/consent\?request=jfq_/);
   await expect(
-    page.getByRole('heading', { name: 'Connect E2E Assistant to Jobfily?' }),
+    page.getByRole('heading', { name: 'Connect E2E Assistant to Joblify?' }),
   ).toBeVisible();
-  await expect(consent).toContainText('a name the app gave itself; Jobfily has not checked it');
+  await expect(consent).toContainText('a name the app gave itself; Joblify has not checked it');
   await expect(consent).toContainText('you go back to 127.0.0.1');
   await expect(consent.getByRole('note')).toContainText('runs on your own computer');
   await expect(
     consent.getByRole('list', { name: 'What it can do' }).getByRole('listitem'),
   ).toHaveCount(2);
+
+  // The api down for a moment: the page says so, and Try again brings the choice back.
+  await page.route('**/api/oauth/requests/*/approve', (route) => route.fulfill({ status: 503 }));
+  await consent.getByRole('button', { name: 'Allow' }).click();
+  await expect(page.getByRole('alert')).toContainText('not answering right now');
+  await page.unroute('**/api/oauth/requests/*/approve');
+  await page.getByRole('button', { name: 'Try again' }).click();
 
   await consent.getByRole('button', { name: 'Allow' }).click();
   await expect.poll(() => callback?.searchParams.get('code') ?? null).toMatch(/^jfc_/);
@@ -131,11 +139,31 @@ test('an assistant asks, the user signs in on the consent page and allows it, th
   });
   await page.reload();
   await expect(connected.getByRole('listitem')).toContainText(
-    'Expired: add Jobfily in the assistant again to use it',
+    'Expired: add Joblify in the assistant again to use it',
   );
   await connected.getByRole('button', { name: 'Disconnect E2E Assistant' }).click();
   await expect(connected).toHaveCount(0);
   expect(
     (await mcp(access_token, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })).status,
   ).toBe(401);
+});
+
+test('Allow once the session has ended asks to sign in, then brings the choice back', async ({
+  page,
+}) => {
+  await signIn(page, `e2e-mcp-ended-${Date.now()}@example.com`);
+  await openConsent(page);
+  const session = await page.context().cookies();
+  await page.context().clearCookies();
+  await page.getByRole('button', { name: 'Allow' }).click();
+  const consent = page.getByRole('region', { name: 'Connect an assistant' });
+  await expect(consent).toContainText('Sign in first');
+  await expect(consent.getByLabel('Email')).toBeVisible();
+
+  // Signed in again, the home page (where every sign-in ends) goes back to this very request.
+  const asking = page.url();
+  await page.context().addCookies(session);
+  await page.goto(webUrl());
+  await expect(page).toHaveURL(asking);
+  await expect(page.getByRole('button', { name: 'Allow' })).toBeVisible();
 });

@@ -22,6 +22,7 @@ describe('loadIdentityConfig', () => {
       secureCookies: false,
       mailSender: { kind: 'log' },
       google: null,
+      owners: [],
     });
     expect(loadIdentityConfig({}).appOrigin).toBe('http://localhost:5173');
   });
@@ -65,12 +66,12 @@ describe('loadIdentityConfig', () => {
           ...PRODUCTION,
           MAIL_SENDER: 'resend',
           RESEND_API_KEY: 're_test_key',
-          MAIL_FROM: 'Jobfily <sign-in@jobfily.example>',
+          MAIL_FROM: 'Joblify <sign-in@jobfily.example>',
         }).mailSender,
       ).toEqual({
         kind: 'resend',
         apiKey: 're_test_key',
-        from: 'Jobfily <sign-in@jobfily.example>',
+        from: 'Joblify <sign-in@jobfily.example>',
       });
     });
 
@@ -99,17 +100,17 @@ describe('loadIdentityConfig', () => {
     const resend = { NODE_ENV: 'test', MAIL_SENDER: 'resend', RESEND_API_KEY: 're_test_key' };
     for (const from of [
       'sign-in@jobfily.example',
-      'Jobfily <sign-in@jobfily.example>',
-      '"Jobfily sign-in" <sign-in@mail.jobfily.example>',
+      'Joblify <sign-in@jobfily.example>',
+      '"Joblify sign-in" <sign-in@mail.jobfily.example>',
     ])
       expect(loadIdentityConfig({ ...resend, MAIL_FROM: from }).mailSender).toMatchObject({ from });
     for (const from of [
       'jobfily',
-      'Jobfily <>',
-      'Jobfily sign-in@jobfily.example',
+      'Joblify <>',
+      'Joblify sign-in@jobfily.example',
       '<sign-in@jobfily>',
       'a@b@jobfily.example',
-      'Jobfily <sign-in@jobfily.example> extra',
+      'Joblify <sign-in@jobfily.example> extra',
       'sign-in@jobfily.example\nBcc: x@example.com',
     ])
       expect(variablesOf({ ...resend, MAIL_FROM: from }), from).toEqual(['MAIL_FROM']);
@@ -187,5 +188,37 @@ describe('loadIdentityConfig', () => {
       expect(printed).toContain('GOOGLE_CLIENT_ID');
       expect(printed).not.toContain('hunter2');
     }
+  });
+
+  describe('OWNER_EMAILS: who may see the site stats', () => {
+    it('reads addresses separated by commas, trimmed and lower case as users.email is, each once', () => {
+      expect(
+        loadIdentityConfig({
+          NODE_ENV: 'test',
+          OWNER_EMAILS: ' Sam@Jobfily.example , alex@jobfily.example,sam@jobfily.example',
+        }).owners,
+      ).toEqual(['sam@jobfily.example', 'alex@jobfily.example']);
+    });
+
+    it('unset, empty or only commas: nobody is an owner', () => {
+      for (const value of [undefined, '', ' ', ',', ' , '])
+        expect(loadIdentityConfig({ NODE_ENV: 'test', OWNER_EMAILS: value }).owners).toEqual([]);
+    });
+
+    it('refuses an entry that is not an address, naming OWNER_EMAILS and never the value', () => {
+      for (const value of ['sam', 'sam@jobfily', 'sam@jobfily.example;alex@jobfily.example'])
+        expect(variablesOf({ NODE_ENV: 'test', OWNER_EMAILS: value }), value).toEqual([
+          'OWNER_EMAILS',
+        ]);
+      try {
+        loadIdentityConfig({ NODE_ENV: 'test', OWNER_EMAILS: 'sam@jobfily.example, hunter2' });
+        expect.unreachable();
+      } catch (error) {
+        const printed = `${inspect(error, { depth: null })} ${String(error)}`;
+        expect(printed).toContain('OWNER_EMAILS');
+        expect(printed).not.toContain('hunter2');
+        expect(printed).not.toContain('sam@jobfily.example');
+      }
+    });
   });
 });

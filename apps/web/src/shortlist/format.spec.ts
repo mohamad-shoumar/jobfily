@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   formatDay,
+  formatMoment,
   highlight,
   searchSentence,
   levelLine,
@@ -52,6 +53,20 @@ describe('formatDay', () => {
 
   it('a value that is not a date is shown as given', () => {
     expect(formatDay('soon')).toBe('soon');
+  });
+});
+
+describe('formatMoment', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('reads a moment as the day it was where the user is', () => {
+    const evening = '2026-12-11T01:30:00.000Z';
+    vi.stubEnv('TZ', 'America/Los_Angeles');
+    expect(formatMoment(evening)).toBe('10 Dec 2026');
+    vi.stubEnv('TZ', 'Pacific/Auckland');
+    expect(formatMoment('2026-12-31T19:00:00.000Z')).toBe('1 Jan 2027');
+    vi.stubEnv('TZ', 'UTC');
+    expect(formatMoment(evening)).toBe('11 Dec 2026');
   });
 });
 
@@ -129,6 +144,12 @@ describe('the search in one plain sentence, above the list', () => {
     );
   });
 
+  it('keeps the capitals of a name that has them inside', () => {
+    expect(searchSentence({ ...ANY, roles: ['backend', 'devops_platform_sre'] })).toBe(
+      'Backend or DevOps, platform, SRE jobs, anywhere, listed in the last 30 days.',
+    );
+  });
+
   it('remote with no countries is any remote job; one day is a day', () => {
     expect(searchSentence({ ...ANY, remote: true, postedWithinDays: 1 })).toBe(
       'Backend jobs, remote anywhere, listed in the last day.',
@@ -163,6 +184,49 @@ describe("the posting's words, with the quotes behind its tags marked", () => {
 
   it('a quote not in the text, or empty, marks nothing', () => {
     expect(highlight('plain text', ['missing', ''])).toEqual([{ text: 'plain text', mark: false }]);
+  });
+
+  it('a quote marks whole words only: "Go" is not in "goal", nor "Git" in "GitLab"', () => {
+    // greenhouse:spacex:8763489002 and greenhouse:soft2bet:5035583101 in evals/tagger/tune.json.
+    const goal = 'with the ultimate goal of enabling human life on Mars.';
+    expect(highlight(goal, ['Go'])).toEqual([{ text: goal, mark: false }]);
+    const pipelines = 'writing Helm and GitLab CI pipelines';
+    expect(highlight(pipelines, ['Git', 'Helm'])).toEqual([
+      { text: 'writing ', mark: false },
+      { text: 'Helm', mark: true },
+      { text: ' and GitLab CI pipelines', mark: false },
+    ]);
+    expect(highlight('JavaScript and Java', ['Java'])).toEqual([
+      { text: 'JavaScript and ', mark: false },
+      { text: 'Java', mark: true },
+    ]);
+    expect(highlight('C++ and C# at Cala', ['C'])).toEqual([
+      { text: 'C++ and C# at Cala', mark: false },
+    ]);
+  });
+
+  it('a short quote matches as it is written: "US" is not "Us"', () => {
+    // ashby:horizon3ai:2f20ccd7-cdeb-44c0-8aef-3981be23602f in evals/tagger/tune.json.
+    const about = 'Get to Know Us Horizon3 is a fast-growing, remote cybersecurity company';
+    expect(highlight(about, ['US'])).toEqual([{ text: about, mark: false }]);
+  });
+
+  it('a quote ending in a sign, or in a script with no spaces between words, is still marked', () => {
+    expect(highlight('C++, C# and .NET', ['C#', '.NET']).filter((p) => p.mark)).toEqual([
+      { text: 'C#', mark: true },
+      { text: '.NET', mark: true },
+    ]);
+    expect(highlight('소속 서버 개발자도 있어요', ['서버 개발자'])).toContainEqual({
+      text: '서버 개발자',
+      mark: true,
+    });
+  });
+
+  it('a letter whose small form is longer (the Turkish "İ") does not move the marks after it', () => {
+    expect(highlight('İstanbul, İzmir: Python', ['python'])).toEqual([
+      { text: 'İstanbul, İzmir: ', mark: false },
+      { text: 'Python', mark: true },
+    ]);
   });
 
   it('overlapping quotes keep the first one found', () => {

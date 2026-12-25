@@ -25,6 +25,8 @@ describe('normalizeEmail: one address is one account', () => {
     ['a comma (two addresses)', 'ada@example.com,eve@example.com'],
     ['a semicolon (two addresses)', 'ada@example.com;eve@example.com'],
     ['a quote', '"ada"@example.com'],
+    ['a NUL, which the database cannot store', 'a\u0000da@example.com'],
+    ['a control character in the domain', 'ada@exa\u0001mple.com'],
   ])('refuses %s', (_case, input) => {
     expect(normalizeEmail(input)).toBeNull();
   });

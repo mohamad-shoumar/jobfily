@@ -10,4 +10,6 @@ export interface IdentitySettings {
   secureCookies: boolean;
   sessionCookie: string;
   googleEnabled: boolean;
+  /** The site owners' emails (OWNER_EMAILS): only they see the site stats. */
+  owners: readonly string[];
 }

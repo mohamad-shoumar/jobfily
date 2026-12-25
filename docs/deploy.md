@@ -1,4 +1,4 @@
-# Deploying Jobfily
+# Deploying Joblify
 
 One Hetzner server runs Caddy, the api and the worker with Docker Compose; the database is Neon in Frankfurt (ADR 002). Why it is built this way is [ADR 015](adr/015-images-caddy-compose.md). To deploy on Render from the Blueprint instead, see [deploy-render.md](deploy-render.md). Everything below uses the placeholder domain `jobfily.example`.
 
@@ -15,7 +15,7 @@ Internet ─► :443 Caddy (deploy/Caddyfile: HTTPS, headers, the built web app)
 
 - A Hetzner Cloud account, a domain whose DNS you control, a Neon account, and a Resend account (sign-in emails).
 - Optional: a Google OAuth client for "Continue with Google" (redirect URI `https://jobfily.example/api/auth/google/callback`).
-- Not set up by this guide: the catalog AI tagger (`CATALOG_AI_TAGGER=claude-cli`). It needs the Claude Code CLI signed in where the worker runs, and the image does not include it, so it stays `off`.
+- The server never calls a model: the catalog AI tagger needs the Claude Code CLI signed in, which the image does not include, so `CATALOG_AI_TAGGER` stays `off`. New postings get the code rules' tags, and you can have the model read them from your own computer ([step 11](#11-tag-the-catalog-from-your-computer-optional)).
 
 ## 1. Neon
 
@@ -62,9 +62,9 @@ Sign-in links are emailed through Resend's HTTP API (ADR 009). With `NODE_ENV=pr
 
 1. In Resend, add your domain, or a subdomain kept for mail (for example `mail.jobfily.example`).
 2. Add the DNS records Resend lists for it at your DNS provider, and wait until Resend shows the domain as verified. It sends from a domain only once it is verified.
-3. Keep **click tracking and open tracking off** for the domain. Click tracking rewrites every link to pass through Resend, and a sign-in link must go straight to the app; open tracking adds an image. The email Jobfily sends has no images or tracking of its own.
+3. Keep **click tracking and open tracking off** for the domain. Click tracking rewrites every link to pass through Resend, and a sign-in link must go straight to the app; open tracking adds an image. The email Joblify sends has no images or tracking of its own.
 4. Create an API key that can only send email (from that domain, if Resend lets you limit it). Copy it once; it goes into `RESEND_API_KEY` in step 5.
-5. `MAIL_FROM` is an address on the verified domain, with a name if you like: `Jobfily <sign-in@mail.jobfily.example>`.
+5. `MAIL_FROM` is an address on the verified domain, with a name if you like: `Joblify <sign-in@mail.jobfily.example>`.
 
 The api logs each send as `sign-in email sent to a mailbox at <domain>, resend id <id>`, never the link, the key or the full address; look the id up in Resend's dashboard. A send Resend refuses or does not answer in 10 seconds is logged with its status and the user sees "Could not send the link".
 
@@ -88,7 +88,7 @@ chmod 600 .env
 
 Fill in `DATABASE_URL` (Neon's string from step 1), `PUBLIC_BASE_URL=https://jobfily.example`, `RESEND_API_KEY` and `MAIL_FROM` (step 3b; `MAIL_SENDER=resend` is already set), and Google's two settings if you use it. Leave `NODE_ENV=production`, `TRUST_PROXY_HOPS=1` and `CATALOG_AI_TAGGER=off`, and leave `PING_ROUTE` unset. The file is ignored by git; keep a copy in a password manager.
 
-The privacy page names the hosting provider and region and the mail provider that sends sign-in links, and the footer links the source code. Set them in the same file before you build: `VITE_HOSTING` (for example `Hetzner, Germany; database: Neon, Frankfurt (EU)`), `VITE_MAIL_PROVIDER` (`Resend`), `VITE_PRIVACY_CONTACT` and `VITE_SOURCE_CODE_URL` (your repository's https address). Compose passes them to the web image's build, so rebuild after changing one. Until they are set, the page says they are filled in at deploy, the contact is `privacy@jobfily.example`, and no source code link is shown.
+The privacy page names the hosting provider and region and the mail provider that sends sign-in links, and the footer links the source code. Set them in the same file before you build: `VITE_HOSTING` (for example `Hetzner, Germany; database: Neon, Frankfurt (EU)`), `VITE_MAIL_PROVIDER` (`Resend`), `VITE_PRIVACY_CONTACT` and `VITE_SOURCE_CODE_URL` (your repository's https address). Compose passes them to the web image's build, so rebuild after changing one. Until they are set, the page says they are filled in at deploy, the contact is `privacy@jobfily.example`, and no source code link is shown. Once the extension is in the Chrome Web Store, also set `VITE_EXTENSION_STORE_ID` and `VITE_EXTENSION_STORE_URL` there ([docs/deploy-render.md](deploy-render.md#chrome-web-store) says where to find them), then rebuild and restart: the api reads the id too.
 
 ## 6. First deploy
 
@@ -135,11 +135,12 @@ In development the same command is `pnpm boards-import <file>`.
 
 **The worker's daily jobs** (UTC), and why each runs when it does:
 
-| Time  | Job                                       | Reads                                 | Why then                                                                                                                                   |
-| ----- | ----------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 02:00 | daily fetch: queues every active board    | `boards`                              | the worker then drains the queue for hours                                                                                                 |
-| 04:30 | clean-up of expired rows                  | sign-in, session and MCP tables only  | it reads no catalog table, so it can run while the fetch does                                                                              |
-| 12:00 | title-word weights for the shortlist sort | the open jobs' titles the fetch wrote | 10 hours after the fetch starts, over twice the first load's measured time; weighed mid-fetch they would come from half of today's catalog |
+| Time  | Job                                           | Reads                                 | Why then                                                                                                                                   |
+| ----- | --------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 02:00 | daily fetch: queues every active board        | `boards`                              | the worker then drains the queue for hours                                                                                                 |
+| 04:30 | clean-up of expired rows                      | sign-in, session and MCP tables only  | it reads no catalog table, so it can run while the fetch does                                                                              |
+| 05:00 | closes Applied cards with no reply in 30 days | the tracker's cards only              | it reads no catalog table either                                                                                                           |
+| 12:00 | title-word weights for the shortlist sort     | the open jobs' titles the fetch wrote | 10 hours after the fetch starts, over twice the first load's measured time; weighed mid-fetch they would come from half of today's catalog |
 
 The AI tagger, when it is on, works its queue as the fetch adds to it; postings over the day's spend cap wait until 00:00 UTC. At the measured 1.4 s a board, the fetch would reach 12:00 again at about 25,000 boards (32,000 at 1.1 s); if the log's last board fetch of a day comes after 12:00, move `TITLE_WEIGHTS_CRON` (`modules/shortlist/application/refresh-title-word-weights.ts`) later. In development, `pnpm title-weights` weighs them at once.
 
@@ -155,18 +156,54 @@ docker compose up -d
 
 Build and migrate first, while the running api and worker are left alone: if a migration fails, its transaction is rolled back, the old containers keep serving, and the error is in the output. (A plain `up -d --build` also migrates first, but it stops the old api and worker before it knows whether the migration worked, so a failure leaves the site down.) For the moments between the migration and the restart, the old code runs on the new schema, so a migration must not remove or rename what the running release still uses: add first, remove in a later release. The api is down for the few seconds its container restarts.
 
+### To the release with the tracker, work history and Autofill
+
+It adds migrations 0017 to 0022 and needs no new setting on the server. The steps are the ones above, with a restore point first:
+
+1. In Neon, create a branch of the database and name it (`before-0017`). It is the way back to today's data (step 8).
+2. Check that `VITE_SOURCE_CODE_URL` is set in `deploy/.env`: the Autofill dialog then shows the `git clone` line of its install steps.
+3. Run the update commands above. Deploy the worker with the api: it closes old Applied cards at 05:00 UTC.
+4. Check: sign in, save a job, open the Tracker; `docker compose run --rm migrate` prints `migrate up: done` and changes nothing the second time.
+5. Build the extension for your address, load it, connect it, and fill one form without submitting it: the steps are in the web app, under **Autofill** on any job ([README](../README.md#the-browser-extension)). It is built on each user's computer, not on the server, and only for the address it was built with.
+
+What users notice:
+
+- **Assistants connected before keep working, with the shortlist tools only.** Their permission was given for those. For the tracker, CV, work history and form tools, disconnect the assistant on the account page and add Joblify to it again; the account page says so next to each old connection.
+- **Everything new starts empty.** The migrations add tables and allow the new permissions; they change no existing row.
+
 ## 8. Rolling back
 
 - **No new migrations in the release:** check out the previous tag and run the same `up -d --build`.
-- **The release added migrations:** undo them while the new code is still checked out (only it has their `down` files), one per migration added, then go back:
-
-  ```sh
-  docker compose run --rm migrate migrate down
-  git checkout <previous tag>
-  docker compose up -d --build
-  ```
-
+- **The release added migrations:** go back to the previous tag and leave the database as it is. Migrations only add (step 7), so the previous build runs on the newer schema; start it without the `migrate` service, as below. `migrate down` deletes the new tables with all that users saved in them: it is the last choice, never the first.
 - **Data went wrong:** restore from Neon (next step) and point `DATABASE_URL` at the restored branch.
+
+### Back from the release with the tracker, work history and Autofill
+
+Going back only with `git checkout <previous tag>` and `up -d --build` stops at the `migrate` service: the previous code refuses a database with migrations it does not know (`previously executed migration 0017_applications is missing`). There are two ways.
+
+**Keep the data (the safe way).** The previous api and worker run on the new tables and do not use them. Start them without the `migrate` service:
+
+```sh
+git checkout <previous tag>
+docker compose build
+docker compose up -d --no-deps api worker caddy
+```
+
+Users' trackers, work histories and saved answers wait in the database for the next release. Until then use `--no-deps` for every `up`. Meanwhile:
+
+- The previous account page cannot show the list of connections of a user who connected the extension, or an assistant with the new permissions; **Log out everywhere** still ends them. Such an assistant keeps its shortlist tools.
+- A profile with a pay figure over 100 million shows its pay step blank. The figures are still stored, unless the user saves that step again.
+
+**Undo the migrations (deletes data).** Only when the new tables themselves are the problem. This deletes every user's tracker, work history, saved answers and fills, the extension's connections and the categories of form questions; assistants keep the shortlist permissions and lose the new ones for good, also after you upgrade again. Create a Neon branch first, then, while the new code is still checked out:
+
+```sh
+docker compose stop api worker
+for i in 1 2 3 4 5 6; do docker compose run --rm migrate migrate down || break; done   # 0022 down to 0017
+git checkout <previous tag>
+docker compose up -d --build
+```
+
+Each `down` undoes one migration and prints `migrate down: done`. Run exactly six: a seventh would undo one of the previous release's.
 
 ## 9. Backups
 
@@ -179,7 +216,23 @@ docker compose logs -f api worker
 docker compose logs --since 1h caddy
 ```
 
-The worker logs one line per board fetch, and once a day (04:30 UTC) the clean-up's `expired rows deleted: email_sign_in_tokens N, sessions N, ...`. Each container's log is capped at five files of 10 MB (json-file). Caddy writes its own events but no access log; add a `log` directive to the site block in `deploy/Caddyfile` if you want one. The site's routes and headers are in `deploy/jobfily.caddy`, shared with the Render setup. The api logs MCP tool calls without their arguments (ADR 014).
+The worker logs one line per board fetch, and once a day (04:30 UTC) the clean-up's `expired rows deleted: email_sign_in_tokens N, sessions N, ...`. Each container's log is capped at five files of 10 MB (json-file). Caddy writes its own events but no access log; add a `log` directive to the site block in `deploy/Caddyfile` if you want one. The site's routes and headers are in `deploy/jobfily.caddy`, shared with the Render setup. The api logs each Autofill report as ids, state and counts, never a question or an answer, and MCP tool calls without their arguments (ADR 014).
+
+## 11. Tag the catalog from your computer (optional)
+
+The daily fetch tags new postings with code rules. `pnpm ai-backfill` has Claude Haiku read the ones it has not read yet, through the Claude Code CLI on your computer, and stores its checked tags in the database it is given.
+
+You need the repository checked out at the deployed commit with `pnpm install` done, the Claude Code CLI signed in (`claude`), and Neon's connection string (step 1) in a file only you can read. Keep it off the command line, where your shell's history would keep it.
+
+```sh
+export DATABASE_URL="$(cat /path/to/database-url)"
+export CATALOG_AI_DAILY_USD=1        # the most a UTC day may cost, API list price
+
+pnpm ai-backfill --dry-run           # how many postings wait, and what reading them would cost
+pnpm ai-backfill --limit 300         # read at most 300, newest first
+```
+
+`--days N` looks back N days instead of 30, and `CATALOG_AI_CONCURRENCY` (2) is how many postings are read at once. The daily cap is counted in the database, so two runs on one day share it. Ctrl-C finishes the postings being read and stops; run the command again to go on. Nothing is queued, so the worker on the server is not involved.
 
 ## Running the same stack locally
 

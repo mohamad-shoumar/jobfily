@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MemoryMcp, RecordedMetadataFetcher } from '../../../testing/mcp-memory-ports.js';
+import type { NewTokens } from './ports/authorization-store.js';
 import { mcpEndpoints } from '../domain/resource.js';
+import { ASSISTANT_SCOPES } from '../domain/scopes.js';
 import { ResolveClient } from './clients.js';
 import { DisconnectConnection } from './connections.js';
 import { AnswerConsent, GetConsent, IssueTokens, StartAuthorization } from './oauth.js';
@@ -18,7 +20,8 @@ const T0 = new Date('2026-12-03T12:00:00Z');
 
 /** A store where another request trades the code between this one's read and its write. */
 class CodeRace extends MemoryMcp {
-  override async redeemCode(): Promise<string | null> {
+  override async redeemCode(codeHash: Buffer, tokens: NewTokens, now: Date) {
+    await super.redeemCode(codeHash, tokens, now);
     return null;
   }
 }
@@ -67,7 +70,7 @@ describe('the token endpoint, word for word', () => {
   });
 
   it('names each problem of a code exchange', async () => {
-    const tokens = new IssueTokens(db, ENDPOINTS, clock);
+    const tokens = new IssueTokens(db, clock);
     const cases: [Record<string, unknown>, string, string][] = [
       [
         { grant_type: 'password' },
@@ -123,7 +126,7 @@ describe('the token endpoint, word for word', () => {
   it('a code past its minute: "the code expired"; at its expiry it is already expired', async () => {
     const code = await codeFor(db);
     now = new Date(T0.getTime() + 60_000);
-    expect(await new IssueTokens(db, ENDPOINTS, clock).execute(form(code))).toEqual({
+    expect(await new IssueTokens(db, clock).execute(form(code))).toEqual({
       ok: false,
       status: 400,
       error: 'invalid_grant',
@@ -132,7 +135,7 @@ describe('the token endpoint, word for word', () => {
   });
 
   it('a code used twice: "the code was used already", and the connection it made is revoked as a code reuse', async () => {
-    const tokens = new IssueTokens(db, ENDPOINTS, clock);
+    const tokens = new IssueTokens(db, clock);
     const code = await codeFor(db);
     expect((await tokens.execute(form(code))).ok).toBe(true);
     expect(await tokens.execute(form(code))).toEqual({
@@ -147,7 +150,7 @@ describe('the token endpoint, word for word', () => {
   it('a used code that made no connection revokes nothing', async () => {
     const code = await codeFor(db);
     db.codes.get(createHash('sha256').update(code).digest('hex'))!.usedAt = T0;
-    const answer = await new IssueTokens(db, ENDPOINTS, clock).execute(form(code));
+    const answer = await new IssueTokens(db, clock).execute(form(code));
     expect(answer).toMatchObject({
       error: 'invalid_grant',
       description: 'the code was used already',
@@ -155,28 +158,25 @@ describe('the token endpoint, word for word', () => {
     expect(db.grants).toEqual([]);
   });
 
-  it('a code another request traded first: "the code was used already"', async () => {
+  it('a code another request traded first: "the code was used already", and that connection is revoked', async () => {
     const racing = new CodeRace();
-    const answer = await new IssueTokens(racing, ENDPOINTS, clock).execute(
-      form(await codeFor(racing)),
-    );
+    const answer = await new IssueTokens(racing, clock).execute(form(await codeFor(racing)));
     expect(answer).toEqual({
       ok: false,
       status: 400,
       error: 'invalid_grant',
       description: 'the code was used already',
     });
+    expect(racing.grants.map((g) => g.revokedReason)).toEqual(['code_reuse']);
   });
 
   describe('refresh', () => {
     async function connected(store: MemoryMcp) {
-      const answer = await new IssueTokens(store, ENDPOINTS, clock).execute(
-        form(await codeFor(store)),
-      );
+      const answer = await new IssueTokens(store, clock).execute(form(await codeFor(store)));
       return (answer as { body: { refresh_token: string; access_token: string } }).body;
     }
     const refresh = (store: MemoryMcp, token: string, over: Record<string, unknown> = {}) =>
-      new IssueTokens(store, ENDPOINTS, clock).execute({
+      new IssueTokens(store, clock).execute({
         grant_type: 'refresh_token',
         refresh_token: token,
         client_id: CLAUDE,
@@ -219,7 +219,7 @@ describe('the token endpoint, word for word', () => {
         }),
       ).toMatchObject({
         ok: true,
-        body: { scope: 'shortlist:read shortlist:write' },
+        body: { scope: ASSISTANT_SCOPES.join(' ') },
       });
       expect(await refresh(db, pair.refresh_token)).toEqual({
         ok: false,
@@ -271,7 +271,7 @@ describe('the token endpoint, word for word', () => {
   });
 
   it("disconnecting records the user's own choice as the reason; an id that is not a uuid is not found", async () => {
-    const answer = await new IssueTokens(db, ENDPOINTS, clock).execute(form(await codeFor(db)));
+    const answer = await new IssueTokens(db, clock).execute(form(await codeFor(db)));
     expect(answer.ok).toBe(true);
     const disconnect = new DisconnectConnection(db, clock);
     const id = db.grants[0]!.id;

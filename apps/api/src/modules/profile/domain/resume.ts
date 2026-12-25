@@ -8,7 +8,7 @@ export const MAX_FILE_NAME_LENGTH = 200;
 /** Every PDF starts with these bytes ("%PDF-", then the version). */
 const PDF_MAGIC = Buffer.from('%PDF-', 'ascii');
 
-/** Whether the bytes start like a PDF. Only the start is read: no PDF library reads the rest yet. */
+/** Whether the bytes start like a PDF. Only the start is read here. */
 export function isPdf(bytes: Uint8Array): boolean {
   return bytes.length >= PDF_MAGIC.length && PDF_MAGIC.equals(bytes.subarray(0, PDF_MAGIC.length));
 }

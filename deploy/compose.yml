@@ -1,4 +1,4 @@
-# Jobfily on one server (ADR 002, ADR 015): Caddy in front, the api and the worker from one image, and
+# Joblify on one server (ADR 002, ADR 015): Caddy in front, the api and the worker from one image, and
 # a one-shot migrate that must finish before either starts. Postgres is Neon, not a service here.
 #
 #   cd deploy
@@ -66,13 +66,16 @@ services:
     build:
       context: ..
       target: web
-      # What the privacy page and footer show (apps/web/src/site.ts), from deploy/.env; unset, the
-      # page says they are not filled in and no source code link is shown.
+      # What the privacy page, the footer and the install dialog show (apps/web/src/site.ts), from
+      # deploy/.env; unset, the page says they are not filled in and no source code link is shown.
       args:
         VITE_HOSTING: ${VITE_HOSTING:-}
         VITE_MAIL_PROVIDER: ${VITE_MAIL_PROVIDER:-}
         VITE_PRIVACY_CONTACT: ${VITE_PRIVACY_CONTACT:-}
         VITE_SOURCE_CODE_URL: ${VITE_SOURCE_CODE_URL:-}
+        # The extension in the Chrome Web Store; the api reads the id from env_file too.
+        VITE_EXTENSION_STORE_ID: ${VITE_EXTENSION_STORE_ID:-}
+        VITE_EXTENSION_STORE_URL: ${VITE_EXTENSION_STORE_URL:-}
     restart: unless-stopped
     depends_on:
       api: { condition: service_healthy }

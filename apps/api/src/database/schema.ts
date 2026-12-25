@@ -1,3 +1,4 @@
+import type { FormQuestion } from '@jobfily/shared';
 import type { ColumnType, Generated } from 'kysely';
 import type {
   Arrangement,
@@ -9,6 +10,7 @@ import type {
 } from '../modules/catalog/domain/taxonomy.js';
 import type { TagPath } from '../modules/catalog/domain/tagger/routing.js';
 import type { AiFallback } from '../modules/catalog/domain/tagger/stored-tags.js';
+import type { RunFailure, RunState } from '../modules/autofill/domain/vocabulary.js';
 import type { PostingVerdict } from '../modules/catalog/domain/verdict.js';
 import type { RateLimitScope, SignInProvider } from '../modules/identity/domain/providers.js';
 import type { McpScope } from '../modules/mcp/domain/scopes.js';
@@ -19,6 +21,7 @@ import type {
   RevokeReason,
   TokenKind,
 } from '../modules/mcp/domain/vocabulary.js';
+import type { AppliedHow, ClosedReason, Stage } from '../modules/tracker/domain/vocabulary.js';
 
 /**
  * The tables Kysely may query, written by hand next to the SQL migrations.
@@ -54,6 +57,12 @@ export interface DB {
   mcp_rate_limits: McpRateLimitsTable;
   profiles: ProfilesTable;
   resumes: ResumesTable;
+  applications: ApplicationsTable;
+  work_histories: WorkHistoriesTable;
+  saved_answers: SavedAnswersTable;
+  application_answers: ApplicationAnswersTable;
+  autofill_runs: AutofillRunsTable;
+  question_categories: QuestionCategoriesTable;
 }
 
 /** `bigint` ids: pg returns them as strings; a number or string may be sent. */
@@ -382,4 +391,80 @@ export interface ResumesTable {
   sha256: Buffer;
   content: Buffer;
   uploaded_at: Timestamp;
+}
+
+/** One card of a user's tracker (migration 0017). */
+export interface ApplicationsTable {
+  user_id: string;
+  job_id: Id;
+  stage: Stage;
+  /** Set only while the stage is `closed`. */
+  closed_reason: ClosedReason | null;
+  saved_at: Timestamp;
+  /** When it was first applied to; kept when the card moves on, cleared when it goes back to saved. */
+  applied_at: Timestamp | null;
+  applied_how: AppliedHow | null;
+  stage_changed_at: Timestamp;
+}
+
+/** A json array with `default '[]'`: read back parsed, written as JSON text. */
+type JsonList = ColumnType<unknown[], string | undefined, string>;
+
+/** One user's jobs and schools, as application forms ask them (migration 0018). */
+export interface WorkHistoriesTable {
+  user_id: string;
+  work: JsonList;
+  education: JsonList;
+  updated_at: Timestamp;
+}
+
+/** An answer for any job's form, by questionKey() of packages/shared (migration 0019). */
+export interface SavedAnswersTable extends AnswersTable {
+  /** The job of the form it was saved from, and that job's company; both null when none (0021). */
+  source_job_id: ColumnType<string | null, string | null | undefined, string | null>;
+  source_company: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+interface AnswersTable {
+  user_id: string;
+  question_key: string;
+  question: string;
+  answer: string;
+  updated_at: Timestamp;
+}
+
+/** An answer for one job's form only; it goes with the job's card (migration 0019). */
+export interface ApplicationAnswersTable extends AnswersTable {
+  job_id: Id;
+}
+
+/** How the last fill of a job's form went (migration 0019). */
+export interface AutofillRunsTable {
+  user_id: string;
+  job_id: Id;
+  state: RunState;
+  failure: RunFailure | null;
+  filled: number;
+  total: number;
+  needs_you: JsonList;
+  questions: JsonList;
+  started_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+/**
+ * A question of real application forms and its category, shared by all users (migration 0022).
+ * category, confident, set_by and categorized_at are set together, or none of them.
+ */
+export interface QuestionCategoriesTable {
+  question_key: string;
+  question: string;
+  kind: FormQuestion['kind'];
+  options: JsonList;
+  first_seen_at: Timestamp;
+  category: string | null;
+  subject: string | null;
+  confident: boolean | null;
+  set_by: string | null;
+  categorized_at: Timestamp | null;
 }

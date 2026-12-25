@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ConfigError } from '../../../config/config.js';
+import { parseOwnerEmails } from '../domain/owners.js';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const DEV_APP_ORIGIN = 'http://localhost:5173';
@@ -24,6 +25,8 @@ const Schema = z
     // Empty is the same as not set: a host that asks for every value at setup may leave them blank.
     GOOGLE_CLIENT_ID: z.preprocess(blankIsUnset, z.string().min(1).optional()),
     GOOGLE_CLIENT_SECRET: z.preprocess(blankIsUnset, z.string().min(1).optional()),
+    // Who may see the site stats (GET /owner/stats): addresses separated by commas. Unset: nobody.
+    OWNER_EMAILS: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     const production = env.NODE_ENV === 'production';
@@ -56,6 +59,8 @@ const Schema = z
       issue('GOOGLE_CLIENT_SECRET', 'required with GOOGLE_CLIENT_ID');
     if (env.GOOGLE_CLIENT_SECRET !== undefined && env.GOOGLE_CLIENT_ID === undefined)
       issue('GOOGLE_CLIENT_ID', 'required with GOOGLE_CLIENT_SECRET');
+    if (parseOwnerEmails(env.OWNER_EMAILS) === null)
+      issue('OWNER_EMAILS', 'must be email addresses separated by commas');
   });
 
 /** The origin of PUBLIC_BASE_URL, or null when it is not one the app may use. */
@@ -81,6 +86,8 @@ export interface IdentityConfig {
   mailSender: { kind: 'log' } | { kind: 'resend'; apiKey: string; from: string };
   /** Google sign-in is on when both its settings are given. */
   google: { clientId: string; clientSecret: string } | null;
+  /** The site owners' emails (OWNER_EMAILS), as users.email stores them; empty: nobody. */
+  owners: string[];
 }
 
 /**
@@ -106,5 +113,6 @@ export function loadIdentityConfig(env: Record<string, string | undefined>): Ide
       data.GOOGLE_CLIENT_ID && data.GOOGLE_CLIENT_SECRET
         ? { clientId: data.GOOGLE_CLIENT_ID, clientSecret: data.GOOGLE_CLIENT_SECRET }
         : null,
+    owners: parseOwnerEmails(data.OWNER_EMAILS)!,
   };
 }

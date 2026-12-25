@@ -36,7 +36,7 @@ import {
 import { cleanFileName } from '../domain/resume.js';
 import { attachment, declaredLength, isPdfContentType, readCapped } from './pdf-body.js';
 import { profileResponse, resumeResponse } from './profile-response.js';
-import { unstorableText } from './stored-text.js';
+import { unstorableText } from '../../../shared/stored-text.js';
 
 const pdfOnly = () => new UnsupportedMediaTypeException({ error: 'pdf_only' });
 

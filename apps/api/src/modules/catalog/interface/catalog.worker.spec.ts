@@ -37,29 +37,51 @@ describe('AiTagLog: the AI tagger logs day totals worth seeing, not a line per p
     expect(log.lines(next)[0]).toMatch(/^AI tagging: daily cap reached on 2026-12-04/);
   });
 
-  it('a failed model call is always logged; a posting tagged as planned, skipped or read before is not', () => {
+  it('a failed model call is always logged with its reason; a posting tagged as planned, skipped or read before is not', () => {
     const log = new AiTagLog(1);
+    const tagged = { outcome: 'tagged', written: true, verdictChanged: false } as const;
     expect(
       log.lines({
-        outcome: 'tagged',
-        written: true,
+        ...tagged,
         fallback: 'model_error',
-        verdictChanged: false,
+        fallbackDetail: 'TagModelError: claude timed out after 120000 ms',
         costUsd: 0.005,
         day: '2026-12-03',
       }),
-    ).toEqual(['AI tagging: a model call failed; the posting keeps its code tags']);
+    ).toEqual([
+      'AI tagging: a model call failed (TagModelError: claude timed out after 120000 ms); ' +
+        'the posting keeps its code tags',
+    ]);
     expect(
       log.lines({
-        outcome: 'tagged',
-        written: true,
+        ...tagged,
         fallback: null,
-        verdictChanged: false,
+        fallbackDetail: null,
         costUsd: 0.001,
         day: '2026-12-03',
       }),
     ).toEqual([]);
     expect(log.lines({ outcome: 'stale', reason: 'changed' })).toEqual([]);
     expect(log.lines({ outcome: 'done_before' })).toEqual([]);
+  });
+
+  it('a model no call can reach is logged once, not for each waiting posting, until a read works again', () => {
+    const log = new AiTagLog(1);
+    const down = 'claude is not signed in: run `claude`, sign in with /login, and try again';
+    const line = `AI tagging: ${down}; postings keep their code tags, and \`pnpm ai-backfill\` reads them later`;
+    expect(log.unavailable(down)).toEqual([line]);
+    expect(log.unavailable(down)).toEqual([]);
+    log.lines({ outcome: 'stale', reason: 'changed' });
+    expect(log.unavailable(down)).toEqual([]);
+    log.lines({
+      outcome: 'tagged',
+      written: true,
+      fallback: null,
+      fallbackDetail: null,
+      verdictChanged: false,
+      costUsd: 0.001,
+      day: '2026-12-03',
+    });
+    expect(log.unavailable(down)).toEqual([line]);
   });
 });

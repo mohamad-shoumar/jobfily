@@ -27,6 +27,13 @@ describe("a signed-in user's shortlist filters: saved, then the request's overri
     });
   });
 
+  it('filters saved with "UK", before it was read as GB, find the jobs tagged GB', () => {
+    expect(filtersFor({ ...SAVED, countries: ['UK', 'DE', 'GB'] }, {}).filters.countries).toEqual([
+      'GB',
+      'DE',
+    ]);
+  });
+
   it('each filter the request names replaces the saved one, and only that one', () => {
     const { filters } = filtersFor(SAVED, { levels: ['senior'], remote: false, countries: [] });
     expect(filters).toEqual({

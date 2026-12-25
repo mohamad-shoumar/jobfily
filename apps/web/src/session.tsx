@@ -1,6 +1,7 @@
 import type { MeResponse } from '@jobfily/shared';
 import { createContext, useContext } from 'react';
 import { isFailure } from './http';
+import { hasUnsavedChanges } from './navigation';
 
 /**
  * Who is signed in: undefined while asking the api, null when no one, 'failed' when the api could not
@@ -37,11 +38,12 @@ export function useSession(): Session {
 
 /**
  * For a page that needs the session: a failure that says the session ended (401) ends it here too;
- * every other failure is the page's to show.
+ * every other failure is the page's to show. With unsaved changes on the page it stays, and shows that
+ * failure too: signing in again, in another tab, loses nothing.
  */
 export function useEndOn401(): (error: unknown) => void {
   const { ended } = useSession();
   return (error) => {
-    if (isFailure(error, 'signed_out')) ended();
+    if (isFailure(error, 'signed_out') && !hasUnsavedChanges()) ended();
   };
 }

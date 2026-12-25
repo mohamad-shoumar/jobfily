@@ -146,6 +146,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       // The ping demo route is off unless asked for; the worker looks for jobs every second, not 30.
       PING_ROUTE: 'on',
       QUEUE_POLLING_SECONDS: '1',
+      // The web server stands where the proxy does in production, so signIn can give each user an address.
+      TRUST_PROXY_HOPS: '1',
     };
     const api = start('api', ['dist/main.api.js'], apiDir, env, logDir);
     started.push(api);
@@ -173,6 +175,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     // Through the web server's proxy, so this also proves the page can reach the api.
     await waitForHttp(`${webUrl}/api/health`, (body) => body.includes('"status":"ok"'), 60_000);
     process.env.E2E_WEB_URL = webUrl;
+    // Where a test writes what the browser extension would have reported (tests/autofill-stand-in.ts).
+    process.env.E2E_DATABASE_URL = databaseUrl;
     return teardown;
   } catch (error) {
     for (const { name, log } of started) {

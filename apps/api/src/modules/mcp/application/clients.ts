@@ -1,3 +1,4 @@
+import { addressToCount } from '../../../shared/client-address.js';
 import type { Clock } from '../../../shared/clock.js';
 import {
   checkMetadataDocument,
@@ -103,7 +104,7 @@ export class RegisterClient {
     const limit = MCP_LIMITS.registration;
     const hits = await this.store.count(
       'registration',
-      sha256(request.ip),
+      sha256(addressToCount(request.ip)),
       windowStart(now, limit.windowMs),
     );
     if (hits > limit.max)

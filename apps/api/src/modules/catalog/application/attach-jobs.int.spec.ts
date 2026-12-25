@@ -162,7 +162,7 @@ describe('Attach on real Postgres: one job per opening (data rule 2)', { timeout
       skills: tags.skills,
       skill_bits: tags.skillBits,
       evidence: tags.evidence,
-      tagger_version: 'code-v1',
+      tagger_version: 'code-v2',
       dedup_key: dedupKey({
         company: company.name,
         title: parsed.title,
@@ -485,7 +485,7 @@ describe('Attach on real Postgres: one job per opening (data rule 2)', { timeout
 
     expect(result).toMatchObject({ unchanged: 2, attached: 2 });
     const tags = await t.db.selectFrom('posting_tags').select('tagger_version').execute();
-    expect(tags).toEqual([{ tagger_version: 'code-v1' }, { tagger_version: 'code-v1' }]);
+    expect(tags).toEqual([{ tagger_version: 'code-v2' }, { tagger_version: 'code-v2' }]);
     const strip = ({ id: _i, xmin: _x, ...rest }: JobRow) => rest;
     expect((await jobs()).map(strip)).toEqual(expected.map(strip));
   });

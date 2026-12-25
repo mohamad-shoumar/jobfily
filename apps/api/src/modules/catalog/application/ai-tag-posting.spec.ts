@@ -22,7 +22,7 @@ import type {
   PostingForTagging,
 } from './ports/catalog-store.js';
 import type { DaySpend, Reservation, Settlement, SpendLedger } from './ports/spend-ledger.js';
-import type { ModelReply, TagModel } from './ports/tag-model.js';
+import { type ModelReply, ModelUnavailableError, type TagModel } from './ports/tag-model.js';
 
 // The model is the one outside service: it is stood in for by recorded real DeepSeek replies
 // (ai-tagger/__fixtures__/deepseek-replies-2026-12-03.json) to the iOS Developer posting
@@ -69,6 +69,9 @@ class Ledger implements SpendLedger {
   }
   async settle(id: string, settlement: Settlement): Promise<void> {
     this.reservations.find((r) => r.id === id)!.settled = settlement;
+  }
+  async release(id: string): Promise<void> {
+    this.reservations = this.reservations.filter((r) => r.id !== id);
   }
   async total(day: string): Promise<DaySpend> {
     return { day, spentUsd: 0.05, postings: this.reservations.length, calls: 0 };
@@ -192,6 +195,7 @@ class Store implements CatalogStore {
         ids.flatMap((id) => (this.rows.get(id)?.stored ? [[id, this.rows.get(id)!.stored!]] : [])),
       ),
   };
+  readonly userWork: CatalogRepositories['userWork'] = { carry: async () => {} };
   readonly aiTagQueue: AiTagQueue = {
     enqueue: async (jobs) => jobs.length,
     defer: async (job, until) => {
@@ -288,12 +292,37 @@ describe('AiTagPosting: one queued AI-tag job', () => {
 
   it('a failed call keeps the code tags and stores why; the reservation is charged, since the call may have cost', async () => {
     const outcome = await run(new Model([new Error('claude timed out after 120000 ms')]));
-    expect(outcome).toMatchObject({ outcome: 'tagged', fallback: 'model_error' });
+    expect(outcome).toMatchObject({
+      outcome: 'tagged',
+      fallback: 'model_error',
+      fallbackDetail: 'Error: claude timed out after 120000 ms',
+    });
     const stored = store.rows.get('7')!.stored!;
     expect(stored.tags).toEqual(forStorage(tagPosting(ios)));
     expect(stored.aiFallback).toBe('model_error');
     expect(stored.aiFallbackDetail).toBe('Error: claude timed out after 120000 ms');
     expect(ledger.reservations[0]!.settled!.costUsd).toBe(RESERVE_USD_PER_POSTING);
+  });
+
+  it('a model no call can reach (signed out) stops the job: nothing written, and nothing charged for a read never made', async () => {
+    const down = new ModelUnavailableError('claude is not signed in');
+    await expect(run(new Model([down]))).rejects.toBe(down);
+    expect(store.writes).toBe(0);
+    expect(store.rows.get('7')!.stored).toEqual(codeTags(HASH, ios));
+    expect(ledger.reservations).toEqual([]);
+  });
+
+  it('out of reach after a first answer: what that one cost stays on the day', async () => {
+    const usage = { inputTokens: 900, cachedInputTokens: 0, outputTokens: 9, costUsd: 0.0002 };
+    const down = new ModelUnavailableError('the usage limit is reached', [{ usage }]);
+    const tagger = { version: AI_VERSION, tag: () => Promise.reject(down) };
+    await expect(
+      new AiTagPosting({ store, tagger, ledger, clock, capUsd: 1 }).execute(job),
+    ).rejects.toBe(down);
+    expect(store.writes).toBe(0);
+    expect(ledger.reservations).toMatchObject([
+      { settled: { costUsd: 0.0002, calls: 1, inputTokens: 900, outputTokens: 9 } },
+    ]);
   });
 
   it('tags that come out the same as the stored ones are not written again (data rule 3)', async () => {

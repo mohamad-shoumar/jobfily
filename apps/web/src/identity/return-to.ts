@@ -8,13 +8,15 @@ export const RETURN_TO_KEY = 'jobfily.oauth.returnTo';
 
 const CONSENT_PATH = /^\/oauth\/consent\?request=jfq_[A-Za-z0-9_-]{43}$/;
 const CONSENT_LIFETIME_MS = 10 * 60 * 1000;
-const PAGES = new Set(['/shortlist', '/hidden', '/account', '/welcome']);
+const PAGES = new Set(['/shortlist', '/tracker', '/hidden', '/account', '/profile', '/welcome']);
+/** The welcome steps come back to the one that was open. */
+const WELCOME_STEP = /^\/welcome\?step=[a-z]+$/;
 const PAGE_LIFETIME_MS = 15 * 60 * 1000;
 
 /** How long a path may be kept; null for one that is never given back. */
 function lifetimeOf(path: string): number | null {
   if (CONSENT_PATH.test(path)) return CONSENT_LIFETIME_MS;
-  if (PAGES.has(path)) return PAGE_LIFETIME_MS;
+  if (PAGES.has(path) || WELCOME_STEP.test(path)) return PAGE_LIFETIME_MS;
   return null;
 }
 

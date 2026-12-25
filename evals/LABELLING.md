@@ -1,4 +1,4 @@
-# How to label (Jobfily evals)
+# How to label (Joblify evals)
 
 You are the labeller. Read each posting and record what it **states**, never what you'd guess. These labels become the yardstick for the tagger, so a wrong label is worse than a missing one.
 
@@ -38,8 +38,9 @@ Work through these steps in order.
    - No level word but required years → the years' bracket. "Software Engineer" asking "5+ years" is senior, not `not_stated`.
    - No level word and no required years → `not_stated`.
    - A level word and required years in the same bracket → that level.
-   - One bracket apart → **the years win**. A "Senior" job asking 3+ years is mid.
-   - Two or more brackets apart → **the word wins**. A "Junior" job asking 5+ years is entry.
+   - Years one bracket above the word → **the years win**. An "Intermediate" job asking 7+ years is senior.
+   - Years below the word → **the word wins**. A "Senior" or "Tech Lead" job asking 2+ years is senior.
+   - Years two or more brackets above the word → **the word wins**. A "Junior" job asking 5+ years is entry.
 6. **Evidence:** the level word, or the years sentence when the years decided it.
 
 ## yearsMin (integer | not_stated)

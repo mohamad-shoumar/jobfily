@@ -29,7 +29,7 @@ for (const [net, prefix] of [
 ] as const)
   BLOCKED_V4.addSubnet(net, prefix, 'ipv4');
 for (const [net, prefix] of [
-  ['::', 127],
+  ['::', 96],
   ['64:ff9b::', 96],
   ['64:ff9b:1::', 48],
   ['100::', 64],
@@ -116,34 +116,28 @@ export class HttpsMetadataFetcher implements ClientMetadataFetcher {
       const done = (result: FetchedDocument) => {
         if (settled) return;
         settled = true;
+        clearTimeout(deadline);
+        // Nothing more of a refused answer is read, whatever the server still sends.
+        if (!result.ok) req.destroy();
         resolve(result);
       };
       const req = request(
         target,
         {
           method: 'GET',
-          headers: { accept: 'application/json', 'user-agent': 'Jobfily-MCP/1 (client metadata)' },
+          headers: { accept: 'application/json', 'user-agent': 'Joblify-MCP/1 (client metadata)' },
           lookup: publicLookup as never,
-          timeout: timeoutMs,
         },
         (res) => {
-          if (res.statusCode !== 200) {
-            res.resume();
+          if (res.statusCode !== 200)
             return done({ ok: false, reason: `status ${res.statusCode}` });
-          }
           const declared = Number(res.headers['content-length'] ?? 0);
-          if (declared > maxBytes) {
-            req.destroy();
-            return done({ ok: false, reason: 'too large' });
-          }
+          if (declared > maxBytes) return done({ ok: false, reason: 'too large' });
           const chunks: Buffer[] = [];
           let size = 0;
           res.on('data', (chunk: Buffer) => {
             size += chunk.length;
-            if (size > maxBytes) {
-              req.destroy();
-              return done({ ok: false, reason: 'too large' });
-            }
+            if (size > maxBytes) return done({ ok: false, reason: 'too large' });
             chunks.push(chunk);
           });
           res.on('end', () => {
@@ -157,10 +151,8 @@ export class HttpsMetadataFetcher implements ClientMetadataFetcher {
           res.on('error', () => done({ ok: false, reason: 'read failed' }));
         },
       );
-      req.on('timeout', () => {
-        req.destroy();
-        done({ ok: false, reason: 'timed out' });
-      });
+      // For the whole answer: the request's own timeout only counts silence, so a slow drip resets it.
+      const deadline = setTimeout(() => done({ ok: false, reason: 'timed out' }), timeoutMs);
       req.on('error', (error: NodeJS.ErrnoException) =>
         done({ ok: false, reason: error.code === 'ENOTPUBLIC' ? NOT_PUBLIC : 'unreachable' }),
       );

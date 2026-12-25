@@ -12,8 +12,12 @@ export type EmailLinkRequest = z.infer<typeof EmailLinkRequest>;
 export const EmailLinkVerify = z.object({ token: z.string() });
 export type EmailLinkVerify = z.infer<typeof EmailLinkVerify>;
 
-/** GET /me, and the answer to a sign-in. */
-export const MeResponse = z.object({ email: z.string() });
+/** GET /me, the answer to a sign-in, and GET /autofill/account for the extension. */
+export const MeResponse = z.object({
+  email: z.string(),
+  /** Present, and true, for a site owner only (OWNER_EMAILS): the app then links the stats page. */
+  owner: z.literal(true).optional(),
+});
 export type MeResponse = z.infer<typeof MeResponse>;
 
 /** GET /me/sessions: the signed-in user's live sessions. */

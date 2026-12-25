@@ -36,7 +36,7 @@ const HASH = 'v1:ios';
 const NOW = new Date('2026-12-03T10:00:00Z');
 const LATER = new Date('2026-12-03T11:00:00Z');
 const POSTED = '2026-11-20T00:00:00.000Z';
-const AI_VERSION = 'code-v1+claude-haiku-5-5/prompt-v4';
+const AI_VERSION = 'code-v2+claude-haiku-5-5/prompt-v4';
 
 function model(...answers: (ModelReply | Error)[]): TagModel {
   return {

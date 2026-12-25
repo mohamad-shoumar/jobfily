@@ -4,7 +4,7 @@
 
 **Context:** an earlier design had users paste their own Claude, OpenAI or DeepSeek API key, kept in the browser and sent with each Prepare run. Pay-per-use API pricing is expensive for a person preparing many applications, many developers already pay for a Claude or ChatGPT plan, and a key adds a setup step before the product does anything useful.
 
-**Decision:** Jobfily never asks for an API key. Personal AI runs in the user's own Claude or ChatGPT through MCP (ADR 012); a small built-in quota on our own model may come later.
+**Decision:** Joblify never asks for an API key. Personal AI runs in the user's own Claude or ChatGPT through MCP (ADR 012); a small built-in quota on our own model may come later.
 
 **Consequences:**
 

@@ -1,5 +1,9 @@
-import type { ShortlistJob } from '@jobfily/shared';
+import type { MoveApplication, MyShortlistJob, ShortlistJob } from '@jobfily/shared';
 import type { Ref } from 'react';
+import { AutofillSaid } from '../autofill/AutofillProvider';
+import { AutofillSlot, canFill, NeedsYou } from '../autofill/AutofillSlot';
+import { STAGE_NAMES } from '../tracker/board';
+import { SaveButton } from '../tracker/SaveButton';
 import { Drawer } from '../ui/Drawer';
 import { formatDay, highlight, levelLine, placeLine } from './format';
 import { ARRANGEMENT_NAMES, ROLE_NAMES } from './form';
@@ -52,25 +56,49 @@ function Skills({ job }: { job: ShortlistJob }) {
   );
 }
 
+/** Why a Save did not go through. */
+function SaveProblem({ text }: { text: string | null }) {
+  return (
+    text && (
+      <p role="alert" className="tracker-problem">
+        {text}
+      </p>
+    )
+  );
+}
+
 /**
  * One job in the list: its title (which opens the drawer), then company, place, level, the day it
- * was listed and the posting's link on one line, and the skills of yours it names. Signed in, a
- * round button sets it aside ("not for me") at once.
+ * was listed and the posting's link on one line, and the skills of yours it names. Signed in, it
+ * says where the job stands on your tracker, and round buttons save it there or set it aside ("not
+ * for me") at once.
  */
 export function JobRow({
   job,
   onOpen,
+  onSave,
+  onMove,
+  saveProblem = null,
   onHide,
   openRef,
   leaving = false,
+  problem,
 }: {
-  job: ShortlistJob;
+  job: MyShortlistJob;
   onOpen: () => void;
+  /** Saves the job to your tracker, or takes it back. */
+  onSave?: () => void;
+  /** Moves it on your tracker: applied, or closed. */
+  onMove?: (move: MoveApplication) => void;
+  /** Why the last Save did not go through. */
+  saveProblem?: string | null;
   onHide?: () => void;
   /** Set aside, on its way out of the list. */
   leaving?: boolean;
   /** The title's button, so the list can move the keyboard's focus to it. */
   openRef?: Ref<HTMLButtonElement>;
+  /** Why it is still here: "Not for me" did not work. */
+  problem?: string;
 }) {
   const place = placeLine(job.countries, job.arrangement);
   const level = levelLine(job.level, job.yearsMin);
@@ -99,19 +127,40 @@ export function JobRow({
                 <PostingLink job={job}>Posting ↗</PostingLink>
               </span>
             )}
+            {job.stage && <span className="job-stage">{STAGE_NAMES[job.stage]}</span>}
           </p>
           <Skills job={job} />
+          {problem && (
+            <p role="alert" className="job-problem">
+              Still on your list. {problem}
+            </p>
+          )}
+          <SaveProblem text={saveProblem} />
+          {onSave && onMove && (
+            <AutofillSlot
+              job={job}
+              stage={job.stage}
+              place="row"
+              onSave={() => job.stage === undefined && onSave()}
+              onMove={onMove}
+            />
+          )}
         </div>
-        {onHide && (
-          <button
-            type="button"
-            className="dismiss"
-            aria-label={`Not for me: ${job.title}`}
-            title="Not for me"
-            onClick={onHide}
-          >
-            <CloseIcon />
-          </button>
+        {(onSave || onHide) && (
+          <div className="row-buttons">
+            {onSave && <SaveButton icon title={job.title} stage={job.stage} onToggle={onSave} />}
+            {onHide && (
+              <button
+                type="button"
+                className="round-button"
+                aria-label={`Not for me: ${job.title}`}
+                title="Not for me"
+                onClick={onHide}
+              >
+                <CloseIcon />
+              </button>
+            )}
+          </div>
         )}
       </article>
     </li>
@@ -120,16 +169,25 @@ export function JobRow({
 
 /**
  * The job in a drawer: its tags, the skills of yours it names, and the posting's text with those
- * words marked. Then open the posting, Not for me (signed in), and the next job.
+ * words marked. Then open the posting, Save and Not for me (signed in), and the next job.
  */
 export function JobDrawer({
   job,
   onClose,
+  onSave,
+  onMove,
+  saveProblem = null,
   onHide,
   onNext,
+  problem,
 }: {
-  job: ShortlistJob | null;
+  job: MyShortlistJob | null;
   onClose: () => void;
+  onSave?: () => void;
+  onMove?: (move: MoveApplication) => void;
+  saveProblem?: string | null;
+  /** A job set aside from here that is still on the list, and why. */
+  problem?: { title: string; why: string };
   onHide?: () => void;
   /** Absent on the last job. */
   onNext?: () => void;
@@ -137,28 +195,47 @@ export function JobDrawer({
   const quotes = job
     ? [...job.reasons.map((r) => r.quote ?? ''), ...job.matchedSkills.map((s) => s.quote ?? '')]
     : [];
+  const signedIn = onSave !== undefined && onMove !== undefined;
+  const fills = signedIn && canFill(job?.stage);
+  const posting =
+    job &&
+    (job.url ? (
+      <PostingLink job={job} className={fills ? 'button' : 'button primary grow'}>
+        Open the posting ↗
+      </PostingLink>
+    ) : (
+      <p className="muted grow">The posting is no longer online.</p>
+    ));
   return (
     <Drawer
       open={job !== null}
       onClose={onClose}
       title={job?.title ?? ''}
+      shows={job?.stage}
       footer={
         job && (
           <>
-            {job.url ? (
-              <PostingLink job={job} className="button primary grow">
-                Open the posting ↗
-              </PostingLink>
+            {fills ? (
+              <AutofillSlot
+                job={job}
+                stage={job.stage}
+                place="drawer"
+                onSave={() => job.stage === undefined && onSave()}
+                onMove={onMove}
+              >
+                {posting}
+              </AutofillSlot>
             ) : (
-              <p className="muted grow">The posting is no longer online.</p>
+              posting
             )}
+            {onSave && <SaveButton title={job.title} stage={job.stage} onToggle={onSave} />}
             {onHide && (
               <button type="button" onClick={onHide}>
                 Not for me
               </button>
             )}
             {onNext && (
-              <button type="button" onClick={onNext}>
+              <button type="button" className="next-job" onClick={onNext}>
                 Next job
               </button>
             )}
@@ -167,10 +244,25 @@ export function JobDrawer({
       }
     >
       {job && (
-        <div className="drawer-body">
+        // A new job starts at its top, not where the one before was scrolled to.
+        <div key={job.id} className="drawer-body">
+          {signedIn && <AutofillSaid />}
+          {problem && (
+            <p role="alert" className="job-problem">
+              {problem.title} is still on your list. {problem.why}
+            </p>
+          )}
           <p className="muted">
             <span className="job-company">{job.company}</span> · listed {formatDay(job.listedAt)}
+            {job.stage && job.stage !== 'saved' && (
+              <>
+                {' '}
+                · <span className="job-stage">{STAGE_NAMES[job.stage]}</span>
+              </>
+            )}
           </p>
+          <SaveProblem text={saveProblem} />
+          {fills && <NeedsYou jobId={job.id} />}
           <dl className="job-facts">
             <div>
               <dt className="label">Role</dt>

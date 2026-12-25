@@ -6,12 +6,15 @@ describe('which page an address shows', () => {
     expect(routeFor('/')).toBe('home');
     expect(routeFor('/shortlist')).toBe('shortlist');
     expect(routeFor('/hidden')).toBe('hidden');
+    expect(routeFor('/tracker')).toBe('tracker');
     expect(routeFor('/account')).toBe('account');
+    expect(routeFor('/profile')).toBe('profile');
     expect(routeFor('/welcome')).toBe('welcome');
     expect(routeFor('/privacy')).toBe('privacy');
     expect(routeFor('/sign-in')).toBe('sign_in');
     expect(routeFor('/sign-in/email')).toBe('email_landing');
     expect(routeFor('/oauth/consent')).toBe('consent');
+    expect(routeFor('/stats')).toBe('stats');
   });
 
   it('a trailing slash is the same page', () => {
@@ -26,26 +29,35 @@ describe('which page an address shows', () => {
     expect(routeFor('/api')).toBe('not_found');
   });
 
-  it('the hidden jobs and the account need a session; the shortlist works signed out too', () => {
+  it('the tracker, the hidden jobs and the account need a session; the shortlist works signed out too', () => {
+    expect(SIGNED_IN_ONLY.has('tracker')).toBe(true);
     expect(SIGNED_IN_ONLY.has('hidden')).toBe(true);
     expect(SIGNED_IN_ONLY.has('welcome')).toBe(true);
     expect(SIGNED_IN_ONLY.has('account')).toBe(true);
+    expect(SIGNED_IN_ONLY.has('profile')).toBe(true);
     expect(SIGNED_IN_ONLY.has('shortlist')).toBe(false);
     expect(SIGNED_IN_ONLY.has('home')).toBe(false);
+  });
+
+  it('the site stats never send you to sign in: signed out, they are a page that does not exist', () => {
+    expect(SIGNED_IN_ONLY.has('stats')).toBe(false);
   });
 });
 
 describe('page titles', () => {
   it('each page has its own title, with the app name last', () => {
-    expect(titleFor('shortlist')).toBe('Shortlist · Jobfily');
-    expect(titleFor('hidden')).toBe('Jobs you hid · Jobfily');
-    expect(titleFor('welcome')).toBe('Welcome · Jobfily');
-    expect(titleFor('privacy')).toBe('Privacy · Jobfily');
-    expect(titleFor('not_found')).toBe('Page not found · Jobfily');
+    expect(titleFor('shortlist')).toBe('Shortlist · Joblify');
+    expect(titleFor('tracker')).toBe('Tracker · Joblify');
+    expect(titleFor('hidden')).toBe('Jobs you hid · Joblify');
+    expect(titleFor('profile')).toBe('Your profile · Joblify');
+    expect(titleFor('welcome')).toBe('Welcome · Joblify');
+    expect(titleFor('privacy')).toBe('Privacy · Joblify');
+    expect(titleFor('not_found')).toBe('Page not found · Joblify');
+    expect(titleFor('stats')).toBe('Site stats · Joblify');
   });
 
   it('the home page is the app name alone', () => {
-    expect(titleFor('home')).toBe('Jobfily');
+    expect(titleFor('home')).toBe('Joblify');
   });
 });
 

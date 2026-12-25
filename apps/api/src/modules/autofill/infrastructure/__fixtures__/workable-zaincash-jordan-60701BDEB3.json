@@ -1,0 +1,327 @@
+{
+  "_source": "GET https://apply.workable.com/api/v1/jobs/60701BDEB3/form (board zaincash-jordan), 2026-12-11",
+  "reply": [
+    {
+      "fields": [
+        {
+          "id": "firstname",
+          "label": "First name",
+          "required": true,
+          "maxLength": 127,
+          "type": "text"
+        },
+        {
+          "id": "lastname",
+          "label": "Last name",
+          "required": true,
+          "maxLength": 127,
+          "type": "text"
+        },
+        {
+          "id": "email",
+          "label": "Email",
+          "required": true,
+          "maxLength": 255,
+          "type": "email"
+        },
+        {
+          "id": "headline",
+          "label": "Headline",
+          "required": false,
+          "maxLength": 255,
+          "type": "text"
+        },
+        {
+          "id": "phone",
+          "label": "Phone",
+          "required": true,
+          "helper": "The hiring team may use this number to contact you about this job.",
+          "maxLength": 255,
+          "type": "phone"
+        },
+        {
+          "id": "address",
+          "label": "Address",
+          "required": true,
+          "helper": "Include your city, region, and country, so that employers can easily manage your application.",
+          "type": "text"
+        },
+        {
+          "id": "avatar",
+          "label": "Photo",
+          "required": false,
+          "maxFileSize": 12000000,
+          "supportedFileTypes": [".jpg", ".jpeg", ".gif"],
+          "type": "file"
+        }
+      ],
+      "name": "Personal information"
+    },
+    {
+      "fields": [
+        {
+          "id": "education",
+          "label": "Education",
+          "required": false,
+          "fields": [
+            {
+              "id": "school",
+              "label": "School",
+              "required": true,
+              "maxLength": 255,
+              "type": "text"
+            },
+            {
+              "id": "field_of_study",
+              "label": "Field of study",
+              "required": false,
+              "maxLength": 255,
+              "type": "text"
+            },
+            {
+              "id": "degree",
+              "label": "Degree",
+              "required": false,
+              "maxLength": 255,
+              "type": "text"
+            },
+            {
+              "id": "start_date",
+              "label": "Start date",
+              "required": false,
+              "type": "date"
+            },
+            {
+              "id": "end_date",
+              "label": "End date",
+              "required": false,
+              "type": "date"
+            }
+          ],
+          "type": "group"
+        },
+        {
+          "id": "experience",
+          "label": "Experience",
+          "required": false,
+          "fields": [
+            {
+              "id": "title",
+              "label": "Title",
+              "required": true,
+              "maxLength": 255,
+              "type": "text"
+            },
+            {
+              "id": "company",
+              "label": "Company",
+              "required": false,
+              "maxLength": 255,
+              "type": "text"
+            },
+            {
+              "id": "industry",
+              "label": "Industry",
+              "required": false,
+              "maxLength": 255,
+              "type": "text"
+            },
+            {
+              "id": "summary",
+              "label": "Summary",
+              "required": false,
+              "type": "paragraph"
+            },
+            {
+              "id": "start_date",
+              "label": "Start date",
+              "required": false,
+              "type": "date"
+            },
+            {
+              "id": "end_date",
+              "label": "End date",
+              "required": false,
+              "type": "date"
+            },
+            {
+              "id": "current",
+              "label": "I currently work here",
+              "required": false,
+              "type": "boolean"
+            }
+          ],
+          "type": "group"
+        },
+        {
+          "id": "summary",
+          "label": "Summary",
+          "required": false,
+          "type": "paragraph"
+        },
+        {
+          "id": "resume",
+          "label": "Resume",
+          "required": true,
+          "maxFileSize": 12000000,
+          "supportedFileTypes": [".pdf", ".doc", ".docx"],
+          "type": "file"
+        }
+      ],
+      "name": "Profile"
+    },
+    {
+      "fields": [
+        {
+          "id": "cover_letter",
+          "label": "Cover letter",
+          "required": false,
+          "maxLength": 200000,
+          "type": "paragraph"
+        },
+        {
+          "id": "QA_12416155",
+          "label": "Are you legally authorized to work in Jordan?",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "id": "QA_12416156",
+          "label": "How would you rate your experience with React.js?",
+          "required": true,
+          "options": [
+            {
+              "name": "6457541",
+              "value": "Beginner"
+            },
+            {
+              "name": "6457542",
+              "value": "Intermediate"
+            },
+            {
+              "name": "6457543",
+              "value": "Advanced"
+            }
+          ],
+          "singleOption": false,
+          "type": "multiple"
+        },
+        {
+          "id": "QA_12416157",
+          "label": "How would you rate your experience with React Native?",
+          "required": true,
+          "options": [
+            {
+              "name": "6457544",
+              "value": "Beginner"
+            },
+            {
+              "name": "6457545",
+              "value": "Intermediate"
+            },
+            {
+              "name": "6457546",
+              "value": "Advanced"
+            }
+          ],
+          "singleOption": true,
+          "type": "dropdown"
+        },
+        {
+          "id": "QA_12416158",
+          "label": "Have you worked on production-level frontend applications before?",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "id": "QA_12416159",
+          "label": "Which frontend frameworks have you worked with?",
+          "required": true,
+          "options": [
+            {
+              "name": "6457547",
+              "value": "React.js"
+            },
+            {
+              "name": "6457548",
+              "value": "React Native"
+            },
+            {
+              "name": "6457549",
+              "value": "Angular"
+            },
+            {
+              "name": "6457550",
+              "value": "Next.js"
+            },
+            {
+              "name": "6457551",
+              "value": "Vue.js"
+            }
+          ],
+          "singleOption": false,
+          "type": "multiple"
+        },
+        {
+          "id": "QA_12416160",
+          "label": "Describe one frontend project you handled end-to-end.",
+          "required": true,
+          "type": "paragraph"
+        },
+        {
+          "id": "QA_12416161",
+          "label": "Have you integrated frontend applications with RESTful APIs?",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "id": "QA_12416162",
+          "label": "Describe a challenge you faced in frontend development and how you solved it.",
+          "required": true,
+          "type": "paragraph"
+        },
+        {
+          "id": "QA_12416163",
+          "label": "Have you worked in Agile/Scrum teams before?",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "id": "QA_12416164",
+          "label": "Do you have experience with responsive and mobile-first design?",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "id": "QA_12416165",
+          "label": "Which CI/CD tools have you worked with?",
+          "required": true,
+          "options": [
+            {
+              "name": "6457552",
+              "value": "GitHub Actions"
+            },
+            {
+              "name": "6457553",
+              "value": "GitLab CI"
+            },
+            {
+              "name": "6457554",
+              "value": "Jenkins"
+            }
+          ],
+          "singleOption": false,
+          "type": "multiple"
+        },
+        {
+          "id": "QA_12416166",
+          "label": "What is your current salary (JOD)?",
+          "required": true,
+          "max": 9999999999999,
+          "type": "number"
+        }
+      ],
+      "name": "Details"
+    }
+  ]
+}

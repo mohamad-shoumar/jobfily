@@ -1,0 +1,609 @@
+{
+  "_source": "GET https://boards-api.greenhouse.io/v1/boards/monzo/jobs/6635595?questions=true, 2026-12-11; the ad itself left out",
+  "reply": {
+    "id": 6635595,
+    "title": "Backend Engineer III ",
+    "questions": [
+      {
+        "description": null,
+        "label": "First Name",
+        "required": true,
+        "fields": [
+          {
+            "name": "first_name",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Last Name",
+        "required": true,
+        "fields": [
+          {
+            "name": "last_name",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Email",
+        "required": true,
+        "fields": [
+          {
+            "name": "email",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Phone",
+        "required": true,
+        "fields": [
+          {
+            "name": "phone",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Resume/CV",
+        "required": true,
+        "fields": [
+          {
+            "name": "resume",
+            "type": "input_file",
+            "values": []
+          },
+          {
+            "name": "resume_text",
+            "type": "textarea",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "What attracted you to Monzo?",
+        "required": true,
+        "fields": [
+          {
+            "name": "question_54208642",
+            "type": "textarea",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": "<p>What was the objective?&nbsp;Why it was interesting? What did you learn? We'd love to see&nbsp;links if possible!</p>",
+        "label": "What's the most interesting project you've worked on recently?",
+        "required": true,
+        "fields": [
+          {
+            "name": "question_54208643",
+            "type": "textarea",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Where would you like to be based?",
+        "required": true,
+        "fields": [
+          {
+            "name": "question_54208644",
+            "type": "multi_value_single_select",
+            "values": [
+              {
+                "label": "London",
+                "value": 364628189
+              },
+              {
+                "label": "UK - Outside London area",
+                "value": 364628190
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "description": "<p>A US Person is defined as someone who:</p>\n<ul class=\"p-rich_text_list p-rich_text_list__bullet\" data-stringify-type= [cut]",
+        "label": "Are you a US person?",
+        "required": true,
+        "fields": [
+          {
+            "name": "question_54208645",
+            "type": "multi_value_single_select",
+            "values": [
+              {
+                "label": "Yes",
+                "value": 1
+              },
+              {
+                "label": "No",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "If you’d like to, please share your preferred pronouns (eg. they/them/theirs, she/her/hers).",
+        "required": false,
+        "fields": [
+          {
+            "name": "question_54208647",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "If you'd like to, please spell out your name how it's pronounced so we know how to say it.",
+        "required": false,
+        "fields": [
+          {
+            "name": "question_54208648",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": "<p>🔗 <a href=\"https://monzo.com/docs/candidate-privacy-notice.pdf\" target=\"_blank\" rel=\"noopener\"><strong>Candidate Data Privacy Notice</strong></a>.</p>",
+        "label": "🔐 Keeping your data safe is really important to us. Please take a look at our Candidate Data Privacy Notice (linked below) and confirm that you have.",
+        "required": true,
+        "fields": [
+          {
+            "name": "question_54208649",
+            "type": "multi_value_single_select",
+            "values": [
+              {
+                "label": "I've read it 👍",
+                "value": 364628197
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "description": "<p>We legally have to verify that you have the right to work in the location where you'd be working from. Your answer to [cut]",
+        "label": "🛂 Please confirm your Right to Work status in the location where this job is advertised.",
+        "required": true,
+        "fields": [
+          {
+            "name": "question_69129694",
+            "type": "multi_value_single_select",
+            "values": [
+              {
+                "label": "I'm a citizen or have permanent residency",
+                "value": 751507137
+              },
+              {
+                "label": "I have a visa which gives me the permanent right to work",
+                "value": 751207930
+              },
+              {
+                "label": "I have a visa which gives me temporary right to work",
+                "value": 751207931
+              },
+              {
+                "label": "I'd need Monzo to sponsor my visa to work in this location",
+                "value": 751207932
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "location_questions": [
+      {
+        "description": null,
+        "label": "Longitude",
+        "required": true,
+        "fields": [
+          {
+            "name": "longitude",
+            "type": "input_hidden",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Latitude",
+        "required": true,
+        "fields": [
+          {
+            "name": "latitude",
+            "type": "input_hidden",
+            "values": []
+          }
+        ]
+      },
+      {
+        "description": null,
+        "label": "Location",
+        "required": true,
+        "fields": [
+          {
+            "name": "location",
+            "type": "input_text",
+            "values": []
+          }
+        ]
+      }
+    ],
+    "demographic_questions": {
+      "header": "👤 Identity survey",
+      "questions": [
+        {
+          "id": 627,
+          "label": "How would you describe your gender identity? ",
+          "required": false,
+          "type": "multi_value_multi_select",
+          "answer_options": [
+            {
+              "id": 3315,
+              "label": "Prefer not to say",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3312,
+              "label": "Genderqueer / Genderfluid",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3313,
+              "label": "Man",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3314,
+              "label": "Non-binary",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3317,
+              "label": "Woman",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3316,
+              "label": "I identify in another way (please share)",
+              "free_form": true,
+              "decline_to_answer": false
+            }
+          ]
+        },
+        {
+          "id": 628,
+          "label": "Do you identify as transgender?",
+          "required": false,
+          "type": "multi_value_multi_select",
+          "answer_options": [
+            {
+              "id": 3323,
+              "label": "Prefer not to say",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3318,
+              "label": "Yes",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3319,
+              "label": "No",
+              "free_form": false,
+              "decline_to_answer": false
+            }
+          ]
+        },
+        {
+          "id": 629,
+          "label": "What's your sexual orientation?",
+          "required": false,
+          "type": "multi_value_multi_select",
+          "answer_options": [
+            {
+              "id": 3326,
+              "label": "Prefer not to say",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3327,
+              "label": "Asexual",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3325,
+              "label": "Bisexual",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3364,
+              "label": "Gay / Lesbian",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3365,
+              "label": "Heterosexual",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3366,
+              "label": "Pansexual",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3367,
+              "label": "I identify in another way (please share)",
+              "free_form": true,
+              "decline_to_answer": false
+            }
+          ]
+        },
+        {
+          "id": 630,
+          "label": "Do you identify as having a disability?",
+          "required": false,
+          "type": "multi_value_multi_select",
+          "answer_options": [
+            {
+              "id": 3329,
+              "label": "Prefer not to say",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3330,
+              "label": "Yes",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3328,
+              "label": "No",
+              "free_form": false,
+              "decline_to_answer": false
+            }
+          ]
+        },
+        {
+          "id": 631,
+          "label": "Do you consider yourself to be neurodivergent?",
+          "required": false,
+          "type": "multi_value_multi_select",
+          "answer_options": [
+            {
+              "id": 3332,
+              "label": "Prefer not to say",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3333,
+              "label": "Yes",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3331,
+              "label": "No",
+              "free_form": false,
+              "decline_to_answer": false
+            }
+          ]
+        },
+        {
+          "id": 632,
+          "label": "How would your describe your ethnicity?",
+          "required": false,
+          "type": "multi_value_multi_select",
+          "answer_options": [
+            {
+              "id": 3353,
+              "label": "Prefer not to say",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3336,
+              "label": "Asian or Asian British: Bangladeshi",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3337,
+              "label": "Asian or Asian British: Chinese",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3338,
+              "label": "Asian or Asian British: Indian",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3339,
+              "label": "Asian or Asian British: Pakistani",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3340,
+              "label": "Asian or Asian British: Any other Asian ethnic background",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3341,
+              "label": "Black or Black British: African",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3342,
+              "label": "Black or Black British: Caribbean",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3343,
+              "label": "Black or Black British: Any other Black ethnic background",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 11581,
+              "label": "Hispanic",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3344,
+              "label": "Mixed: White and Asian",
+              "free_form": false,
+              "decline_to_answer": false
+            },
+            {
+              "id": 3345,
+              "label": "Mixed: White and Black African",
+              "free_form": false,
+              "decline_to_answer": false
+            }
+          ]
+        }
+      ]
+    },
+    "compliance": [
+      {
+        "type": "eeoc",
+        "questions": [
+          {
+            "required": false,
+            "label": "VeteranStatus",
+            "fields": [
+              {
+                "name": "veteran_status",
+                "type": "multi_value_single_select",
+                "values": [
+                  {
+                    "label": "I don't wish to answer",
+                    "value": "3"
+                  },
+                  {
+                    "label": "I identify as one or more of the classifications of a protected veteran",
+                    "value": "2"
+                  },
+                  {
+                    "label": "I am not a protected veteran",
+                    "value": "1"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "eeoc",
+        "questions": [
+          {
+            "required": false,
+            "label": "Race",
+            "fields": [
+              {
+                "name": "race",
+                "type": "multi_value_single_select",
+                "values": [
+                  {
+                    "label": "Decline To Self Identify",
+                    "value": "8"
+                  },
+                  {
+                    "label": "Two or More Races",
+                    "value": "7"
+                  },
+                  {
+                    "label": "Native Hawaiian or Other Pacific Islander",
+                    "value": "6"
+                  },
+                  {
+                    "label": "White",
+                    "value": "5"
+                  },
+                  {
+                    "label": "Hispanic or Latino",
+                    "value": "4"
+                  },
+                  {
+                    "label": "Black or African American",
+                    "value": "3"
+                  },
+                  {
+                    "label": "Asian",
+                    "value": "2"
+                  },
+                  {
+                    "label": "American Indian or Alaskan Native",
+                    "value": "1"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "required": false,
+            "label": "Gender",
+            "fields": [
+              {
+                "name": "gender",
+                "type": "multi_value_single_select",
+                "values": [
+                  {
+                    "label": "Decline To Self Identify",
+                    "value": "3"
+                  },
+                  {
+                    "label": "Female",
+                    "value": "2"
+                  },
+                  {
+                    "label": "Male",
+                    "value": "1"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

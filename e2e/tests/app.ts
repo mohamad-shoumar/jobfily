@@ -5,10 +5,12 @@ import { linkFromApiLog, webUrl } from './mail.js';
 
 /**
  * Signs a made-up user in by email link from the home page. A new account lands on the welcome steps.
- * Each sign-in counts against the api's per-IP limit (30 links in 15 minutes, ADR 009), and every
- * e2e test signs in from one address: sign in once per test and reuse the page.
+ * The page sends a made-up address of its own from then on: the api's per-IP limit (30 links in 15
+ * minutes, ADR 009) stays on, and the tests do not use it up for each other.
  */
 export async function signIn(page: Page, email: string): Promise<void> {
+  const byte = () => Math.floor(Math.random() * 256);
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${byte()}.${byte()}.${byte()}` });
   await page.goto(webUrl());
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Continue with email' }).click();

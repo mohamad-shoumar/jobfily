@@ -227,20 +227,20 @@ export class KyselyAuthorizationStore implements AuthorizationStore {
     return row !== undefined;
   }
 
-  async count(scope: LimitScope, keyHash: Buffer, windowStart: Date): Promise<number> {
+  async count(scope: LimitScope, keyHash: Buffer, windowStart: Date, by = 1): Promise<number> {
     // One statement: concurrent requests each add one and each read their own count.
     const row = await this.db
       .insertInto('mcp_rate_limits')
-      .values({ scope, key_hash: keyHash, window_start: windowStart, hits: 1 })
+      .values({ scope, key_hash: keyHash, window_start: windowStart, hits: by })
       .onConflict((oc) =>
         oc
           .columns(['scope', 'key_hash', 'window_start'])
-          .doUpdateSet({ hits: sql<number>`mcp_rate_limits.hits + 1` }),
+          .doUpdateSet({ hits: sql<number>`mcp_rate_limits.hits + ${by}::int` }),
       )
       .returning('hits')
       .executeTakeFirstOrThrow();
     // A window's first request clears the windows over a day old (data rule 3: no write per request).
-    if (row.hits === 1)
+    if (row.hits === by)
       await this.db
         .deleteFrom('mcp_rate_limits')
         .where('window_start', '<', new Date(windowStart.getTime() - KEEP_WINDOWS_MS))

@@ -13,7 +13,7 @@ export const PROFILE_FIELDS = [
 ] as const;
 export type ProfileField = (typeof PROFILE_FIELDS)[number];
 
-/** The fields Jobfily lists jobs in today. */
+/** The fields Joblify lists jobs in today. */
 export const SUPPORTED_FIELDS: readonly ProfileField[] = ['software'];
 
 /**

@@ -7,22 +7,12 @@ import { requisitionIds } from './requisition.js';
 import { openingPrint } from './same-opening.js';
 import { MAX_SKETCH_CHARS, textSketch } from './text-sketch.js';
 import { MAX_TITLE_CHARS, titleKey } from './title.js';
+import { cpuMs } from '../../../../testing/cpu-ms.js';
 
 // Titles, company names and location texts are written by third parties and keyed in the worker,
 // so a crafted posting must not stall it (review finding 7, which measured 2-8 s each at 80 KB).
 // No real posting looks like these inputs: they are made up, the shapes that make a backtracking
 // regex or a word-by-word loop go quadratic. The limits are generous so a slow CI runner passes.
-
-/** How long one call takes, in ms: the fastest of three runs, so a garbage-collection pause is not counted. */
-function msFor(run: () => unknown): number {
-  let best = Infinity;
-  for (let i = 0; i < 3; i++) {
-    const start = performance.now();
-    run();
-    best = Math.min(best, performance.now() - start);
-  }
-  return best;
-}
 
 /** A string of `length` chars made by repeating `unit`. */
 const fill = (unit: string, length: number) =>
@@ -32,11 +22,11 @@ const KB80 = 80_000;
 
 describe('dedup keys on hostile input', () => {
   it('a title of "job" and 80k spaces is keyed in well under 100 ms', () => {
-    expect(msFor(() => titleKey(`job${' '.repeat(KB80)}`, null))).toBeLessThan(100);
+    expect(cpuMs(() => titleKey(`job${' '.repeat(KB80)}`, null))).toBeLessThan(100);
   });
 
   it('a company name of 80k "(" is keyed in well under 100 ms', () => {
-    expect(msFor(() => companyKey('('.repeat(KB80)))).toBeLessThan(100);
+    expect(cpuMs(() => companyKey('('.repeat(KB80)))).toBeLessThan(100);
   });
 
   it.each([
@@ -47,11 +37,11 @@ describe('dedup keys on hostile input', () => {
     ['one state name after another', fill('new york ', KB80)],
     ['one town after another', fill('london ', KB80)],
   ])('a location text of %s (80 KB) is keyed in well under 100 ms', (_name, text) => {
-    expect(msFor(() => placeKey(text))).toBeLessThan(100);
-    expect(msFor(() => placeNames(text))).toBeLessThan(100);
-    expect(msFor(() => placeTowns(text))).toBeLessThan(100);
-    expect(msFor(() => placeMentions(text))).toBeLessThan(100);
-    expect(msFor(() => titleKey('Backend Engineer (London)', text))).toBeLessThan(100);
+    expect(cpuMs(() => placeKey(text))).toBeLessThan(100);
+    expect(cpuMs(() => placeNames(text))).toBeLessThan(100);
+    expect(cpuMs(() => placeTowns(text))).toBeLessThan(100);
+    expect(cpuMs(() => placeMentions(text))).toBeLessThan(100);
+    expect(cpuMs(() => titleKey('Backend Engineer (London)', text))).toBeLessThan(100);
   });
 });
 
@@ -70,7 +60,7 @@ describe('posting prints on hostile input', () => {
     ['digits and dashes', fill('1-', MB2)],
   ])('a description of %s (2 MB) is printed in well under 500 ms', (_name, text) => {
     expect(
-      msFor(() =>
+      cpuMs(() =>
         openingPrint({
           company: 'Acme',
           board: '1',
@@ -91,7 +81,7 @@ describe('posting prints on hostile input', () => {
   ])(
     'a description of %s (2 MB) in London is read for places in well under 500 ms',
     (_name, text) => {
-      expect(msFor(() => openingPlaces('London', text))).toBeLessThan(500);
+      expect(cpuMs(() => openingPlaces('London', text))).toBeLessThan(500);
     },
   );
 
@@ -105,7 +95,7 @@ describe('posting prints on hostile input', () => {
     ['bracketed numbers', fill('(12345678901234567890', KB80)],
     ['hashes and digits', fill('#1', KB80)],
   ])('a title of %s (80 KB) is read for requisitions in well under 100 ms', (_name, title) => {
-    expect(msFor(() => requisitionIds(title, ''))).toBeLessThan(100);
+    expect(cpuMs(() => requisitionIds(title, ''))).toBeLessThan(100);
   });
 
   it('a description is read up to MAX_SKETCH_CHARS for its sketch and its requisitions', () => {

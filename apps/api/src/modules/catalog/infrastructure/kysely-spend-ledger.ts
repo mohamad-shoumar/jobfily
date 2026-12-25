@@ -45,7 +45,7 @@ export class KyselySpendLedger implements SpendLedger {
 
   reserve(request: {
     day: string;
-    postingId: string;
+    postingId: string | null;
     amountUsd: number;
     capUsd: number;
     at: Date;
@@ -76,6 +76,14 @@ export class KyselySpendLedger implements SpendLedger {
         output_tokens: settlement.outputTokens,
         settled_at: at,
       })
+      .where('id', '=', reservationId)
+      .where('settled_at', 'is', null)
+      .execute();
+  }
+
+  async release(reservationId: string): Promise<void> {
+    await this.db
+      .deleteFrom('catalog_ai_spend')
       .where('id', '=', reservationId)
       .where('settled_at', 'is', null)
       .execute();

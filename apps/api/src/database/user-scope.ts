@@ -23,6 +23,11 @@ export const USER_SCOPED_TABLES: Readonly<Record<string, string>> = {
   mcp_authorization_codes: 'user_id',
   profiles: 'user_id',
   resumes: 'user_id',
+  applications: 'user_id',
+  work_histories: 'user_id',
+  saved_answers: 'user_id',
+  application_answers: 'user_id',
+  autofill_runs: 'user_id',
 };
 
 /** A per-user query that does not filter on its user. It is never sent to the database. */
@@ -189,4 +194,14 @@ export class UserScopeGuard implements KyselyPlugin {
 /** The database handle every per-user repository uses (data rule 7). */
 export function userScoped(db: Database): Database {
   return db.withPlugin(new UserScopeGuard());
+}
+
+/**
+ * The plain handle, named for the one use rule 7 allows it here: the site owner's counts
+ * (`modules/stats`), which read every user's rows to count them and return no row of anyone's. A
+ * test (`across-all-users.spec.ts`) fails when any other file uses it; a new use is a change to
+ * data rule 7, reviewed as one.
+ */
+export function acrossAllUsers(db: Database): Database {
+  return db;
 }

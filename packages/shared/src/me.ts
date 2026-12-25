@@ -1,12 +1,17 @@
 import { z } from 'zod';
 import {
+  countryCode,
+  MAX_FILTER_CHOICES,
+  MAX_FILTER_COUNTRIES,
   MAX_POSTED_WITHIN_DAYS,
   ShortlistArrangement,
+  ShortlistJob,
   ShortlistLevel,
   ShortlistQuery,
   ShortlistResponse,
   ShortlistRole,
 } from './shortlist.js';
+import { ApplicationStage } from './tracker.js';
 
 /**
  * The signed-in user's own shortlist things, under /me: the saved filters, the jobs they marked
@@ -17,10 +22,11 @@ import {
 export const MAX_SAVED_SKILLS = 50;
 
 /** A JSON list: each item once, in the order given. */
-const uniqueList = <T extends z.ZodType<string>>(item: T, max?: number) => {
-  const array = z.array(item);
-  return (max === undefined ? array : array.max(max)).transform((items) => [...new Set(items)]);
-};
+const uniqueList = <T extends z.ZodType<string>>(item: T, max = MAX_FILTER_CHOICES) =>
+  z
+    .array(item)
+    .max(max)
+    .transform((items) => [...new Set(items)]);
 
 /**
  * PUT /me/filters (a JSON body) and GET /me/filters: one saved set of filters per user, the same
@@ -31,6 +37,7 @@ export const SavedFilters = z.object({
   roles: z
     .array(ShortlistRole)
     .min(1, 'pick at least one role (data rule 8)')
+    .max(MAX_FILTER_CHOICES)
     .transform((items) => [...new Set(items)]),
   levels: uniqueList(ShortlistLevel).default([]),
   /** ISO 3166-1 alpha-2 codes, in any case; stored upper case. */
@@ -38,10 +45,10 @@ export const SavedFilters = z.object({
     .array(
       z
         .string()
-        .transform((s) => s.trim().toUpperCase())
+        .transform(countryCode)
         .pipe(z.string().regex(/^[A-Z]{2}$/, 'a two-letter country code')),
     )
-    .max(250)
+    .max(MAX_FILTER_COUNTRIES)
     .transform((items) => [...new Set(items)])
     .default([]),
   remote: z.boolean().default(false),
@@ -65,8 +72,19 @@ export type SavedFiltersResponse = z.infer<typeof SavedFiltersResponse>;
 export const ShortlistOverrides = ShortlistQuery.partial();
 export type ShortlistOverrides = z.infer<typeof ShortlistOverrides>;
 
+/**
+ * A job on your own shortlist. `stage` is where it stands on your tracker, and `keptAnswers` how many
+ * answers its card holds, which go when the card is removed; both are absent when it has no card.
+ */
+export const MyShortlistJob = ShortlistJob.extend({
+  stage: ApplicationStage.optional(),
+  keptAnswers: z.number().int().min(0).optional(),
+});
+export type MyShortlistJob = z.infer<typeof MyShortlistJob>;
+
 /** GET /me/shortlist: the page, the filters it applied, and saved skills the registry no longer has. */
 export const MyShortlistResponse = ShortlistResponse.extend({
+  jobs: z.array(MyShortlistJob),
   filters: SavedFilters.omit({ postedWithinDays: true }).extend({ postedWithinDays: z.number() }),
   /** Saved skills the skill registry has since retired: left out of the ranking, named here. */
   retiredSkills: z.array(z.string()),

@@ -40,7 +40,7 @@ describe('email sign-in with the Resend sender (ADR 009)', () => {
         identity: {
           mailSender: new ResendMailSender({
             apiKey: KEY,
-            from: 'Jobfily <sign-in@jobfily.example>',
+            from: 'Joblify <sign-in@jobfily.example>',
             validMinutes: 15,
             endpoint,
           }),

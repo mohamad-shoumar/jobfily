@@ -1,25 +1,31 @@
-import type { ConnectionsResponse, MeResponse } from '@jobfily/shared';
+import type { MeResponse } from '@jobfily/shared';
 import { useState } from 'react';
+import { ExtensionCard } from '../extension/ExtensionCard';
 import { Link } from '../navigation';
 import { McpSteps } from '../pages/McpSteps';
 import { PATHS } from '../routes';
 import { useEndOn401, useSession } from '../session';
 import { Loading, Problem } from '../ui/states';
-import { formatDay } from '../shortlist/format';
+import { formatMoment } from '../shortlist/format';
 import { useLoad } from '../ui/use-load';
 import { getProfile, patchProfile } from '../welcome/api';
 import { notifyLine } from '../welcome/flow';
+import {
+  type Connection,
+  accessLine,
+  connectionName,
+  expiredLine,
+  isAssistant,
+} from './connections';
 import { deleteAccount, disconnect, getConnections, logOut, logOutEverywhere } from './api';
-
-type Connection = ConnectionsResponse['connections'][number];
 
 const listConnections = async (): Promise<Connection[]> => (await getConnections()).connections;
 
 /**
- * The assistants connected over MCP: who, since when, whether its sign-in ran out, and Disconnect.
+ * The assistants connected over MCP, and the extension: who, since when, whether its sign-in ran out, and Disconnect.
  * An expired one can no longer be used, but it is still a connection until Disconnect removes it.
  */
-function Connections() {
+function Connections({ onRemoved }: { onRemoved: () => void }) {
   const endOn401 = useEndOn401();
   const { data: connections, error, loading, reload } = useLoad(listConnections);
   const [busy, setBusy] = useState<string | null>(null);
@@ -30,6 +36,7 @@ function Connections() {
     setFailed(null);
     try {
       await disconnect(id);
+      onRemoved();
       reload();
     } catch (e) {
       endOn401(e);
@@ -40,22 +47,19 @@ function Connections() {
   }
 
   if (error) return <Problem error={error} onRetry={reload} />;
-  if (loading || connections === undefined) return <Loading>Loading your assistants…</Loading>;
+  if (loading || connections === undefined) return <Loading>Loading your connections…</Loading>;
   if (connections.length === 0)
-    return <p className="muted">No assistant is connected to your account.</p>;
+    return <p className="muted">No assistant or extension is connected to your account.</p>;
   return (
-    <section aria-label="Connected assistants">
+    <section aria-label="Connected assistants and extension">
       <ul className="plain-list connections">
         {connections.map((c) => (
           <li key={c.id} className="connection">
             <span className="break">
-              <strong>{c.clientName ?? 'An app that gave no name'}</strong>
-              <span className="muted"> · connected {formatDay(c.connectedAt)}</span>
-              {c.expired && (
-                <span className="connection-expired">
-                  Expired: add Jobfily in the assistant again to use it.
-                </span>
-              )}
+              <strong>{connectionName(c)}</strong>
+              <span className="muted"> · connected {formatMoment(c.connectedAt)}</span>
+              {c.expired && <span className="connection-expired">{expiredLine(c)}</span>}
+              {accessLine(c) && <span className="connection-note">{accessLine(c)}</span>}
             </span>
             <button
               type="button"
@@ -63,7 +67,7 @@ function Connections() {
               aria-busy={busy === c.id}
               onClick={() => void remove(c.id)}
             >
-              Disconnect {c.clientName ?? 'this app'}
+              Disconnect {isAssistant(c) ? (c.clientName ?? 'this app') : 'the extension'}
             </button>
           </li>
         ))}
@@ -134,7 +138,7 @@ function DeleteAccount() {
       await deleteAccount();
       signedOut({
         label: 'Account deleted',
-        text: 'Your account and everything Jobfily kept about it are deleted.',
+        text: 'Your account and everything Joblify kept about it are deleted.',
       });
     } catch (e) {
       endOn401(e);
@@ -152,8 +156,9 @@ function DeleteAccount() {
   return (
     <div className="confirm" role="group" aria-label="Delete account">
       <p>
-        This deletes your account, your saved filters, your answers and CV, the jobs you hid and
-        every connected assistant, at once. It cannot be undone.
+        This deletes your account, your tracker, your saved filters, your answers, saved answers,
+        work history and CV, the jobs you hid, and the connections of every assistant and the
+        extension, at once. It cannot be undone.
       </p>
       <div className="actions">
         <button
@@ -174,11 +179,12 @@ function DeleteAccount() {
   );
 }
 
-/** Your account: who you are, your assistants, and the ways out. */
+/** Your account: who you are, what is connected to it, and the ways out. */
 export function Account({ me }: { me: MeResponse }) {
   const { signedOut } = useSession();
   const endOn401 = useEndOn401();
   const [error, setError] = useState<unknown>(null);
+  const [removed, setRemoved] = useState(0);
 
   async function signOut(everywhere: boolean) {
     setError(null);
@@ -209,6 +215,10 @@ export function Account({ me }: { me: MeResponse }) {
             <Link to={`${PATHS.welcome}?step=field`}>Edit your answers</Link>
           </li>
           <li>
+            <Link to={PATHS.profile}>Work history and saved answers</Link>
+            <span className="muted"> · the jobs, schools and answers forms ask for</span>
+          </li>
+          <li>
             <Link to={PATHS.hidden}>Jobs you hid</Link>
             <span className="muted"> · bring one back to your shortlist</span>
           </li>
@@ -216,19 +226,36 @@ export function Account({ me }: { me: MeResponse }) {
       </section>
 
       <section className="card stack">
-        <h2>Connected assistants</h2>
-        <Connections />
+        <h2>Connected assistants and extension</h2>
+        <Connections onRemoved={() => setRemoved((n) => n + 1)} />
       </section>
 
+      {/* Asks again after a Disconnect: it may have been the extension's. */}
+      <ExtensionCard key={removed} email={me.email} />
+
       <section className="card stack">
-        <h2>Add Jobfily to Claude or ChatGPT</h2>
+        <h2>Add Joblify to Claude or ChatGPT</h2>
         <McpSteps />
       </section>
+
+      {me.owner && (
+        <section className="card stack">
+          <h2>Site owner</h2>
+          <p>
+            <Link to={PATHS.stats}>Site stats</Link>
+            <span className="muted">
+              {' '}
+              · sign-ups, connections, Autofill and the catalog, counts only
+            </span>
+          </p>
+        </section>
+      )}
 
       <section className="card stack">
         <h2>Log out</h2>
         <p className="muted">
-          Log out everywhere ends every session in every browser and disconnects every assistant.
+          Log out ends this session only: the extension stays connected. Log out everywhere ends
+          every session in every browser and disconnects every assistant and the extension.
         </p>
         <div className="actions">
           <button type="button" onClick={() => void signOut(false)}>

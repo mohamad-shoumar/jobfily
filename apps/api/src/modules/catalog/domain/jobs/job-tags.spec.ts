@@ -38,7 +38,7 @@ describe("jobTags: a job's tags are its lead posting's tags, copied whole", () =
           supabase: 'Supabase',
         },
       },
-      taggerVersion: 'code-v1',
+      taggerVersion: 'code-v2',
     });
   });
 

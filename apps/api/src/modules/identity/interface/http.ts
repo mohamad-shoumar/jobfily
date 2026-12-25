@@ -1,6 +1,9 @@
 /** The parts of an Express request and response the identity routes use. */
 export interface HttpRequest {
   method: string;
+  /** The path and query as asked, before any prefix was taken off (Express). */
+  originalUrl?: string;
+  url?: string;
   ip?: string;
   headers: Record<string, string | string[] | undefined>;
   query: Record<string, unknown>;

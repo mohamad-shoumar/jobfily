@@ -1,4 +1,4 @@
-# The site itself, shared by both ways of running Jobfily, so their routing and headers cannot drift:
+# The site itself, shared by both ways of running Joblify, so their routing and headers cannot drift:
 #   deploy/Caddyfile         Docker Compose: Caddy at the edge, HTTPS, the api in its own container.
 #   deploy/Caddyfile.render  Render: Caddy behind Render's proxy, the api in the same container.
 # Each imports this file and puts `import jobfily` in its site block. Settings from the environment:

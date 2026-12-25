@@ -8,8 +8,9 @@ import type {
 } from '@jobfily/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getConnections } from '../identity/api';
+import { isAssistant } from '../identity/connections';
 import { getSavedFilters, saveFilters } from '../me/api';
-import { navigate } from '../navigation';
+import { navigate, useLeaveWarning } from '../navigation';
 import { claudeCodeCommand, mcpUrl } from '../pages/mcp-url';
 import { CopyButton } from '../pages/McpSteps';
 import { PATHS } from '../routes';
@@ -30,6 +31,7 @@ import {
   ResumeDrop,
 } from './Steps';
 import {
+  filtersForCountries,
   isSupported,
   nextStep,
   previousStep,
@@ -37,7 +39,6 @@ import {
   type Step,
   stepFrom,
   wholeNumber,
-  withWorkCountries,
 } from './flow';
 
 /** The address of a step; kept in the address bar so a reload stays on it. */
@@ -70,7 +71,7 @@ function AssistantStatus() {
     () =>
       getConnections().then(
         ({ connections }) => {
-          const live = connections.filter((c) => !c.expired);
+          const live = connections.filter((c) => !c.expired && isAssistant(c));
           setNames(live.map((c) => c.clientName ?? 'An assistant'));
           setState(live.length > 0 ? 'connected' : 'none');
         },
@@ -131,7 +132,7 @@ function AssistantStep() {
               <em>Add custom connector</em>, paste the address.
             </li>
             <li>
-              <em>Connect</em>, then allow Jobfily.
+              <em>Connect</em>, then allow Joblify.
             </li>
           </ol>
           <p className="small muted">
@@ -151,7 +152,7 @@ function AssistantStep() {
             <li>
               <em>Add custom MCP server</em> with the address, OAuth sign-in.
             </li>
-            <li>Sign in to Jobfily and allow it.</li>
+            <li>Sign in to Joblify and allow it.</li>
           </ol>
           <p className="small muted">Your plan or workspace decides whether you may add one.</p>
         </section>
@@ -186,6 +187,13 @@ export function Welcome({ me }: { me: MeResponse }) {
   const fieldContinue = useRef<HTMLButtonElement>(null);
   const [answers, setAnswers] = useState<ProfileAnswers>({});
   const [answersForm, setAnswersForm] = useState<AnswersForm>(answersFormOf({}));
+  /** Something was typed since the last save: the page then asks before it is left. */
+  const [typed, setTyped] = useState(false);
+  useLeaveWarning(typed);
+  const editAnswers = (change: (answers: ProfileAnswers) => ProfileAnswers) => {
+    setTyped(true);
+    setAnswers(change);
+  };
 
   useEffect(() => {
     let live = true;
@@ -218,7 +226,12 @@ export function Welcome({ me }: { me: MeResponse }) {
 
   // The browser's back and forward buttons move between steps.
   useEffect(() => {
-    const onPop = () => setStep(stepFrom(window.location.search));
+    const onPop = () => {
+      setProblem(null);
+      setNote(null);
+      setSoon(null);
+      setStep(stepFrom(window.location.search));
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -228,8 +241,7 @@ export function Welcome({ me }: { me: MeResponse }) {
     setNote(null);
     setSoon(null);
     setStep(to);
-    window.history.pushState(null, '', stepPath(to));
-    window.scrollTo(0, 0);
+    navigate(stepPath(to));
   }
 
   async function run(work: () => Promise<void>) {
@@ -246,7 +258,10 @@ export function Welcome({ me }: { me: MeResponse }) {
     }
   }
 
-  const save = async (patch: ProfilePatchInput) => setProfile(await patchProfile(patch));
+  const save = async (patch: ProfilePatchInput) => {
+    setProfile(await patchProfile(patch));
+    setTyped(false);
+  };
 
   /** Saves the patch, then moves on. */
   const saveAndNext = (patch: ProfilePatchInput) =>
@@ -257,6 +272,7 @@ export function Welcome({ me }: { me: MeResponse }) {
     });
 
   const skip = () => {
+    setTyped(false);
     const next = nextStep(step);
     if (next) go(next);
   };
@@ -283,7 +299,7 @@ export function Welcome({ me }: { me: MeResponse }) {
     return <Problem error={loadProblem} onRetry={() => setAttempt((a) => a + 1)} />;
   if (!profile) return <Loading>Loading…</Loading>;
 
-  const frame = { step, busy, problem, onBack };
+  const frame = { step, busy, problem, note, onBack };
 
   let body;
   switch (step) {
@@ -336,6 +352,7 @@ export function Welcome({ me }: { me: MeResponse }) {
             onFile={(file) => {
               const why = fileProblem(file);
               if (why) {
+                setProblem(null);
                 setNote(why);
                 return;
               }
@@ -365,7 +382,7 @@ export function Welcome({ me }: { me: MeResponse }) {
         >
           <HomeFields
             home={answers.home ?? {}}
-            set={(home) => setAnswers((a) => ({ ...a, home }))}
+            set={(home) => editAnswers((a) => ({ ...a, home }))}
           />
         </StepFrame>
       );
@@ -382,7 +399,7 @@ export function Welcome({ me }: { me: MeResponse }) {
         >
           <ContactFields
             contact={answers.contact ?? {}}
-            set={(contact) => setAnswers((a) => ({ ...a, contact }))}
+            set={(contact) => editAnswers((a) => ({ ...a, contact }))}
           />
         </StepFrame>
       );
@@ -397,7 +414,7 @@ export function Welcome({ me }: { me: MeResponse }) {
           onSubmit={() =>
             void run(async () => {
               const workCountries = answers.workCountries ?? [];
-              await save({
+              const updated = await patchProfile({
                 answers: {
                   citizenships: answers.citizenships ?? [],
                   workCountries,
@@ -407,9 +424,16 @@ export function Welcome({ me }: { me: MeResponse }) {
                   },
                 },
               });
-              // The shortlist looks in these countries, unless you set countries yourself.
-              if (saved && saved.countries.length === 0 && workCountries.length > 0)
-                setSaved(await saveFilters(withWorkCountries(saved, workCountries)));
+              // The shortlist looks in these countries, unless you set countries yourself. Until it
+              // does, the earlier ones are kept here, so Continue tries again after a failed save.
+              const before = profile.answers.workCountries ?? [];
+              const filters = saved && filtersForCountries(saved, before, workCountries);
+              if (filters) {
+                setProfile({ ...updated, answers: { ...updated.answers, workCountries: before } });
+                setSaved(await saveFilters(filters));
+              }
+              setProfile(updated);
+              setTyped(false);
               go('answers');
             })
           }
@@ -419,10 +443,10 @@ export function Welcome({ me }: { me: MeResponse }) {
             citizenships={answers.citizenships ?? []}
             workCountries={answers.workCountries ?? []}
             contractorOk={answers.work?.contractorOk}
-            setCitizenships={(citizenships) => setAnswers((a) => ({ ...a, citizenships }))}
-            setWorkCountries={(workCountries) => setAnswers((a) => ({ ...a, workCountries }))}
+            setCitizenships={(citizenships) => editAnswers((a) => ({ ...a, citizenships }))}
+            setWorkCountries={(workCountries) => editAnswers((a) => ({ ...a, workCountries }))}
             setContractorOk={(contractorOk) =>
-              setAnswers((a) => ({ ...a, work: { ...(a.work ?? {}), contractorOk } }))
+              editAnswers((a) => ({ ...a, work: { ...(a.work ?? {}), contractorOk } }))
             }
           />
         </StepFrame>
@@ -464,7 +488,10 @@ export function Welcome({ me }: { me: MeResponse }) {
         >
           <AnswersFields
             form={answersForm}
-            set={(patch) => setAnswersForm((f) => ({ ...f, ...patch }))}
+            set={(patch) => {
+              setTyped(true);
+              setAnswersForm((f) => ({ ...f, ...patch }));
+            }}
           />
         </StepFrame>
       );
@@ -475,11 +502,11 @@ export function Welcome({ me }: { me: MeResponse }) {
         <StepFrame
           {...frame}
           title="Connect your assistant"
-          lead="Ask Claude or ChatGPT about your shortlist, in your own chat."
+          lead="In your own chat, Claude or ChatGPT can search your shortlist, keep your tracker, fill in your work history from your CV and draft answers for a job’s form."
           onSubmit={() => void finish()}
           submitLabel="See my shortlist"
           extraActions={
-            <button type="button" className="quiet" onClick={() => void finish()}>
+            <button type="button" className="quiet" disabled={busy} onClick={() => void finish()}>
               I&rsquo;ll do this later
             </button>
           }
@@ -493,11 +520,6 @@ export function Welcome({ me }: { me: MeResponse }) {
   return (
     <section aria-label="Welcome" className="welcome">
       <StepTrail step={step} />
-      {note && (
-        <p role="alert" className="notice notice-warning">
-          {note}
-        </p>
-      )}
       {body}
       {step === 'field' && (
         <FieldSoon

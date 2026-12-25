@@ -2,6 +2,7 @@
   "name": "@jobfily/shared",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./src/index.ts",

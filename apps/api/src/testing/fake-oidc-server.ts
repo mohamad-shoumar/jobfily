@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 
 /**
  * A local OpenID Connect provider for tests, standing in for Google (an outside service) with its own
- * keys. It speaks the parts of Google's protocol Jobfily uses: the authorization endpoint (the
+ * keys. It speaks the parts of Google's protocol Joblify uses: the authorization endpoint (the
  * browser step: it signs in a scripted person and redirects back with a code), the token endpoint
  * (checks the client, the redirect URI and the PKCE verifier, then answers with a signed ID token)
  * and the JWKS endpoint. Never Google itself: no test reaches the network.

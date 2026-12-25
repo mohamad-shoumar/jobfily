@@ -82,6 +82,9 @@ function gradeLevel(text: string): StatedLevel | null {
   return { level: GRADE_LEVEL[grade] ?? 'senior', evidence: match[0] };
 }
 
+/** A trading speed, not a level: "Mid/Low Frequency", "Mid-Frequency Trading". */
+const FREQUENCY = /\b(?:(?:low|mid|medium|high)\W{1,3})+frequency\b/giu;
+
 /**
  * The level a title states. Each "/" or "|" part is read alone (a grade numeral counts only in a
  * part with no level word, so "Senior Software Engineer II" is senior), then the lowest part wins
@@ -89,6 +92,7 @@ function gradeLevel(text: string): StatedLevel | null {
  */
 export function titleLevel(title: string): StatedLevel | null {
   return title
+    .replace(FREQUENCY, '')
     .split(/[/|]/u)
     .map((part) => lowestWordLevel(part) ?? gradeLevel(part))
     .reduce<StatedLevel | null>((best, part) => {

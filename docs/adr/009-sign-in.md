@@ -2,7 +2,7 @@
 
 **Status:** accepted, 2026-11-29; updated 2026-12-03 (no extension); updated 2026-12-03 (how the web sign-in is built); updated 2026-12-03 (the deletion test needs a row in every per-user table); updated 2026-12-03 (the MCP server's OAuth is built, ADR 014; log out everywhere); updated 2026-12-06 (Resend sends the links; expired rows are deleted daily)
 
-**Decision:** users sign in to the web app with Google or with email. The MCP server uses OAuth with the same accounts, so adding Jobfily to Claude or ChatGPT is one sign-in, and it works in claude.ai and ChatGPT, not only in local clients. How that OAuth is built is ADR 014: its consent page needs this sign-in's session.
+**Decision:** users sign in to the web app with Google or with email. The MCP server uses OAuth with the same accounts, so adding Joblify to Claude or ChatGPT is one sign-in, and it works in claude.ai and ChatGPT, not only in local clients. How that OAuth is built is ADR 014: its consent page needs this sign-in's session.
 
 **Consequences:** the MCP server is a first-class way in (ADR 012), so its OAuth flow, token storage and per-user isolation are tested like the web app's (data rule 7).
 
@@ -10,7 +10,7 @@
 
 The code is the `identity` module (`apps/api/src/modules/identity/`); the tables are in [data-model.md](../data-model.md).
 
-**No passwords.** Jobfily stores no password and no password hash, so there is none to leak, reset or brute-force.
+**No passwords.** Joblify stores no password and no password hash, so there is none to leak, reset or brute-force.
 
 **Email: a magic link.**
 
@@ -98,7 +98,7 @@ The code is the `identity` module (`apps/api/src/modules/identity/`); the tables
 
 **Client IP.**
 
-- The per-IP limit uses Express's `req.ip`.
+- The per-IP limit uses Express's `req.ip`. An IPv6 client is counted by its /64 (`src/shared/client-address.ts`), the block one connection gets, or it could take a new address for every request; the MCP limits per IP count the same way.
 - With `TRUST_PROXY_HOPS=0` (the default), `X-Forwarded-For` is ignored, so a client cannot pick its own IP.
 - Behind a reverse proxy, set it to the number of proxies. Otherwise every request counts as the proxy's IP.
 

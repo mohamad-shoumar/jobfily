@@ -12,6 +12,8 @@ export interface Loaded<T> {
   reload: () => void;
   /** Replaces the answer after a change the page made itself. */
   set: (data: T) => void;
+  /** The same, made from the answer as it is now: for changes that may cross. */
+  update: (change: (now: T) => T) => void;
 }
 
 /**
@@ -41,6 +43,11 @@ export function useLoad<T>(load: () => Promise<T>): Loaded<T> {
 
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
   const set = useCallback((data: T) => setResult((r) => ({ attempt: r?.attempt ?? 0, data })), []);
+  const update = useCallback(
+    (change: (now: T) => T) =>
+      setResult((r) => (r?.data === undefined ? r : { ...r, data: change(r.data) })),
+    [],
+  );
   const current = result?.attempt === attempt ? result : null;
   return {
     data: current?.data,
@@ -48,5 +55,6 @@ export function useLoad<T>(load: () => Promise<T>): Loaded<T> {
     loading: current === null,
     reload,
     set,
+    update,
   };
 }

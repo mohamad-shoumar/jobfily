@@ -1,3 +1,4 @@
+import { addressToCount } from '../../../shared/client-address.js';
 import type { Clock } from '../../../shared/clock.js';
 import {
   type AuthorizationParams,
@@ -10,7 +11,7 @@ import { sha256 } from '../domain/hash.js';
 import { MCP_LIMITS, retryAfterSeconds, windowStart } from '../domain/limits.js';
 import { loopbackOnly, redirectHost } from '../domain/redirect-uri.js';
 import { type McpEndpoints, sameResource } from '../domain/resource.js';
-import { type McpScope, SCOPE_DESCRIPTIONS, parseScope, scopeText } from '../domain/scopes.js';
+import { type McpScope, SCOPE_DESCRIPTIONS, grants, scopeText, words } from '../domain/scopes.js';
 import { judgeAccessToken, judgeRefreshToken } from '../domain/token-rules.js';
 import {
   ACCESS_TOKEN_SECONDS,
@@ -64,7 +65,11 @@ export class StartAuthorization {
     // Counted before the client is resolved, so a refused request fetches no metadata document.
     const now = this.clock.now();
     const limit = MCP_LIMITS.authorize;
-    const hits = await this.store.count('authorize', sha256(ip), windowStart(now, limit.windowMs));
+    const hits = await this.store.count(
+      'authorize',
+      sha256(addressToCount(ip)),
+      windowStart(now, limit.windowMs),
+    );
     if (hits > limit.max)
       return { kind: 'rate_limited', retryAfterSeconds: retryAfterSeconds(now, limit.windowMs) };
 
@@ -75,7 +80,7 @@ export class StartAuthorization {
     if (!redirect.ok)
       return { kind: 'error_page', reason: 'redirect_uri', description: redirect.description };
 
-    const checked = checkAuthorizationRequest(params, this.endpoints.resource);
+    const checked = checkAuthorizationRequest(params, redirect.redirectUri, this.endpoints);
     if (!checked.ok)
       return {
         kind: 'redirect',
@@ -231,7 +236,6 @@ export type TokenResult =
 export class IssueTokens {
   constructor(
     private readonly store: AuthorizationStore,
-    private readonly endpoints: McpEndpoints,
     private readonly clock: Clock,
   ) {}
 
@@ -293,13 +297,18 @@ export class IssueTokens {
       return fail('invalid_grant', 'redirect_uri differs from the authorization request');
     const resource = one(form, 'resource');
     if (typeof resource === 'string' && !sameResource(resource, stored.resource))
-      return fail('invalid_target', `resource must be this server: ${this.endpoints.resource}`);
+      return fail('invalid_target', `resource must be this server: ${stored.resource}`);
     if (!pkceMatches(one(form, 'code_verifier'), stored.codeChallenge))
       return fail('invalid_grant', 'code_verifier does not match the code challenge');
 
     const issued = this.newTokens(now);
     const grantId = await this.store.redeemCode(sha256(code), issued.tokens, now);
-    if (grantId === null) return fail('invalid_grant', 'the code was used already');
+    if (grantId === null) {
+      // Another request traded this code between the read and the write: a reuse, like the one above.
+      const raced = await this.store.findCode(sha256(code));
+      if (raced?.grantId) await this.store.revokeGrant(raced.grantId, 'code_reuse', now);
+      return fail('invalid_grant', 'the code was used already');
+    }
     return answer(issued, stored.scopes);
   }
 
@@ -331,14 +340,11 @@ export class IssueTokens {
     if (verdict !== 'rotate') return fail('invalid_grant', `the refresh token is ${verdict}`);
 
     const asked = one(form, 'scope');
-    if (typeof asked === 'string') {
-      const scope = parseScope(asked);
-      if (!scope.ok || !scope.scopes.every((s) => grant.scopes.includes(s)))
-        return fail('invalid_scope', 'a refresh cannot add scopes the user did not grant');
-    }
+    if (typeof asked === 'string' && !words(asked).every((s) => grants(grant.scopes, s)))
+      return fail('invalid_scope', 'a refresh cannot add scopes the user did not grant');
     const resource = one(form, 'resource');
     if (typeof resource === 'string' && !sameResource(resource, grant.resource))
-      return fail('invalid_target', `resource must be this server: ${this.endpoints.resource}`);
+      return fail('invalid_target', `resource must be this server: ${grant.resource}`);
 
     const issued = this.newTokens(now);
     if (!(await this.store.rotateRefreshToken(sha256(token), grant.id, issued.tokens, now))) {
@@ -409,8 +415,9 @@ export type BearerCheck =
   | { ok: false; reason: 'missing' | 'invalid' | 'expired' | 'revoked' | 'wrong_resource' };
 
 /**
- * The bearer token of a request to /mcp: an access token of this server, found by its hash,
- * unexpired, its connection live, and issued for this resource. The user is always the token's.
+ * The bearer token of a request to one resource (/mcp, or Autofill): an access token of this server,
+ * found by its hash, unexpired, its connection live, and issued for that resource. The user is always
+ * the token's.
  */
 export class AuthenticateBearer {
   constructor(
@@ -448,7 +455,10 @@ export class AuthenticateBearer {
   }
 }
 
-/** The per-connection rate limit on /mcp: counted per grant, so rotating tokens does not reset it. */
+/**
+ * The per-connection rate limit on /mcp and /autofill: counted per grant, so rotating tokens does not reset it, and
+ * per message, so a batch of 100 counts as 100.
+ */
 export class CountConnectionRequest {
   constructor(
     private readonly store: AuthorizationStore,
@@ -457,6 +467,7 @@ export class CountConnectionRequest {
 
   async execute(
     connectionId: string,
+    messages = 1,
   ): Promise<{ ok: true } | { ok: false; retryAfterSeconds: number }> {
     const now = this.clock.now();
     const limit = MCP_LIMITS.connection;
@@ -464,6 +475,7 @@ export class CountConnectionRequest {
       'connection',
       sha256(connectionId),
       windowStart(now, limit.windowMs),
+      messages,
     );
     return hits > limit.max
       ? { ok: false, retryAfterSeconds: retryAfterSeconds(now, limit.windowMs) }

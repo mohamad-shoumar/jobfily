@@ -14,7 +14,7 @@ import {
   type YES_NO_PREFER,
 } from '@jobfily/shared';
 import { type ReactNode, useId, useRef, useState } from 'react';
-import { formatDay } from '../shortlist/format';
+import { formatMoment } from '../shortlist/format';
 import { Choice, YES_NO, ynBool, ynValue } from './Frame';
 import { COUNTRIES, countryName, timeZones } from './countries';
 import { CityField } from './CityField';
@@ -210,7 +210,7 @@ export function ResumeDrop({
           </a>
           <span className="muted small">
             {' '}
-            · {sizeLine(resume.sizeBytes)} · added {formatDay(resume.uploadedAt)}
+            · {sizeLine(resume.sizeBytes)} · added {formatMoment(resume.uploadedAt)}
           </span>
         </span>
         <button
@@ -346,6 +346,20 @@ export function ContactFields({
         value={contact.fullName}
         autoComplete="name"
         onChange={(fullName) => set({ ...contact, fullName })}
+      />
+      <TextField
+        label="First name"
+        value={contact.firstName}
+        autoComplete="given-name"
+        hint="Only if forms should not take the first word of your full name."
+        onChange={(firstName) => set({ ...contact, firstName })}
+      />
+      <TextField
+        label="Last name"
+        value={contact.lastName}
+        autoComplete="family-name"
+        hint="Only if forms should not take the rest of your full name."
+        onChange={(lastName) => set({ ...contact, lastName })}
       />
       <TextField
         label="Phone"

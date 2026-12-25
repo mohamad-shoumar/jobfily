@@ -10,7 +10,7 @@ export function cookieIn(header: string | undefined, name: string): string | und
 }
 
 /**
- * A Set-Cookie value. Every Jobfily cookie is httpOnly (no script can read it), SameSite=Lax (not
+ * A Set-Cookie value. Every Joblify cookie is httpOnly (no script can read it), SameSite=Lax (not
  * sent on cross-site POSTs, sent on the top-level GET back from Google) and path /; Secure whenever
  * the app is served over https, which the config requires everywhere but localhost.
  */

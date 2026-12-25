@@ -55,11 +55,22 @@ export function levelLine(level: ShortlistLevel | null, yearsMin: number | null)
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** A date ("2026-11-30") or timestamp as its UTC day in words: "30 Nov 2026". */
+const inWords = (day: number, month: number, year: number) => `${day} ${MONTHS[month]} ${year}`;
+
+/**
+ * A day ("2026-11-30"), or the UTC day of a timestamp, in words: "30 Nov 2026". For what is a date
+ * wherever it is read, like the day a job was listed.
+ */
 export function formatDay(value: string): string {
   const at = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
   if (Number.isNaN(at.getTime())) return value;
-  return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
+  return inWords(at.getUTCDate(), at.getUTCMonth(), at.getUTCFullYear());
+}
+
+/** The day something happened where the user is: "30 Nov 2026" in the browser's own time zone. */
+export function formatMoment(timestamp: string): string {
+  const at = new Date(timestamp);
+  return inWords(at.getDate(), at.getMonth(), at.getFullYear());
 }
 
 /** The filters a list was read with (the form's, or the ones the api says it applied). */
@@ -100,9 +111,9 @@ function orList(items: string[]): string {
   return `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`;
 }
 
-/** A name inside a sentence: "Backend" reads "backend", "AI engineer" keeps its capitals. */
+/** A name inside a sentence: "Backend" reads "backend"; "AI engineer" and "DevOps" keep their capitals. */
 const inSentence = (name: string): string =>
-  /^[A-Z][a-z]/.test(name) ? name[0]!.toLowerCase() + name.slice(1) : name;
+  /^[A-Z][a-z]+(?![A-Za-z])/.test(name) ? name[0]!.toLowerCase() + name.slice(1) : name;
 
 /**
  * The search in one sentence: "Backend jobs, mid level, remote, in Germany, listed in the last 30
@@ -133,16 +144,35 @@ export interface Piece {
   mark: boolean;
 }
 
+/** A letter or digit of a script that writes words apart: next to one, a quote is part of a word. */
+const IN_WORD = /[\p{Lu}\p{Ll}\p{N}]/u;
+/** Up to this many characters, a quote matches only as written: "Go" is not "go". */
+const SHORT_QUOTE = 3;
+
+/** Where the quote first stands as words of its own, or -1: not "Go" in "good", nor "C" in "C++". */
+function indexOfWords(text: string, quote: string): number {
+  const pattern = quote.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+  const flags = quote.length > SHORT_QUOTE ? 'giu' : 'gu';
+  for (const { index } of text.matchAll(new RegExp(pattern, flags))) {
+    const before = text[index - 1] ?? '';
+    const after = text[index + quote.length] ?? '';
+    if (IN_WORD.test(quote[0]!) && IN_WORD.test(before)) continue;
+    if (IN_WORD.test(quote.at(-1)!) && (IN_WORD.test(after) || /[+#]/.test(after))) continue;
+    return index;
+  }
+  return -1;
+}
+
 /**
- * The text cut into pieces, each quote marked where it first appears (ignoring case). Text only, so
- * the page never builds HTML from the posting. A quote that overlaps one already marked is skipped.
+ * The text cut into pieces, each quote marked where it first appears as whole words (ignoring case,
+ * unless it is short). Text only, so the page never builds HTML from the posting. A quote that
+ * overlaps one already marked is skipped.
  */
 export function highlight(text: string, quotes: string[]): Piece[] {
-  const lower = text.toLowerCase();
   const spans: [number, number][] = [];
   for (const quote of quotes) {
     if (quote.trim() === '') continue;
-    const at = lower.indexOf(quote.toLowerCase());
+    const at = indexOfWords(text, quote);
     if (at < 0) continue;
     const end = at + quote.length;
     if (spans.some(([s, e]) => at < e && end > s)) continue;

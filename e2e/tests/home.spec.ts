@@ -2,17 +2,17 @@ import { expect, test } from '@playwright/test';
 import { header } from './app.js';
 import { webUrl } from './mail.js';
 
-test('the home page says what Jobfily does, offers sign-in and the public shortlist, and shows the MCP address from its own origin', async ({
+test('the home page says what Joblify does, offers sign-in and the public shortlist, and shows the MCP address from its own origin', async ({
   page,
 }) => {
   await page.goto(webUrl());
-  await expect(page).toHaveTitle('Jobfily');
+  await expect(page).toHaveTitle('Joblify');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('main')).toContainText('Greenhouse');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByLabel('Email')).toBeVisible();
 
-  const mcp = page.getByRole('region', { name: 'Add Jobfily to Claude or ChatGPT' });
+  const mcp = page.getByRole('region', { name: 'Add Joblify to Claude or ChatGPT' });
   await expect(mcp.getByLabel('MCP address')).toHaveText(`${webUrl()}/api/mcp`);
   await expect(mcp).toContainText(`claude mcp add --transport http jobfily ${webUrl()}/api/mcp`);
   await expect(mcp.getByRole('link', { name: /connectors/i })).toHaveAttribute(
@@ -26,7 +26,7 @@ test('the home page says what Jobfily does, offers sign-in and the public shortl
 
   await page.getByRole('link', { name: 'Browse the public shortlist' }).click();
   await expect(page).toHaveURL(`${webUrl()}/shortlist`);
-  await expect(page).toHaveTitle('Shortlist · Jobfily');
+  await expect(page).toHaveTitle('Shortlist · Joblify');
   await expect(page.getByRole('heading', { name: 'Shortlist', level: 1 })).toBeVisible();
 });
 
@@ -39,17 +39,17 @@ test('the header leads to the shortlist and sign-in; signed out, it offers no Hi
   await expect(nav.getByRole('link', { name: 'Account' })).toHaveCount(0);
   await nav.getByRole('link', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(`${webUrl()}/sign-in`);
-  await expect(page).toHaveTitle('Sign in · Jobfily');
+  await expect(page).toHaveTitle('Sign in · Joblify');
   await nav.getByRole('link', { name: 'Shortlist' }).click();
   await expect(page).toHaveURL(`${webUrl()}/shortlist`);
-  await nav.getByRole('link', { name: 'Jobfily' }).click();
+  await nav.getByRole('link', { name: 'Joblify' }).click();
   await expect(page).toHaveURL(`${webUrl()}/`);
 });
 
 test('an address the app does not have is a not-found page with a way home', async ({ page }) => {
   await page.goto(`${webUrl()}/no-such-page`);
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
-  await expect(page).toHaveTitle('Page not found · Jobfily');
+  await expect(page).toHaveTitle('Page not found · Joblify');
   await page.getByRole('main').getByRole('link', { name: 'Go to the home page' }).click();
   await expect(page).toHaveURL(`${webUrl()}/`);
 });

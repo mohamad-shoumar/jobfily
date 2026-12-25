@@ -1,3 +1,4 @@
+import { QUESTION_KINDS } from '@jobfily/shared';
 import { z } from 'zod';
 import {
   ARRANGEMENTS,
@@ -64,3 +65,23 @@ export type DedupPairLabel = z.infer<typeof DedupPairLabel>;
 
 export const TaggerLabelFile = z.array(TaggerLabel);
 export const DedupLabelFile = z.array(DedupPairLabel);
+
+/**
+ * Eval 8: one question of a real form and the category it asks (or "unknown"), as a person labelled
+ * it. `subjects`: the right subjects for a category that has one, in any spelling. `unsure`: the
+ * labeller was not sure, so the item is only reported.
+ */
+export const CategoryLabel = z.object({
+  id: z.string().min(1),
+  site: z.string().min(1),
+  board: z.string().min(1),
+  question: z.string().min(1),
+  kind: z.enum(QUESTION_KINDS),
+  options: z.array(z.string()),
+  category: z.string().regex(/^[a-z][a-z0-9_]*$/),
+  subjects: z.array(z.string().min(1)).min(1).optional(),
+  unsure: z.boolean().optional(),
+  note: z.string().optional(),
+});
+export type CategoryLabel = z.infer<typeof CategoryLabel>;
+export const CategoryLabelFile = z.array(CategoryLabel);

@@ -1,6 +1,8 @@
 pnpm-lock.yaml
 dist
+dist-store
 coverage
 reports
 *.sql
 evals/**/*.json
+apps/extension/src/sites/__fixtures__

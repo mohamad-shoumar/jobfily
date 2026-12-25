@@ -30,7 +30,8 @@ The catalog model is Claude Haiku, run through the Claude Code CLI
 (`apps/api/src/modules/catalog/infrastructure/ai/claude-cli-tag-model.ts`). Each call is a fresh
 `claude -p --model haiku` process with no tools, no MCP servers, no settings files, no skills and no
 saved session, started from an argument list (no shell) in a new empty folder, with the instructions
-as `--system-prompt` and the posting on stdin; it is stopped after 2 minutes or 1 MB of output. A
+as `--system-prompt` and the posting on stdin; it is stopped after 2 minutes or 1 MB of output.
+`FORCE_PROMPT_CACHING_5M=1` keeps its prompt-cache writes at the 5-minute price. A
 reply from any model but `claude-haiku-5-5` is refused. The adapter fills the `TagModel` port, so
 another model can take its place.
 
@@ -132,7 +133,47 @@ and hidden splits decide.
 | eval 12: tags failing the quote check | -        | -        | 0/2713 | 0/1741 | 0/2713      | 0/1740      |
 
 Cost per 1,000 postings (API list price, all 398): `ai` $1.05, `ai-only` $1.09; by path, a full read
-$1.12 and a title check alone $0.23.
+$1.12 and a title check alone $0.23. The replies were recorded with 1-hour cache writes; at the
+5-minute price production now pays, the same tokens cost $0.87 for `ai`, $0.93 for a full read and
+$0.16 for a title check.
+
+### Where the tokens go
+
+One full read with prompt v4, averaged over the 398 tune postings, at API list price ($0.10 per
+million tokens in, $0.50 out; a cache read costs a tenth, a 1-hour write double, a 5-minute write
+1.25 times). The CLI adds a few hundred tokens of its own to each call, counted in the first two rows.
+
+| Part         | Tokens | $ per 1,000, 1-hour writes | $ per 1,000, 5-minute writes |
+| ------------ | ------ | -------------------------- | ---------------------------- |
+| instructions | 3,976  | 0.04 (cache read)          | 0.04                         |
+| posting text | 2,427  | 0.49 (cache write)         | 0.30                         |
+| reply        | 1,126  | 0.56                       | 0.56                         |
+| together     | 7,529  | 1.09                       | 0.91                         |
+
+So shorter instructions save next to nothing. The CLI writes every prompt to the cache, the posting
+too, though a posting is read once: the 5-minute price (2026-12-11) takes 17% off a full read and
+changes no reply. About three quarters of the reply's tokens are the model's thinking; the JSON
+itself is short (some 560 characters).
+
+Less thinking was tried on the same v4 text with the CLI's `--effort` (2026-12-11), and left out:
+
+| On tune, `ai`                         | v4 (default effort) | `--effort low` | `--effort medium` |
+| ------------------------------------- | ------------------- | -------------- | ----------------- |
+| role: overall                         | 91.5%               | 83.4%          | 91.0%             |
+| role: non-developer kept (<= 2%)      | 10/86               | 17/86          | 10/86             |
+| level                                 | 91.2%               | 77.1%          | 86.9%             |
+| years: exact when stated              | 95.1%               | 95.1%          | 95.5%             |
+| years: made up (<= 0%)                | 1/154               | 6/154          | 4/154             |
+| place (countries)                     | 97.5%               | 97.0%          | 98.2%             |
+| arrangement (>= 90%)                  | 89.9%               | 84.4%          | 90.7%             |
+| skills: precision                     | 98.2%               | 98.2%          | 97.9%             |
+| skills: recall                        | 93.9%               | 87.7%          | 94.1%             |
+| developer jobs the model drops        | 0/312               | 1/312          | 0/312             |
+| reply tokens, full read               | 1,179               | 565            | 1,156             |
+| $ per 1,000 postings, 5-minute writes | 0.87                | 0.59           | 0.84              |
+
+Low effort is a third cheaper and clearly worse. Medium saves almost nothing and is worse on level
+and made-up years.
 
 Before (prompt v3, no fallbacks), on the same split: `ai` arrangement 89.9% old and 81.3% new, place
 94.8% and 96.7%, non-developer kept 2/62 and 5/24, and 3 developer jobs dropped on the new 150
