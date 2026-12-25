@@ -177,7 +177,7 @@ A change to `render.yaml` is applied to the services and the database on the nex
 
 ### To the release with the tracker, work history and Autofill
 
-It adds migrations 0017 to 0020 and needs no new setting on either service.
+It adds migrations 0017 to 0022 and needs no new setting on either service.
 
 1. **Recovery**, **Create export** on `jobfily-db`, and download it: the way back to today's data (step 10).
 2. Check that `VITE_SOURCE_CODE_URL` is set on `jobfily-web` (step 5): the Autofill dialog then shows the `git clone` line of its install steps.
@@ -190,7 +190,7 @@ Assistants connected before keep working, with the shortlist tools only; for the
 ## 9. Rolling back
 
 - **No new migrations in the bad release:** open the service, **Deploys**, and click **Rollback** on the last good deploy. Do it for both services. A rollback from the dashboard turns off automatic deploys for that service; turn them back on in **Settings** once the fix is pushed.
-- **The bad release added migrations:** still go back with **Rollback**, and leave the database as it is. Migrations only add (step 8), so the previous build runs on the newer schema. `jobfily migrate down` deletes the new tables with all that users saved in them: it is the last choice, never the first. The steps are below.
+- **The bad release added migrations:** leave the database as it is, and deploy the previous commit without the pre-deploy command, as below. Migrations only add (step 8), so the previous build runs on the newer schema. Do not use **Rollback** here: it runs the old deploy's own `jobfily migrate up`, which refuses a database with migrations it does not know. `jobfily migrate down` deletes the new tables with all that users saved in them: it is the last choice, never the first. The steps are below.
 - **Data went wrong:** restore the database (next step).
 
 ### Back from the release with the tracker, work history and Autofill
@@ -199,17 +199,17 @@ Best is a fix pushed on top. When that cannot wait, there are two ways.
 
 **Keep the data (the safe way).** The previous api and worker run on the new tables and do not use them, so users' trackers, work histories and saved answers wait in the database for the next release:
 
-1. **Rollback** both services to their last deploy before the release, and change nothing in the database.
-2. If a service's rollback or deploy stops at `previously executed migration 0017_applications is missing`, it ran the previous build's `jobfily migrate up`, which refuses a database with migrations it does not know (Render's docs do not say whether a rollback runs the pre-deploy command). Nothing is lost, and the running build keeps serving. Clear **Pre-Deploy Command** in that service's **Settings**, then use **Manual Deploy**, **Deploy a specific commit** with the previous release's commit.
+1. On both services, clear **Pre-Deploy Command** in **Settings**, and change nothing in the database.
+2. On both services, use **Manual Deploy**, **Deploy a specific commit** with the previous release's commit. This also turns off automatic deploys for the service. Do not use **Rollback**: [Render runs the pre-deploy command of the deploy you go back to](https://render.com/docs/rollbacks), whatever **Settings** says now, and the previous build's `jobfily migrate up` stops at `previously executed migration 0017_applications is missing`. If that happened, nothing is lost and the running build keeps serving: go on from step 1.
 3. Before the next release, put the command back (`jobfily migrate up`, as in `render.yaml`) and turn automatic deploys on again.
 
 Meanwhile the previous account page cannot show the list of connections of a user who connected the extension, or an assistant with the new permissions; **Log out everywhere** still ends them. A profile with a pay figure over 100 million shows its pay step blank; the figures stay stored unless the user saves that step again.
 
-**Undo the migrations (deletes data).** This deletes every user's tracker, work history, saved answers and fills, and the extension's connections; assistants keep the shortlist permissions and lose the new ones for good, also after you upgrade again. Only when the new tables themselves are the problem:
+**Undo the migrations (deletes data).** This deletes every user's tracker, work history, saved answers and fills, the extension's connections and the categories of form questions; assistants keep the shortlist permissions and lose the new ones for good, also after you upgrade again. Only when the new tables themselves are the problem:
 
 1. Create an export of `jobfily-db` and download it.
 2. Turn off automatic deploys for both services (**Settings**), or the next push migrates up again.
-3. In `jobfily-worker`, **Shell**, while the new build still runs (only it has the `down` files), run `jobfily migrate down` exactly four times (0020, 0019, 0018, 0017). Each prints `migrate down: done`; a fifth would undo one of the previous release's. Until step 4 is done, the shortlist, the tracker, the profile's work history and Autofill answer signed-in users with errors.
+3. In `jobfily-worker`, **Shell**, while the new build still runs (only it has the `down` files), run `jobfily migrate down` exactly six times (0022, 0021, 0020, 0019, 0018, 0017). Each prints `migrate down: done`; a seventh would undo one of the previous release's. Until step 4 is done, the shortlist, the tracker, the profile's work history and Autofill answer signed-in users with errors.
 4. **Rollback** both services to their last deploy before the release.
 
 ## 10. Backups

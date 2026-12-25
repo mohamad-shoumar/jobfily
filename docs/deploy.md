@@ -158,9 +158,9 @@ Build and migrate first, while the running api and worker are left alone: if a m
 
 ### To the release with the tracker, work history and Autofill
 
-It adds migrations 0017 to 0020 and needs no new setting on the server. The steps are the ones above, with a restore point first:
+It adds migrations 0017 to 0022 and needs no new setting on the server. The steps are the ones above, with a restore point first:
 
-1. In Neon, create a branch of the database and name it (`before-0020`). It is the way back to today's data (step 8).
+1. In Neon, create a branch of the database and name it (`before-0017`). It is the way back to today's data (step 8).
 2. Check that `VITE_SOURCE_CODE_URL` is set in `deploy/.env`: the Autofill dialog then shows the `git clone` line of its install steps.
 3. Run the update commands above. Deploy the worker with the api: it closes old Applied cards at 05:00 UTC.
 4. Check: sign in, save a job, open the Tracker; `docker compose run --rm migrate` prints `migrate up: done` and changes nothing the second time.
@@ -194,16 +194,16 @@ Users' trackers, work histories and saved answers wait in the database for the n
 - The previous account page cannot show the list of connections of a user who connected the extension, or an assistant with the new permissions; **Log out everywhere** still ends them. Such an assistant keeps its shortlist tools.
 - A profile with a pay figure over 100 million shows its pay step blank. The figures are still stored, unless the user saves that step again.
 
-**Undo the migrations (deletes data).** Only when the new tables themselves are the problem. This deletes every user's tracker, work history, saved answers and fills, and the extension's connections; assistants keep the shortlist permissions and lose the new ones for good, also after you upgrade again. Create a Neon branch first, then, while the new code is still checked out:
+**Undo the migrations (deletes data).** Only when the new tables themselves are the problem. This deletes every user's tracker, work history, saved answers and fills, the extension's connections and the categories of form questions; assistants keep the shortlist permissions and lose the new ones for good, also after you upgrade again. Create a Neon branch first, then, while the new code is still checked out:
 
 ```sh
 docker compose stop api worker
-for i in 1 2 3 4; do docker compose run --rm migrate migrate down || break; done   # 0020, 0019, 0018, 0017
+for i in 1 2 3 4 5 6; do docker compose run --rm migrate migrate down || break; done   # 0022 down to 0017
 git checkout <previous tag>
 docker compose up -d --build
 ```
 
-Each `down` undoes one migration and prints `migrate down: done`. Run exactly four: a fifth would undo one of the previous release's.
+Each `down` undoes one migration and prints `migrate down: done`. Run exactly six: a seventh would undo one of the previous release's.
 
 ## 9. Backups
 
