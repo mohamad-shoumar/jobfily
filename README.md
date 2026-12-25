@@ -2,7 +2,7 @@
 
 Joblify is an AI-native job-search app for software developers. It reads the public job boards of thousands of companies every day and tags each opening once (role, level, years, place, skills), every tag quoting the posting; the tags come from code rules, and an AI tagger (Claude Haiku), off by default, reads the postings again, with code checking each quote. You work with it from your own Claude or ChatGPT: ask for jobs that fit your filters, then ask it to draft answers for a job's form. Autofill, the browser extension, fills the form in; you check it, and **you** press Submit. Still to come: a tailored CV for each job, with every line your assistant writes checked by code against your profile.
 
-> **Status: early development.** The job catalog works end to end. The tagger is being improved against its evals. Sign-in (email link or Google), the welcome steps (your field of work, CV, where you live with a city search, the answers application forms ask, and connecting an assistant), saved filters (beside the list), the shortlist, "not for me", the list of jobs you hid and the tracker work in the web app, which also has a home page, an account page (what is connected, log out, delete the account), a profile page (work history and saved answers) and a privacy page. The same works from Claude or ChatGPT through the MCP server (with OAuth). Autofill works on the application forms of Greenhouse, Lever, Ashby and Workable, and on other job sites you allow; the extension is not in the Chrome Web Store yet, so you build it yourself. Prepare (a tailored CV for each job) is planned. See the [roadmap](#roadmap).
+> **Status: live, in active development.** Joblify is deployed and reads the job boards every day. The job catalog works end to end. The tagger is being improved against its evals. Sign-in (email link or Google), the welcome steps (your field of work, CV, where you live with a city search, the answers application forms ask, and connecting an assistant), saved filters (beside the list), the shortlist, "not for me", the list of jobs you hid and the tracker work in the web app, which also has a home page, an account page (what is connected, log out, delete the account), a profile page (work history and saved answers) and a privacy page. The same works from Claude or ChatGPT through the MCP server (with OAuth). Autofill works on the application forms of Greenhouse, Lever, Ashby and Workable, and on other job sites you allow; the extension is not in the Chrome Web Store yet, so you build it yourself. Prepare (a tailored CV for each job) is planned. See the [roadmap](#roadmap).
 
 ## Features
 
@@ -155,7 +155,7 @@ pnpm eval tagger                          # or: pnpm eval dedup
 - [ ] AI catalog tagger with checked quotes, meeting its targets on the hidden set (in progress)
 - [ ] One job per opening across boards (pair rule on key, text and requisition meets eval 5's targets on tune; hidden run pending)
 - [ ] Sign-in and a ranked shortlist (p95 < 500 ms) (sign-in, the welcome steps, saved filters, "not for me", `GET /me/shortlist`, and the web screens (home, sign-in, welcome, shortlist, jobs you hid, account, privacy; phone and desktop, light and dark) are built and tested, eval 13 included; what remains: eval 4's labels, and eval 14 on hosted Postgres)
-- [ ] MCP server with OAuth: search, postings, profile, shortlist (the OAuth server, the consent page, and tools for the shortlist, filters, hidden jobs, postings, tracker, CV, work history and a job's form are built and tested, eval 13 included; what remains: the 2026-07-28 transport, and eval 11 in real Claude and ChatGPT once deployed)
+- [ ] MCP server with OAuth: search, postings, profile, shortlist (the OAuth server, the consent page, and tools for the shortlist, filters, hidden jobs, postings, tracker, CV, work history and a job's form are built and tested, eval 13 included; what remains: the 2026-07-28 transport, and eval 11 in real Claude and ChatGPT)
 - [x] Tracker: saved, applied, stages
 - [x] Autofill: the extension for Greenhouse, Lever, Ashby, Workable and other forms that need no account; your saved answers; drafts for a job's form from your own assistant
 - [ ] Autofill on job sites where you need an account first (today it stops there and tells you)
@@ -163,7 +163,8 @@ pnpm eval tagger                          # or: pnpm eval dedup
 - [ ] Profile and answer bank (the welcome steps' answers, the work history, the saved answers and their page are built and tested; what remains: the facts a tailored CV may cite)
 - [ ] Prepare through MCP: a tailored CV for each job, with the server-side fact check
 - [ ] Built-in AI quota for users without a Claude or ChatGPT plan
-- [ ] Load tests, deletion tests, deploy (the images, Caddy, compose file, Resend mail sender, board loading and the daily clean-up are built and tested locally; what remains is a server)
+- [x] Deploy: live on Render from the Blueprint, with Resend for sign-in emails, the boards loaded and the daily clean-up
+- [ ] Load tests, deletion tests
 
 ## Contributing
 
